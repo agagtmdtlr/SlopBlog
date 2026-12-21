@@ -65,25 +65,33 @@ export class ThreeMirror {
 
   /** 지은 노드 중 바뀐 것을 three 객체에 옮긴다 (자리·회전·크기, 보임, 그리는 차례, 지오메트리·재질 바꿔 끼우기, 꼭짓점 고침) */
   sync(): void {
-    for (const [node, entry] of this.entries) {
-      if (entry.localVersion !== node.localVersion) this.place(node, entry);
-      if (entry.visible !== node.visible) entry.object.visible = entry.visible = node.visible;
-      if (entry.renderOrder !== node.renderOrder) entry.object.renderOrder = entry.renderOrder = node.renderOrder;
-      if (node.kind !== 'mesh') continue;
-      const mesh = node as Mesh;
-      const three = entry.object as ThreeMesh;
-      if (entry.geometry !== mesh.geometry) {
-        three.geometry = this.geometry(mesh.geometry);
-        entry.geometry = mesh.geometry;
-        entry.geometryVersion = mesh.geometry.version;
-      } else if (entry.geometryVersion !== mesh.geometry.version) {
-        this.refreshGeometry(mesh.geometry, three.geometry);
-        entry.geometryVersion = mesh.geometry.version;
-      }
-      if (entry.material !== mesh.material) {
-        three.material = this.material(mesh.material);
-        entry.material = mesh.material;
-      }
+    for (const [node, entry] of this.entries) this.syncEntry(node, entry);
+  }
+
+  /** 노드 하나만 옮긴다 (그리기 직전에 자세를 고치는 소품: 선풍기 날개 따위). 아직 짓지 않은 노드는 건너뛴다 */
+  syncNode(node: Node): void {
+    const entry = this.entries.get(node);
+    if (entry) this.syncEntry(node, entry);
+  }
+
+  private syncEntry(node: Node, entry: Entry): void {
+    if (entry.localVersion !== node.localVersion) this.place(node, entry);
+    if (entry.visible !== node.visible) entry.object.visible = entry.visible = node.visible;
+    if (entry.renderOrder !== node.renderOrder) entry.object.renderOrder = entry.renderOrder = node.renderOrder;
+    if (node.kind !== 'mesh') return;
+    const mesh = node as Mesh;
+    const three = entry.object as ThreeMesh;
+    if (entry.geometry !== mesh.geometry) {
+      three.geometry = this.geometry(mesh.geometry);
+      entry.geometry = mesh.geometry;
+      entry.geometryVersion = mesh.geometry.version;
+    } else if (entry.geometryVersion !== mesh.geometry.version) {
+      this.refreshGeometry(mesh.geometry, three.geometry);
+      entry.geometryVersion = mesh.geometry.version;
+    }
+    if (entry.material !== mesh.material) {
+      three.material = this.material(mesh.material);
+      entry.material = mesh.material;
     }
   }
 
