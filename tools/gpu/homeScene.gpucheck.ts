@@ -262,6 +262,8 @@ function walk(object: ThreeLike, path: string, out: string[]): void {
 
 describe('메인 페이지 three 길 지문', () => {
   const result: Record<string, unknown> = {};
+  let sceneForNodes: import('../../src/content/home/handheld/graphics/deskScene').DeskScene | null = null;
+
   afterAll(() => {
     const path = process.env.HOME_FP;
     if (path) writeFileSync(path, JSON.stringify(result, null, 1));
@@ -280,5 +282,29 @@ describe('메인 페이지 three 길 지문', () => {
     result.canvases = [...canvasLog.values()].map((log) => hash(log.join('\n')));
     result.editables = scene.editables.map((e) => e.id);
     expect(lines.length).toBeGreaterThan(100);
+    sceneForNodes = scene;
+  });
+
+  it('three 없는 장면 트리(`look/deskNodes.ts`)는 three 장면과 소품·책상·방 자리가 같다', async () => {
+    const scene = sceneForNodes!;
+    const { deskSceneNodes } = await import('../../src/content/home/handheld/look/deskNodes');
+    const nodes = deskSceneNodes('GameBlog');
+    nodes.root.updateWorld();
+    const same = (label: string, three: { matrixWorld: { elements: number[] } }, node: { worldMatrix: { elements: ArrayLike<number> } }) => {
+      Array.from(node.worldMatrix.elements).forEach((v, i) => expect(v, `${label} ${i}`).toBeCloseTo(three.matrixWorld.elements[i], 6));
+    };
+    same('desk', scene.desk, nodes.desk);
+    same('room', scene.room.group, nodes.room.root);
+    same('ceilingLight', scene.ceilingLight.group, nodes.ceilingLight.root);
+    expect(nodes.objects.map((o) => o.id)).toEqual(scene.deskObjects.map((o) => o.id));
+    for (const object of scene.deskObjects) {
+      const node = nodes.object(object.id)!;
+      // 디스크 무더기는 조각마다 자리를 쌓는다
+      if (object.instance.kind === 'discs') {
+        const pieces = (object.instance.prop.group as unknown as { children: { matrixWorld: { elements: number[] } }[] }).children;
+        nodes.object(object.id)!.discs!.pieces.forEach((piece, i) => same(`${object.id} ${i}`, pieces[i], piece));
+      }
+      same(object.id, object.instance.prop.group, node.node);
+    }
   });
 });
