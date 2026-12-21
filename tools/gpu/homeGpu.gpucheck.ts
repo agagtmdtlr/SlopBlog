@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RenderContext } from '../../src/lib/render';
 import { fakeGpu, flush } from '../../src/lib/render/testing/fakeGpu';
 import { writeGlb, type GltfJson } from '../../src/lib/gltf';
-import { installFakeDom } from './fakeDom';
+import { fakeElement, installFakeDom } from './fakeDom';
 
 /**
  * 메인 페이지 gpu 길 장면 (`HomeGpuScene`, docs/plans/webgpuPort/homePort.md H5): Node에는 캔버스 그림이 없어 실제 GPU로 그려 견줄 수 없으므로,
@@ -149,6 +149,7 @@ describe('메인 페이지 gpu 길 장면', () => {
     const noop = () => {};
     const lcdCanvas = canvas();
     const titleCanvas = canvas();
+    Object.assign(fake.gpu.canvas, fakeElement(320, 240));
     const { view, scene } = createGpuHandheldView(
       render,
       document.createElement('div'),
@@ -173,6 +174,122 @@ describe('메인 페이지 gpu 길 장면', () => {
     view.draw(2000);
     expect(errors).toEqual([]);
     view.dispose();
+    render.dispose();
+  });
+
+  it('장면 누르기: 게임기 단추·키캡·마우스 끌기·선풍기·의자·창을 고르고 움직인다', async () => {
+    const { createGpuHandheldView } = await import('../../src/content/home/handheld/graphics/gpu/homeGpuView');
+    const { HomeTouch } = await import('../../src/content/home/handheld/graphics/gpu/homeTouch');
+    const fake = fakeGpu({ width: 320, height: 240 });
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    const surface = fakeElement(320, 240);
+    Object.assign(fake.gpu.canvas, surface);
+    const heard: string[] = [];
+    const say = (name: string) => (...args: unknown[]) => heard.push(`${name}(${args.join(',')})`);
+    const { view, scene } = createGpuHandheldView(
+      render,
+      fakeElement(320, 240) as unknown as HTMLElement,
+      {
+        lcdCanvas: document.createElement('canvas'),
+        titleCanvas: document.createElement('canvas'),
+        title: 'GameBlog',
+        onPress: say('press'),
+        onSwipe: say('swipe'),
+        onSideScreen: say('side'),
+        onSpeaker: say('speaker'),
+        onDeskClick: say('click'),
+        onRobot: say('robot'),
+        onChairGrab: say('chairGrab'),
+        onChairTurn: () => heard.push('chairTurn'),
+        onFan: say('fan'),
+        onWindowOpen: () => heard.push('windowOpen'),
+      },
+      (passes) => render.setScreenPasses(passes),
+    );
+    let now = 1000;
+    const frame = async () => {
+      view.draw((now += 16));
+      render.render(scene.view());
+      await flush();
+    };
+    for (let i = 0; i < 3; i++) await frame();
+    const touch = new HomeTouch(scene, () => render.viewProjection());
+    type Pickable = { worldMatrix: { transformPoint(p: [number, number, number]): [number, number, number] }; geometry: { boundingSphere: { center: { toTuple(): [number, number, number] } } } };
+    const centerOf = (mesh: Pickable) => mesh.worldMatrix.transformPoint(mesh.geometry.boundingSphere.center.toTuple());
+    const client = (point: [number, number, number]) => {
+      const p = touch.project(point)!;
+      return [(p[0] * 0.5 + 0.5) * 320, (0.5 - p[1] * 0.5) * 240] as const;
+    };
+    const kindAt = (point: [number, number, number]) => {
+      const [x, y] = client(point);
+      return touch.pick((x / 320) * 2 - 1, -(y / 240) * 2 + 1)?.target.kind;
+    };
+    const press = (point: [number, number, number], move?: [number, number]) => {
+      const [x, y] = client(point);
+      surface.dispatch('pointerdown', x, y);
+      if (move) surface.dispatch('pointermove', x + move[0], y + move[1]);
+      surface.dispatch('pointerup', x + (move?.[0] ?? 0), y + (move?.[1] ?? 0));
+    };
+    const object = (kind: string) => scene.nodes.objects.find((o) => o.instance.kind === kind)!.instance;
+
+    // 게임기 A 단추: 누르는 순간 동작하고 단추 소리, 떼면 뗀 소리
+    const handheld = scene.handheld;
+    const aButton = handheld.pickables.find((mesh) => handheld.controlAt(mesh, centerOf(mesh as unknown as Pickable)) === 'a')!;
+    expect(kindAt(centerOf(aButton as unknown as Pickable))).toBe('handheld');
+    press(centerOf(aButton as unknown as Pickable));
+    expect(heard).toEqual(['click(button,true)', 'press(a)', 'click(button,false)']);
+
+    // 키캡
+    heard.length = 0;
+    const cap = object('keyboard').keyboard!.caps[20];
+    press(centerOf(cap as unknown as Pickable));
+    expect(heard).toEqual(['click(key,true)', 'click(key,false)']);
+
+    // 선풍기: 켜져 있다 끈다
+    heard.length = 0;
+    press(centerOf(object('fan').pickables![0] as unknown as Pickable));
+    expect(heard).toEqual(['click(monitor,true)', 'fan(false)', 'click(monitor,false)']);
+
+    // 마우스 몸체를 잡고 끌면 자리가 바뀐다
+    const mouse = object('mouse').mouse!;
+    const slide = [mouse.slide.x, mouse.slide.y];
+    press(centerOf(mouse.grabbables[0] as unknown as Pickable), [12, -6]);
+    expect([mouse.slide.x, mouse.slide.y]).not.toEqual(slide);
+
+    // 의자를 잡고 가로로 끌면 돌고 "끼익끼익"을 알린다
+    heard.length = 0;
+    const chair = object('chair');
+    const seat = [] as Pickable[];
+    chair.node.traverse((node) => {
+      if ((node as { kind?: string }).kind === 'mesh') seat.push(node as unknown as Pickable);
+    });
+    const [cx, cy] = client(centerOf(seat[seat.length - 1]));
+    expect(kindAt(centerOf(seat[seat.length - 1]))).toBe('chair');
+    surface.dispatch('pointerdown', cx, cy);
+    surface.dispatch('pointermove', cx + 60, cy);
+    for (let i = 0; i < 4; i++) await frame();
+    surface.dispatch('pointerup', cx + 60, cy);
+    expect(scene.chairTurn.goal).not.toBe(0);
+    expect(heard).toContain('chairGrab()');
+    expect(heard).toContain('chairTurn');
+
+    // 창 고르기 판을 끌면 열린 몫이 바뀐다
+    heard.length = 0;
+    const handle = centerOf(scene.windowHandle as unknown as Pickable);
+    expect(kindAt(handle)).toBe('window');
+    const before = scene.nodes.room.window.open;
+    const [wx, wy] = client(handle);
+    surface.dispatch('pointerdown', wx, wy);
+    surface.dispatch('pointermove', wx - 80, wy);
+    for (let i = 0; i < 6; i++) await frame();
+    surface.dispatch('pointerup', wx - 80, wy);
+    expect(scene.nodes.room.window.open).not.toBe(before);
+    expect(heard).toContain('windowOpen');
+
+    expect(errors).toEqual([]);
+    view.dispose();
+    expect(surface.listenerCount()).toBe(0);
     render.dispose();
   });
 });

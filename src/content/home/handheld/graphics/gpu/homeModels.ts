@@ -91,7 +91,7 @@ async function loadModel(
 }
 
 /** CRT 모니터 (three 길 `graphics/deskMonitor.ts`): 케이스 재질 하나, 화면 유리는 `screen`(CRT 화면 재질, 없으면 꺼진 화면) */
-export function loadMonitor(screen?: Material): Promise<{ root: Node; screen: Mesh | null }> {
+export function loadMonitor(screen?: Material): Promise<{ root: Node; meshes: Mesh[]; screen: Mesh | null }> {
   const caseMaterial = homeSceneMaterial(monitorCaseSpec());
   const glass = screen ?? homeUnlitMaterial({ color: SCREEN_OFF, toneMapped: false, label: 'crt screen' });
   return loadModel(
@@ -101,6 +101,7 @@ export function loadMonitor(screen?: Material): Promise<{ root: Node; screen: Me
     (name) => name !== MONITOR_MODEL.screenMesh,
   ).then(({ root, meshes }) => ({
     root,
+    meshes,
     screen: meshes.find((m) => m.parent?.name === MONITOR_MODEL.screenMesh) ?? null,
   }));
 }

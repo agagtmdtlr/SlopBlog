@@ -25,7 +25,7 @@
 | `builders/roundedBox.ts`·`tube.ts`·`shape.ts` | 둥근 상자, 관, 판 모양·돌출 |
 | `curves/` | 곡선 바탕(`Curve`·`Curve2`·`Curve3`), 곡선 종류, `CurvePath`·`Path`·`Shape`, `shapeUtils.ts`, `earcut.ts`(mapbox/earcut, ISC) |
 | `merge.ts` | `mergeGeometries`, `mergeVertices` |
-| `raycast.ts` | `intersectGeometry`: 광선과 가장 가까운 닿음 |
+| `raycast.ts` | `intersectGeometry`: 광선과 가장 가까운 닿음, `attributeAt`: 닿은 곳의 꼭짓점 값 |
 | `registry.ts` | 종류 등록부, `buildGeometry`, `geometryKey`, `GeometryCache` |
 | `graphics/three.ts` | three `BufferGeometry` ↔ `Geometry` |
 | `geometry.test.ts` | three판과 견주기, 합치기, 고치는 도우미, 경계, 흐름, 광선, 등록부 |
@@ -73,7 +73,7 @@
 
 - `mergeGeometries(list, useGroups)`: 같은 속성 이름을 가진 것끼리 하나로 (그리기 호출을 줄인다). 색인이 있는 것과 없는 것을 섞거나 이름·형식이 다르면 three처럼 `null`을 주지 않고 오류를 낸다. `useGroups`면 원래 지오메트리마다 재질 칸 하나.
 - `mergeVertices(geometry, tolerance)`: 모든 속성이 오차 안에서 같은 꼭짓점을 묶고 색인을 다시 만든다.
-- `intersectGeometry(ray, geometry, world?)`: 경계 구·상자로 먼저 거르고 삼각형을 하나씩 본다. 거리·닿은 점은 세계 좌표다. 고르기·편집기 집기에 쓴다 (광선은 [math.md](math.md)).
+- `intersectGeometry(ray, geometry, world?)`: 경계 구·상자로 먼저 거르고 삼각형을 하나씩 본다. 거리·닿은 점은 세계 좌표다. 고르기·편집기 집기에 쓴다 (광선은 [math.md](math.md)). 닿음에는 그 삼각형 세 꼭짓점의 무게(`barycentric`)가 있어 `attributeAt(geometry, hit, 'uv')`로 닿은 곳의 uv 따위를 읽는다. 여러 메시 중 가장 가까운 것은 `lib/scene`의 `intersectMeshes(ray, meshes)`가 고른다.
 
 ## 종류 등록
 

@@ -630,3 +630,41 @@ export function mouseNodes(): MouseNodes {
     },
   };
 }
+
+/** 잡아 끄는 셈: 잡은 자리 높이의 판(마우스 놓인 자리 좌표 z)과 광선이 만나는 곳까지 옮긴다 (three 길 `graphics/deskMouse.ts`의 끌기와 같다) */
+export interface MouseGrab {
+  /** 잡은 곳 (월드) */
+  grab(point: readonly [number, number, number]): void;
+  /** 광선(월드 원점·방향)을 따라 옮긴다. 자리가 바뀌었으면 true */
+  drag(origin: readonly [number, number, number], direction: readonly [number, number, number]): boolean;
+  drop(): void;
+}
+
+export function mouseGrab(nodes: MouseNodes): MouseGrab {
+  const grabAt = { x: 0, y: 0, z: 0 };
+  const grabSlide = { x: 0, y: 0 };
+  let grabbing = false;
+  const toLocal = () => nodes.group.worldMatrix.clone().invert();
+  return {
+    grab(point) {
+      const [x, y, z] = toLocal().transformPoint([point[0], point[1], point[2]]);
+      Object.assign(grabAt, { x, y, z });
+      grabSlide.x = nodes.slide.x;
+      grabSlide.y = nodes.slide.y;
+      grabbing = true;
+    },
+    drag(origin, direction) {
+      if (!grabbing) return false;
+      const local = toLocal();
+      const o = local.transformPoint([origin[0], origin[1], origin[2]]);
+      const d = local.transformDirection([direction[0], direction[1], direction[2]]);
+      if (Math.abs(d[2]) < 1e-9) return false;
+      const t = (grabAt.z - o[2]) / d[2];
+      if (t < 0) return false;
+      return nodes.moveTo(grabSlide.x + o[0] + d[0] * t - grabAt.x, grabSlide.y + o[1] + d[1] * t - grabAt.y);
+    },
+    drop() {
+      grabbing = false;
+    },
+  };
+}

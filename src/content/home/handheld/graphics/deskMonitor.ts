@@ -22,7 +22,7 @@ import { homeNodeShaders } from './pbr';
 import { homeMaterial } from './homeMaterial';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import type { HandheldControl } from './handheldModel';
-import { MONITOR, MONITOR_SCREEN_CENTER, MONITOR_TOP, monitorCaseSpec } from '../look/monitor';
+import { MONITOR, MONITOR_SCREEN_CENTER, MONITOR_TOP, monitorButtonAt, monitorCaseSpec } from '../look/monitor';
 
 export { monitorCaseSpec } from '../look/monitor';
 import { SCREEN_SAMPLE, averageLinearColor } from './screenLight';
@@ -57,13 +57,6 @@ const SHAPE = {
     ...[-1, 1].flatMap((sx) => [0.12, 0.34].map((z) => [sx * 0.125, 0.4, z])),
     ...[-1, 1].flatMap((sx) => [-0.035, 0.215].map((y) => [sx * 0.15, y, 0])),
   ],
-  /** 아래 띠의 버튼 자리 (x 범위, z 범위) → 게임기와 같은 동작 */
-  buttons: [
-    { control: 'left', x: [0.01, 0.065], z: [0.097, 0.123] },
-    { control: 'right', x: [0.065, 0.12], z: [0.097, 0.123] },
-    { control: 'start', x: [0.142, 0.168], z: [0.099, 0.121] },
-    { control: 'select', x: [-0.139, -0.078], z: [0.106, 0.114] },
-  ] as { control: HandheldControl; x: [number, number]; z: [number, number] }[],
 } as const;
 
 /** 모니터 화면에 그릴 것: 이 장면을 이 카메라로 `target`에 그린다 (`render`) */
@@ -183,9 +176,7 @@ export function createDeskMonitor(): DeskMonitor {
       if (hit.object === screenMesh) return screen.playButtonShown() && screenUv(hit, at) && playButtonAt(at.x, at.y) ? 'play' : 'screen';
       group.updateWorldMatrix(true, false);
       local.copy(hit.point).applyMatrix4(toGroup.copy(group.matrixWorld).invert()).divideScalar(MONITOR.scale);
-      if (local.y > -0.02) return null;
-      const button = SHAPE.buttons.find(({ x, z }) => local.x >= x[0] && local.x <= x[1] && local.z >= z[0] && local.z <= z[1]);
-      return button?.control ?? null;
+      return monitorButtonAt(local.x, local.y, local.z);
     },
     show(source) {
       screen.draw(source);

@@ -31,6 +31,7 @@ import { RayPicker } from '../../../../lib/editable/graphics/rayPicker';
 import { DUSK, sunColorOf, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 import { createHoverHint, type HintTarget } from '../hoverHint';
 import { createSwivel, dragSwivel, stepSwivel } from '../chairSwivel';
+import { MOUSE_DRAG_THRESHOLD, startWindowDrag, SWIPE_THRESHOLD, WINDOW_DRAG_START, windowDragTarget, type WindowDrag } from '../touchGestures';
 import { watchToneMapping } from './toneMapping';
 import { prefersReducedMotion } from '../../canvasArt';
 
@@ -97,13 +98,10 @@ export interface HandheldView {
   dispose(): void;
 }
 
-/** 이만큼(px) 넘게 좌우로 움직여야 누르기가 아니라 밀기로 본다. */
 /** 재질 미리 컴파일을 기다리는 가장 긴 시간 (ms). 넘으면 포기하고 그리기가 직접 컴파일한다 */
 const WARM_UP_LIMIT_MS = 90_000;
 /** 로딩 기록에 따로 적는 첫 그리기 횟수 (`loadTrace`) */
-const FIRST_DRAWS = 3;const SWIPE_THRESHOLD = 24;
-/** 마우스 버튼을 누른 채 이만큼(px) 넘게 움직이면 누른 채로 마우스를 끈다 (클릭 앤 드래그). 몸체를 잡으면 바로 끈다 */
-const MOUSE_DRAG_THRESHOLD = 8;
+const FIRST_DRAWS = 3;
 /**
  * 카메라가 볼 수 있는 가장 먼 거리. 책상과 방은 60 안이지만 창밖 풍경(`outsideView.ts`)의 먼 건물과 뒤 하늘 판(`deskRoom.ts`의 `sky`,
  * 카메라에서 약 220~340)까지 보이게 400으로 늘렸다 (2026-12-13).
@@ -687,10 +685,9 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   };
 
   /**
-   * 창 끌기 (2026-12-14 사용자 요청: 마우스로 끌어 창문을 열고 닫는다): 누른 순간 움직이는 짝이 닫힘·끝까지 열림일 때의 자리를 화면에 옮겨
+   * 창 끌기 (`../touchGestures.ts`, 2026-12-14 사용자 요청: 마우스로 끌어 창문을 열고 닫는다): 누른 순간 움직이는 짝이 닫힘·끝까지 열림일 때의 자리를 화면에 옮겨
    * 그 사이를 미는 방향(`ax`·`ay`, px)으로 삼는다. 포인터가 그 방향으로 간 몫만큼 열린 몫이 바뀐다 (카메라가 어디서 보든 손을 따라간다).
    */
-  type WindowDrag = { open: number; ax: number; ay: number; length2: number; moved: boolean };
   const screenPoint = new Vector3();
   const windowDrag = (): WindowDrag => {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -699,17 +696,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       deskWindow.group.localToWorld(screenPoint).project(camera);
       return [(screenPoint.x * 0.5 + 0.5) * rect.width, (0.5 - screenPoint.y * 0.5) * rect.height] as const;
     });
-    let ax = b[0] - a[0];
-    let ay = b[1] - a[1];
-    // 화면에서 거의 겹쳐 보이면 가로로 밀어 여닫는다 (틀 너비 절반 = 끝까지)
-    if (ax * ax + ay * ay < 400) {
-      ax = -rect.width / 2;
-      ay = 0;
-    }
-    return { open: deskWindow.open, ax, ay, length2: ax * ax + ay * ay, moved: false };
+    return startWindowDrag(deskWindow.open, a, b, rect.width);
   };
-  /** 창을 끌기 시작했다고 보는 거리 (px): 넘으면 말풍선을 숨긴다 */
-  const WINDOW_DRAG_START = 6;
 
   let down: { id: number; target: Target; x: number; y: number; drag: WindowDrag | null } | null = null;
   /** 왼쪽 모니터 화면 속 포인터를 마지막으로 고른 화면 자리(`lastScreenUv`)로 옮기고, 책상 마우스도 맞는 자리에 둔다 */
@@ -928,7 +916,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       drag.moved = true;
       hint.hide();
     }
-    deskWindow.drag(drag.open + (dx * drag.ax + dy * drag.ay) / drag.length2);
+    deskWindow.drag(windowDragTarget(drag, dx, dy));
     invalidate();
   };
   const onPointerMove = (event: PointerEvent) => {

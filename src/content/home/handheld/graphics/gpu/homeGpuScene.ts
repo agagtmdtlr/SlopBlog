@@ -29,6 +29,9 @@ import { HOME_TYPES } from './homeTypes';
 import { HomeOutside } from './homeOutside';
 import { MonitorScreen } from './homeScreens';
 import { createLofiLoop, type LofiLoop } from '../lofiLoop';
+import { createSwivel, stepSwivel, type Swivel } from '../../chairSwivel';
+import { homeUnlitMaterial } from '../../look/homeUnlit';
+import { windowHandleGeometry } from '../../look/window';
 import type { ImageTexture } from '../../../../../lib/texture';
 import type { CurtainShadow } from '../../look/windowMask';
 import { blankLcd, homeHandheld, loadEarphones, loadGarment, loadMonitor } from './homeModels';
@@ -42,7 +45,7 @@ import type { HomePostSource } from './homePost';
  * 메인 방의 gpu 길 장면 (`?engine=gpu`, docs/plans/webgpuPort/homePort.md H5): three 없는 장면 트리(`look/deskNodes.ts`) 한 벌을 render 층으로 그린다.
  * 빛은 three 길 광원 묶음(`graphics/materials.ts`의 `HOME_LIGHTS`)과 같은 값이다: 노을 창빛(해)과 그 그림자, 창빛 가림 그림(커튼 그늘 포함),
  * 노을 방 환경 큐브 맵, 모니터 화면 빛 둘과 천장 등(판 광원)과 화면 빛 그림자, 커튼 비침 가림 그림, 해진 느낌 그림.
- * 아직 없는 것 (H5b~H7): glTF 모델(게임기·모니터·이어폰·가디건), 소품 움직임과 카메라 조작, 화면 그림(CRT·로파이), 창밖 풍경, 후처리, 고르기·편집기.
+ * 장면 속 물건 누르기는 `homeTouch.ts`(고르기)와 `homeInput.ts`(포인터 손짓)가 한다. 아직 없는 것: 편집기 연결, 게임기 액정 반사띠.
  */
 export class HomeGpuScene {
   readonly scene = new Scene('home');
@@ -59,7 +62,14 @@ export class HomeGpuScene {
   readonly outside: HomeOutside;
   /** 모니터 화면 (배치 이름 → 화면). 주인공 `monitor`는 콘텐츠 미리 보기와 플레이 버튼, 옆 `monitor2`는 로파이 반복 그림 */
   readonly screens = new Map<string, MonitorScreen>();
-  private readonly lofi: LofiLoop | null;
+  /** 옆 모니터의 로파이 반복 그림 (포인터·머그는 누르기가 움직인다) */
+  readonly lofi: LofiLoop | null;
+  /** 모니터마다 불러온 모델 메시와 화면 유리 (배치 이름 → 메시, 누르기가 쓴다) */
+  readonly monitorParts = new Map<string, { readonly meshes: readonly Mesh[]; readonly screen: Mesh | null }>();
+  /** 창을 끄는 고르기 판 (그리지 않는다) */
+  readonly windowHandle: Mesh;
+  /** 의자 돌림 (끌면 목표가 바뀌고 프레임마다 용수철로 따라간다, `../../chairSwivel.ts`) */
+  readonly chairTurn: Swivel = createSwivel();
   private curtainShadow: readonly CurtainShadow[] | null = null;
   private readonly wear: GpuTexture;
   private readonly deskUp: Vec3;
@@ -104,6 +114,9 @@ export class HomeGpuScene {
     if (side && this.lofi) side.show(this.lofi);
     this.ready = this.loadModels(onError);
     const room = this.nodes.room;
+    this.windowHandle = new Mesh(windowHandleGeometry(), homeUnlitMaterial({ color: [0, 0, 0], label: 'window handle' }));
+    this.windowHandle.visible = false;
+    room.window.root.add(this.windowHandle);
     this.outside = new HomeOutside({ mesh: room.sky, texture: room.skyMaterial.texture('map') as ImageTexture }, { direction: SUN_WORLD, ambient: DUSK_AMBIENT.sky });
     room.root.add(this.outside.root);
     this.collectMaterials(this.nodes.root);
@@ -148,7 +161,13 @@ export class HomeGpuScene {
       );
     };
     for (const { id, instance } of this.nodes.objects) {
-      if (instance.kind === 'monitor') attach(instance.node, () => loadMonitor(this.screens.get(id)?.material).then(({ root }) => root));
+      if (instance.kind === 'monitor')
+        attach(instance.node, () =>
+          loadMonitor(this.screens.get(id)?.material).then(({ root, meshes, screen }) => {
+            this.monitorParts.set(id, { meshes, screen });
+            return root;
+          }),
+        );
       if (instance.kind === 'earphones') attach(instance.node, loadEarphones);
       if (instance.kind === 'chair' && instance.chair) {
         const chair = instance.chair;
@@ -221,14 +240,16 @@ export class HomeGpuScene {
     for (const { instance } of this.nodes.objects) instance.animate?.(frame);
     this.handheld.update(dt);
     this.nodes.room.window.update(dt);
+    const chair = this.nodes.objects.find((o) => o.instance.chair)?.instance.chair;
+    if (chair && stepSwivel(this.chairTurn, dt)) chair.swivel.setRotation(0, 0, this.chairTurn.x);
     this.camera.step(seconds, dt, TUNED.handheldCamera);
     // 모니터 화면: 로파이 장이 바뀌면 옆 화면을 다시 올리고, 화면마다 번쩍임·깜빡임 시계를 맞춘다
     if (this.lofi?.update(seconds, still)) this.screens.get('monitor2')?.frameChanged();
     for (const screen of this.screens.values()) screen.update(seconds);
   }
 
-  /** 프레임마다 (초): 커튼이 바람에 흔들리면 창빛 가림 그림의 커튼 그늘을 다시 그리고, 커튼 뒤 그림·바뀌는 재질 값을 따라간다 */
-  update(seconds: number): void {
+  /** 프레임마다 (초): 커튼이 바람에 흔들리면 창빛 가림 그림의 커튼 그늘을 다시 그리고, 커튼 뒤 그림·바뀌는 재질 값을 따라간다. 지난 프레임부터 걸린 초를 돌려준다 */
+  update(seconds: number): number {
     const dt = this.lastSeconds === null ? 0 : Math.min(Math.max(seconds - this.lastSeconds, 0), 0.05);
     this.lastSeconds = seconds;
     this.animate(seconds, dt);
@@ -240,6 +261,7 @@ export class HomeGpuScene {
     this.curtainMask.update(seconds);
     this.applyLights();
     for (const material of this.materials) syncMaterial(material);
+    return dt;
   }
 
   /** 메인 카메라 (튜닝 `camera`에 손떨림·포인터 쪽 고개, `HomeCamera`) */

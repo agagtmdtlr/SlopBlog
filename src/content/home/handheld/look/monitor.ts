@@ -28,6 +28,20 @@ export const MONITOR = {
 /** 보이는 화면 가운데 (미터, 그룹 좌표 = Blender 좌표, 유리 곡면의 가운데 쯤). 화면 빛 자리이고, 앞쪽은 그룹 −y다 */
 export const MONITOR_SCREEN_CENTER = [0, -0.03, 0.289] as const;
 
+/** 아래 띠의 버튼 자리 (미터, 그룹 좌표: x 범위, z 범위) → 게임기와 같은 동작. `tools/blender/crtMonitor.py`의 버튼과 맞춘다 */
+export const MONITOR_BUTTONS = [
+  { control: 'left', x: [0.01, 0.065], z: [0.097, 0.123] },
+  { control: 'right', x: [0.065, 0.12], z: [0.097, 0.123] },
+  { control: 'start', x: [0.142, 0.168], z: [0.099, 0.121] },
+  { control: 'select', x: [-0.139, -0.078], z: [0.106, 0.114] },
+] as const;
+
+/** 케이스를 누른 자리(미터, 그룹 좌표)의 버튼. 앞면 띠가 아니거나 버튼 밖이면 null (두 길이 함께 쓴다) */
+export function monitorButtonAt(x: number, y: number, z: number): (typeof MONITOR_BUTTONS)[number]['control'] | null {
+  if (y > -0.02) return null;
+  return MONITOR_BUTTONS.find((b) => x >= b.x[0] && x <= b.x[1] && z >= b.z[0] && z <= b.z[1])?.control ?? null;
+}
+
 /**
  * 뒤 몸통 윗면 (미터, 그룹 좌표): 앞·뒤 끝의 y, 그곳의 윗면 높이 z와 반폭. `tools/blender/crtMonitor.py`의 `back` 몸통(`TUBE_*`)과 맞춘다.
  * 위에 태엽 양철 로봇(`deskRobot.ts`)이 서고, 테스트가 로봇 자리를 이것으로 잰다

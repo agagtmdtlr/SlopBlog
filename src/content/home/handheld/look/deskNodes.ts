@@ -1,4 +1,4 @@
-import { Node, type Mesh } from '../../../../lib/scene';
+import { Mesh, Node } from '../../../../lib/scene';
 import { spawnLayout, type KindDef, type SpawnedObject, type Spot } from '../../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, DESK_LAYOUT, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE, POSE } from '../layout';
@@ -16,20 +16,20 @@ import { roomNodes, type RoomNodes } from './deskRoom';
 import { deskPose, placeNode } from './deskSpaces';
 import { diaryNode } from './diary';
 import { discsNodes, type DiscsNodes } from './discs';
-import { fanNodes } from './fan';
+import { fanNodes, type FanMotion } from './fan';
 import { gamepadNode } from './gamepad';
 import { glassNodes } from './glass';
-import { keyboardNodes } from './keyboard';
+import { keyboardNodes, type KeyboardNodes } from './keyboard';
 import { magazineNodes } from './magazine';
 import { monitorDecalsNode } from './monitorDecalMesh';
-import { mouseNodes } from './mouse';
+import { mouseNodes, type MouseNodes } from './mouse';
 import { mugNodes, type MugNodes } from './mug';
 import { phoneNodes } from './phone';
 import { plantNode } from './plant';
 import { posterNode } from './poster';
 import { powerStripNode } from './powerStrip';
 import { radioNodes } from './radio';
-import { robotNodes } from './robot';
+import { robotNodes, type RobotNodes } from './robot';
 import { speakerNodes } from './speaker';
 import { eraserNode, loosePencilNode, pencilCupNode } from './stationery';
 import { stickyPadsNode } from './stickyPads';
@@ -59,6 +59,16 @@ export interface DeskNodeObject {
   readonly music?: { setOn(on: boolean): void };
   /** 제목 글자를 앞에서 가리는 메시 (로봇, 제목 가림 그림이 이것만 그린다) */
   readonly titleMask?: readonly Mesh[];
+  /** 누를 수 있는 메시 (장면 누르기, gpu 길 `graphics/gpu/homeInput.ts`). 의자는 걸친 옷까지 누르도록 부르는 쪽이 무리 전체를 본다 */
+  readonly pickables?: readonly Mesh[];
+  /** 누르는 키캡 (키보드) */
+  readonly keyboard?: KeyboardNodes;
+  /** 누르고 끄는 마우스 */
+  readonly mouse?: MouseNodes;
+  /** 켜고 끄는 선풍기 */
+  readonly fan?: FanMotion;
+  /** 누르면 눈을 깜빡이는 로봇 */
+  readonly robot?: RobotNodes;
   /** 한 프레임 저절로 움직인다 (노드·재질 값·그림에 적는다). 아직 움직이는 중이거나 그림이 바뀌었으면 true */
   readonly animate?: (frame: PropFrame) => boolean;
 }
@@ -121,11 +131,11 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
     }
     case 'keyboard': {
       const made = keyboardNodes();
-      return of(made.group, { animate: ({ dt }) => made.update(dt) });
+      return of(made.group, { keyboard: made, pickables: made.caps, animate: ({ dt }) => made.update(dt) });
     }
     case 'mouse': {
       const made = mouseNodes();
-      return of(made.group, { animate: ({ dt }) => made.update(dt) });
+      return of(made.group, { mouse: made, pickables: made.grabbables, animate: ({ dt }) => made.update(dt) });
     }
     case 'clock': {
       const made = clockNodes(floorZ);
@@ -141,7 +151,7 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
     }
     case 'speaker': {
       const made = speakerNodes();
-      return of(made.group, { music: made, animate: ({ dt }) => made.update(dt) });
+      return of(made.group, { music: made, pickables: made.pickables, animate: ({ dt }) => made.update(dt) });
     }
     case 'computer':
       return of(computerNode());
@@ -156,6 +166,8 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
     case 'fan': {
       const made = fanNodes();
       return of(made.group, {
+        fan: made.motion,
+        pickables: meshesOf(made.group),
         animate: ({ seconds }) => {
           made.motion.pose(seconds * 1000);
           return made.motion.on;
@@ -186,7 +198,7 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
       return of(gamepadNode());
     case 'radio': {
       const made = radioNodes();
-      return of(made.group, { music: made, animate: ({ dt }) => made.update(dt) });
+      return of(made.group, { music: made, pickables: made.pickables, animate: ({ dt }) => made.update(dt) });
     }
     case 'plant':
       return of(plantNode());
@@ -203,6 +215,8 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
     case 'robot': {
       const made = robotNodes();
       return of(made.group, {
+        robot: made,
+        pickables: made.meshes,
         titleMask: made.meshes,
         animate: ({ seconds }) => {
           made.pose(seconds);
@@ -221,6 +235,15 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
       });
     }
   }
+}
+
+/** 무리 안의 메시 모두 */
+export function meshesOf(root: Node): Mesh[] {
+  const out: Mesh[] = [];
+  root.traverse((node) => {
+    if (node instanceof Mesh) out.push(node);
+  });
+  return out;
 }
 
 /** 머그 김: 시간을 넣고 머그 좌표의 카메라 쪽으로 돌린다 (three 길 `graphics/deskMug.ts`가 그리기 직전에 하는 일) */

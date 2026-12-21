@@ -132,6 +132,11 @@ export class MonitorScreen {
   }
 
   /** 화면 오른쪽 아래 플레이 버튼을 그린다 (주인공 모니터만, 미리 보기가 없으면 그리지 않는다) */
+  /** 플레이 버튼이 보여 누를 수 있는지 (미리 보기가 있고 픽셀 그림이 아닐 때, three 길 `playButtonShown`) */
+  playButtonShown(): boolean {
+    return this.playButton && this.current !== null && !isPixels(this.current);
+  }
+
   setPlayButton(on: boolean): void {
     if (this.playButton === on) return;
     this.playButton = on;
