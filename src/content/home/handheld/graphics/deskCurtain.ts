@@ -3,6 +3,7 @@ import { pbr } from './pbr';
 import { HOME_LIGHTS } from './materials';
 import { smooth } from '../deskPaint';
 import { DESK, textureOf } from './studentDesk';
+import { homeThreeTexture } from './homeMaterial';
 import { wear } from './wear';
 import { type Cloth, type WindField, bindCloth, createCloth, flutter, gust as windGust } from '../../../../lib/cloth';
 import { weaveField, weaveNormalMap, weaveTexture } from './curtainWeave';
@@ -97,7 +98,7 @@ export function createDeskCurtain(): DeskCurtain {
     roughness: CURTAIN.roughness,
     lights: HOME_LIGHTS,
     metersPerUnit: DESK.metersPerUnit,
-    map,
+    map: homeThreeTexture(map),
     // 면 결 요철: 바탕 그림과 같은 높이로 만든 노멀 맵. 세기는 튜닝 `curtain.weave`(편집기 "커튼 → 결 요철 세기")
     normalMap: weaveNormalMap(CURTAIN.weaveTile * DESK.metersPerUnit, weave, PRINT.weaves),
     normalScale: HOME_TUNING.uniform('curtain', 'weave'),
@@ -199,7 +200,7 @@ function printTexture(weave: () => ReturnType<typeof weaveField>): { map: Return
     .decode()
     .then(() => {
       paint(image);
-      map.needsUpdate = true;
+      map.needsUpdate();
     })
     .catch((error: unknown) => {
       console.warn('커튼 무늬를 불러오지 못했다', error);

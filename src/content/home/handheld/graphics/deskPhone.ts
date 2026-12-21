@@ -1,7 +1,6 @@
 import {
   BoxGeometry,
   type BufferGeometry,
-  Color,
   ExtrudeGeometry,
   Group,
   Mesh,
@@ -11,10 +10,10 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbr } from './pbr';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
-import { wear } from './wear';
+import { ROOM_BOOST } from './materials';
+import { homeMaterial } from './homeMaterial';
 import { canvasTexture } from './canvasTexture';
+import { homeMaterialSpec, type HomeMaterialSpec } from '../look/homeMaterial';
 import { newCanvas } from '../../canvasArt';
 
 /**
@@ -316,21 +315,17 @@ export function drawLockScreen(canvas: HTMLCanvasElement, text: LockText): void 
   ctx.fillRect(0, 0, W, H);
 }
 
+/** 폰 케이스 재질 값 묶음 (무광 플라스틱) */
+export function phoneCaseSpec(): HomeMaterialSpec {
+  return homeMaterialSpec({ srgb: PHONE.colors.case, roughness: PHONE.roughness, surface: SURFACE_KINDS.plastic, wear: 'plasticMatte', roomBoost: PHONE.roomBoost });
+}
+
 /** 화면이 위를 보게 눕힌 스마트폰. 원점은 폰 바닥 가운데, z 위다. 부르는 쪽이 책상 위 자리에 놓는다. */
 export function createDeskPhone(): DeskPhone {
   const group = new Group();
   group.name = 'phone';
 
-  const c = new Color(PHONE.colors.case);
-  const caseMaterial = pbr({
-    baseColor: [c.r, c.g, c.b],
-    roughness: PHONE.roughness,
-    lights: HOME_LIGHTS,
-    surface: SURFACE_KINDS.plastic,
-    wear: wear('plasticMatte'),
-    metersPerUnit: 0.09,
-    roomBoost: PHONE.roomBoost,
-  });
+  const caseMaterial = homeMaterial(phoneCaseSpec());
   const body = new Mesh(phoneCaseGeometry(), caseMaterial);
   body.castShadow = true;
   group.add(body);

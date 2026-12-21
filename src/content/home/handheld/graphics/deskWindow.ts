@@ -2,11 +2,9 @@ import { BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, G
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbr } from './pbr';
-import { HOME_LIGHTS } from './materials';
+import { homeMaterial } from './homeMaterial';
 import { SPECKLES } from '../deskPaint';
 import { DESK, drawSpeckle, finish, textureOf } from './studentDesk';
-import { wear } from './wear';
 import { WINDOW, sashGlass, sashSlide, setWindowOpenAmount, windowOpenAmount, windowSashes, type Sash } from './windowLight';
 import { linearHex } from '../../../../lib/math/color';
 import { newCanvas } from '../../canvasArt';
@@ -450,15 +448,7 @@ export function createDeskWindow(light: { boost: number; fill: number }): DeskWi
   const metal = finish({ color: WINDOW_TRIM.metal, roughness: 0.32, surface: SURFACE_KINDS.metal, ...light });
   const { glass } = WINDOW_TRIM;
   const tint = linearHex(glass.color);
-  const pane = pbr({
-    baseColor: tint,
-    roughness: glass.roughness,
-    lights: HOME_LIGHTS,
-    surface: SURFACE_KINDS.glass,
-    wear: wear('glass'),
-    metersPerUnit: DESK.metersPerUnit,
-    opacity: glass.opacity,
-  });
+  const pane = homeMaterial({ baseColor: tint, roughness: glass.roughness, surface: SURFACE_KINDS.glass, wear: 'glass', metersPerUnit: DESK.metersPerUnit, opacity: glass.opacity });
   const meshes = [new Mesh(shapes.paint, paint), new Mesh(shapes.metal, metal), new Mesh(shapes.glass, pane)];
   meshes[2].renderOrder = 1;
   // 움직이는 오른쪽 짝: 닫힌 자리에서 지은 칠·유리를 판 y로 옮긴다

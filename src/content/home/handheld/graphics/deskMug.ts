@@ -1,8 +1,6 @@
 import {
   type BufferGeometry,
-  CanvasTexture,
   CircleGeometry,
-  Color,
   Group,
   LatheGeometry,
   Mesh,
@@ -13,10 +11,12 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { homeNodeShaders, pbr, } from './pbr';
-import { wear } from './wear';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
-import { canvasTexture } from './canvasTexture';
+import { homeNodeShaders } from './pbr';
+import { ROOM_BOOST } from './materials';
+import { canvasImage } from './canvasTexture';
+import { homeMaterial } from './homeMaterial';
+import { homeMaterialSpec } from '../look/homeMaterial';
+import type { ImageTexture } from '../../../../lib/texture';
 import { newCanvas, prefersReducedMotion } from '../../canvasArt';
 
 /**
@@ -80,18 +80,10 @@ export interface DeskMug {
   readonly steam: Mesh;
 }
 
-function material(options: { color?: number; map?: CanvasTexture; roughness: number }) {
-  const c = new Color(options.color ?? 0xffffff);
-  return pbr({
-    baseColor: [c.r, c.g, c.b],
-    roughness: options.roughness,
-    lights: HOME_LIGHTS,
-    surface: SURFACE_KINDS.glossyPlastic,
-    wear: wear('ceramic'),
-    metersPerUnit: 0.09,
-    map: options.map ?? null,
-    roomBoost: MUG.roomBoost,
-  });
+function material(options: { color?: number; map?: ImageTexture; roughness: number }) {
+  return homeMaterial(
+    homeMaterialSpec({ srgb: options.color ?? 0xffffff, roughness: options.roughness, surface: SURFACE_KINDS.glossyPlastic, wear: 'ceramic', map: options.map ?? null, roomBoost: MUG.roomBoost }),
+  );
 }
 
 /**
@@ -205,7 +197,7 @@ function drawGlyph(ctx: CanvasRenderingContext2D, glyph: PrintGlyph, ox: number,
 }
 
 /** 유약 그림: 아이보리 바탕에 옆면 문구를 검게 찍고, 맨 위 띠는 입술·안쪽 크림색이다 */
-function glazeTexture(): CanvasTexture {
+function glazeTexture(): ImageTexture {
   const canvas = newCanvas(GLAZE.width, GLAZE.height);
   const ctx = canvas.getContext('2d');
   if (ctx) {
@@ -229,12 +221,11 @@ function glazeTexture(): CanvasTexture {
       for (const glyph of layout.glyphs) drawGlyph(ctx, glyph, ox, oy);
     }
   }
-  const texture = canvasTexture(canvas, { anisotropy: 8 });
-  return texture;
+  return canvasImage(canvas, { anisotropy: 8 });
 }
 
 /** 커피 면 그림: 가운데 짙은 블랙커피, 벽에 닿는 가장자리가 조금 밝은 갈색 고리 */
-function coffeeTexture(): CanvasTexture {
+function coffeeTexture(): ImageTexture {
   const canvas = newCanvas(128);
   const ctx = canvas.getContext('2d');
   if (ctx) {
@@ -247,8 +238,7 @@ function coffeeTexture(): CanvasTexture {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
   }
-  const texture = canvasTexture(canvas);
-  return texture;
+  return canvasImage(canvas);
 }
 
 /**

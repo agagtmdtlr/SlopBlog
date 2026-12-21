@@ -1,11 +1,14 @@
-import { CanvasTexture, Color, ExtrudeGeometry, Group, Mesh, Shape, ShapeGeometry } from 'three';
+import { ExtrudeGeometry, Group, Mesh, Shape, ShapeGeometry } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbrSlotted, type PbrMaterial } from './pbr';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
+import type { PbrMaterial } from './pbr';
+import { ROOM_BOOST } from './materials';
+import { homeMaterial } from './homeMaterial';
+import { homeMaterialSpec } from '../look/homeMaterial';
+import type { ImageTexture } from '../../../../lib/texture';
+import { linearHex } from '../../../../lib/math/color';
 import { deskSlot, type DeskSlots } from './deskMaterials';
-import { wearFor } from './wear';
 import { paintDeskMatArt } from './deskMatArt';
-import { canvasTexture } from './canvasTexture';
+import { canvasImage } from './canvasTexture';
 import { newCanvas } from '../../canvasArt';
 
 /**
@@ -74,18 +77,12 @@ export interface DeskMat {
   readonly slots: DeskSlots;
 }
 
-function material(options: { color?: number; gain?: number; map?: CanvasTexture; roughness: number; surface: number }): PbrMaterial {
-  const c = new Color(options.color ?? 0xffffff).multiplyScalar(options.gain ?? 1);
-  return pbrSlotted({
-    baseColor: [c.r, c.g, c.b],
-    roughness: options.roughness,
-    lights: HOME_LIGHTS,
-    surface: options.surface,
-    wear: wearFor(options.surface),
-    metersPerUnit: 0.09,
-    map: options.map,
-    roomBoost: DESK_MAT.roomBoost,
-  });
+function material(options: { color?: number; gain?: number; map?: ImageTexture; roughness: number; surface: number }): PbrMaterial {
+  const gain = options.gain ?? 1;
+  const [r, g, b] = linearHex(options.color ?? 0xffffff);
+  return homeMaterial(
+    homeMaterialSpec({ color: [r * gain, g * gain, b * gain], roughness: options.roughness, surface: options.surface, map: options.map, roomBoost: DESK_MAT.roomBoost, slotted: true }),
+  );
 }
 
 /** 책상 위 장패드: 고무 판과 인쇄면. 바닥 판 위(눕힌 판 좌표, z 위)에 놓는다 */
@@ -108,7 +105,7 @@ export function createDeskMat(): DeskMat {
   const uv = top.attributes.uv;
   for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / width + 0.5, position.getY(i) / depth + 0.5);
   uv.needsUpdate = true;
-  const texture = canvasTexture(drawPrint(), { anisotropy: 8 });
+  const texture = canvasImage(drawPrint(), { anisotropy: 8 });
   const loaded = Promise.resolve();
   const print = new Mesh(top, material({ map: texture, gain: DESK_MAT.printGain, roughness: DESK_MAT.roughness, surface: SURFACE_KINDS.fabric }));
   print.position.z = thickness;

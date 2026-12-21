@@ -1,13 +1,12 @@
 import {
   BufferGeometry,
   CylinderGeometry,
-  DoubleSide,
   Group,
   type Material,
   Matrix4,
   Mesh,
-  type Texture,
 } from 'three';
+import type { HomeTexture } from '../look/homeMaterial';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -145,8 +144,8 @@ export function createDeskChair(): DeskChair {
   });
   const { sheen, relief, fill } = CHAIR.garment;
   const ribMaps = { map: knitColorMap('rib'), normalMap: knitNormalMap('rib') };
-  const knit = (maps: { map: Texture; normalMap: Texture }, color?: number) =>
-    finish({ ...maps, color, normalScale: relief, roughness: 0.97, wear: 'fabric', side: DoubleSide, sheen, sheenRoughness: 0.6, ...lit, fill: lit.fill * fill });
+  const knit = (maps: { map: HomeTexture; normalMap: HomeTexture }, color?: number) =>
+    finish({ ...maps, color, normalScale: relief, roughness: 0.97, wear: 'fabric', doubleSided: true, sheen, sheenRoughness: 0.6, ...lit, fill: lit.fill * fill });
   const garment = loadGarment({
     cardigan: knit({ map: knitColorMap('argyle'), normalMap: knitNormalMap('argyle') }),
     cardigan_rib: knit(ribMaps, CHAIR.garment.rib),

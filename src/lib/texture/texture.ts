@@ -46,6 +46,7 @@ export class ImageTexture {
   readonly label: string;
   /** 그림을 다시 그릴 때마다 오른다 (GPU 쪽이 다시 올릴 신호) */
   version = 0;
+  private listeners: (() => void)[] | null = null;
 
   constructor(
     public image: TextureImage,
@@ -71,12 +72,30 @@ export class ImageTexture {
   /** 그림을 고친 뒤 부른다 */
   needsUpdate(): void {
     this.version++;
+    this.notify();
   }
 
   /** 같은 그림을 바꿔 끼운다 (크기가 달라도 된다) */
   setImage(image: TextureImage): void {
     this.image = image;
     this.version++;
+    this.notify();
+  }
+
+  /**
+   * 다시 그리거나 그림을 바꿀 때 부를 함수를 단다. 떼는 함수를 돌려준다.
+   * gpu 길은 `version`을 프레임마다 견주고, 공존 기간의 three 짝(`graphics/three.ts`)은 이것으로 바로 따라간다.
+   */
+  onUpdate(listener: () => void): () => void {
+    (this.listeners ??= []).push(listener);
+    return () => {
+      const list = this.listeners;
+      if (list) list.splice(list.indexOf(listener) >>> 0, 1);
+    };
+  }
+
+  private notify(): void {
+    if (this.listeners) for (const listener of [...this.listeners]) listener();
   }
 
   get sampling(): TextureSampling {

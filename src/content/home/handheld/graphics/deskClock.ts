@@ -1,10 +1,11 @@
-import { AdditiveBlending, Color, ExtrudeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, Shape } from 'three';
+import { AdditiveBlending, ExtrudeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, Shape } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbr, type PbrMaterial } from './pbr';
+import type { PbrMaterial } from './pbr';
+import { homeMaterial } from './homeMaterial';
+import { homeMaterialSpec } from '../look/homeMaterial';
 import { type ClockReading, SEGMENTS, type Segment, clockReading, digitSegments, sameReading } from '../clockFace';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
-import { wearFor } from './wear';
+import { ROOM_BOOST } from './materials';
 import { canvasTexture } from './canvasTexture';
 import { newCanvas } from '../../canvasArt';
 
@@ -46,17 +47,9 @@ const DISPLAY = { width: CLOCK.width * 0.76, height: FACE_LENGTH * 0.56 };
 const CANVAS = { width: 768, height: Math.round((768 * DISPLAY.height) / DISPLAY.width) };
 
 function material(color: number, options: { surface?: number; roughness?: number; opacity?: number } = {}): PbrMaterial {
-  const c = new Color(color);
-  return pbr({
-    baseColor: [c.r, c.g, c.b],
-    roughness: options.roughness ?? 0.5,
-    lights: HOME_LIGHTS,
-    surface: options.surface,
-    wear: wearFor(options.surface),
-    metersPerUnit: 0.09,
-    opacity: options.opacity ?? 1,
-    roomBoost: CLOCK.roomBoost,
-  });
+  return homeMaterial(
+    homeMaterialSpec({ srgb: color, roughness: options.roughness ?? 0.5, surface: options.surface, opacity: options.opacity ?? 1, roomBoost: CLOCK.roomBoost }),
+  );
 }
 
 /**

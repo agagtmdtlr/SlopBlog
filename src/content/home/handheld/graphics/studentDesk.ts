@@ -1,19 +1,4 @@
-import {
-  BoxGeometry,
-  type BufferGeometry,
-  CanvasTexture,
-  DataTexture,
-  Group,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  type Material,
-  Mesh,
-  NoColorSpace,
-  RepeatWrapping,
-  type Side,
-  type Texture,
-  Vector3,
-} from 'three';
+import { BoxGeometry, type BufferGeometry, Group, type Material, Mesh } from 'three';
 import { resourceCache, resourceKey } from '../../../../lib/resourceCache';
 import { cachedGeometry } from '../../../../lib/resourceCache/graphics/geometry';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -21,11 +6,10 @@ import { SURFACE_KINDS } from '../../../../lib/shading';
 import { type Speckle } from '../deskPaint';
 import type { KnitKind } from '../knitPaint';
 import { LAMINATE_SIZES, knitJob, laminateJob, runPaintJob, speckleJob, type PaintJob } from '../paintJobs';
-import { pbr } from './pbr';
-import { DUSK } from './duskRoom';
-import { HOME_LIGHTS } from './materials';
-import { wearFor, type WearKind } from './wear';
-import { canvasTexture } from './canvasTexture';
+import { canvasImage } from './canvasTexture';
+import { homeMaterial } from './homeMaterial';
+import { wearKindFor, type HomeMaterialSpec, type HomeTexture, type LiveRgb, type Rgb, type WearKind } from '../look/homeMaterial';
+import { DataTexture, type ImageTexture } from '../../../../lib/texture';
 import { linearHex } from '../../../../lib/math/color';
 import { newCanvas } from '../../canvasArt';
 
@@ -103,26 +87,19 @@ export const drawSpeckle = (speckle: Speckle): HTMLCanvasElement => paint(speckl
  * 니트 색 그림 (`knitPaint.ts`). 공용 PBR이 바탕 그림을 셰이더에서 한 번 선형으로 바꾸므로, 색 그림으로 표시하면(`textureOf`) 두 번 바뀌어
  * 겨자색이 붉은 갈색이 된다. 값 그대로 읽게 해(`NoColorSpace`) 적은 색이 나오게 한다.
  */
-export const knitColorMap = (knit: KnitKind): Texture => canvasTexture(paint(knitJob(knit, 'color')), { repeat: true, anisotropy: 8, colorSpace: NoColorSpace });
+export const knitColorMap = (knit: KnitKind): ImageTexture => canvasImage(paint(knitJob(knit, 'color')), { repeat: true, anisotropy: 8, colorSpace: 'linear' });
 
 /** 니트 노멀 맵 (색 그림과 같은 코, 선형, 반복) */
 export function knitNormalMap(knit: KnitKind): DataTexture {
   const job = knitJob(knit, 'normal');
   const cache = resourceCache();
-  const texture = new DataTexture(cache.bytes(job, () => cache.takeMade(job, Uint8Array) ?? (runPaintJob(job) as Uint8Array)), job.size, job.size);
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 8;
-  texture.name = `knit-${knit}`;
-  texture.needsUpdate = true;
-  return texture;
+  const bytes = cache.bytes(job, () => cache.takeMade(job, Uint8Array) ?? (runPaintJob(job) as Uint8Array));
+  return new DataTexture(bytes, job.size, job.size, 'rgba8unorm', { mipmaps: true, repeat: true, anisotropy: 8, label: `knit-${knit}` });
 }
 
-export function textureOf(canvas: HTMLCanvasElement): CanvasTexture {
-  const texture = canvasTexture(canvas, { repeat: true, anisotropy: 8 });
-  return texture;
+/** 되풀이해 까는 표면 그림 (sRGB, 비스듬히 또렷하게) */
+export function textureOf(canvas: HTMLCanvasElement): ImageTexture {
+  return canvasImage(canvas, { repeat: true, anisotropy: 8 });
 }
 
 /** 면 방향으로 평면 uv를 준다 (그림 한 장 = `tile` 월드 길이). 공용 PBR은 텍스처의 repeat 행렬을 쓰지 않아 uv를 직접 늘린다 */
@@ -145,9 +122,9 @@ function planarUv(geometry: BufferGeometry, tile: number): BufferGeometry {
 
 export interface FinishOptions {
   readonly color?: number;
-  readonly map?: Texture;
+  readonly map?: HomeTexture;
   /** 접선 공간 노멀 맵 (선형, 커튼 면 결) */
-  readonly normalMap?: Texture;
+  readonly normalMap?: HomeTexture;
   /** 노멀 맵 세기 (기본 1) */
   readonly normalScale?: number;
   readonly roughness: number;
@@ -158,8 +135,10 @@ export interface FinishOptions {
   readonly fill?: number;
   /** 불투명도 (1보다 작으면 반투명, 선풍기 날개) */
   readonly opacity?: number;
-  /** 그리는 면 (얇은 판은 `DoubleSide`) */
-  readonly side?: Side;
+  /** 앞뒤를 모두 그린다 (얇은 판) */
+  readonly doubleSided?: boolean;
+  /** 깊이를 카메라 쪽(음수)으로 당기는 몫 (`HomeMaterialSpec.depthOffset`) */
+  readonly depthOffset?: number;
   /** 금속성 (0~1, 기본 0. 선풍기 철망·날개) */
   readonly metallic?: number;
   /** 그림 알파가 이보다 작은 곳은 그리지 않는다 (0이면 끔. 세계 지도 포스터의 찢어진 가장자리) */
@@ -169,32 +148,20 @@ export interface FinishOptions {
   /** 보풀 광택 세기와 퍼짐 (털·천의 윤곽이 부옇게 밝다). 기본 없음 */
   readonly sheen?: number;
   readonly sheenRoughness?: number;
-  /** 스스로 내는 빛 (선형 RGB, 기본 없음. 세계 지도 위 꼬마전구) */
-  /** 스스로 내는 빛 (선형 RGB). `Vector3`면 그 객체를 함께 참조해 고치면 바로 따른다 */
-  readonly emissive?: readonly [number, number, number] | Vector3;
+  /** 스스로 내는 빛 (선형 RGB, 세계 지도 위 꼬마전구). `{ value }`면 그 객체를 함께 참조해 고치면 바로 따른다 (천장 등) */
+  readonly emissive?: Rgb | LiveRgb;
 }
 
-/** 노을 창빛에 배율을 곱한 값. 튜닝(`windowSun`)이 `DUSK.sunColor`를 고치면 그리기마다 따라간다 */
-function boostedSun(boost: number): { readonly value: readonly number[] } {
-  const out = [0, 0, 0];
+/** 책상·방·벽 소품 재질 값 묶음: 색은 16진 sRGB, 해(노을 창빛)는 `boost`배로 받는다 */
+export function finishSpec(o: FinishOptions): HomeMaterialSpec {
   return {
-    get value() {
-      for (let i = 0; i < 3; i++) out[i] = DUSK.sunColor[i] * boost;
-      return out;
-    },
-  };
-}
-
-export function finish(o: FinishOptions): Material {
-  return pbr({
     baseColor: o.color === undefined ? [1, 1, 1] : linearHex(o.color),
     roughness: o.roughness,
     metallic: o.metallic,
-    emissive: o.emissive instanceof Vector3 ? o.emissive : o.emissive ? [...o.emissive] : undefined,
+    emissive: o.emissive,
     surface: o.surface ?? -1,
-    wear: wearFor(o.surface, o.wear),
-    lights: HOME_LIGHTS,
-    lightColor: boostedSun(o.boost),
+    wear: wearKindFor(o.surface, o.wear),
+    sunBoost: o.boost,
     metersPerUnit: DESK.metersPerUnit,
     map: o.map ?? null,
     mapBump: o.bump ?? 0,
@@ -204,9 +171,15 @@ export function finish(o: FinishOptions): Material {
     sheenRoughness: o.sheenRoughness,
     roomBoost: o.fill || undefined,
     opacity: o.opacity,
-    side: o.side,
+    doubleSided: o.doubleSided,
+    depthOffset: o.depthOffset,
     alphaTest: o.alphaTest,
-  });
+  };
+}
+
+/** 책상·방·벽 소품 재질 (three 길) */
+export function finish(o: FinishOptions): Material {
+  return homeMaterial(finishSpec(o));
 }
 
 /** sRGB 색 */

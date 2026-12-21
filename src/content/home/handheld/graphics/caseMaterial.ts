@@ -1,47 +1,25 @@
-import type { CanvasTexture } from 'three';
-import { pbr, type PbrMaterial } from './pbr';
-import { HOME_LIGHTS } from './materials';
 import { MONITOR } from './deskMonitor';
-import { wearFor, type WearKind } from './wear';
+import { homeMaterialSpec, type HomeMaterialOptions, type HomeMaterialSpec } from '../look/homeMaterial';
+import { homeMaterial } from './homeMaterial';
+import type { PbrMaterial } from './pbr';
 
 /**
- * 모니터 케이스와 한 벌인 회백색 플라스틱 소품(스피커, 컴퓨터 본체)의 공용 PBR 재질.
- * 방 빛은 모니터와 같은 배율(`MONITOR.roomBoost`)로 받아 남색 그늘에서도 케이스끼리 같은 밝기로 보인다.
+ * 모니터 케이스와 한 벌인 회백색 플라스틱 소품(스피커, 컴퓨터 본체, 라디오)의 재질 값 묶음.
+ * 방 빛은 모니터와 같은 배율(`MONITOR.roomBoost`)로 받아 남색 그늘에서도 케이스끼리 같은 밝기로 보인다. 색을 주지 않으면 회색이다.
  */
-
-export interface CaseMaterialOptions {
-  /** 선형 바탕색. 없으면 `srgb` */
-  readonly color?: readonly [number, number, number];
-  /** sRGB 바탕색 (16진) */
-  readonly srgb?: number;
+export type CaseMaterialOptions = Pick<HomeMaterialOptions, 'color' | 'srgb' | 'surface' | 'roughness' | 'emissive' | 'map' | 'wear'> & {
   readonly surface: number;
   readonly roughness: number;
-  readonly emissive?: readonly [number, number, number];
-  readonly map?: CanvasTexture;
+  /** 바탕 그림 밝기를 요철로 쓰는 높이 (미터) */
   readonly bump?: number;
-  /** 해진 느낌 묶음 (`wear.ts`). 없으면 표면 무늬로 고른다 */
-  readonly wear?: WearKind;
+};
+
+export function caseMaterialSpec(options: CaseMaterialOptions): HomeMaterialSpec {
+  const { bump, ...rest } = options;
+  return homeMaterialSpec({ ...rest, emissive: options.emissive ?? [0, 0, 0], map: options.map ?? null, mapBump: bump ?? 0, roomBoost: MONITOR.roomBoost }, [0.5, 0.5, 0.5]);
 }
 
+/** 케이스 재질 (three 길) */
 export function caseMaterial(options: CaseMaterialOptions): PbrMaterial {
-  return pbr({
-    baseColor: options.color ? [...options.color] : options.srgb !== undefined ? srgbToLinear(options.srgb) : [0.5, 0.5, 0.5],
-    emissive: options.emissive ? [...options.emissive] : [0, 0, 0],
-    roughness: options.roughness,
-    lights: HOME_LIGHTS,
-    surface: options.surface,
-    wear: wearFor(options.surface, options.wear),
-    metersPerUnit: 0.09,
-    map: options.map ?? null,
-    mapBump: options.bump ?? 0,
-    roomBoost: MONITOR.roomBoost,
-  });
-}
-
-/** sRGB 16진 색 → 선형 RGB */
-export function srgbToLinear(hex: number): [number, number, number] {
-  return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((v) => {
-    const c = v / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
+  return homeMaterial(caseMaterialSpec(options));
 }

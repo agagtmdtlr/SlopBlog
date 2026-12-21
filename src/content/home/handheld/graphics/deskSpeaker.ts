@@ -1,4 +1,5 @@
-import { CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, SRGBColorSpace } from 'three';
+import { CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
+import { canvasImage } from './canvasTexture';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { caseMaterial as material } from './caseMaterial';
@@ -103,9 +104,7 @@ export function createDeskSpeaker(): DeskSpeaker {
   // 그릴: 앞면 위쪽에 조금 튀어나온 짙은 타공 판
   const grilleWidth = width - grille.margin * 2;
   const grilleHeight = (height - foot) * grille.height;
-  const texture = new CanvasTexture(drawGrille(512, Math.round((512 * grilleHeight) / grilleWidth)));
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
+  const texture = canvasImage(drawGrille(512, Math.round((512 * grilleHeight) / grilleWidth)), { anisotropy: 8 });
   const grilleMesh = new Mesh(
     new RoundedBoxGeometry(grilleWidth, 0.04, grilleHeight, 3, 0.015),
     material({ srgb: colors.grille, surface: -1, roughness: 0.8, map: texture, bump: SPEAKER.grilleBump, wear: 'fabric' }),

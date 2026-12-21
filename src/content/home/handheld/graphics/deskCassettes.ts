@@ -1,9 +1,11 @@
-import { BufferGeometry, CanvasTexture, Group, Mesh } from 'three';
+import { BufferGeometry, Group, Mesh } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { pbr, type PbrMaterial } from './pbr';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
-import { wear } from './wear';
-import { drawnTexture } from './canvasTexture';
+import type { PbrMaterial } from './pbr';
+import { homeMaterial } from './homeMaterial';
+import type { HomeMaterialSpec } from '../look/homeMaterial';
+import type { ImageTexture } from '../../../../lib/texture';
+import { ROOM_BOOST } from './materials';
+import { drawnImage } from './canvasTexture';
 import { FONT_STACKS } from '../../canvasArt';
 import { atlasFace, joinFaces, type AtlasRect } from '../look/atlasBox';
 import { toThreeGeometry } from '../../../../lib/geometry/graphics/three';
@@ -339,25 +341,24 @@ export function cassettesGeometry(stack: CassetteStack = 'radio'): BufferGeometr
 
 // ---- 재질 ----
 
-function atlasTexture(): CanvasTexture {
-  return drawnTexture(ATLAS.width, ATLAS.height, drawCassetteAtlas, { anisotropy: 4 });
+function atlasTexture(): ImageTexture {
+  return drawnImage(ATLAS.width, ATLAS.height, drawCassetteAtlas, { anisotropy: 4 });
 }
 
 let shared: PbrMaterial | undefined;
 
 /** 두 더미가 함께 쓰는 재질 (그림 한 장) */
 function cassettesMaterial(): PbrMaterial {
-  shared ??= pbr({
-    baseColor: [1, 1, 1],
-    roughness: CASSETTES.roughness,
-    metallic: 0,
-    lights: HOME_LIGHTS,
-    metersPerUnit: 0.09,
-    map: atlasTexture(),
-    wear: wear('plasticGlossy'),
-    roomBoost: CASSETTES.roomBoost,
-  });
+  shared ??= homeMaterial(cassettesSpec());
   return shared;
+}
+
+let sharedSpec: HomeMaterialSpec | undefined;
+
+/** 두 더미가 함께 쓰는 재질 값 묶음 (그림 한 장) */
+export function cassettesSpec(): HomeMaterialSpec {
+  sharedSpec ??= { baseColor: [1, 1, 1], roughness: CASSETTES.roughness, metallic: 0, metersPerUnit: 0.09, map: atlasTexture(), wear: 'plasticGlossy', roomBoost: CASSETTES.roomBoost };
+  return sharedSpec;
 }
 
 export interface DeskCassettes {

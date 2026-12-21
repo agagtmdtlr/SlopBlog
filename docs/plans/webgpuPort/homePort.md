@@ -1,0 +1,71 @@
+# WebGPU 포팅 단계 6: 메인 페이지 이식
+
+[../webgpuPort.md](../webgpuPort.md) 단계 6의 마지막 콘텐츠, 메인 페이지(`src/content/home`, [../../content/home.md](../../content/home.md))를 gpu 길로 옮기는 계획과 결과다. 다른 콘텐츠의 결과는 [contentPort.md](contentPort.md).
+
+## 정한 것
+
+- **한 벌로 짓고 두 길에 잇기** (2026-12-21 사용자 "1번 한 벌로"): 소품을 three 없이 한 번만 짓고, 작은 짝 코드로 three 길과 gpu 길에 둘 다 붙인다. gpu 길에 따로 한 벌 더 짓는 안(약 1만 줄 늘어남)은 고르지 않았다. 그래서 지금 메인 페이지(three 길) 코드도 바뀌고, PR마다 three 길 화면이 그대로인지 지문으로 확인한다 (아래 "확인").
+- **중복 정리 먼저** (2026-12-21 사용자 "정리 먼저 올려"): 메인 방 중복 코드 정리 계획의 A(도우미)·B(아틀라스 상자·팔레트 칠하기)는 #264(2026.12.22-1)로 먼저 들어갔다. C(재질 묶음)는 H1, 그림자 공통 코드는 H4, 공간 표는 H3에서 한다.
+- 메인 페이지 파일은 한 번에 한 작업만 고친다 (정리와 이식이 같은 파일을 만진다).
+
+## 층
+
+| 폴더 | 무엇 | three |
+|---|---|---|
+| `handheld/look/` | 소품의 값·모양: 재질 값 묶음(`homeMaterial.ts`), 아틀라스 상자(`atlasBox.ts`), 둥근 네모 | 없음 |
+| `handheld/graphics/` | three 길: 값 묶음을 three 재질·메시로 바꾸는 짝 (`homeMaterial.ts`), 아직 옮기지 않은 소품 | 있음 |
+| `handheld/graphics/gpu/` | gpu 길: 값 묶음을 scene 층 데이터로 바꾸는 짝 (`homeSceneMaterial.ts`) | 없음 |
+
+소품 파일은 값 묶음을 내는 함수(`xxxSpec()`)와 three 길 재질을 만드는 함수(`homeMaterial(xxxSpec())`)를 함께 둔다. 모양까지 옮기면(H2) three 길 소품 함수가 사라지고 짝 코드만 남는다.
+
+## PR 나누기
+
+계획서가 처음 잡은 3~4 PR보다 크다 (그림 코드 69파일 약 2만 줄). 차례대로 하나씩 병합한다.
+
+| PR | 하는 일 | 상태 |
+|---|---|---|
+| H1 | 재질 값 묶음 한 벌 (정리 C): 소품마다 따로 있던 재질 감싸개를 묶음 하나로, 캔버스·값 그림을 three 없는 텍스처로 | 이 PR |
+| H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF | 다음 |
+| H3 | 방 구성: 책상 장면 트리·배치(`deskScene`·`spawnLayout`)를 scene 데이터로, 공간 표(정리 9) 하나로 | |
+| H4 | 조명·그림자: 해 그림자·창 가림·화면 빛·천장 등·커튼 (그림자 공통 코드, 정리 6) | |
+| H5 | gpu 그리기: 메인 페이지 보기(`handheldView`)의 gpu 짝, 정적 묶기, `?engine=gpu` | |
+| H6 | 후처리 체인: ssao·빛줄기·제목 카드·레트로·필름 느낌 | |
+| H7 | 고르기·편집기 잇기, 문서 정리 | |
+
+## 재질 묶음
+
+`look/homeMaterial.ts`의 `HomeMaterialSpec`은 공용 PBR 옵션 이름을 따르는 값 묶음이다 (바탕색·거칠기·금속성·스스로 빛·표면 무늬·해진 느낌·그림·보풀 광택·불투명도·양면·깊이 쓰기·깊이 당기기). 빛은 모두 메인 방 광원 묶음(`HOME_LIGHTS`)에서 오고, 재질은 그 빛을 얼마나 받는지만 정한다:
+
+- `roomBoost`: 방 빛(환경 맵) 배율 (그늘에 묻히는 소품을 띄우는 꾀, 소품별 값은 `materials.ts` `ROOM_BOOST`).
+- `sunBoost`: 노을 창빛 배율 (책상·방·벽). three 짝이 `DUSK.sunColor × 배율`을 그리기마다 읽는 값으로 넘긴다.
+- `slotted`: 편집기 재질 슬롯 재질이다 (무늬 코드를 늘 넣어 셰이더가 크므로 슬롯이 있는 소품만, 2026-12-15 휴대폰 트레이스).
+
+해진 느낌 묶음 값(`WEAR_PROFILES`, 2026-12-13 사용자 요청)과 표면 무늬로 묶음을 고르는 표도 이 파일로 옮겼다. three 짝(`graphics/wear.ts`)은 모두가 함께 쓰는 그림 한 장과 튜닝 세기(`wear.strength`)를 붙인다. `homeMaterialSpec(옵션, 기본색)`은 16진 sRGB 색(`srgb`)과 표면 무늬로 고르는 해진 느낌, 잣대 9cm 기본값을 채운다.
+
+그림은 `ImageTexture`(캔버스, `canvasImage`·`drawnImage`)나 `DataTexture`(니트 노멀 맵·마우스 손때)다. three 짝은 `linkThreeTexture`·`linkThreeDataTexture`로 그림 하나에 three 텍스처 하나를 짓고, 다시 그리면(`needsUpdate()`) 따라간다 ([../../lib/texture.md](../../lib/texture.md) "three와 짝"). 그리는 동안 바뀌는 색(천장 등 갓, 로봇 눈)은 `{ value }` 객체로 넘긴다.
+
+gpu 짝 `homeSceneMaterial(spec)`은 scene `Material`(공용 PBR 타입 `pbr`)을 짓고, 그림이 있으면 그 변형(`MAP`·`MAP_BUMP`·`METAL_ROUGH_MAP`·`NORMAL_MAP`·`SURFACE`·`WEAR`·`SHEEN`·`ALPHA_TEST`·`DOUBLE_SIDED`)을 켠다. 바뀌는 색은 `syncHomeSceneMaterial`이 다시 넣는다. 방 빛·해 배율과 해진 느낌 그림(이름표 `home.wear`)·세기는 광원 묶음이 gpu 길에 들어올 때(H4·H5) 잇는다.
+
+아직 묶음 밖인 것: 커튼(움직이는 천의 창 가림·비침, H4), 이어폰(glTF 그림, H2), 빛 안 받는 재질(시계·폰·본체 화면, 번짐 판, H2), 직접 짠 TSL 셰이더(창밖·먼지·김·CRT, H4~H6).
+
+## 확인
+
+정리와 이식은 three 길 화면을 바꾸지 않는 것이 기준이다. 메인 페이지 three 길은 아직 Dawn 비교 도구(`content.gpucheck.ts`)로 그리지 못해(창 가림·그림자 렌더 타깃·워커) 지문으로 견준다:
+
+```
+HOME_FP=/tmp/main.json npx vitest run -c tools/gpu/vitest.gpucheck.config.mjs tools/gpu/homeScene.gpucheck.ts   # main에서
+HOME_FP=/tmp/pr.json   npx vitest run -c tools/gpu/vitest.gpucheck.config.mjs tools/gpu/homeScene.gpucheck.ts   # 브랜치에서
+node tools/gpu/homeFingerprintDiff.mjs /tmp/main.json /tmp/pr.json
+```
+
+`homeScene.gpucheck.ts`는 Node에서 책상 장면(`createDeskScene`)을 짓고 셋을 해시로 뜬다 (날짜·시각 고정, GPU 없음):
+
+- 노드 트리: 이름·종류·보임·그림자·그리는 차례·층·지역 행렬(Float64 비트), 지오메트리 속성·색인 배열(비트), 재질 기본 값.
+- PBR 재질 옵션: `createPbrNodeMaterial`에 넘긴 옵션 전부 (수는 유효 숫자 7자리, GPU uniform이 float32라서. 텍스처는 그림 지문과 설정, 공유 uniform은 지금 값, 빠진 값과 `null`은 같게 본다).
+- 그림: 2D 캔버스에 부른 그리기 호출 전부 (색·좌표·글자, 난수가 하나라도 다르면 잡힌다).
+
+지문은 튜닝 값을 바꾸면 따라 바뀌므로 CI 시험이 아니라 손으로 견주는 도구다. 반투명·톤 매핑처럼 실제 GPU에서만 보이는 차이는 로컬에서 배포 버전을 열어 본다.
+
+## 결과
+
+**H1 재질 묶음.** PBR 소품 재질 감싸개(케이스·책상 마감·팔레트·게임기 플라스틱과 소품 파일마다의 `material()` 열일곱 곳)를 값 묶음 하나로 모았다. 지문은 두 곳만 다르고 둘 다 표기 차이다: 천장 등 갓과 로봇 눈의 스스로 빛을 three `Vector3` 대신 `{ value }` 객체로 넘긴다 (재질이 같은 객체를 참조해 그리기마다 읽는 것은 같다). 케이스 재질의 16진 색 → 선형 식이 셋에서 하나(`linearHex`, three `Color`와 같은 식)가 되어 바탕색의 끝자리(1e-11쯤)가 달라졌다 (float32 아래라 화면에 닿지 않는다).

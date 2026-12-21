@@ -1,12 +1,13 @@
 import type { Texture } from 'three';
 import type { Finish, PlasticOptions } from '../../../../lib/handheld/graphics/skin';
 import { SURFACE_KINDS, type SceneLights } from '../../../../lib/shading';
-import { pbr, type PbrMaterial } from './pbr';
+import type { PbrMaterial } from './pbr';
+import { homeMaterial } from './homeMaterial';
+import { homeMaterialSpec, type HomeMaterialSpec } from '../look/homeMaterial';
 import { DUSK } from './duskRoom';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
-import { wearFor } from './wear';
 import { linearHex } from '../../../../lib/math/color';
 
 /**
@@ -79,20 +80,23 @@ const SURFACE: Record<Finish, number> = {
   flat: -1,
 };
 
-/** 게임기 플라스틱 재질. 공용 PBR 스타일(`lib/shading`)을 쓴다. */
-export function plastic(options: PlasticOptions): PbrMaterial {
+/** 게임기 플라스틱 재질 값 묶음 (마감 `finish`가 표면 무늬·해진 느낌·렌즈 투명도를 고른다) */
+export function plasticSpec(options: PlasticOptions): HomeMaterialSpec {
   const finish = options.finish ?? 'flat';
   const glow = options.glow ? linearHex(options.glow.color).map((v) => v * options.glow!.strength) : [0, 0, 0];
-  return pbr({
-    baseColor: linearHex(options.color),
+  return homeMaterialSpec({
+    srgb: options.color,
     roughness: options.roughness ?? 0.5,
     metallic: 0,
     emissive: glow as [number, number, number],
-    lights: HOME_LIGHTS,
     exposure: 1,
     surface: SURFACE[finish],
-    wear: wearFor(SURFACE[finish]),
     metersPerUnit: METERS_PER_UNIT,
     opacity: finish === 'lens' ? 0.16 : 1,
   });
+}
+
+/** 게임기 플라스틱 재질 (three 길) */
+export function plastic(options: PlasticOptions): PbrMaterial {
+  return homeMaterial(plasticSpec(options));
 }

@@ -1,11 +1,12 @@
-import { BufferGeometry, Color, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, Vector2, type Texture } from 'three';
+import { BufferGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, Vector2 } from 'three';
+import { homeMaterial } from './homeMaterial';
+import { homeMaterialSpec } from '../look/homeMaterial';
+import type { ImageTexture } from '../../../../lib/texture';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbr, type PbrMaterial } from './pbr';
-import { HOME_LIGHTS } from './materials';
-import { wear } from './wear';
-import { canvasTexture } from './canvasTexture';
+import type { PbrMaterial } from './pbr';
+import { canvasImage, canvasTexture } from './canvasTexture';
 import { newCanvas, prefersReducedMotion } from '../../canvasArt';
 
 /**
@@ -59,20 +60,21 @@ export const ICE = {
   bob: { height: 0.003, turn: 0.04, period: 5.5 },
 } as const;
 
-function material(color: number, opacity: number, roughness: number, frost?: { map: Texture; bump: number }): PbrMaterial {
-  const c = new Color(color);
-  return pbr({
-    baseColor: [c.r, c.g, c.b],
-    roughness,
-    lights: HOME_LIGHTS,
-    // 얼음은 유리 무늬 대신 서리 그림의 요철과 제 거칠기를 쓰고, 해진 느낌도 넣지 않는다 (매끈하게 녹는 면)
-    surface: frost ? SURFACE_KINDS.plain : SURFACE_KINDS.glass,
-    map: frost?.map,
-    mapBump: frost?.bump,
-    wear: frost ? undefined : wear('glass'),
-    metersPerUnit: 0.09,
-    opacity,
-  });
+function material(color: number, opacity: number, roughness: number, frost?: { map: ImageTexture; bump: number }): PbrMaterial {
+  return homeMaterial(
+    homeMaterialSpec({
+      srgb: color,
+      roughness,
+      // 얼음은 유리 무늬 대신 서리 그림의 요철과 제 거칠기를 쓰고, 해진 느낌도 넣지 않는다 (매끈하게 녹는 면)
+      surface: frost ? SURFACE_KINDS.plain : SURFACE_KINDS.glass,
+      map: frost?.map,
+      mapBump: frost?.bump,
+      wear: frost ? undefined : 'glass',
+      opacity,
+      // 얼음만 깊이를 써서 물낯 위로 나온 얼음 뒤의 물낯은 가려지고, 물에 잠긴 얼음은 그 위로 물낯·유리가 덮인다
+      depthWrite: frost ? true : undefined,
+    }),
+  );
 }
 
 /** 바깥 반지름 (바닥에서 `z` 높이) */
@@ -212,9 +214,7 @@ export function createDeskGlass(): Group {
 
   // 얼음 → 물 → 유리 차례로 그린다. 물·유리는 깊이를 쓰지 않는 반투명이고, 얼음만 깊이를 써서
   // 물낯 위로 나온 얼음 뒤의 물낯은 가려지고 물에 잠긴 얼음은 그 위로 물낯·유리가 덮인다.
-  const frostTexture = canvasTexture(drawIceFrost(), { repeat: true });
-  const iceMaterial = material(ICE.color, ICE.opacity, ICE.roughness, { map: frostTexture, bump: ICE.frostBump });
-  iceMaterial.depthWrite = true;
+  const iceMaterial = material(ICE.color, ICE.opacity, ICE.roughness, { map: canvasImage(drawIceFrost(), { repeat: true }), bump: ICE.frostBump });
   const ice = new Mesh(iceGeometry(), iceMaterial);
   ice.name = 'glass-ice';
   ice.renderOrder = 0.5;

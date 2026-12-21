@@ -3,7 +3,6 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PbrMaterial } from './pbr';
 import { ROOM_BOOST } from './materials';
-import { wear } from './wear';
 import { paletteAtlas, paletteMaterial, type PaletteMaps } from './paletteAtlas';
 import { traceRoundedRect } from '../look/roundedRect';
 
@@ -235,7 +234,7 @@ let palette: PaletteMaps | null = null;
  */
 function gamepadMaterial(): PbrMaterial {
   palette ??= ATLAS.maps();
-  return paletteMaterial(palette, wear('plasticMatte'), GAMEPAD.roomBoost);
+  return paletteMaterial(palette, 'plasticMatte', GAMEPAD.roomBoost);
 }
 
 export interface DeskGamepad {

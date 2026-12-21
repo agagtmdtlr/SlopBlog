@@ -1,4 +1,4 @@
-import { DoubleSide, Group, LatheGeometry, Mesh, Vector2, Vector3 } from 'three';
+import { Group, LatheGeometry, Mesh, Vector2, Vector3 } from 'three';
 import { finish } from './studentDesk';
 import { ROOM } from './windowLight';
 
@@ -29,8 +29,8 @@ export interface CeilingLight {
   readonly group: Group;
   /** 빛이 나오는 자리 (판 좌표, `group`의 부모 기준) */
   readonly center: Vector3;
-  /** 유리 갓이 스스로 내는 빛 (선형 RGB). 갓 재질이 이 객체를 함께 참조하므로 값을 고치면 바로 따른다 */
-  readonly glow: Vector3;
+  /** 유리 갓이 스스로 내는 빛 (선형 RGB, `value`에 적는다). 갓 재질이 이 객체를 함께 참조하므로 값을 고치면 바로 따른다 */
+  readonly glow: { readonly value: number[] };
 }
 
 /** 천장 등 모양: 천장에 붙은 얇은 받침과 그 아래 납작한 우윳빛 유리 갓. 그리기 둘이고 그림자를 드리우지 않는다 */
@@ -43,7 +43,7 @@ export function createCeilingLight(): CeilingLight {
   // 받침: 천장 면에서 조금 내려온 흰 칠 쇠 원판 (선반 단면을 z축으로 돌린다. Lathe는 y축이 돌림축이라 x축으로 세운다)
   const plate = new LatheGeometry([new Vector2(0, 0), new Vector2(radius + rim, 0), new Vector2(radius + rim, -0.12), new Vector2(radius, -0.18), new Vector2(0, -0.18)], 32);
   plate.rotateX(Math.PI / 2);
-  const metal = finish({ color: 0xe9e4d8, roughness: 0.45, metallic: 0.2, boost: 1, fill: 1.6, wear: 'painted', side: DoubleSide });
+  const metal = finish({ color: 0xe9e4d8, roughness: 0.45, metallic: 0.2, boost: 1, fill: 1.6, wear: 'painted', doubleSided: true });
   const base = new Mesh(plate, metal);
 
   // 유리 갓: 받침 아래로 볼록한 낮은 돔 (단면 차례에 따라 법선이 안팎으로 바뀌므로 양면으로 그린다)
@@ -55,8 +55,8 @@ export function createCeilingLight(): CeilingLight {
   }
   const dome = new LatheGeometry(profile, 32);
   dome.rotateX(Math.PI / 2);
-  const glow = new Vector3();
-  const glass = finish({ color: 0xf4eee2, roughness: 0.7, boost: 1, fill: 1.6, side: DoubleSide, emissive: glow });
+  const glow = { value: [0, 0, 0] };
+  const glass = finish({ color: 0xf4eee2, roughness: 0.7, boost: 1, fill: 1.6, doubleSided: true, emissive: glow });
   const shade = new Mesh(dome, glass);
 
   for (const mesh of [base, shade]) {

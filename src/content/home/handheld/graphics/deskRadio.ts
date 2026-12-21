@@ -1,9 +1,11 @@
-import { AdditiveBlending, BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, RepeatWrapping } from 'three';
+import { AdditiveBlending, BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { stepSpring } from '../cameraShake';
 import { caseMaterial } from './caseMaterial';
-import { canvasTexture } from './canvasTexture';
+import { canvasImage } from './canvasTexture';
+import type { ImageTexture } from '../../../../lib/texture';
+import { linkThreeTexture } from '../../../../lib/texture/graphics/three';
 import { newCanvas } from '../../canvasArt';
 
 /**
@@ -49,10 +51,8 @@ function canvasOf(width: number, height: number): [HTMLCanvasElement, CanvasRend
   return [canvas, canvas.getContext('2d')];
 }
 
-function textureOf(canvas: HTMLCanvasElement, repeat = false): CanvasTexture {
-  const texture = canvasTexture(canvas, { anisotropy: 4 });
-  if (repeat) texture.wrapS = texture.wrapT = RepeatWrapping;
-  return texture;
+function textureOf(canvas: HTMLCanvasElement, repeat = false): ImageTexture {
+  return canvasImage(canvas, { anisotropy: 4, repeat });
 }
 
 /** 작은 결정적 난수 (그림이 매번 같게) */
@@ -171,7 +171,6 @@ export function createDeskRadio(): DeskRadio {
   group.name = 'radio';
 
   const walnut = textureOf(drawWalnut(), true);
-  walnut.repeat.set(1, 1);
   const wood = caseMaterial({ srgb: 0xffffff, map: walnut, surface: SURFACE_KINDS.wood, roughness: 0.32, bump: RADIO.woodBump, emissive: RADIO.fill.wood });
   const brass = caseMaterial({ srgb: colors.brass, surface: SURFACE_KINDS.metal, roughness: 0.3 });
   const knobMaterial = caseMaterial({ srgb: colors.knob, surface: SURFACE_KINDS.glossyPlastic, roughness: 0.25 });
@@ -205,7 +204,7 @@ export function createDeskRadio(): DeskRadio {
   // 눈금판: 놋쇠 테, 크림 판, 그 위에 더해지는 불빛 판, 빨간 바늘
   box(dial.width + 0.08, 0.04, dial.height + 0.08, 0.03, brass, dial.x, -0.01, dial.z);
   const dialMesh = box(dial.width, 0.04, dial.height, 0.015, dialMaterial, dial.x, -0.025, dial.z);
-  const glowMaterial = new MeshBasicMaterial({ map: dialTexture, color: 0x000000, blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
+  const glowMaterial = new MeshBasicMaterial({ map: linkThreeTexture(dialTexture), color: 0x000000, blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
   const glow = new Mesh(new BoxGeometry(dial.width - 0.02, 0.002, dial.height - 0.02), glowMaterial);
   glow.position.set(dial.x, -0.047, dial.z);
   group.add(glow);
