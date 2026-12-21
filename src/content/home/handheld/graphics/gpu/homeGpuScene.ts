@@ -28,8 +28,10 @@ import { enableScreenShadow, type ScreenShadowGpu } from './screenShadow';
 import { HOME_TYPES } from './homeTypes';
 import { blankLcd, homeHandheld, loadEarphones, loadGarment, loadMonitor } from './homeModels';
 import { WindowMaskFeature } from './windowMaskFeature';
+import { TitleMaskFeature } from './titleMaskFeature';
 import { HomeCamera, followPointer } from './homeCamera';
 export { connectHomePost } from './homePost';
+import type { HomePostSource } from './homePost';
 
 /**
  * 메인 방의 gpu 길 장면 (`?engine=gpu`, docs/plans/webgpuPort/homePort.md H5): three 없는 장면 트리(`look/deskNodes.ts`) 한 벌을 render 층으로 그린다.
@@ -45,6 +47,8 @@ export class HomeGpuScene {
   private readonly windowMask: WindowMaskFeature;
   private readonly screenShadow: ScreenShadowGpu;
   private readonly curtainMask: CurtainMaskGpu;
+  /** 제목을 앞에서 가리는 로봇의 깊이 그림 (후처리 제목 카드가 읽는다) */
+  readonly titleMask: TitleMaskFeature;
   private readonly materials: Material[] = [];
   private readonly wear: GpuTexture;
   private readonly deskUp: Vec3;
@@ -85,6 +89,8 @@ export class HomeGpuScene {
     this.windowMask = new WindowMaskFeature(HOME_LIGHT_MASK, render.textures, { size: WINDOW_MASK.size, hole, blurPixels: (WINDOW.blur * WINDOW_MASK.size) / WINDOW_MASK_SIZE });
     this.windowMask.setTriangles(shadowTriangles(null, null));
     render.enable(this.windowMask);
+    this.titleMask = new TitleMaskFeature(this.nodes.objects.flatMap(({ instance }) => instance.titleMask ?? []));
+    render.enable(this.titleMask);
 
     // 노을 방 환경 큐브 맵 (반사띠 판은 게임기 액정 자리를 쓰므로 모델을 잇는 H5b에서 더한다)
     enableDuskEnvironment(render, drawSunsetSky(DUSK_SKY_SIZE, DUSK_SKY_SIZE), null);
@@ -209,6 +215,11 @@ export class HomeGpuScene {
   /** 이번 프레임의 창빛 가림 그림 (후처리 빛줄기가 읽는다, 아직 안 그렸으면 null) */
   windowLight(): GpuTexture | null {
     return this.windowMask.texture;
+  }
+
+  /** 후처리가 읽는 것 (빛 상자 뿌리·책상 높이·창빛 가림·제목 가림) */
+  postSource(): HomePostSource {
+    return { table: this.nodes.root, floorZ: this.nodes.floorZ, windowLight: () => this.windowLight(), titleMask: () => this.titleMask.texture };
   }
 
   /** 창 전체의 포인터를 따라 카메라 고개를 돌린다 (`container`는 그림이 덮는 요소). 돌려준 함수로 뗀다 */

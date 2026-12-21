@@ -108,13 +108,13 @@ describe('메인 페이지 gpu 길 장면', () => {
     render.dispose();
   });
 
-  it('후처리 체인(SSAO → 빛줄기 → 제목 카드 → 레트로 → 필름 룩)을 장면 뒤에 그린다', async () => {
+  it('후처리 체인(SSAO → 빛줄기 → 제목 카드 → 레트로 → 필름 룩)을 장면 뒤에 그리고, 제목은 로봇 깊이 그림이 가린다', async () => {
     const { HomeGpuScene, connectHomePost } = await import('../../src/content/home/handheld/graphics/gpu/homeGpuScene');
     const fake = fakeGpu({ width: 320, height: 240 });
     const errors: unknown[] = [];
     const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
     const scene = new HomeGpuScene(render, 'GameBlog');
-    const post = connectHomePost(render, { table: scene.nodes.root, floorZ: scene.nodes.floorZ, windowLight: () => scene.windowLight() }, 'GameBlog', (passes) => render.setScreenPasses(passes));
+    const post = connectHomePost(render, scene.postSource(), 'GameBlog', (passes) => render.setScreenPasses(passes));
     let stats = render.render(scene.view());
     for (let i = 0; i < 30 && stats.pending > 0; i++) {
       await flush();
@@ -125,7 +125,10 @@ describe('메인 페이지 gpu 길 장면', () => {
     expect(errors).toEqual([]);
     expect(stats.pending).toBe(0);
     const used = new Set(fake.calls.filter((c) => c.startsWith('setPipeline ')).map((c) => c.slice('setPipeline '.length)));
-    for (const name of ['ssao.composite', 'lightShafts.composite', 'titleCard', 'retro', 'filmLook']) expect(used.has(name), name).toBe(true);
+    for (const name of ['ssao.composite', 'lightShafts.composite', 'titleCard (depth mask)', 'retro', 'filmLook']) expect(used.has(name), name).toBe(true);
+    // 제목 가림: 로봇 메시만 메인 카메라 깊이 그림에 그린다
+    expect([...used].some((name) => name.endsWith('(home title mask)'))).toBe(true);
+    expect(scene.titleMask.texture).not.toBeNull();
     post.dispose();
     scene.dispose();
     render.dispose();

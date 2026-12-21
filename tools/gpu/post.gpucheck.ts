@@ -35,7 +35,7 @@ import { createLightShaftsGpu } from '../../src/lib/shading/post/gpu/lightShafts
 import { Matrix4 } from '../../src/lib/math';
 import { Node } from '../../src/lib/scene';
 import { TextureUsage } from '../../src/lib/gpu';
-import { TITLE_CARD_PROGRAM } from '../../src/lib/shading/post/gpu/titleCard';
+import { TITLE_CARD_DEPTH_PROGRAM, TITLE_CARD_PROGRAM } from '../../src/lib/shading/post/gpu/titleCard';
 import { PostProgram, PostRunner, RenderGraph, ShaderLibrary } from '../../src/lib/render';
 import { installShading } from '../../src/lib/shading/wgsl';
 import { createCamcorderHud } from '../../src/content/meadow/graphics/gpu/camcorderHud';
@@ -237,6 +237,49 @@ describe.skipIf(!dawn)('후처리 모듈: three 길과 gpu 길의 픽셀 (결정
     const pixels = await readTexture(gpu.device, gpu.currentTexture());
     expect(errors).toEqual([]);
     expect(pixels[(16 * 64 + 32) * 4]).toBe(255);
+  });
+
+  it('제목 카드 깊이 가림: 고른 메시를 그린 깊이(1보다 작은 곳)가 글자를 지운다', async () => {
+    const errors: string[] = [];
+    const gpu = await headlessGpu(64, 32, errors);
+    const library = new ShaderLibrary();
+    installShading({ shaders: library, materials: { register() {} } } as unknown as Parameters<typeof installShading>[0]);
+    const runner = new PostRunner(gpu, library, (e) => errors.push(String(e)));
+    const graph = new RenderGraph(gpu);
+    const white = gpu.texture({ width: 4, height: 4, format: 'rgba8unorm', usage: TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST });
+    white.write(new Uint8Array(64).fill(255), 16);
+    const black = gpu.texture({ width: 4, height: 4, format: 'rgba8unorm', usage: TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST });
+    black.write(new Uint8Array(64).map((_, i) => (i % 4 === 3 ? 255 : 0)), 16);
+    // 왼쪽 반은 비고(1), 오른쪽 반은 가리는 메시가 있다(0.5): 두 번 지워 그린다
+    const depth = gpu.texture({ width: 64, height: 32, format: 'depth32float', usage: TextureUsage.TEXTURE_BINDING | TextureUsage.RENDER_ATTACHMENT });
+    const encoder = gpu.device.createCommandEncoder();
+    const clear = encoder.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: depth.layerView(0), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } });
+    clear.end();
+    gpu.device.queue.submit([encoder.finish()]);
+    const half = gpu.texture({ width: 64, height: 32, format: 'depth32float', usage: TextureUsage.TEXTURE_BINDING | TextureUsage.RENDER_ATTACHMENT });
+    const encoder2 = gpu.device.createCommandEncoder();
+    const fill = encoder2.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: half.layerView(0), depthClearValue: 0.5, depthLoadOp: 'clear', depthStoreOp: 'store' } });
+    fill.end();
+    gpu.device.queue.submit([encoder2.finish()]);
+    const draw = async (mask: typeof depth) => {
+      for (let tries = 0; tries < 200; tries++) {
+        runner.beginFrame();
+        runner.draw(graph, { program: TITLE_CARD_DEPTH_PROGRAM, output: graph.canvasTexture(), size: [64, 32], textures: { input: black, title: white, mask }, values: { rect: [0, 0, 1, 1], opacity: 1, sceneLight: 0, hasMask: 1 } });
+        const frame = gpu.beginFrame();
+        graph.execute(frame);
+        frame.submit();
+        await gpu.idle();
+        if (runner.pending === 0) break;
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      return readTexture(gpu.device, gpu.currentTexture());
+    };
+    const open = await draw(depth);
+    expect(errors).toEqual([]);
+    expect(open[(16 * 64 + 32) * 4]).toBe(255);
+    const covered = await draw(half);
+    expect(errors).toEqual([]);
+    expect(covered[(16 * 64 + 32) * 4]).toBe(0);
   });
 
   it('초원 캠코더 HUD (덧입히기 모듈, 글자 없이): 검은 화면 위에 흰 테·눈금과 빨간 REC 점만 덮는다', async () => {

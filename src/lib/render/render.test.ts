@@ -705,6 +705,43 @@ describe('하늘 가림 기능 (SkyOcclusionFeature)과 깊이 보기 설정', (
   });
 });
 
+describe('깊이 보기의 only (고른 노드만)', () => {
+  it('only를 준 보기는 그 노드만 그린다 (그림자를 드리우지 않아도), 없으면 그림자를 드리우는 노드 모두', async () => {
+    const fake = fakeGpu();
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    render.materials.register(CUTOUT);
+    const scene = new Scene('only');
+    const caster = new Mesh(boxGeometry(), new Material('test.cutout'), 'caster');
+    caster.castShadow = true;
+    const picked = new Mesh(boxGeometry(), new Material('test.cutout'), 'picked');
+    scene.add(caster, picked);
+    render.addScene(scene);
+    const counts: number[][] = [];
+    let views: { draws: number }[] = [];
+    const feature: RenderFeature = {
+      name: 'test.only',
+      prepare(frame) {
+        const camera = frame.camera;
+        const base = { flavor: 'depth' as const, view: camera.view.elements, projection: camera.projection.elements, position: camera.position, near: 0.1, far: 100, depthFormat: 'depth32float' as GPUTextureFormat };
+        views = [frame.addView({ ...base, name: 'only picked', only: new Set([picked]) }), frame.addView({ ...base, name: 'casters' })];
+      },
+      afterScene() {
+        counts.push(views.map((v) => v.draws));
+      },
+    };
+    render.enable(feature);
+    render.render(VIEW);
+    await flush();
+    render.render(VIEW);
+    expect(errors).toEqual([]);
+    expect(counts.at(-1)).toEqual([1, 1]);
+    caster.castShadow = false;
+    render.render(VIEW);
+    expect(counts.at(-1)).toEqual([1, 0]);
+  });
+});
+
 describe('판 광원 그림자 기능 (PanelShadowFeature)', () => {
   function panelScene() {
     const scene = new Scene('panel');
