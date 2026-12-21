@@ -25,8 +25,18 @@
 | `graphics/sphereLayer.ts`, `shaders/sphere.ts` | 임포스터 구: 카메라를 보는 사각형에 픽셀마다 광선-구 교차로 면·법선·깊이(`depthNode`) |
 | `graphics/shapeLayer.ts`, `shaders/shape.ts` | 도형: `BASE_GEOMETRY`(감싸는 구 반지름 1)를 모양마다 인스턴싱. 한 격자로 컬링하고 모양별 버퍼에 나눠 모은다 |
 | `graphics/cullView.ts`, `debugPanel.ts` | 두 층이 함께 쓰는 컬링 행렬·통계 / 공용 패널에 올리는 줄·단추(`SpheresDebug`) |
+| `graphics/gpu/spheresGpuScene.ts`, `graphics/gpu/fieldTypes.ts` | gpu 길(`?engine=gpu`): 컬링해 모은 구·도형 인스턴스 / 구·도형 재질 WGSL과 개체별 재질·안개 (아래 "두 그리기 길") |
 
 개발 콘솔: `__content.spheres.stats`, `__content.shapes.stats`, `.culling = false`, `__content.camera`.
+
+## 두 그리기 길
+
+WebGPU 포팅 단계 6 ([plans/webgpuPort.md](../plans/webgpuPort.md))로 구체 들판에 두 길이 있다. 기본은 three 길(`SphereLayer`·`ShapeLayer`, TSL), `?engine=gpu`면 순수 WebGPU 길(`SpheresGpuScene`, WGSL). 콘텐츠는 고른 길의 그림 코드만 `preload`로 받고, 조작·카메라·배치·디버그 패널은 두 길이 같다 (콘텐츠의 `FieldView`). 홀로그램 들판은 아직 three 길뿐이다.
+
+- 컬링은 두 길이 같은 격자 코드(`lib/culling`)를 CPU에서 돌린다. gpu 길은 칸 순서로 미리 끼워 둔 인스턴스 칸을 보이는 범위만 `InstanceSet.data` 앞쪽에 옮긴다 (구는 범위째, 도형은 모양별로 나눠). render 층이 앞 `count`칸만 올린다.
+- 인스턴스 속성은 자유 값으로 넘긴다 ([lib/scene.md](../lib/scene.md) "객체"): 구 `instanceData`(가운데·반지름)·`instanceTag`(묶은 sRGB 색, 재질 번호), 도형 `instanceData`(자리·크기)·`instanceData1`(쿼터니언)·`instanceTag`(묶은 색, 재질 번호 × 256 + 도는 빠르기). 한 칸이 구 24B·도형 40B로 three 길과 같다.
+- 재질 표(`materialTable()`)는 WGSL 상수 배열로 들어간다. 빛·하늘·땅·안개·배경은 프레임 uniform, 툰 값·무늬 크기·도는 시각은 재질 값(`sync`가 프레임마다 쓴다).
+- 두 길 견주기는 `tools/gpu/content.gpucheck.ts`의 `spheres`(시작 자리)와 `spheres-close`(들판 안쪽).
 
 ## 함정
 

@@ -6,6 +6,12 @@ import { TUNED as TRAIN } from '../../src/content/train/tuning';
 import { cameraView as trainCamera } from '../../src/content/train/world';
 import { giantHandView } from '../../src/content/giant-hand';
 import { materialsView } from '../../src/content/materials';
+import { spheresEnvironment } from '../../src/content/spheres';
+import { fieldSpec, splitField } from '../../src/content/spheres/field';
+import { buildSphereField } from '../../src/content/spheres/objects/sphereField';
+import { TUNED as SPHERES } from '../../src/content/spheres/tuning';
+import { FlyCamera } from '../../src/lib/camera/flyCamera';
+
 
 /** 기차의 카메라·빛 (`TrainContent.render`와 같다) */
 function trainView(aspect: number): FrameView {
@@ -58,7 +64,55 @@ const CASES: ContentCase[] = [
     viewGpu: (aspect) => materialsView(aspect, CLAY_VIEW_LIGHT),
     frozenClock: true,
   },
+  {
+    // 시작 자리(공간 바깥 +Z에서 가운데를 본다)의 들판 전체. 도형은 씬 시간 0 자세
+    name: 'spheres',
+    view: () => spheresView(),
+    async three(graphics) {
+      const { SphereLayer } = await import('../../src/content/spheres/graphics/sphereLayer');
+      const { ShapeLayer } = await import('../../src/content/spheres/graphics/shapeLayer');
+      const field = spheresField();
+      graphics.addLayer(new SphereLayer(field.spheres, fakeCanvas()));
+      graphics.addLayer(new ShapeLayer(field.shapes, fakeCanvas()));
+    },
+    async gpu(render) {
+      const { SpheresGpuScene } = await import('../../src/content/spheres/graphics/gpu/spheresGpuScene');
+      const scene = new SpheresGpuScene(render, fakeCanvas(), spheresField());
+      return { sync: () => scene.sync(spheresView().camera, 0) };
+    },
+  },
+  {
+    // 들판 안쪽 가까이 (큰 개체의 재질 무늬·툰·안개를 본다)
+    name: 'spheres-close',
+    view: () => spheresView(SPHERES_CLOSE_Z),
+    async three(graphics) {
+      const { SphereLayer } = await import('../../src/content/spheres/graphics/sphereLayer');
+      const { ShapeLayer } = await import('../../src/content/spheres/graphics/shapeLayer');
+      const field = spheresField();
+      graphics.addLayer(new SphereLayer(field.spheres, fakeCanvas()));
+      graphics.addLayer(new ShapeLayer(field.shapes, fakeCanvas()));
+    },
+    async gpu(render) {
+      const { SpheresGpuScene } = await import('../../src/content/spheres/graphics/gpu/spheresGpuScene');
+      const scene = new SpheresGpuScene(render, fakeCanvas(), spheresField());
+      return { sync: () => scene.sync(spheresView(SPHERES_CLOSE_Z).camera, 0) };
+    },
+  },
 ];
+
+/** 들판 안쪽 카메라의 z */
+const SPHERES_CLOSE_Z = 150;
+
+/** 구체 들판의 배치 (튜닝 값 그대로) */
+function spheresField() {
+  return splitField(buildSphereField(fieldSpec()));
+}
+
+/** 구체 들판의 시작 카메라·빛 (`SpheresContent.render`와 같다) */
+function spheresView(z = SPHERES.field.halfSize + 40): FrameView {
+  const e = SPHERES.environment;
+  return { camera: new FlyCamera([0, 0, z]).view(0, e.fovDegrees, e.far), environment: spheresEnvironment() };
+}
 
 /** 재질 격자의 gpu 길 프레임 빛 (`CLAY_LIGHT`와 같다, 이 파일이 gpu 모듈을 미리 가져오지 않게 적어 둔다) */
 const CLAY_VIEW_LIGHT = { lightColor: [1.7, 1.7, 1.7], skyColor: [0.5, 0.52, 0.56], groundColor: [0.12, 0.12, 0.13] } as const;

@@ -90,6 +90,13 @@ describe('scene 층 재질·인스턴스·카메라', () => {
     expect(() => new InstanceSet(boxGeometry(), new Material('unlit'), ['instanceColor', 'instanceColor'])).toThrow(/겹칩니다/);
   });
 
+  it('자유 값 속성(instanceData·instanceData1·instanceTag)은 offsetOf로 자리를 찾아 바로 쓴다', () => {
+    const set = new InstanceSet(boxGeometry(), new Material('unlit'), ['instanceData', 'instanceData1', 'instanceTag'], 4);
+    expect(set.stride).toBe(10);
+    expect([set.offsetOf('instanceData'), set.offsetOf('instanceData1'), set.offsetOf('instanceTag')]).toEqual([0, 4, 8]);
+    expect(() => set.offsetOf('instanceColor')).toThrow(/instanceColor/);
+  });
+
   it('메시는 지오메트리·재질을 갖고, 카메라는 WebGPU 깊이(0~1) 투영을 만든다', () => {
     const mesh = new Mesh(boxGeometry(), new Material('unlit'));
     expect(mesh.kind).toBe('mesh');

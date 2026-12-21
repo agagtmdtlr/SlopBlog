@@ -34,7 +34,7 @@ interface InstanceEntry {
 /** 쓰지 않은 지 이만큼 프레임이 지나면 GPU 짝을 놓는다 */
 export const EVICT_AFTER_FRAMES = 300;
 
-const INSTANCE_FORMAT = { instanceMatrix: 'float32x4', instanceColor: 'float32x3', instanceData: 'float32x4' } as const;
+const INSTANCE_FORMAT = { instanceMatrix: 'float32x4', instanceColor: 'float32x3', instanceData: 'float32x4', instanceTag: 'float32x2', instanceData1: 'float32x4' } as const;
 
 const describe = (stream: VertexBufferDesc): string =>
   `${stream.stepMode ?? 'vertex'}:${stream.stride}:${stream.attributes.map((a) => `${a.semantic}/${a.format}/${a.offset ?? ''}`).join(',')}`;

@@ -3,8 +3,11 @@ import { Matrix4, type Quat, type Sphere, type Vec3 } from '../math';
 import type { Material } from './material';
 import { Node, type NodeKind } from './node';
 
-/** 인스턴스 속성의 의미와 칸 수. 셰이더 자리는 gpu 층 `SEMANTICS`(instanceMatrix 8~11, instanceColor 12, instanceData 13)가 정한다 */
-export const INSTANCE_SEMANTICS = { instanceMatrix: 16, instanceColor: 3, instanceData: 4 } as const;
+/**
+ * 인스턴스 속성의 의미와 칸 수. 셰이더 자리는 gpu 층 `SEMANTICS`(instanceMatrix 8~11, instanceColor 12, instanceData 13, instanceTag 14, instanceData1 15)가 정한다.
+ * `instanceData`·`instanceTag`·`instanceData1`은 뜻을 재질 템플릿이 정하는 자유 값이다.
+ */
+export const INSTANCE_SEMANTICS = { instanceMatrix: 16, instanceColor: 3, instanceData: 4, instanceTag: 2, instanceData1: 4 } as const;
 export type InstanceSemantic = keyof typeof INSTANCE_SEMANTICS;
 
 /** 인스턴스 한 칸 안의 속성 자리 (수 단위) */
@@ -102,6 +105,13 @@ export class InstanceSet extends Node {
     for (let i = 0; i < 4; i++) this.data[at + i] = values[i] ?? 0;
     this.version++;
     return this;
+  }
+
+  /** 한 칸 안에서 속성이 시작하는 자리 (수 단위). 많은 인스턴스를 `data`에 바로 쓸 때: `index * stride + offsetOf(의미)` */
+  offsetOf(semantic: InstanceSemantic): number {
+    const attribute = this.attributes.find((a) => a.semantic === semantic);
+    if (!attribute) throw new Error(`이 인스턴스 묶음에는 ${semantic} 속성이 없습니다`);
+    return attribute.offset;
   }
 
   /** `data`를 바로 고쳤을 때 */
