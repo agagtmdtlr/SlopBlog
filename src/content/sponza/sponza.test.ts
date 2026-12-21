@@ -3,9 +3,15 @@ import { PBR_OCCLUSION_VIEWS } from '../../lib/shading';
 import { Matrix4, OrthographicCamera, Vector3, WebGLCoordinateSystem, WebGPUCoordinateSystem } from 'three';
 import type { Vec3 } from '../../lib/math/math';
 import { inView, sponzaClothKind } from './graphics/sponzaCloth';
-import { clothEnabled, skyDirections, textureMatrix } from './graphics/sponzaLayer';
+import { skyDirections, textureMatrix } from './graphics/sponzaLayer';
+import { clothEnabled } from './look';
 import { SPONZA_TUNING } from './tuning';
-import { hdrActive, postEnabled } from '.';
+import { hdrActive, postEnabled, sponzaEnvironment } from '.';
+import { writeGlb } from '../../lib/gltf';
+import { RenderContext } from '../../lib/render';
+import { fakeGpu, flush } from '../../lib/render/testing/fakeGpu';
+import { Mesh } from '../../lib/scene';
+import { SponzaGpuScene } from './graphics/gpu/sponzaGpuScene';
 
 describe('Sponza', () => {
   it('튜닝 값에 문제가 없다', () => {
@@ -51,10 +57,10 @@ describe('Sponza 천', () => {
 
   it('카메라 앞에 있고 가까운 천만 본다', () => {
     const camera = { position: [0, 0, 0] as Vec3, target: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, fovY: 1, near: 0.05, far: 100 };
-    expect(inView(camera, new Vector3(5, 0, 0), 1)).toBe(true);
-    expect(inView(camera, new Vector3(-5, 0, 0), 1)).toBe(false);
-    expect(inView(camera, new Vector3(-0.5, 0, 0), 1)).toBe(true);
-    expect(inView(camera, new Vector3(30, 0, 0), 1, 18)).toBe(false);
+    expect(inView(camera, [5, 0, 0], 1)).toBe(true);
+    expect(inView(camera, [-5, 0, 0], 1)).toBe(false);
+    expect(inView(camera, [-0.5, 0, 0], 1)).toBe(true);
+    expect(inView(camera, [30, 0, 0], 1, 18)).toBe(false);
   });
 });
 
@@ -74,5 +80,57 @@ describe('Sponza 깊이 그림 행렬', () => {
       expect(p.z).toBeGreaterThan(0);
       expect(p.z).toBeLessThan(1);
     }
+  });
+});
+
+describe('Sponza gpu 길', () => {
+  /** 삼각형 하나짜리 GLB (재질: 알파로 자르는 양면) */
+  function triangleGlb(): ArrayBuffer {
+    const positions = new Float32Array([0, 0, 0, 2, 0, 0, 0, 4, 0]);
+    return writeGlb(
+      {
+        asset: { version: '2.0' },
+        scenes: [{ nodes: [0] }],
+        nodes: [{ mesh: 0, scale: [2, 2, 2] }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
+        accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }],
+        bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }],
+        buffers: [{ byteLength: 36 }],
+        materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.5, 0.4, 0.3, 1], metallicFactor: 0 }, alphaMode: 'MASK', doubleSided: true }],
+      },
+      new Uint8Array(positions.buffer),
+    );
+  }
+
+  it('glTF 재질을 공용 PBR로 바꾸고, 모델 둘레로 그림자·하늘 가림을 잡는다', async () => {
+    const fake = fakeGpu();
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    const scene = new SponzaGpuScene(render, { source: async () => triangleGlb(), decode: null, cloth: false, onError: (e) => errors.push(e) });
+    await scene.ready;
+    expect(errors).toEqual([]);
+    expect(scene.stats).toMatchObject({ meshes: 1, triangles: 1 });
+    const view = { camera: { position: [0, 1, 5] as Vec3, target: [0, 1, 0] as Vec3, up: [0, 1, 0] as Vec3, fovY: 1, near: 0.05, far: 120 }, environment: sponzaEnvironment() };
+    scene.sync(view, false);
+    // 월드 상자 (0,0,0)~(4,8,0): 가운데 (2,4,0), 반 대각선
+    const shadow = render.lights!.sun.shadow!;
+    expect(shadow.center).toEqual([2, 4, 0]);
+    expect(shadow.radius).toBeCloseTo(Math.hypot(4, 8) / 2);
+    expect(shadow.distance).toBeCloseTo(shadow.radius * 2);
+    let part: Mesh | null = null;
+    scene.scene.traverse((n) => {
+      if (n instanceof Mesh && n.name !== 'sponza sky') part = n;
+    });
+    const material = (part as Mesh | null)!.material;
+    expect(material.get('baseColor')).toEqual([0.5, 0.4, 0.3]);
+    expect(material.get('alphaTest')).toBe(0.5);
+    expect(material.defines()).toEqual([
+      ['ALPHA_TEST', true],
+      ['DOUBLE_SIDED', true],
+    ]);
+    render.render(view);
+    await flush();
+    expect(render.render(view).draws).toBeGreaterThan(0);
+    scene.dispose();
   });
 });

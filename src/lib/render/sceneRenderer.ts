@@ -21,7 +21,7 @@ import { Camera, MAX_PANEL_LIGHTS, SceneLights, type InstanceSet, type Material,
 import type { Vec3 } from '../math/math';
 import type { FrameView } from '../../runtime/frame';
 import { DrawView, type DrawViewDesc } from './drawView';
-import { FRAME_LAYOUT, OBJECT_LAYOUT, OBJECT_STRIDE, PASS_GROUP, PASS_LAYOUT, SHADOW_DEPTH_FORMAT } from './frameUniforms';
+import { FRAME_LAYOUT, OBJECT_LAYOUT, OBJECT_STRIDE, OCCLUSION_LAYOUT, PASS_GROUP, PASS_LAYOUT, SHADOW_DEPTH_FORMAT } from './frameUniforms';
 import { GeometryBuffers, EVICT_AFTER_FRAMES } from './geometryBuffers';
 import { MaterialBindings } from './materialBindings';
 import type { MaterialRegistry, MaterialType } from './materialType';
@@ -33,6 +33,15 @@ import { RenderQueue } from './renderQueue';
 import { ScenePass, type SceneDrawer, type SceneTarget } from './scenePass';
 import { assembleShader, type ShaderFlavor } from './shaderAssembly';
 import type { ShaderLibrary } from './shaderLibrary';
+
+/** 패스 묶음(그룹 1)에 꽂는 것 */
+interface PassInputs {
+  readonly shadowBuffer: GpuBuffer;
+  readonly shadowTexture: GpuTexture;
+  readonly occlusionBuffer: GpuBuffer;
+  readonly occlusionTexture: GpuTexture;
+  readonly sceneColor: GPUTextureView | null;
+}
 
 /**
  * 구간 시간을 재는 쪽 (실행 틀이 공용 프로파일러를 넣는다. render 층은 프로파일러를 가져오지 않는다).
@@ -124,8 +133,14 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
   private readonly passBuffer: GpuBuffer;
   private readonly emptyShadow: GpuTexture;
   private emptyPassGroup: GPUBindGroup | null = null;
+  private readonly resourceIds = new WeakMap<object, number>();
+  private nextResourceId = 0;
   private shadowInput: { readonly buffer: GpuBuffer; readonly texture: GpuTexture } | null = null;
-  private shadowGroup: { group: GPUBindGroup; buffer: GpuBuffer; texture: GpuTexture; bufferVersion: number; textureVersion: number; sceneColor: GPUTextureView | null } | null = null;
+  /** 하늘 가림이 없을 때 꽂는 것: 방향 수 0인 uniform과 층 하나짜리 깊이 그림 */
+  private readonly noOcclusionBuffer: GpuBuffer;
+  private readonly noOcclusion: GpuTexture;
+  private occlusionInput: { readonly buffer: GpuBuffer; readonly texture: GpuTexture } | null = null;
+  private shadowGroup: { group: GPUBindGroup; key: string } | null = null;
   /** 뒷배경이 없을 때 꽂는 검정 한 점, 뒷배경 밉을 채우는 셰이더 그리기 */
   private blackColor: GpuTexture | null = null;
   private backdropRunner: PostRunner | null = null;
@@ -155,6 +170,9 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     this.passBuffer = gpu.buffer(BufferUsage.UNIFORM, PASS_LAYOUT.size, 'pass uniforms (no shadow)');
     this.passBlock.flush(this.passBuffer);
     this.emptyShadow = gpu.texture({ width: 1, height: 1, format: SHADOW_DEPTH_FORMAT, usage: TextureUsage.TEXTURE_BINDING | TextureUsage.RENDER_ATTACHMENT, label: 'no shadow' });
+    this.noOcclusionBuffer = gpu.buffer(BufferUsage.UNIFORM, OCCLUSION_LAYOUT.size, 'sky occlusion uniforms (none)');
+    new UniformBlock(OCCLUSION_LAYOUT).flush(this.noOcclusionBuffer);
+    this.noOcclusion = gpu.texture({ width: 1, height: 1, format: SHADOW_DEPTH_FORMAT, usage: TextureUsage.TEXTURE_BINDING | TextureUsage.RENDER_ATTACHMENT, label: 'no sky occlusion' });
   }
 
   /**
@@ -227,6 +245,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     this.timer.time('scene', () => {
       const frame = this.gpu.beginFrame();
       this.shadowInput = null;
+      this.occlusionInput = null;
       const featureFrame: FeatureFrame = {
         gpu: this.gpu,
         graph: this.graph,
@@ -268,6 +287,11 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
   /** 기능이 이번 프레임의 해 그림자를 넘긴다 (`ScenePassInputs`) */
   useShadow(shadow: { readonly buffer: GpuBuffer; readonly texture: GpuTexture }): void {
     this.shadowInput = shadow;
+  }
+
+  /** 기능이 이번 프레임의 하늘 가림을 넘긴다 (`ScenePassInputs`) */
+  useSkyOcclusion(occlusion: { readonly buffer: GpuBuffer; readonly texture: GpuTexture }): void {
+    this.occlusionInput = occlusion;
   }
 
   /** 보기 하나를 그린다 (`ViewDrawer`): 보기의 프레임 묶음과 그림자 없는 패스 묶음으로 */
@@ -344,6 +368,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     this.objectBuffer.destroy();
     this.passBuffer.destroy();
     this.emptyShadow.destroy();
+    this.noOcclusionBuffer.destroy();
+    this.noOcclusion.destroy();
     for (const v of this.views.values()) v.buffer.destroy();
     this.views.clear();
     this.variants.clear();
@@ -461,14 +487,16 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
       if (!main && !binding.state.castShadow) return false;
       const geo = this.buffers.geometry(geometry, vertexSemantics(type, geometry));
       const instances = set ? this.buffers.instanceSet(set) : null;
-      const depthKey = view ? `${view.desc.depthFormat}/${view.desc.depthBias ?? 0}/${view.desc.slopeBias ?? 0}` : '';
+      const depthFragment = !main && type.depthFragment && binding.defines.some(([name, on]) => name === type.depthFragment!.when && on !== false) ? type.depthFragment.entry : null;
+      const cull = main ? binding.state.cull : (view!.desc.cull ?? binding.state.cull);
+      const depthKey = view ? `${view.desc.depthFormat}/${view.desc.depthBias ?? 0}/${view.desc.slopeBias ?? 0}/${cull}/${depthFragment ?? '-'}` : '';
       const colorFormat = main ? this.scenePass.colorFormat : '';
       const key = `${type.name}|${binding.definesKey}|${geo.streamKey}|${instances?.streamKey ?? '-'}|${binding.stateKey}|${geo.topology}|${flavor}${depthKey}|${colorFormat}`;
       let variant = this.variants.get(key);
       if (!variant) {
         const streams = instances ? [geo.stream, instances.stream] : [geo.stream];
         const code = assembleShader({ entry, streams, defines: binding.defines, library: this.library ?? undefined, flavor });
-        const common = { label: main ? type.name : `${type.name} (${view!.desc.name})`, code, vertexLayout: new VertexLayout(streams), bindGroups: [FRAME_GROUP, PASS_GROUP, entry.groupLayout, OBJECT_GROUP], cull: binding.state.cull, topology: geo.topology };
+        const common = { label: main ? type.name : `${type.name} (${view!.desc.name})`, code, vertexLayout: new VertexLayout(streams), bindGroups: [FRAME_GROUP, PASS_GROUP, entry.groupLayout, OBJECT_GROUP], cull, topology: geo.topology };
         const desc: PipelineDesc = main
           ? {
               ...common,
@@ -478,7 +506,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
             }
           : {
               ...common,
-              fragmentEntry: null,
+              fragmentEntry: depthFragment,
               targets: [],
               depth: { format: view!.desc.depthFormat, write: true, compare: 'less', bias: view!.desc.depthBias, slopeBias: view!.desc.slopeBias },
               samples: 1,
@@ -586,32 +614,46 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     return this.frameGroup;
   }
 
-  /** 메인 패스의 패스 묶음: 기능이 넘긴 해 그림자(없으면 그림자 없는 묶음)와 뒷배경 그림(없으면 검정 한 점) */
+  /** 메인 패스의 패스 묶음: 기능이 넘긴 해 그림자·하늘 가림(없으면 빈 것)과 뒷배경 그림(없으면 검정 한 점) */
   private passGroupFor(sceneColor: GPUTextureView | null = null): GPUBindGroup {
-    const input = this.shadowInput;
-    if (!input && !sceneColor) return this.emptyPassGroupFor();
-    const buffer = input?.buffer ?? this.passBuffer;
-    const texture = input?.texture ?? this.emptyShadow;
-    const cached = this.shadowGroup;
-    if (
-      cached &&
-      cached.buffer === buffer &&
-      cached.texture === texture &&
-      cached.bufferVersion === buffer.version &&
-      cached.textureVersion === texture.version &&
-      cached.sceneColor === sceneColor
-    )
-      return cached.group;
-    const group = this.passGroup(buffer, texture, sceneColor, input ? 'pass (shadow)' : 'pass (backdrop)');
-    this.shadowGroup = { group, buffer, texture, bufferVersion: buffer.version, textureVersion: texture.version, sceneColor };
+    const shadow = this.shadowInput;
+    const occlusion = this.occlusionInput;
+    if (!shadow && !occlusion && !sceneColor) return this.emptyPassGroupFor();
+    const inputs: PassInputs = {
+      shadowBuffer: shadow?.buffer ?? this.passBuffer,
+      shadowTexture: shadow?.texture ?? this.emptyShadow,
+      occlusionBuffer: occlusion?.buffer ?? this.noOcclusionBuffer,
+      occlusionTexture: occlusion?.texture ?? this.noOcclusion,
+      sceneColor,
+    };
+    const key = [inputs.shadowBuffer, inputs.shadowTexture, inputs.occlusionBuffer, inputs.occlusionTexture]
+      .map((r) => `${this.resourceId(r)}.${r.version}`)
+      .concat(sceneColor ? String(this.resourceId(sceneColor)) : '-')
+      .join('/');
+    if (this.shadowGroup?.key === key) return this.shadowGroup.group;
+    const group = this.passGroup(inputs, shadow ? 'pass (shadow)' : occlusion ? 'pass (sky occlusion)' : 'pass (backdrop)');
+    this.shadowGroup = { group, key };
     return group;
   }
 
-  private emptyPassGroupFor(): GPUBindGroup {
-    return (this.emptyPassGroup ??= this.passGroup(this.passBuffer, this.emptyShadow, null, 'pass (no shadow)'));
+  /** 패스 묶음 열쇠에 쓰는 자원 번호 (객체마다 한 번 매긴다) */
+  private resourceId(resource: object): number {
+    let id = this.resourceIds.get(resource);
+    if (id === undefined) {
+      id = this.nextResourceId++;
+      this.resourceIds.set(resource, id);
+    }
+    return id;
   }
 
-  private passGroup(buffer: GpuBuffer, texture: GpuTexture, sceneColor: GPUTextureView | null, label: string): GPUBindGroup {
+  private emptyPassGroupFor(): GPUBindGroup {
+    return (this.emptyPassGroup ??= this.passGroup(
+      { shadowBuffer: this.passBuffer, shadowTexture: this.emptyShadow, occlusionBuffer: this.noOcclusionBuffer, occlusionTexture: this.noOcclusion, sceneColor: null },
+      'pass (no shadow)',
+    ));
+  }
+
+  private passGroup(inputs: PassInputs, label: string): GPUBindGroup {
     if (!this.blackColor) {
       this.blackColor = this.gpu.texture({ width: 1, height: 1, format: 'rgba8unorm', usage: TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST, label: 'no backdrop' });
       this.blackColor.write(new Uint8Array([0, 0, 0, 255]), 4);
@@ -619,11 +661,13 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     return this.gpu.device.createBindGroup({
       layout: this.gpu.bindGroupLayouts.get(PASS_GROUP),
       entries: [
-        { binding: 0, resource: { buffer: buffer.gpu } },
-        { binding: 1, resource: texture.view },
+        { binding: 0, resource: { buffer: inputs.shadowBuffer.gpu } },
+        { binding: 1, resource: inputs.shadowTexture.view },
         { binding: 2, resource: this.gpu.samplers.get(SAMPLERS.shadow) },
-        { binding: 3, resource: sceneColor ?? this.blackColor.view },
+        { binding: 3, resource: inputs.sceneColor ?? this.blackColor.view },
         { binding: 4, resource: this.gpu.samplers.get(SAMPLERS.linearClamp) },
+        { binding: 5, resource: { buffer: inputs.occlusionBuffer.gpu } },
+        { binding: 6, resource: inputs.occlusionTexture.arrayView() },
       ],
       label,
     });

@@ -2,7 +2,7 @@
 
 Crytek Sponza 아트리움을 공용 PBR(TSL판)로 그리고 자유 카메라로 둘러보는 씬 `sponza`(`src/content/sponza/`, `?content=sponza`)와 그 모델 리소스를 다룬다.
 
-- **기준:** main `ebe3219` (2026-12-17)
+- **기준:** main `519dbc6` + gpu 길 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "공용 셰이더", "리소스"
 
 ## 놀이
@@ -26,10 +26,12 @@ Crytek Sponza 아트리움을 공용 PBR(TSL판)로 그리고 자유 카메라�
 
 | 자리 | 하는 일 |
 |---|---|
-| `index.ts` | 씬 정의, 자유 카메라 값, 엔진 환경(배경색만 엔진이 쓴다), 후처리 체인과 `PBR_TONE` 맞추기(`postEnabled`, `hdrActive`) |
+| `index.ts` | 씬 정의(두 그리기 길, `preload`), 자유 카메라 값, 엔진 환경(배경색만 엔진이 쓴다), 후처리 체인과 톤 매핑 맞추기(`postEnabled`, `hdrActive`) |
+| `look.ts` | 두 길이 같이 쓰는 설정: 깊이 그림 크기, 하늘 가림 방향 `skyDirections`, `clothEnabled` (three 없음) |
 | `graphics/sponzaLayer.ts` | GLB를 불러 glTF 재질을 같은 그림·값의 공용 PBR 노드 재질(`createPbrNodeMaterial`)로 바꾸는 `RenderLayer` (바탕·노멀·금속성 거칠기, 알파 자르기, 양면). `prepare`에서 햇빛 그림자(4096²)를 해 방향이 바뀔 때와 천이 움직이는 동안 0.1초에 한 번, 하늘 가림 깊이 그림(512² × 16칸)을 처음 한 번 그린다 |
-| `graphics/sponzaCloth.ts` | 천 메시를 공용 천 시뮬레이션([cloth.md](../lib/cloth.md))으로 바람에 움직이는 `SponzaCloth`, 천 고르기 `sponzaClothKind`, 보이는지 `inView` |
+| `graphics/sponzaCloth.ts` | 천 메시를 공용 천 시뮬레이션([cloth.md](../lib/cloth.md))으로 바람에 움직이는 `SponzaCloth`, 천 고르기 `sponzaClothKind`, 보이는지 `inView` (three 없음: 두 길이 자리·법선 배열 `ClothSurface`를 넘긴다) |
 | `graphics/skyDome.ts` | `SponzaSky`: 카메라를 따라다니는 구 안쪽에 지평선 → 꼭대기 그러데이션과 해 원반을 그리는 층 (가장 먼저 더하고 깊이를 쓰지 않는다) |
+| `graphics/gpu/` | gpu 길: `SponzaGpuScene`(모델·재질·빛·그림자·하늘 가림·천·하늘), 하늘 재질 타입 `sponza.sky` |
 | `tuning.ts`, `tuning.json` | `environment`(해 방향·색·세기, 하늘·되비친 빛, 하늘 색·HDR 밝기, 해 원반, 장면 밝기 배율, 시야각), `material`(노멀 맵 세기, 하늘 가림 세기·밀기, 그림자 치우침·법선 밀기), `post.chain`과 스크린 패스 페이지 |
 
 - **빛:** 직사광 하나 + 반구 앰비언트. 전역 조명 대신 **하늘 가림**(공용 PBR `occlusion`, [shading.md](../lib/shading.md))으로 회랑 안·기둥 뒤의 하늘 빛을 줄인다: 하늘 16방향에서 직교로 그린 깊이 그림으로 픽셀마다 하늘이 보이는 몫을 구한다. 되비친 빛은 그 절반만 줄인다.
@@ -44,6 +46,18 @@ Crytek Sponza 아트리움을 공용 PBR(TSL판)로 그리고 자유 카메라�
 - `?cloth=off`나 움직임 줄이기면 천을 풀지 않아 모델 모양 그대로다 (`clothEnabled`).
 
 개발 콘솔: `__content.sponza.stats`(메시 수, 삼각형 수, 그림자 다시 그린 수), `__content.sponza.cloth.stats`(천 장 수, 움직이는 정점 수, 이번 프레임에 푼 장 수, 걸린 ms), `__content.camera`.
+
+## 두 그리기 길
+
+WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 three 길(`SponzaLayer`·`SponzaSky`), `?engine=gpu`면 순수 WebGPU 길(`SponzaGpuScene`)이다. `preload`가 고른 길의 그림 코드만 받는다 (gpu 길은 `GLTFLoader`·three를 받지 않는다).
+
+- **모델:** gpu 길은 같은 리소스를 `fetch`해 three 없는 glTF 읽기([lib/gltf.md](../lib/gltf.md))로 노드·지오메트리를 짓고, 그림은 `createImageBitmap`으로 풀어 `ImageTexture`(선형으로 올리고 셰이더가 sRGB를 푼다, 비스듬히 16)로 올린다. 재질은 공용 PBR(`MAP`·`NORMAL_MAP`·`METAL_ROUGH_MAP`·`ALPHA_TEST`·`DOUBLE_SIDED`)이다.
+- **그림자:** `ShadowFeature`(4096², 치우침 0, 양면 깊이, `redraw: 'changed'`): 둘레 구 가운데에서 지름만큼 물러나 반지름 0.5~3.5배 깊이(three 길 `orthoFrom`과 같다). 천이 움직이면 0.1초에 한 번 `invalidate`.
+- **하늘 가림:** `SkyOcclusionFeature`([render/sceneReads.md](../lib/render/sceneReads.md) "하늘 가림", 512² × 16층, 처음 한 번). 알파로 자르는 재질은 두 깊이 그림 모두에서 `fsDepth`로 자른다.
+- **하늘:** 재질 타입 `sponza.sky`가 `SponzaSky`와 같은 식으로 구 안쪽을 그린다 (뒷면, 깊이 쓰지 않음, 가장 먼저).
+- **톤:** HDR 카메라를 쓰면 `render.tone`을 없음(2), 아니면 ACES(0)로 둔다 (three 길 `PBR_TONE`).
+- **확인:** `npm run test:gpu`의 `sponza`·`sponza-sky`가 그림을 뺀 같은 모델(`withoutTextures`, `SPONZA_GLB`에 받아 둔 GLB가 있을 때만)을 두 길로 그려 픽셀을 견준다. 결과는 [plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md). 그림(바탕·노멀·금속성 거칠기)이 든 화면은 브라우저에서 보지 않았다.
+- 편집기(튜닝 편집)는 three 길뿐이다. gpu 길도 튜닝 값을 프레임마다 읽는다.
 
 ## 카메라
 
@@ -69,3 +83,4 @@ Crytek Sponza 아트리움을 공용 PBR(TSL판)로 그리고 자유 카메라�
 - WebGPU 백엔드 실제 화면은 클라우드(SwiftShader는 몇 초 뒤 장치를 잃는다)에서 못 봤다. WebGL2 대체로는 main과 같은 화면(천 움직임·가장자리 차이만)을 확인했다. 그림자·하늘 가림 방향은 로컬 WebGPU에서 확인이 필요하다.
 - 성능(특히 내장 그래픽)은 재지 않았다. HDR 카메라·블룸 화면과 비용도 브라우저에서 보지 않았다. 천 풀이와 0.1초마다의 그림자 다시 그리기(4096², 모델 전체)도 브라우저에서 재지 않았다.
 - 천이 움직이는 모습은 브라우저에서 아직 보지 않았다 (Node에서 자리만 확인).
+- gpu 길(`?engine=gpu`)은 그림이 든 화면·천·후처리를 브라우저에서 보지 않았다 (Node에서는 그림을 뺀 모델로 three 길과 견줬다).

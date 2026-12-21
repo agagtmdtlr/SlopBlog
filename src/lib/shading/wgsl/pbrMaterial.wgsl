@@ -2,7 +2,8 @@
 // 금속성·거칠기 직사광(해, 그림자 받기) + 판 광원 + 하늘·땅 반구 앰비언트 + 스스로 내는 빛, 노출, 프레임 톤 매핑.
 // 변형: MAP(바탕색 그림, sRGB), NORMAL_MAP, METAL_ROUGH_MAP(초록 거칠기·파랑 금속), SURFACE(절차 무늬, `material.surface` 번호),
 // WEAR(해진 느낌, 그림 `wear`), SHEEN(천 광택), TRANSLUCENCY(뒤에서 비침), ALPHA_TEST(바탕색 그림 알파로 버리기), MAP_BUMP(그림 밝기 요철).
-// 콘텐츠 막(`pbrCoatMaterial`)이 바탕색·거칠기·금속성을, 꼭짓점 막(`pbrWorld`)이 월드 자리(바람 같은 흔들림)를 고칠 수 있다. 하늘 가림·가림 그림은 그 콘텐츠를 옮길 때 더한다 (단계 6).
+// 콘텐츠 막(`pbrCoatMaterial`)이 바탕색·거칠기·금속성을, 꼭짓점 막(`pbrWorld`)이 월드 자리(바람 같은 흔들림)를 고칠 수 있다.
+// 하늘 가림(`SkyOcclusionFeature`, 머리의 `skyVisibility`)이 앰비언트를 줄인다. 깊이 보기에서 ALPHA_TEST 재질은 `fsDepth`로 자른다.
 // 화면에는 톤 매핑한 선형 색을 sRGB로 바꿔 낸다 (gpu 길 캔버스는 sRGB 형식이 아니다).
 #import tone, pbr, surface, wear
 
@@ -123,9 +124,13 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   }
   direct += pbrPanels(n, v, world, base, metallic, roughness);
 
-  var ambient = pbrAmbient(n, v, frame.up, base, metallic, roughness, frame.skyColor, frame.groundColor);
+  // 하늘 가림 (기능이 없으면 1): 하늘 빛은 보이는 몫만큼, 땅에서 되비친 빛은 그 절반만큼만 줄인다
+  let sky = skyVisibility(world, geometryNormal);
+  let skyLight = frame.skyColor * sky;
+  let groundLight = frame.groundColor * mix(1.0, sky, 0.5);
+  var ambient = pbrAmbient(n, v, frame.up, base, metallic, roughness, skyLight, groundLight);
   if (SHEEN) {
-    ambient += pbrSheenAmbient(n, v, material.sheen, mix(frame.groundColor, frame.skyColor, dot(n, frame.up) * 0.5 + 0.5));
+    ambient += pbrSheenAmbient(n, v, material.sheen, mix(groundLight, skyLight, dot(n, frame.up) * 0.5 + 0.5));
   }
   var color = (direct + ambient + material.emissive) * material.exposure;
   var outAlpha = 1.0;
@@ -147,4 +152,14 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   let shown = select(mapped, linearToSrgb(mapped) * outAlpha, material.opacity < 1.0);
   // 후처리 체인의 선형 타깃이면 선형 그대로, 캔버스면 sRGB로 낸다. 톤 매핑 없음(2)은 HDR 카메라 모듈이 노출·톤을 맡는다
   return vec4f(outputFromLinear(shown), outAlpha);
+}
+
+/// 깊이만 그리는 보기의 조각 (재질 타입 `depthFragment`, ALPHA_TEST 재질만): 바탕색 그림 알파로 잘라 그림자·하늘 가림에 구멍을 낸다
+@fragment
+fn fsDepth(input: VertexOut) {
+  if (ALPHA_TEST && MAP) {
+    if (textureSample(mapTexture, mapSampler, input.uv).a < material.alphaTest) {
+      discard;
+    }
+  }
 }

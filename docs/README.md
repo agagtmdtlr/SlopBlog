@@ -37,6 +37,7 @@
 | 지오메트리 | `lib/geometry/`, `Geometry`·`vertexStreams`, three와 같은 빌더 18종, 곡선·`Shape`, `mergeGeometries`, 종류 등록부 | [lib/geometry.md](lib/geometry.md) |
 | 수학 | `lib/math/`, `Vec3`·`Quat`·`Mat4` 튜플, `Matrix4`·`Euler`·`Color`·`Box3`·`Ray`·`Frustum`, 깊이 범위 | [lib/math.md](lib/math.md) |
 | 그림 텍스처 | `lib/texture/`, `ImageTexture`·`CanvasTexture`, 설정 pixelated·mipmaps·repeat, gpu 올리기 `GpuImageTexture` | [lib/texture.md](lib/texture.md) |
+| glTF 읽기 | `lib/gltf/`, three 없이 GLB → scene 노드·지오메트리, 재질 값·그림 바이트, `writeGlb`·`withoutTextures` | [lib/gltf.md](lib/gltf.md) |
 | 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, TSL 조립 모듈(해시·노이즈·안개), 재질 프리셋·`pbrLookSlot`, 해진 느낌 `wear` | [lib/shading.md](lib/shading.md) |
 | 공용 셰이더 WGSL판 | `lib/shading/wgsl/`, `installShading`, 조각 `*.wgsl`, 재질 타입 `toon`·`outline`·`pbr`, GPU 없는 WGSL 검사 | [lib/shading/wgsl.md](lib/shading/wgsl.md) |
 | 장면 광원 묶음 | `SceneLights`, `lights`, `roomBoost`, `HOME_LIGHTS`·`ROOM_BOOST`, 해·방 빛·판 광원 한곳에 | [lib/sceneLights.md](lib/sceneLights.md) |

@@ -66,8 +66,32 @@ export const PASS_LAYOUT = new UniformLayout('PassData', [
   { name: 'shadowParams', type: 'vec4f' },
 ]);
 
-/** 그룹 1 레이아웃: uniform 하나 + 해 그림자 깊이 텍스처 + 비교 샘플러 + 뒷배경(메인 패스를 나눈 앞부분의 밉맵 그림) + 거르는 샘플러 */
-export const PASS_GROUP: BindGroupLayoutDesc = [{ kind: 'uniform' }, { kind: 'texture-depth' }, { kind: 'sampler-comparison' }, { kind: 'texture' }, { kind: 'sampler' }];
+/** 하늘 가림이 쓰는 방향 수 (깊이 그림 층 수의 최대, three 길 `PBR_OCCLUSION_VIEWS`와 같다) */
+export const SKY_OCCLUSION_VIEWS = 16;
+
+/**
+ * 하늘 가림 uniform (그룹 1 자리 5, docs/lib/render/sceneReads.md "하늘 가림"): 방향마다 월드 → 깊이 그림 자르기 공간 행렬과 방향(xyz),
+ * `params` = (방향 수, 법선 쪽으로 밀어 읽는 거리, 세기, 0). 방향 수가 0이면 재질의 `skyVisibility`가 1(다 보임)을 낸다.
+ */
+export const OCCLUSION_LAYOUT = new UniformLayout('OcclusionData', [
+  { name: 'matrices', type: 'mat4x4f', count: SKY_OCCLUSION_VIEWS },
+  { name: 'directions', type: 'vec4f', count: SKY_OCCLUSION_VIEWS },
+  { name: 'params', type: 'vec4f' },
+]);
+
+/**
+ * 그룹 1 레이아웃: uniform 하나 + 해 그림자 깊이 텍스처 + 비교 샘플러 + 뒷배경(메인 패스를 나눈 앞부분의 밉맵 그림) + 거르는 샘플러
+ * + 하늘 가림 uniform + 하늘 가림 깊이 그림 묶음 (층마다 한 방향, 비교 샘플러는 그림자 것을 같이 쓴다)
+ */
+export const PASS_GROUP: BindGroupLayoutDesc = [
+  { kind: 'uniform' },
+  { kind: 'texture-depth' },
+  { kind: 'sampler-comparison' },
+  { kind: 'texture' },
+  { kind: 'sampler' },
+  { kind: 'uniform' },
+  { kind: 'texture-depth-array' },
+];
 
 /** 깊이 그림의 형식 (그림자 지도). 비교 샘플러로 읽는다 */
 export const SHADOW_DEPTH_FORMAT: GPUTextureFormat = 'depth32float';

@@ -20,6 +20,8 @@ export interface ShadowFeatureOptions {
    * (움직이지 않는 큰 장면: 행성처럼 4096²를 매 프레임 그리면 무겁다. 그림자를 드리우는 것이 움직이면 쓰는 곳이 `invalidate`를 부른다)
    */
   readonly redraw?: 'always' | 'changed';
+  /** 깊이 그림의 면 고르기 (기본: 재질 것). `none`이면 한쪽 면 재질도 앞뒤를 모두 깊이에 그린다 (얇은 벽·천이 빛을 새지 않게) */
+  readonly cull?: GPUCullMode;
 }
 
 /** 해 그림자 기본값 (three 길 `PBR_DEFAULTS.shadowBias`·`shadowNormalBias`와 같다) */
@@ -130,6 +132,7 @@ export class ShadowFeature implements RenderFeature {
       depthFormat: SHADOW_DEPTH_FORMAT,
       depthBias: this.options.depthBias ?? SHADOW_DEFAULTS.depthBias,
       slopeBias: this.options.slopeBias ?? SHADOW_DEFAULTS.slopeBias,
+      cull: this.options.cull,
     });
   }
 
@@ -185,7 +188,7 @@ function shadowEye(direction: readonly number[], distance: number): Vec3 {
 }
 
 /** 빛 방향과 겹치지 않는 위쪽 */
-function upFor(direction: readonly number[]): Vec3 {
+export function upFor(direction: readonly number[]): Vec3 {
   const len = Math.hypot(direction[0], direction[1], direction[2]) || 1;
   return Math.abs(direction[1] / len) > 0.99 ? [0, 0, 1] : [0, 1, 0];
 }

@@ -1,5 +1,7 @@
 import {
+  type BufferAttribute,
   Box3,
+  DynamicDrawUsage,
   type CoordinateSystem,
   DepthTexture,
   DoubleSide,
@@ -25,21 +27,11 @@ import type { RenderLayer } from '../../../runtime/render/graphics';
 import { assetUrl } from '../../../lib/assets/assetUrl';
 import { PBR_OCCLUSION_VIEWS, type SceneLights } from '../../../lib/shading';
 import { createPbrNodeMaterial } from '../../../lib/shading/node';
+import { clothEnabled, OCCLUSION_TILE, SHADOW_SIZE, skyDirections as skyDirectionList } from '../look';
 import { SPONZA_TUNING, TUNED } from '../tuning';
-import { SPONZA_CLOTH, SponzaCloth, sponzaClothKind } from './sponzaCloth';
+import { SPONZA_CLOTH, SponzaCloth, sponzaClothKind, type SponzaClothKind } from './sponzaCloth';
 
-/**
- * 천이 바람에 움직이는지: 주소에 `?cloth=off`를 붙이거나 움직임 줄이기를 켜 두면 천이 모델 모양 그대로 멈춘다.
- */
-export function clothEnabled(search = typeof location === 'undefined' ? '' : location.search): boolean {
-  if (new URLSearchParams(search).get('cloth') === 'off') return false;
-  return !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-}
-
-/** 햇빛 그림자 깊이 그림의 한 변 (픽셀) */
-const SHADOW_SIZE = 4096;
-/** 하늘 가림 깊이 그림 묶음: 칸 한 변과 한 줄의 칸 수 (4 × 4 = 16 방향) */
-const OCCLUSION_TILE = 512;
+/** 하늘 가림 깊이 그림 묶음 한 줄의 칸 수 (4 × 4 = 16 방향) */
 const OCCLUSION_GRID = 4;
 
 /**
@@ -53,26 +45,9 @@ function depthTarget(width: number, height: number): RenderTarget {
   return new RenderTarget(width, height, { depthTexture: depth, depthBuffer: true, count: 0 });
 }
 
-/**
- * 하늘 쪽 방향들: 꼭대기 하나와 높이가 다른 세 고리. 낮은 하늘은 벽이 가리므로 높은 쪽을 촘촘히 둔다.
- * 고리마다 반 칸씩 돌려 방향이 겹치지 않게 한다.
- */
+/** 하늘 쪽 방향들 (three 벡터, `look.ts`의 `skyDirections`) */
 export function skyDirections(): Vector3[] {
-  const rings: [elevationDegrees: number, count: number][] = [
-    [90, 1],
-    [66, 5],
-    [42, 6],
-    [20, 4],
-  ];
-  const directions: Vector3[] = [];
-  rings.forEach(([elevation, count], ring) => {
-    const e = (elevation * Math.PI) / 180;
-    for (let i = 0; i < count; i++) {
-      const a = ((i + ring * 0.5) / count) * Math.PI * 2;
-      directions.push(new Vector3(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)));
-    }
-  });
-  return directions.slice(0, PBR_OCCLUSION_VIEWS);
+  return skyDirectionList().map(([x, y, z]) => new Vector3(x, y, z));
 }
 
 /**
@@ -140,7 +115,7 @@ export class SponzaLayer implements RenderLayer {
   /** 개발 콘솔용 수치 */
   readonly stats = { meshes: 0, triangles: 0, shadowRenders: 0 };
   /** 바람에 움직이는 천 (`?cloth=off`·움직임 줄이기면 `null`) */
-  readonly cloth: SponzaCloth | null = clothEnabled() ? new SponzaCloth() : null;
+  readonly cloth: SponzaCloth | null;
 
   private readonly meshes: SponzaMesh[] = [];
   private readonly shadowTarget = depthTarget(SHADOW_SIZE, SHADOW_SIZE);
@@ -190,9 +165,15 @@ export class SponzaLayer implements RenderLayer {
     ambient: { sky: this.uniforms.skyColor, ground: this.uniforms.groundColor },
   };
 
-  constructor(onError: (error: unknown) => void) {
-    this.ready = new GLTFLoader()
-      .loadAsync(assetUrl('sponza/model'))
+  /**
+   * `options.source`를 주면 그 GLB 바이트를 읽는다 (확인 도구가 그림을 뺀 모델로 두 길을 견줄 때). 기본은 리소스 `sponza/model`.
+   * `options.cloth`가 거짓이면 천을 움직이지 않는다 (기본: `clothEnabled()`).
+   */
+  constructor(onError: (error: unknown) => void, options: { source?: ArrayBuffer; cloth?: boolean } = {}) {
+    this.cloth = (options.cloth ?? clothEnabled()) ? new SponzaCloth() : null;
+    const loader = new GLTFLoader();
+    const load = options.source ? loader.parseAsync(options.source, '') : loader.loadAsync(assetUrl('sponza/model'));
+    this.ready = load
       .then((gltf) => {
         gltf.scene.updateMatrixWorld(true);
         new Box3().setFromObject(gltf.scene).getBoundingSphere(this.bounds);
@@ -201,13 +182,41 @@ export class SponzaLayer implements RenderLayer {
         gltf.scene.traverse((node) => {
           if (!(node instanceof Mesh)) return;
           const kind = sponzaClothKind(parser.associations.get(node.material as Material)?.materials);
-          if (kind && this.cloth) this.cloth.add(node, kind);
+          if (kind && this.cloth) this.addCloth(node, kind);
           this.adopt(node);
         });
         this.object.add(gltf.scene);
         this.loaded = true;
       })
       .catch((error: unknown) => onError(error));
+  }
+
+  /** 천 메시를 천 시뮬레이션에 넘긴다 (자리·법선을 제 배열로 떼어 내고, 흔들린 천이 잘리지 않게 경계 구를 넓힌다) */
+  private addCloth(mesh: Mesh, kind: SponzaClothKind): void {
+    const geometry = mesh.geometry;
+    const position = geometry.getAttribute('position') as BufferAttribute;
+    const normal = geometry.getAttribute('normal') as BufferAttribute;
+    if (!position?.isBufferAttribute || !normal?.isBufferAttribute || position.itemSize !== 3 || normal.itemSize !== 3) return;
+    // glTF 버퍼를 다른 메시와 나눠 쓸 수 있어 제 배열로 떼어 낸다
+    position.array = Float32Array.from(position.array as ArrayLike<number>);
+    normal.array = Float32Array.from(normal.array as ArrayLike<number>);
+    position.setUsage(DynamicDrawUsage);
+    normal.setUsage(DynamicDrawUsage);
+    mesh.updateWorldMatrix(true, false);
+    const reach = this.cloth!.add(
+      {
+        positions: position.array as Float32Array,
+        normals: normal.array as Float32Array,
+        world: mesh.matrixWorld.elements,
+        written: () => {
+          position.needsUpdate = true;
+          normal.needsUpdate = true;
+        },
+      },
+      kind,
+    );
+    geometry.computeBoundingSphere();
+    if (geometry.boundingSphere) geometry.boundingSphere.radius += reach;
   }
 
   /** three.js glTF 재질을 같은 그림과 값을 쓰는 공용 PBR 재질로 바꾼다. */

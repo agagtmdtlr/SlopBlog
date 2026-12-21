@@ -114,7 +114,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 메인 카메라 말고 따로 그리는 보기 (`DrawView`). 기능이 `prepare`에서 `addView({ name, flavor: 'depth', view, projection, position, near, far, depthFormat, depthBias?, slopeBias? })`로 부탁하면, render 층이 메인 그리기 목록과 같은 훑기에서 그 보기의 절두체로 고르고 제 그리기 목록에 넣는다. 보기마다 제 프레임 묶음(투영·뷰·자리만 다르다)을 갖고, 객체 칸은 메인과 나눠 쓴다 (한 노드는 한 프레임에 칸 하나). 한 프레임 부탁하지 않은 보기는 놓는다.
 
-- 깊이 보기(`flavor: 'depth'`)는 그림자를 드리우는 노드(`castShadow`)와 재질(`MaterialState.castShadow`)만 넣는다. 파이프라인은 같은 템플릿을 `DEPTH_PASS = true`로 조립해 조각 단계 없이(`fragmentEntry: null`) 그 보기의 깊이 형식·치우침으로 따로 만든다 (변형 키에 맛과 깊이 형식이 든다).
+- 깊이 보기(`flavor: 'depth'`)는 그림자를 드리우는 노드(`castShadow`)와 재질(`MaterialState.castShadow`)만 넣는다. 파이프라인은 같은 템플릿을 `DEPTH_PASS = true`로 조립해 조각 단계 없이(`fragmentEntry: null`) 그 보기의 깊이 형식·치우침으로 따로 만든다 (변형 키에 맛과 깊이 형식이 든다). 재질 타입의 `depthFragment: { entry, when }`이 있으면 변형 `when`을 켠 재질만 그 조각 함수(`discard`만 한다)를 단다 (공용 PBR의 `fsDepth`: 알파로 자르는 잎·천이 깊이에도 구멍을 낸다). 보기의 `cull`을 주면 재질의 면 고르기 대신 쓴다 (`none`: 한쪽 면 벽도 깊이에는 양면으로, Sponza).
 - 패스는 `frame.drawer.drawView(pass, view)`로 그린다: 보기의 프레임 묶음과 그림자 없는 패스 묶음을 꽂는다.
 - 새 종류(반사 카메라, 고르기 번호 그림)는 맛을 더해 같은 길로 그린다.
 
@@ -138,6 +138,8 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 - 깊이 그림은 기능이 지키는 텍스처라 장치를 잃으면 `detach` → `attach`로 새로 만든다.
 - 둘레 값: `distance`를 주면 그 거리에 카메라를 두고 앞뒤를 둘레 반지름만큼 자른다 (작은 행성, three 길 `PlanetShadow`와 같다). `softness`는 3×3 비교 간격(칸 수)이다. `range: [near, far]`는 앞뒤 자르는 거리를, `fromOrigin`은 원점에서 해 쪽으로 물러난 카메라 자리를 따로 준다 (three 길 콘텐츠의 빛 카메라와 깊이 치우침 단위를 맞출 때, 이끼 낀 게임기).
 - 그림자 캐시 (`redraw: 'changed'`, 단계 6 작은 행성): 빛 행렬이 그대로이고 `invalidate()`가 없으면 깊이 그림을 다시 그리지 않고 지난 그림을 읽는다. 드리우는 것이 움직이거나 바뀌면 쓰는 곳이 `invalidate()`를 부른다. 파이프라인이 덜 준비돼 빠진 그리기가 있으면(`DrawView.pending`) 다음 프레임에 다시 그리고, 그 수를 `pending()`으로 `RenderStats.pending`에 더한다 (첫 프레임 판정·확인 도구가 다 그린 그림을 기다린다).
+- 기능의 `cull` 옵션은 깊이 보기의 면 고르기다 (Sponza는 `none`, three 길의 `DoubleSide` 깊이 재질).
+- 하늘 가림(방향 여럿의 깊이 그림으로 둘레 빛 줄이기)은 [render/sceneReads.md](render/sceneReads.md) "하늘 가림".
 - 아직 없는 것: 화면 빛(판 광원) 그림자, 그림자 둘레를 칸에 맞춰 떨림 줄이기. 메인 페이지를 옮길 때(단계 6) 더한다.
 
 ## 그리는 차례

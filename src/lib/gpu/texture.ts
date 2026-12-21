@@ -76,6 +76,8 @@ export class GpuTexture {
   private texture: GPUTexture;
   private defaultView: GPUTextureView | null = null;
   private cube: GPUTextureView | null = null;
+  private array: GPUTextureView | null = null;
+  private readonly layerViews: GPUTextureView[] = [];
   private release: () => void = () => {};
   private current: GpuTextureDesc;
   version = 0;
@@ -118,6 +120,16 @@ export class GpuTexture {
     return (this.cube ??= this.texture.createView({ dimension: 'cube', label: `${this.current.label ?? 'texture'} cube` }));
   }
 
+  /** 층 전체를 배열로 보는 보기 (층이 하나여도 `2d-array`, 셰이더의 `texture_depth_2d_array` 따위). 텍스처를 새로 만들면 다시 만든다 */
+  arrayView(): GPUTextureView {
+    return (this.array ??= this.texture.createView({ dimension: '2d-array', label: `${this.current.label ?? 'texture'} array` }));
+  }
+
+  /** 층 하나만 보는 2D 보기 (층마다 따로 그릴 때) */
+  layerView(layer: number): GPUTextureView {
+    return (this.layerViews[layer] ??= this.texture.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1, label: `${this.current.label ?? 'texture'} layer ${layer}` }));
+  }
+
   /** 크기를 맞춘다. 바뀌었으면 새로 만들고 `true` (내용은 사라진다) */
   resize(width: number, height: number): boolean {
     if (width === this.current.width && height === this.current.height) return false;
@@ -151,6 +163,8 @@ export class GpuTexture {
     this.texture.destroy();
     this.defaultView = null;
     this.cube = null;
+    this.array = null;
+    this.layerViews.length = 0;
     this.release();
   }
 

@@ -7,6 +7,8 @@ import {
   FRAME_LAYOUT,
   PASS_LAYOUT,
   ShadowFeature,
+  SkyOcclusionFeature,
+  OCCLUSION_LAYOUT,
   MaterialRegistry,
   POOL_EVICT_FRAMES,
   RenderContext,
@@ -551,6 +553,91 @@ describe('그림자 기능 (ShadowFeature)', () => {
     render.disable('shadow');
     expect(fake.textures().destroyed).toBe(before + 1);
     expect(fake.calls).toContain('destroyBuffer sun shadow uniforms');
+  });
+});
+
+/** 알파로 자르는 변형이 있는 재질 (깊이 보기에서 `fsDepth`로 자른다) */
+const CUTOUT: MaterialType = {
+  name: 'test.cutout',
+  params: [{ name: 'cut', type: 'f32', default: 0.5 }],
+  vertex: ['position'],
+  defines: ['ALPHA_TEST'],
+  depthFragment: { entry: 'fsDepth', when: 'ALPHA_TEST' },
+  shader:
+    '@vertex fn vs(v: VertexIn) -> @builtin(position) vec4f { return frame.viewProjection * modelMatrix(v) * vec4f(v.position, 1.0); }\n@fragment fn fs() -> @location(0) vec4f { return vec4f(skyVisibility(vec3f(0.0), vec3f(0.0, 1.0, 0.0))); }\n@fragment fn fsDepth() { if (ALPHA_TEST && material.cut > 0.5) { discard; } }',
+};
+
+describe('하늘 가림 기능 (SkyOcclusionFeature)과 깊이 보기 설정', () => {
+  function occlusionScene() {
+    const scene = new Scene('occlusion');
+    const wall = new Mesh(boxGeometry(), new Material('test.cutout'), 'wall');
+    const leaves = new Mesh(boxGeometry(), new Material('test.cutout').define('ALPHA_TEST', true), 'leaves');
+    wall.castShadow = leaves.castShadow = true;
+    leaves.setPosition(2, 0, 0);
+    scene.add(wall, leaves);
+    return scene;
+  }
+
+  it('처음 한 번 방향마다 층에 깊이를 그리고, 메인 패스는 그 묶음과 행렬·값을 패스 묶음으로 읽는다', async () => {
+    const fake = fakeGpu();
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    render.materials.register(CUTOUT);
+    render.addScene(occlusionScene());
+    const occlusion = new SkyOcclusionFeature({ size: 64, directions: [[0, 1, 0], [1, 1, 0], [0, 1, 1]] });
+    render.enable(occlusion);
+    const layers = () => fake.calls.splice(0).filter((c) => c === 'beginRenderPass sky occlusion maps [depth]').length;
+    // 둘레가 없으면 그리지 않는다
+    render.render(VIEW);
+    expect(layers()).toBe(0);
+    occlusion.setArea({ center: [0, 0, 0], radius: 4 }).setReading(0.05, 0.9);
+    // 첫 프레임은 깊이 파이프라인이 없어 빠진다: 다음 프레임에 다시 그린다
+    expect(render.render(VIEW).pending).toBeGreaterThan(0);
+    expect(layers()).toBe(3);
+    await flush();
+    expect(render.render(VIEW).pending).toBe(0);
+    expect(layers()).toBe(3);
+    render.render(VIEW);
+    expect(layers()).toBe(0);
+    occlusion.invalidate();
+    render.render(VIEW);
+    expect(layers()).toBe(3);
+    expect(errors).toEqual([]);
+    const data = fake.buffer('sky occlusion uniforms')!;
+    const params = OCCLUSION_LAYOUT.slot('params').offset / 4;
+    expect(Array.from(data.slice(params, params + 3)).map((v) => +v.toFixed(3))).toEqual([3, 0.05, 0.9]);
+    // 위에서 내려다본 행렬은 둘레 가운데를 그림 가운데(자르기 공간 원점)로 보낸다
+    const m = Array.from(data.slice(0, 16));
+    expect(m[12]).toBeCloseTo(0);
+    expect(m[13]).toBeCloseTo(0);
+  });
+
+  it('깊이 보기는 보기의 면 고르기를 쓰고, 자르는 변형을 켠 재질만 깊이 조각 함수를 단다', async () => {
+    const fake = fakeGpu();
+    const render = new RenderContext(fake.gpu);
+    render.materials.register(CUTOUT);
+    render.addScene(occlusionScene());
+    render.enable(new SkyOcclusionFeature({ directions: [[0, 1, 0]] }).setArea({ center: [0, 0, 0], radius: 4 }));
+    render.render(VIEW);
+    await flush();
+    const pipelines = fake.calls.filter((c) => c.startsWith('pipeline test.cutout'));
+    expect(pipelines).toEqual(expect.arrayContaining(['pipeline test.cutout', 'pipeline test.cutout (sky occlusion 0) [depth only]', 'pipeline test.cutout (sky occlusion 0)']));
+  });
+
+  it('하늘 가림이 없으면 방향 수 0인 빈 묶음을 꽂는다 (재질의 skyVisibility가 1)', async () => {
+    const fake = fakeGpu();
+    const render = new RenderContext(fake.gpu);
+    render.materials.register(CUTOUT);
+    render.addScene(occlusionScene());
+    render.render(VIEW);
+    await flush();
+    render.render(VIEW);
+    expect(fake.buffer('sky occlusion uniforms (none)')!.every((v) => v === 0)).toBe(true);
+    expect(fake.calls).toContain('createBindGroup pass (no shadow)');
+  });
+
+  it('방향 수는 1~16개다', () => {
+    expect(() => new SkyOcclusionFeature({ directions: [] })).toThrow(/1~16/);
   });
 });
 

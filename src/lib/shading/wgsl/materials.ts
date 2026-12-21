@@ -115,6 +115,7 @@ export const PBR_MATERIAL: MaterialType = {
     return typeof opacity === 'number' && opacity < 1 ? { bucket: 'transparent', blend: 'premultiplied', depthWrite: false, cull } : { cull };
   },
   shader: pbrShader(NO_COAT, PLAIN_WORLD),
+  depthFragment: { entry: 'fsDepth', when: 'ALPHA_TEST' },
 };
 
 /** 콘텐츠 막을 단 PBR 타입 (`pbrCoatMaterial`) */
