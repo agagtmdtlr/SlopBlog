@@ -12,8 +12,7 @@ import { createStudentDesk } from './studentDesk';
 import { createDeskRoom, type DeskRoom } from './deskRoom';
 import { createCeilingLight, type CeilingLight } from './ceilingLight';
 import { createMonitorDecals } from './deskMonitorDecals';
-import { windowWallBasis } from './deskPlacement';
-import { ROOM, WINDOW } from './windowLight';
+import { spaceMatrix, type DeskSpaceName } from '../look/deskSpaces';
 import { intendedVisible, traverseIntended } from '../../../../lib/shading/batching/staticBatcher';
 
 export interface DeskSceneOptions {
@@ -164,33 +163,20 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
 
   // 책상 소품의 기준 자리는 튜닝 `objects`(배치 파일)에 있고 편집기가 끌어 바꾼다. 놓이는 판은 눕힌 책상 판의 바닥 면이다 (판 좌표 z = 0).
   // 의자는 방 바닥에 놓인다 (놓이는 곳 room, 판 좌표 z = 0이 장판 윗면). 영화 포스터는 뒤 벽(놓이는 곳 wall), 세계 지도 포스터는 창 벽(놓이는 곳 windowWall, 벽 안쪽 면의 책상 윗면 높이가 원점)에 붙는다.
-  const deskFrame = new Matrix4();
-  const floorLift = new Matrix4().makeTranslation(0, 0, floorZ);
-  const roomFrame = new Matrix4();
-  const roomLift = new Matrix4().makeTranslation(0, 0, floorZ + ROOM.floor);
-  // 영화 포스터는 뒤 벽에 붙는다 (놓이는 곳 wall): 벽 바탕은 (0, ROOM.back, floorZ)로 옮기고 x축으로 90° 세운 판이다 (`deskObjects.ts`의 `placeOnWall`과 같은 셈)
-  const wallFrame = new Matrix4();
-  const wallLift = new Matrix4().makeTranslation(0, ROOM.back, floorZ).multiply(new Matrix4().makeRotationX(Math.PI / 2));
-  // 세계 지도 포스터는 창 벽에 붙는다 (놓이는 곳 windowWall, `deskPlacement.ts`의 `windowWallBasis`·`placeOnWindowWall`과 같은 셈)
-  const windowWallFrame = new Matrix4();
-  const windowWallLift = new Matrix4().makeTranslation(0, 0, floorZ).multiply(windowWallBasis(WINDOW.wallX));
+  // 놓이는 곳마다 판 행렬 = 눕힌 판(`root`) · 공간 표의 바탕 (`look/deskSpaces.ts`의 `spaceMatrix`, 소품을 놓는 셈과 같은 표)
+  const spaceFrame = (space: DeskSpaceName) => {
+    const basis = new Matrix4().fromArray(spaceMatrix(space, floorZ).elements);
+    const frame = new Matrix4();
+    return () => {
+      root.updateWorldMatrix(true, false);
+      return frame.multiplyMatrices(root.matrixWorld, basis).elements;
+    };
+  };
   const deskSpaces = {
-    desk: deskSpace(() => {
-      root.updateWorldMatrix(true, false);
-      return deskFrame.multiplyMatrices(root.matrixWorld, floorLift).elements;
-    }),
-    room: roomSpace(() => {
-      root.updateWorldMatrix(true, false);
-      return roomFrame.multiplyMatrices(root.matrixWorld, roomLift).elements;
-    }),
-    wall: wallSpace(() => {
-      root.updateWorldMatrix(true, false);
-      return wallFrame.multiplyMatrices(root.matrixWorld, wallLift).elements;
-    }),
-    windowWall: windowWallSpace(() => {
-      root.updateWorldMatrix(true, false);
-      return windowWallFrame.multiplyMatrices(root.matrixWorld, windowWallLift).elements;
-    }),
+    desk: deskSpace(spaceFrame('desk')),
+    room: roomSpace(spaceFrame('room')),
+    wall: wallSpace(spaceFrame('wall')),
+    windowWall: windowWallSpace(spaceFrame('windowWall')),
   };
   const editables: EditableObject[] = [
     ...editableObjects(deskObjects, { kinds, spaces: deskSpaces, page: 'objects', group: '책상 소품', materialsPage: 'materials' }),
@@ -198,10 +184,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   ];
   // 픽셀 고르기: 소품은 그 무리 아래 메시 전부(외곽선 껍데기 포함), 책상은 책상 메시다. 게임기 몸체도 게임기 무리 안에 있다.
   const editableIds = new Set(editables.map((o) => o.id));
-  const pickTargets: PickTarget[] = [
-    ...deskObjects.filter((o) => editableIds.has(o.id)).map((o) => ({ id: o.id, object: deskGroup(o.instance) })),
-    { id: 'desk', object: desk },
-  ];
+  const pickTargets: PickTarget[] = [...deskObjects.filter((o) => editableIds.has(o.id)).map((o) => ({ id: o.id, object: deskGroup(o.instance) })), { id: 'desk', object: desk }];
 
   return {
     root,
