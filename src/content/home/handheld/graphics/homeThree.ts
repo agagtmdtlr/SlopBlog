@@ -1,8 +1,11 @@
-import type { Material as ThreeMaterial, Object3D } from 'three';
+import { MeshBasicMaterial, type Material as ThreeMaterial, type Object3D } from 'three';
 import type { Material, Node } from '../../../../lib/scene';
 import { ThreeMirror } from '../../../../lib/scene/graphics/three';
 import type { HomeMaterialSpec } from '../look/homeMaterial';
-import { homeMaterial } from './homeMaterial';
+import type { HomeUnlitSpec } from '../look/homeUnlit';
+import type { SteamUniforms } from '../look/mug';
+import { homeNodeShaders } from './pbr';
+import { homeMaterial, homeThreeTexture } from './homeMaterial';
 
 /**
  * 메인 페이지 소품의 scene 노드 트리 → three 길 객체 (docs/plans/webgpuPort/homePort.md "소품 모양"). 소품은 모양을 scene 데이터로 한 번만 짓고
@@ -28,13 +31,40 @@ export function homeThreeMaterialOf(material: Material): ThreeMaterial {
   return mirror.materialOf(material);
 }
 
+/** 노드 하나만 three 객체에 옮긴다 (그리기 직전에 자세를 고치는 소품) */
+export function syncHomeThreeNode(node: Node): void {
+  mirror.syncNode(node);
+}
+
 /** 그리기 전에 부른다: 고친 노드(자리·보임·꼭짓점)를 three 객체에 옮긴다 */
 export function syncHomeThree(): void {
   mirror.sync();
 }
 
 function homeThreeMaterial(material: Material): ThreeMaterial {
+  const steam = material.userData.homeSteam as SteamUniforms | undefined;
+  if (steam) return homeNodeShaders().steam.createSteamNodeMaterial(steam);
+  const unlit = material.userData.homeUnlit as HomeUnlitSpec | undefined;
+  if (unlit) {
+    const basic = new MeshBasicMaterial({ toneMapped: unlit.toneMapped ?? true });
+    if (unlit.map) basic.map = homeThreeTexture(unlit.map);
+    if (unlit.opacity !== undefined) basic.opacity = unlit.opacity;
+    if (unlit.transparent) basic.transparent = true;
+    if (unlit.depthWrite === false) basic.depthWrite = false;
+    basic.color.fromArray(liveRgb(unlit.color));
+    return basic;
+  }
   const spec = material.userData.home as HomeMaterialSpec | undefined;
   if (!spec) throw new Error(`메인 페이지 소품 재질이 아니다: ${material.label}`);
   return homeMaterial(spec);
+}
+
+/** 빛 안 받는 재질의 바뀌는 색을 three 재질에 옮긴다 (그리기 직전에 색을 고치는 소품: 웹캠 표시등) */
+export function syncHomeThreeUnlit(material: Material): void {
+  const unlit = material.userData.homeUnlit as HomeUnlitSpec | undefined;
+  if (unlit) (mirror.materialOf(material) as MeshBasicMaterial).color.fromArray(liveRgb(unlit.color));
+}
+
+function liveRgb(color: HomeUnlitSpec['color']): readonly number[] {
+  return 'value' in color ? color.value : color;
 }

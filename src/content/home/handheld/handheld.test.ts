@@ -336,26 +336,25 @@ describe('책상 위 커피 머그잔', () => {
   it('바깥 벽은 바깥, 안 벽은 안을 보고 손잡이는 벽 밖으로 나오며 커피 면은 입술 아래다', async () => {
     const { MUG, mugBodyGeometry } = await import('./graphics/deskMug');
     const geometry = mugBodyGeometry();
-    const position = geometry.attributes.position;
-    const normal = geometry.attributes.normal;
+    const position = geometry.attribute('position');
+    const normal = geometry.attribute('normal');
     let outward = 0;
     let inward = 0;
     let handleReach = 0;
     for (let i = 0; i < position.count; i++) {
-      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const [x, y, z] = [position.get(i, 0), position.get(i, 1), position.get(i, 2)];
       const r = Math.hypot(x, y);
       if (r > MUG.radius + 0.01) handleReach = Math.max(handleReach, x);
       // 손잡이 반대쪽 벽 가운데 높이에서 노멀의 바깥쪽 몫을 모은다
       if (z < 0.3 || z > 0.8 || x > 0) continue;
-      const out = (x * normal.getX(i) + y * normal.getY(i)) / r;
+      const out = (x * normal.get(i, 0) + y * normal.get(i, 1)) / r;
       if (r > MUG.radius - 0.02) outward += out;
       else if (r < MUG.radius - MUG.wall + 0.01) inward += out;
     }
     expect(outward).toBeGreaterThan(0);
     expect(inward).toBeLessThan(0);
     expect(handleReach).toBeGreaterThan(MUG.radius + MUG.handle.radius / 2);
-    geometry.computeBoundingBox();
-    expect(geometry.boundingBox!.max.z).toBeCloseTo(MUG.height, 2);
+    expect(geometry.boundingBox.max.z).toBeCloseTo(MUG.height, 2);
     expect(MUG.height * MUG.fill).toBeLessThan(MUG.height - MUG.wall);
     expect(MUG.height * MUG.fill).toBeGreaterThan(MUG.base);
   });
@@ -406,14 +405,14 @@ describe('책상 위 물컵의 얼음', () => {
     const level = waterLevel();
     const inner = (z: number) => GLASS.bottomRadius + ((GLASS.topRadius - GLASS.bottomRadius) * z) / GLASS.height - GLASS.wall;
     const geometry = iceGeometry();
-    const position = geometry.attributes.position;
+    const position = geometry.attribute('position');
     const count = position.count / ICE.cubes.length;
     expect(Number.isInteger(count)).toBe(true);
     for (let c = 0; c < ICE.cubes.length; c++) {
       let low = Infinity;
       let high = -Infinity;
       for (let i = c * count; i < (c + 1) * count; i++) {
-        const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+        const [x, y, z] = [position.get(i, 0), position.get(i, 1), position.get(i, 2)];
         low = Math.min(low, z);
         high = Math.max(high, z);
         // 출렁여 컵 축을 돌아도 반지름은 같고, 오르내림만큼 안 벽에서 띄운다
@@ -430,11 +429,11 @@ describe('책상 위 물컵의 얼음', () => {
 
   it('조각끼리 겹치지 않는다 (가로로 가장 먼 꼭짓점까지의 원이 서로 떨어져 있다)', async () => {
     const { ICE, iceGeometry } = await import('./graphics/deskGlass');
-    const position = iceGeometry().attributes.position;
+    const position = iceGeometry().attribute('position');
     const count = position.count / ICE.cubes.length;
     const reach = ICE.cubes.map(([cx, cy], c) => {
       let r = 0;
-      for (let i = c * count; i < (c + 1) * count; i++) r = Math.max(r, Math.hypot(position.getX(i) - cx, position.getY(i) - cy));
+      for (let i = c * count; i < (c + 1) * count; i++) r = Math.max(r, Math.hypot(position.get(i, 0) - cx, position.get(i, 1) - cy));
       return r;
     });
     for (let a = 0; a < ICE.cubes.length; a++)
@@ -974,11 +973,11 @@ describe('책상 밑 바닥 선풍기', () => {
     const { FAN, guardBack, guardFront, rotorGeometry } = await import('./graphics/deskFan');
     const { DESK } = await import('./graphics/studentDesk');
     const rotor = rotorGeometry();
-    const position = rotor.attributes.position;
+    const position = rotor.attribute('position');
     let reach = 0;
     for (let i = 0; i < position.count; i++) {
-      const r = Math.hypot(position.getX(i), position.getZ(i));
-      const y = FAN.blades.y + position.getY(i);
+      const r = Math.hypot(position.get(i, 0), position.get(i, 2));
+      const y = FAN.blades.y + position.get(i, 1);
       reach = Math.max(reach, r);
       // 날개 어느 점이든 그 반지름의 앞 철망보다 뒤, 뒤 철망보다 앞에 있다 (철사 굵기만큼 띄운다)
       expect(y, `vertex ${i} front`).toBeGreaterThan(guardFront(r) + 0.03);
@@ -988,7 +987,6 @@ describe('책상 밑 바닥 선풍기', () => {
     expect(reach).toBeLessThan(FAN.guard.radius - 0.1);
     // 젖힌 머리 윗끝이 상판 밑면보다 낮다
     expect(FAN.head.z + FAN.guard.radius + 0.1).toBeLessThan(DESK.height - DESK.thickness);
-    rotor.dispose();
   });
 
   it('책상 밑에 놓으면 받침은 옆판 안쪽, 머리는 뒤 가림판 앞에 있다', async () => {
@@ -1455,8 +1453,7 @@ describe('모니터 위 태엽 양철 로봇', () => {
       [robotKeyGeometry(), keyPivot()],
     ] as const;
     for (const [geometry, at] of parts) {
-      geometry.computeBoundingBox();
-      const box = geometry.boundingBox!;
+      const box = geometry.boundingBox;
       expect(box.min.z + at[2]).toBeGreaterThanOrEqual(-1e-6);
       expect(box.max.z + at[2]).toBeLessThanOrEqual(0.1);
       expect(Math.max(-box.min.x, box.max.x)).toBeLessThan(0.035);
@@ -1467,8 +1464,7 @@ describe('모니터 위 태엽 양철 로봇', () => {
   it('빛나는 눈동자 둘이 은색 눈 테 안, 얼굴판 앞에 있다 (2026-12-13 사용자 요청)', async () => {
     const { ROBOT, robotEyesGeometry, robotLevels } = await import('./graphics/deskRobot');
     const geometry = robotEyesGeometry();
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
+    const box = geometry.boundingBox;
     const { head, eyes } = ROBOT;
     const headZ = robotLevels().headBottom + head.height / 2;
     // 눈 테(반지름 5.2mm) 안
@@ -1562,16 +1558,15 @@ describe('왼쪽 모니터 위 공 모양 웹캠', () => {
   it('몸통은 받침 바닥(z 0)에서 서고 키 약 8cm, 렌즈 쪽(−y)이 앞이며 삼각형이 적다', async () => {
     const { WEBCAM, webcamGeometry, webcamHeight, ledPosition } = await import('./graphics/deskWebcam');
     const geometry = webcamGeometry();
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
+    const box = geometry.boundingBox;
     // 바닥 아래로 내려간 것은 모니터 몸통 뒤 끝을 넘어 처진 줄뿐이다
     expect(box.max.z).toBeCloseTo(webcamHeight(), 3);
     // 15cm 안이면 링 포스터를 가리지 않는다
     expect(webcamHeight()).toBeLessThan(0.1);
     // 받침 옆으로 나온 것은 줄뿐이고, 줄은 모니터 윗면에 눕는다
-    const position = geometry.attributes.position;
+    const position = geometry.attribute('position');
     for (let i = 0; i < position.count; i++) {
-      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const [x, y, z] = [position.get(i, 0), position.get(i, 1), position.get(i, 2)];
       expect(Number.isFinite(x + y + z)).toBe(true);
       if (Math.hypot(x, y) > WEBCAM.base.bottom + 1e-4 && z < WEBCAM.base.height + 1e-4) expect(y).toBeGreaterThan(0);
       if (z < -1e-4) expect(y).toBeGreaterThan(WEBCAM.cable.length);
@@ -1581,7 +1576,6 @@ describe('왼쪽 모니터 위 공 모양 웹캠', () => {
     expect(led.y).toBeLessThan(-WEBCAM.ball * 0.8);
     expect(led.x).toBeGreaterThan(0);
     expect(position.count / 3).toBeLessThan(3000);
-    geometry.dispose();
   });
 
   it('받침과 줄이 왼쪽 모니터 뒤 몸통 윗면 안에 있고 바닥이 윗면 높이에 닿는다', async () => {

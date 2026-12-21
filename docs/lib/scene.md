@@ -55,7 +55,7 @@
 
 ## three와 짝
 
-공존 기간(단계 8까지) 콘텐츠가 모양을 scene 데이터로 한 번만 짓고 three 길에서도 그리게 하는 거울이 `lib/scene/graphics/three.ts`의 `ThreeMirror`다 (결정 N5). `object(node)`가 노드 트리를 three 객체 트리로 짓고, `sync()`가 바뀐 것(`localVersion`·`visible`·지오메트리 `version`)만 옮긴다. 지오메트리는 `toThreeGeometry`로 바꿔 한 짝을 함께 쓰고, 재질은 콘텐츠가 넘긴 함수가 바꾼다 (같은 scene 재질은 한 번만 묻는다). 이름·보임·그리는 차례·`userData`·그림자 표시·컬링도 옮긴다. 쓰는 곳: 메인 페이지 소품([../plans/webgpuPort/homePort.md](../plans/webgpuPort/homePort.md) "소품 모양").
+공존 기간(단계 8까지) 콘텐츠가 모양을 scene 데이터로 한 번만 짓고 three 길에서도 그리게 하는 거울이 `lib/scene/graphics/three.ts`의 `ThreeMirror`다 (결정 N5). `object(node)`가 노드 트리를 three 객체 트리로 짓고, `sync()`가 바뀐 것(`localVersion`·`visible`·지오메트리 `version`)만 옮기고, `syncNode(node)`는 그 노드 하나만 옮긴다 (그리기 직전에 자세를 고치는 소품). 거울 밖 three 객체가 같은 재질을 쓰면 `materialOf`로 받는다. 지오메트리는 `toThreeGeometry`로 바꿔 한 짝을 함께 쓰고, 재질은 콘텐츠가 넘긴 함수가 바꾼다 (같은 scene 재질은 한 번만 묻는다). 이름·보임·그리는 차례·`userData`·그림자 표시·컬링도 옮긴다. 쓰는 곳: 메인 페이지 소품([../plans/webgpuPort/homePort.md](../plans/webgpuPort/homePort.md) "소품 모양").
 
 `Node`의 `localVersion`은 지역 꼴(`set…`)이 바뀔 때마다 오르고, `setRotation(x, y, z)`는 오일러 각(XYZ)으로 회전을 넣는다.
 

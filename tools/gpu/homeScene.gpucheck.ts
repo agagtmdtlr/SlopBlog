@@ -248,7 +248,7 @@ function walk(object: ThreeLike, path: string, out: string[]): void {
     `ro${object.renderOrder}`,
     object.frustumCulled ? '' : 'nfc',
     `L${object.layers.mask}`,
-    `M${hash(new Float64Array(object.matrix.elements))}`,
+    `M${hash(new Float64Array(object.matrix.elements.map((v) => v + 0)))}`, // -0과 0은 같게 본다
     `U{${userDataPrint(object.userData)}}`,
   ];
   if (object.geometry) line.push(`G{${geometryPrint(object.geometry)}}`);

@@ -41,4 +41,17 @@ describe('scene 노드 → three 거울', () => {
     expect(three.visible).toBe(false);
     expect((three.material as MeshBasicMaterial).name).toBe('two');
   });
+
+  it('syncNode는 그 노드 하나만 옮긴다', () => {
+    const mirror = new ThreeMirror({ material: () => new MeshBasicMaterial() });
+    const root = new Node('root');
+    const child = new Mesh(boxGeometry(), new Material('unlit'));
+    root.add(child);
+    const three = mirror.object(root);
+    root.setPosition(1, 0, 0);
+    child.setPosition(0, 2, 0);
+    mirror.syncNode(child);
+    expect(three.children[0].position.y).toBe(2);
+    expect(three.position.x).toBe(0);
+  });
 });

@@ -12,7 +12,7 @@
 
 | 폴더 | 무엇 | three |
 |---|---|---|
-| `handheld/look/` | 소품의 값·모양·그림: 재질 값 묶음(`homeMaterial.ts`)과 scene 재질 짝(`homeSceneMaterial.ts`), 아틀라스 상자(`atlasBox.ts`), 캔버스 그림(`canvasImage.ts`), 옮긴 소품의 scene 노드 트리 | 없음 |
+| `handheld/look/` | 소품의 값·모양·그림: 재질 값 묶음(`homeMaterial.ts`)과 scene 재질 짝(`homeSceneMaterial.ts`), 빛 안 받는 재질 묶음(`homeUnlit.ts`), 아틀라스 상자(`atlasBox.ts`), 캔버스 그림(`canvasImage.ts`), 옮긴 소품의 scene 노드 트리 | 없음 |
 | `handheld/graphics/` | three 길: 값 묶음을 three 재질로 바꾸는 짝(`homeMaterial.ts`), scene 노드 트리를 three 객체로 바꾸는 거울(`homeThree.ts`), 아직 옮기지 않은 소품 | 있음 |
 
 아직 옮기지 않은 소품 파일은 값 묶음 함수(`xxxSpec()`)와 three 길 재질(`homeMaterial(xxxSpec())`)을 함께 둔다. 옮긴 소품은 아래 "소품 모양"처럼 `look/`에 한 벌만 있다.
@@ -24,7 +24,7 @@
 | PR | 하는 일 | 상태 |
 |---|---|---|
 | H1 | 재질 값 묶음 한 벌 (정리 C): 소품마다 따로 있던 재질 감싸개를 묶음 하나로, 캔버스·값 그림을 three 없는 텍스처로 | #265 |
-| H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF. 소품이 많아 여러 PR로 나눈다 (H2a 거울과 아틀라스 상자 소품 넷 #266, H2b 책상·의자·팔레트 #267, H2c 정적 소품 다섯, H2d~ 움직이는 소품·빛 안 받는 재질) | H2c 이 PR |
+| H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF. 소품이 많아 여러 PR로 나눈다 (H2a 거울과 아틀라스 상자 소품 넷 #266, H2b 책상·의자·팔레트 #267, H2c 정적 소품 다섯 #268, H2d 움직이는 소품 다섯, H2e~ 나머지) | H2d 이 PR |
 | H3 | 방 구성: 책상 장면 트리·배치(`deskScene`·`spawnLayout`)를 scene 데이터로, 공간 표(정리 9) 하나로 | |
 | H4 | 조명·그림자: 해 그림자·창 가림·화면 빛·천장 등·커튼 (그림자 공통 코드, 정리 6) | |
 | H5 | gpu 그리기: 메인 페이지 보기(`handheldView`)의 gpu 짝, 정적 묶기, `?engine=gpu` | |
@@ -51,7 +51,7 @@ scene 짝 `homeSceneMaterial(spec)`(`look/`)은 scene `Material`(공용 PBR 타�
 
 옮긴 소품은 `look/<소품>.ts` 한 파일에 치수·그림·모양·재질 값 묶음과 scene 노드 트리 함수(`stickyPadsNode()` 따위)를 둔다. 모양은 `lib/geometry`(`Geometry`, `mergeGeometries`, 아틀라스 면 `atlasFace`·`atlasBox`)로 짓고, 메시 재질은 `homeSceneMaterial(값 묶음)`이다. three 길 파일(`graphics/desk<소품>.ts`)은 이름을 다시 내보내고 `homeThreeObject(노드)`로 three 객체를 받는 몇 줄만 남는다 (`createDeskStickyPads` 따위는 그대로라 장면 짜기는 안 바뀐다).
 
-`homeThree.ts`는 공용 거울(`lib/scene/graphics/three.ts`의 `ThreeMirror`, [../../lib/scene.md](../../lib/scene.md) "three와 짝")에 재질 바꾸기를 끼운 것이다: scene 재질의 `userData.home`(값 묶음)을 `homeMaterial`로 바꾸고, 같은 scene 재질은 three 재질 하나를 함께 쓴다 (카세트 두 더미). 지오메트리는 `toThreeGeometry`로 바꾸며 three 빌더와 꼭짓점 차례가 같다. 움직이는 소품은 노드를 고치고 보기가 그리기 전에 `syncHomeThree()`를 부른다 (아직 옮긴 움직이는 소품은 없다). 거울 밖 three 객체가 트리 안 노드나 재질을 쥘 때는 `homeThreeFind`·`homeThreeMaterialOf`를 쓴다 (의자 `swivel`을 three 길 보기가 돌리고, 불러온 가디건 단추가 의자 PVC 재질을 함께 쓴다).
+`homeThree.ts`는 공용 거울(`lib/scene/graphics/three.ts`의 `ThreeMirror`, [../../lib/scene.md](../../lib/scene.md) "three와 짝")에 재질 바꾸기를 끼운 것이다: scene 재질의 `userData.home`(값 묶음)을 `homeMaterial`로 바꾸고, 같은 scene 재질은 three 재질 하나를 함께 쓴다 (카세트 두 더미). 지오메트리는 `toThreeGeometry`로 바꾸며 three 빌더와 꼭짓점 차례가 같다. 움직이는 소품은 노드를 고치고 보기가 그리기 전에 `syncHomeThree()`를 부른다 움직이는 소품은 자세·색을 시각으로 정하는 함수를 scene 노드 쪽(`look/`)에 두고(선풍기 `FanMotion.pose`, 로봇 `pose`·`glow`, 웹캠 `blink`, 물컵 `iceTick`, 머그 `steamPose`), three 길은 지금처럼 그리기 직전(`onBeforeRender`)에 그 함수를 부른 뒤 그 노드만 옮긴다(`syncHomeThreeNode`). gpu 길은 프레임 고리에서 같은 함수를 부른다 (H5). 거울 밖 three 객체가 트리 안 노드나 재질을 쥘 때는 `homeThreeFind`·`homeThreeMaterialOf`를 쓴다 (의자 `swivel`을 three 길 보기가 돌리고, 불러온 가디건 단추가 의자 PVC 재질을 함께 쓴다).
 
 여러 소품이 함께 쓰는 짓기 도구도 `look/`에 scene 판이 있다: 책상 치수·마감 재질(`look/studentDesk.ts`의 `finishMaterial`)과 상자 묶음(`SceneParts`, 둥근 상자 저장본은 `cachedSceneGeometry`), 재질별 합치기(`look/chair.ts`의 `mergeByMaterial`), 팔레트 그림(`look/paletteAtlas.ts`). 아직 옮기지 않은 소품이 쓰는 three 판(`Parts`·`finish`·`paletteAtlas`)은 `graphics/`에 남고 그림(`paletteMaps`)과 값 묶음은 같은 것을 쓴다.
 
@@ -82,3 +82,5 @@ node tools/gpu/homeFingerprintDiff.mjs /tmp/main.json /tmp/pr.json
 **H2b 책상·의자·팔레트.** 책상(상자 묶음), 의자(재질별 합치기, 걸친 옷 glTF는 three 길에서 불러 단다), 팔레트 그림과 화분을 옮겼다. 지문은 main과 같고, 재질을 짓는 차례(거울이 트리를 따라 짓는다)와 화분 법선 한 줄의 float32 끝자리(1e-5 아래, 회전 사원수 식)만 다르다.
 
 **H2c 정적 소품 다섯.** 필기도구 셋·게임 컨트롤러(팔레트), 에어컨(재질별 합치기), 장패드·잡지(재질 슬롯은 three 길이 `homeThreeMaterialOf`로 거울이 지은 재질에 단다)를 옮겼다. 장패드 그림(`deskMatArt.ts`)도 `look/`으로. 지문은 main과 같다 (재질 차례, float32 끝자리 두 줄만).
+
+**H2d 움직이는 소품 다섯.** 선풍기·웹캠·로봇·머그·물컵을 옮겼다. 빛 안 받는 재질 묶음(`look/homeUnlit.ts`, 웹캠 표시등·물컵 바닥 그늘, three 길은 `MeshBasicMaterial`)과 머그 김 재질 타입(`home.steam`, uniform 객체를 three 노드 셰이더가 그대로 함께 쓴다)을 더했다. 지문은 main과 같다 (지문 도구는 이제 행렬의 `-0`과 `0`을 같게 본다: 노드는 같은 값을 다시 넣으면 건너뛰어 `-0`이 `0`으로 남는다).
