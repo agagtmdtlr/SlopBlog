@@ -2,7 +2,7 @@
 
 glTF 2.0 바이너리(GLB)를 three.js의 `GLTFLoader` 없이 scene 데이터(`lib/scene` 노드, `lib/geometry` 지오메트리)로 짓는 모듈. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md) 단계 6에서 Sponza([content/sponza.md](../content/sponza.md))의 gpu 길을 옮기며 만들었다.
 
-- **기준:** main `519dbc6` + Sponza 옮기기 (2026-12-21)
+- **기준:** main `09fa6fe` + 소시지 옮기기 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "구조"(DOM과 three.js를 쓰지 않는다), "리소스"
 
 ## 한눈에
@@ -10,15 +10,16 @@ glTF 2.0 바이너리(GLB)를 three.js의 `GLTFLoader` 없이 scene 데이터(`l
 | 함수 | 하는 일 |
 |---|---|
 | `parseGlb(buffer)` | GLB 머리·덩어리를 읽어 `{ json, bin }`. 판 2만, 꼭 필요한 확장(`extensionsRequired`)이 있으면 예외 |
-| `readAccessor(doc, i)` | 접근자 하나를 제 배열로 (끼워 넣은 버퍼 보폭을 풀고, 정규화한 정수는 실수로) |
+| `readAccessor(doc, i)` | 접근자 하나를 제 배열로 (끼워 넣은 버퍼 보폭을 풀고, 정규화한 정수는 실수로, 성긴 접근자는 바탕에 덮어 쓴다) |
 | `readMaterials(doc)` | 금속성·거칠기 재질 값 (`GLTFLoader`와 같은 기본: 흰색, 금속성 1, 거칠기 1, `MASK`면 자르기 0.5), 그림 번호와 읽는 방법(반복·가장 가까운 픽셀·밉맵) |
 | `imageBytes(doc, i)` | 그림 하나의 바이트와 종류 (GLB 안 버퍼 보기만) |
-| `buildGltfScene(doc, material)` | 기본 장면의 노드 나무를 짓는다. 메시 노드는 프리미티브마다 `Mesh`를 자식으로 단다. 재질은 콘텐츠가 glTF 재질 번호로 짓는다 |
+| `buildGltfScene(doc, material)` | 기본 장면의 노드 나무를 짓는다. 메시 노드는 프리미티브마다 `Mesh`를 자식으로 단다 (스킨이 있으면 `SkinnedMesh`, 묶음 행렬은 `GLTFLoader`처럼 단위). 모프 타깃은 `MorphTargets`(이름은 `extras.targetNames`, 처음 무게는 `weights`). 재질은 콘텐츠가 glTF 재질 번호로 짓는다 |
 | `writeGlb(json, bin)`, `withoutTextures(doc)` | 쓰기: GLB 바이트를 짓는다, 그림을 모두 뺀 GLB (확인 도구) |
 
 - 그림 풀기(`createImageBitmap`)는 DOM이라 이 모듈이 하지 않는다. 콘텐츠가 `imageBytes`로 꺼내 풀고 `ImageTexture`(`colorSpace: 'linear'`, `flipY: false`)로 올린다. `GLTFLoader`의 `ImageBitmapLoader`처럼 알파를 미리 곱하지 않고 색 공간을 바꾸지 않는다.
 - 같은 접근자를 쓰는 프리미티브는 배열을 나눠 쓴다. 고쳐 쓸 메시(천)는 제 배열로 떼어 낸다.
-- 시험(`gltf.test.ts`)은 작은 GLB를 `GLTFLoader`와 이 모듈로 함께 읽어 메시 수·월드 행렬·꼭짓점·색인·재질 값이 같은지 본다.
+- 지오메트리는 한 흐름에 같은 배열 종류만 끼우므로 뼈 번호(`JOINTS_0`)도 실수로 둔다 (셰이더가 정수로 바꾼다).
+- 시험(`gltf.test.ts`)은 작은 GLB를 `GLTFLoader`와 이 모듈로 함께 읽어 메시 수·월드 행렬·꼭짓점·색인·재질 값이 같은지, 뼈 둘·셰이프 키(성긴 접근자)인 모델을 같은 자세로 두고 옮긴 월드 꼭짓점이 three `SkinnedMesh`와 같은지 본다.
 
 ## 쓰기
 
@@ -27,5 +28,5 @@ glTF 2.0 바이너리(GLB)를 three.js의 `GLTFLoader` 없이 scene 데이터(`l
 
 ## 한계
 
-- 읽지 않는 것: Draco·meshopt 압축, 성긴 접근자, 스킨·모프·애니메이션·카메라·빛, 확장, 바깥 주소(uri) 버퍼·그림, 두 번째 uv. 삼각형이 아닌 프리미티브는 건너뛰고 `skipped`에 적는다.
+- 읽지 않는 것: Draco·meshopt 압축, 애니메이션·카메라·빛, 확장, 바깥 주소(uri) 버퍼·그림, 두 번째 uv. 삼각형이 아닌 프리미티브는 건너뛰고 `skipped`에 적는다.
 - 접선(TANGENT)은 읽지 않는다: 공용 PBR이 화면 미분으로 접선 틀을 만든다 (`GLTFLoader`도 접선을 만들지 않는다).

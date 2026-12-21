@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TextureUsage } from '../gpu';
 import { boxGeometry, planeGeometry } from '../geometry';
-import { InstanceSet, Material, Mesh, Scene, SceneLights } from '../scene';
+import { InstanceSet, Material, Mesh, Node, Scene, SceneLights, Skeleton, SkinnedMesh } from '../scene';
 import {
   assembleShader,
   FRAME_LAYOUT,
@@ -566,6 +566,50 @@ const CUTOUT: MaterialType = {
   shader:
     '@vertex fn vs(v: VertexIn) -> @builtin(position) vec4f { return frame.viewProjection * modelMatrix(v) * vec4f(v.position, 1.0); }\n@fragment fn fs() -> @location(0) vec4f { return vec4f(skyVisibility(vec3f(0.0), vec3f(0.0, 1.0, 0.0))); }\n@fragment fn fsDepth() { if (ALPHA_TEST && material.cut > 0.5) { discard; } }',
 };
+
+describe('뼈로 움직이는 메시 (SkinnedMesh)', () => {
+  it('뼈 번호·무게를 읽고 modelMatrix가 스킨 행렬이 되며, 이번 프레임 뼈 행렬을 객체 칸 flags.y부터 읽는다', async () => {
+    const fake = fakeGpu();
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    render.materials.register(LIT);
+    render.shaders.register({ name: 'test.light', source: 'fn lightAmount() -> f32 { return 1.0; }' });
+    const geometry = boxGeometry();
+    const count = geometry.vertexCount;
+    geometry.setAttribute('skinIndex', new Float32Array(count * 4).fill(1), 4);
+    geometry.setAttribute('skinWeight', new Float32Array(count * 4).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4);
+    const a = new Node('a');
+    const b = new Node('b').setPosition(0, 2, 0);
+    const skeleton = new Skeleton([a, b]);
+    const plain = new Mesh(boxGeometry(), new Material('test.lit'), 'plain');
+    const body = new SkinnedMesh(geometry, new Material('test.lit'), skeleton, 'body');
+    // 같은 뼈대의 껍데기는 뼈 행렬을 다시 쓰지 않는다
+    const hull = new SkinnedMesh(geometry, new Material('test.lit'), skeleton, 'hull');
+    const scene = new Scene('skin');
+    scene.add(a.add(b), plain, body, hull);
+    render.addScene(scene);
+    render.render(VIEW);
+    await flush();
+    fake.calls.splice(0);
+    expect(render.render(VIEW).draws).toBe(3);
+    expect(errors).toEqual([]);
+    const bones = fake.buffer('bone matrices')!;
+    // 두 번째 뼈의 월드 행렬 (역행렬은 단위): 이동 (0, 2, 0)
+    expect(Array.from(bones.slice(16 + 12, 16 + 15))).toEqual([0, 2, 0]);
+    expect(bones.length).toBeGreaterThanOrEqual(32);
+    const objects = fake.buffer('object uniforms')!;
+    const firstBones = [0, 1, 2].map((slot) => objects[slot * 64 + 33]);
+    expect(firstBones).toEqual([0, 0, 0]);
+    const code = assembleShader({
+      entry: new MaterialRegistry().register(TOON),
+      streams: [{ stride: 48, stepMode: 'vertex', attributes: [{ semantic: 'position', format: 'float32x3', offset: 0 }, { semantic: 'skinIndex', format: 'float32x4', offset: 12 }, { semantic: 'skinWeight', format: 'float32x4', offset: 28 }] }],
+      defines: [],
+    });
+    expect(code).toContain('var<storage, read> bones: array<mat4x4f>;');
+    expect(code).toContain('return skinMatrix(v);');
+    expect(code).toContain('transpose(objectNormal) * skinNormalMatrix(v)');
+  });
+});
 
 describe('하늘 가림 기능 (SkyOcclusionFeature)과 깊이 보기 설정', () => {
   function occlusionScene() {

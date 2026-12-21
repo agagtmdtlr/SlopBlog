@@ -17,7 +17,7 @@ import {
 } from '../gpu';
 import type { Geometry } from '../geometry';
 import { Frustum, Matrix4, normalize, type Sphere } from '../math';
-import { Camera, MAX_PANEL_LIGHTS, SceneLights, type InstanceSet, type Material, type Mesh, type Node, type Scene } from '../scene';
+import { Camera, MAX_PANEL_LIGHTS, SceneLights, SkinnedMesh, type InstanceSet, type Material, type Mesh, type Node, type Scene } from '../scene';
 import type { Vec3 } from '../math/math';
 import type { FrameView } from '../../runtime/frame';
 import { DrawView, type DrawViewDesc } from './drawView';
@@ -77,7 +77,8 @@ export interface ToneMapping {
 export const DEFAULT_TONE: ToneMapping = { kind: 0 };
 
 const FRAME_GROUP: BindGroupLayoutDesc = [{ kind: 'uniform' }];
-const OBJECT_GROUP: BindGroupLayoutDesc = [{ kind: 'uniform', dynamic: true }];
+/** 그룹 3: 객체 칸(동적 오프셋) + 이번 프레임 뼈 행렬 (뼈로 움직이는 메시만 읽는다, 객체 칸 `flags.y`가 그 메시의 첫 뼈 번호) */
+const OBJECT_GROUP: BindGroupLayoutDesc = [{ kind: 'uniform', dynamic: true }, { kind: 'read-only-storage' }];
 /** 객체 칸 하나의 수 개수 */
 const OBJECT_FLOATS = OBJECT_STRIDE / 4;
 /** 몇 프레임마다 쓰지 않은 GPU 짝을 치운다 */
@@ -123,6 +124,13 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
   private objectGroupVersion = -1;
   private objectData = new Float32Array(OBJECT_FLOATS * 64);
   private objectCount = 0;
+  /** 이번 프레임 뼈 행렬 (열 우선 16 × 뼈), 쓴 뼈 수, 같은 뼈대·묶음 행렬을 나눠 쓰는 메시가 다시 쓰지 않게 */
+  private readonly boneBuffer: GpuBuffer;
+  private boneData = new Float32Array(16 * 64);
+  private boneCount = 0;
+  private readonly boneSlots = new Map<string, number>();
+  private readonly boneKeys = new WeakMap<object, number>();
+  private objectGroupBones = -1;
   private readonly variants = new Map<string, Variant>();
   /** 기능이 부탁한 보기 (이름 → 장치 쪽 상태). 한 프레임 부탁하지 않으면 놓는다 */
   private readonly views = new Map<string, DrawView>();
@@ -167,6 +175,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     this.scenePass = new ScenePass(this);
     this.frameBuffer = gpu.buffer(BufferUsage.UNIFORM, FRAME_LAYOUT.size, 'frame uniforms');
     this.objectBuffer = gpu.buffer(BufferUsage.UNIFORM, OBJECT_STRIDE * 64, 'object uniforms');
+    this.boneBuffer = gpu.buffer(BufferUsage.STORAGE, 16 * 4 * 4, 'bone matrices');
     this.passBuffer = gpu.buffer(BufferUsage.UNIFORM, PASS_LAYOUT.size, 'pass uniforms (no shadow)');
     this.passBlock.flush(this.passBuffer);
     this.emptyShadow = gpu.texture({ width: 1, height: 1, format: SHADOW_DEPTH_FORMAT, usage: TextureUsage.TEXTURE_BINDING | TextureUsage.RENDER_ATTACHMENT, label: 'no shadow' });
@@ -210,6 +219,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
       this.queue.clear();
       this.objectCount = 0;
       this.slots.clear();
+      this.boneCount = 0;
+      this.boneSlots.clear();
       for (const v of this.views.values()) v.requested = false;
       const prepare: FeaturePrepare = {
         gpu: this.gpu,
@@ -239,6 +250,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
         scene.traverseVisible((node) => this.collect(node));
       }
       if (this.objectCount > 0) this.objectBuffer.write(this.objectData.subarray(0, this.objectCount * OBJECT_FLOATS));
+      if (this.boneCount > 0) this.boneBuffer.write(this.boneData.subarray(0, this.boneCount * 16));
       this.queue.sort(this.camera.near, this.camera.far);
       for (const v of this.views.values()) v.queue.sort(v.desc.near, v.desc.far);
     });
@@ -366,6 +378,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     this.materials.dispose();
     this.frameBuffer.destroy();
     this.objectBuffer.destroy();
+    this.boneBuffer.destroy();
     this.passBuffer.destroy();
     this.emptyShadow.destroy();
     this.noOcclusionBuffer.destroy();
@@ -485,7 +498,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
       const type = entry.type;
       const binding = this.materials.get(material, entry);
       if (!main && !binding.state.castShadow) return false;
-      const geo = this.buffers.geometry(geometry, vertexSemantics(type, geometry));
+      const geo = this.buffers.geometry(geometry, vertexSemantics(type, geometry, node instanceof SkinnedMesh));
       const instances = set ? this.buffers.instanceSet(set) : null;
       const depthFragment = !main && type.depthFragment && binding.defines.some(([name, on]) => name === type.depthFragment!.when && on !== false) ? type.depthFragment.entry : null;
       const cull = main ? binding.state.cull : (view!.desc.cull ?? binding.state.cull);
@@ -579,7 +592,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     this.objectData.set(this.normalMatrix(node), at + 16);
     const receive = (node as { receiveShadow?: boolean }).receiveShadow === true;
     this.objectData[at + 32] = receive ? 1 : 0;
-    this.objectData[at + 33] = this.objectData[at + 34] = this.objectData[at + 35] = 0;
+    this.objectData[at + 33] = node instanceof SkinnedMesh ? this.boneSlot(node) : 0;
+    this.objectData[at + 34] = this.objectData[at + 35] = 0;
     const offset = slot * OBJECT_STRIDE;
     this.slots.set(node, offset);
     return offset;
@@ -673,24 +687,57 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     });
   }
 
+  /** 뼈로 움직이는 메시의 이번 프레임 첫 뼈 번호 (같은 뼈대·묶음 행렬이면 한 번만 쓴다) */
+  private boneSlot(mesh: SkinnedMesh): number {
+    const key = `${this.keyOf(mesh.skeleton)}/${mesh.bindMatrix.elements.join(',')}`;
+    const known = this.boneSlots.get(key);
+    if (known !== undefined) return known;
+    const base = this.boneCount;
+    const bones = mesh.skeleton.bones.length;
+    this.boneCount += bones;
+    if (this.boneData.length < this.boneCount * 16) {
+      const data = new Float32Array(Math.max(this.boneData.length * 2, this.boneCount * 16));
+      data.set(this.boneData);
+      this.boneData = data;
+    }
+    mesh.writeBoneMatrices(this.boneData, base * 16);
+    this.boneSlots.set(key, base);
+    return base;
+  }
+
+  private keyOf(object: object): number {
+    let id = this.boneKeys.get(object);
+    if (id === undefined) {
+      id = this.nextResourceId++;
+      this.boneKeys.set(object, id);
+    }
+    return id;
+  }
+
   private objectGroupFor(): GPUBindGroup {
-    if (!this.objectGroup || this.objectGroupVersion !== this.objectBuffer.version) {
+    if (!this.objectGroup || this.objectGroupVersion !== this.objectBuffer.version || this.objectGroupBones !== this.boneBuffer.version) {
       const layout = this.gpu.bindGroupLayouts.get(OBJECT_GROUP);
       this.objectGroup = this.gpu.device.createBindGroup({
         layout,
-        entries: [{ binding: 0, resource: { buffer: this.objectBuffer.gpu, size: OBJECT_LAYOUT.size } }],
+        entries: [
+          { binding: 0, resource: { buffer: this.objectBuffer.gpu, size: OBJECT_LAYOUT.size } },
+          { binding: 1, resource: { buffer: this.boneBuffer.gpu } },
+        ],
         label: 'objects',
       });
       this.objectGroupVersion = this.objectBuffer.version;
+      this.objectGroupBones = this.boneBuffer.version;
     }
     return this.objectGroup;
   }
 }
 
 /** 재질 타입이 읽을 지오메트리 속성: 늘 읽는 것 + 지오메트리에 있는 고를 것 */
-export function vertexSemantics(type: MaterialType, geometry: Geometry): VertexSemantic[] {
+export function vertexSemantics(type: MaterialType, geometry: Geometry, skinned = false): VertexSemantic[] {
   const out = [...type.vertex];
   for (const semantic of type.optionalVertex ?? []) if (geometry.hasAttribute(semantic) && !out.includes(semantic)) out.push(semantic);
+  // 뼈로 움직이는 메시는 어느 재질이든 뼈 번호·무게를 읽는다 (조립한 `modelMatrix(v)`가 스킨 행렬이 된다)
+  if (skinned && geometry.hasAttribute('skinIndex') && geometry.hasAttribute('skinWeight')) for (const semantic of ['skinIndex', 'skinWeight'] as const) if (!out.includes(semantic)) out.push(semantic);
   return out;
 }
 

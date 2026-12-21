@@ -6,6 +6,7 @@
 export { GeometryAttribute, attributeFormat, attributeBytes, type AttributeArray, type AttributeFormat, type AttributeName, type GeometrySemantic } from './attribute';
 export { Geometry, makeIndex, type GeometryGroup, type IndexArray, type Topology, type VertexStream } from './geometry';
 export { GeometryWriter } from './writer';
+export { MorphTargets, type MorphTarget } from './morph';
 export {
   boxGeometry,
   planeGeometry,

@@ -2,6 +2,7 @@ import { dot, Fn, mix, normalize, normalViewGeometry, normalWorldGeometry, posit
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { emitSrgb, floatNode, vec3Node } from '../../../lib/shading/node';
 import type { FloatInput, Vec3Input } from '../../../lib/shading/uniforms';
+import { HIGHLIGHT_ABOVE, HIGHLIGHT_DIRECTION } from '../look';
 
 export interface CasingOptions {
   /** 밝은 쪽·그늘·하이라이트 색 (sRGB) */
@@ -14,11 +15,6 @@ export interface CasingOptions {
   shadeEdge: FloatInput;
   lightDir: Vec3Input;
 }
-
-/** 하이라이트가 붙는 방향 (화면 기준: 왼쪽 위 앞). 캐릭터 시트의 세 방향 모두 왼쪽 위에 있다 */
-const HIGHLIGHT_DIRECTION = [-0.379, 0.558, 0.738] as const;
-/** 하이라이트는 머리에만 둔다 (기본 자세의 높이, 미터). 배나 다리의 둥근 곳에는 생기지 않는다 */
-const HIGHLIGHT_ABOVE = 1.044;
 
 /**
  * 소시지 껍질: 그늘을 바탕색의 배수가 아니라 정한 색으로 칠하고, 화면을 따라다니는 둥근 하이라이트를 얹는 2단 툰.

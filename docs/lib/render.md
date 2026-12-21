@@ -68,7 +68,8 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 - `frame`(그룹 0: 투영·뷰, 카메라 자리, 시간, 빛 묶음, 배경 색, 안개, 해상도, 톤 매핑), `passData`·`shadowMap`·`shadowSampler`(그룹 1), `object`(그룹 3: `world`·`normalMatrix`·`flags`), `material`(그룹 2 자리 0)과 텍스처 자리.
 - 변형 `const` (타입의 `defines` 모두, 그리고 `INSTANCED`·`INSTANCE_COLOR`(인스턴스 색이 있다)·`DEPTH_PASS`(깊이만 그리는 보기)).
-- 해 그림자 읽기 `sunShadow(world, normal)`·`receivedShadow(world, normal)` (노드의 `receiveShadow`가 거짓이면 1).
+- 해 그림자 읽기 `sunShadow(world, normal)`·`receivedShadow(world, normal)` (노드의 `receiveShadow`가 거짓이면 1), 하늘 가림 `skyVisibility(world, normal)`.
+- 꼭짓점에 `skinIndex`·`skinWeight`가 있으면(뼈로 움직이는 메시) 그룹 3 자리 1의 뼈 행렬과 `skinMatrix(v)`를 넣고 `modelMatrix(v)`가 스킨 행렬, `normalMatrix(v)`가 three와 같은 스킨 법선 행렬이 된다 ([scene.md](scene.md) "뼈와 셰이프 키").
 - 꼭짓점 레이아웃에서 만든 `struct VertexIn` (자리는 gpu 층 의미 표, 인스턴스 행렬은 `instanceMatrix0`~`3`, `instanceIndex`).
 - 읽기 함수: `modelMatrix(v)`(객체 × 인스턴스 행렬), `instanceTransform(v)`(인스턴스 행렬만, 아니면 단위), `normalMatrix(v)`, `instanceColor(v)`(없으면 1), `instanceData(v)`·`instanceData1(v)`(vec4)·`instanceTag(v)`(vec2, 없으면 0), `vertexNormal`·`vertexUv`·`vertexUv1`·`vertexTangent`·`vertexColor` (없으면 기본값). 그래서 템플릿 하나가 인스턴싱 여부와 지오메트리 속성에 상관없이 컴파일된다.
 
