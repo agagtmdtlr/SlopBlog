@@ -19,12 +19,13 @@ import {
 import { poseMatrix, type Bounds } from '../../../lib/editable';
 import { RayPicker } from '../../../lib/editable/graphics/rayPicker';
 import { PropShapes, type BuiltProp } from '../../../lib/props/graphics/propShapes';
-import { DEFAULT_MATERIAL, PROP_SCALE, defaultMaterial, isPropShape, type SceneMaterial, type SceneObject, type SceneShape } from '../../../lib/sceneFile';
+import { DEFAULT_MATERIAL, MODEL_MATERIAL, PROP_SCALE, defaultMaterial, isPropShape, type SceneMaterial, type SceneObject, type SceneShape } from '../../../lib/sceneFile';
 import type { SceneLights } from '../../../lib/shading';
 import { createPbrNodeMaterial } from '../../../lib/shading/node';
 import type { FrameView } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import type { SceneTuning } from '..';
+import { ModelLibrary, useMaterial, useModelMaterial } from './models';
 
 /** sRGB 색 (튜닝 값) → 선형 RGB */
 export function srgbToLinear([r, g, b]: readonly number[]): [number, number, number] {
@@ -76,6 +77,10 @@ interface ObjectMesh {
   mesh?: Mesh;
   /** 공용 소품의 지은 무리 */
   prop?: BuiltProp;
+  /** 모델 파일의 복제 (불러오면 들어온다) */
+  model?: Object3D;
+  /** 모델을 부르는 중인 오브젝트를 바꾸거나 지웠는지 가리는 번호 */
+  ticket?: number;
 }
 
 /** 씬 재질 하나의 그림 재질. 여러 메쉬가 함께 쓰고, 값은 uniform이라 바꾸면 바로 따른다 */
@@ -112,12 +117,15 @@ export class SceneLayer implements RenderLayer {
   /** 모양 열쇠 → 모양과 그 모양을 쓰는 오브젝트 수 (아무도 안 쓰면 버린다) */
   private readonly shapes = new Map<string, { geometry: BufferGeometry; users: number }>();
   private readonly props: PropShapes;
+  private readonly models: ModelLibrary;
+  private tickets = 0;
   private readonly picker = new RayPicker();
   private readonly pickCamera = new PerspectiveCamera();
   private aspect = 1;
 
   constructor(private readonly tuning: SceneTuning) {
     this.props = new PropShapes(this.lights);
+    this.models = new ModelLibrary(this.lights);
     this.ground.name = 'scene-ground';
     this.objects.name = 'scene-objects';
     this.object.add(this.ground, this.objects);
@@ -158,7 +166,7 @@ export class SceneLayer implements RenderLayer {
   /** 오브젝트를 더한다 (같은 id가 있으면 바꾼다) */
   addObject(object: SceneObject): void {
     this.removeObject(object.id);
-    const key = shapeKey(object.kind, object.shape);
+    const key = shapeKey(object.kind, object.shape) + (object.asset ? ` asset=${object.asset}` : "");
     const root = new Group();
     root.name = `scene-object-${object.id}`;
     root.matrixAutoUpdate = false;
@@ -171,6 +179,10 @@ export class SceneLayer implements RenderLayer {
 
   /** 모양을 `root` 아래에 넣는다 (기본 도형은 함께 쓰는 모양의 메시, 공용 소품은 새로 지은 무리) */
   private fillShape(entry: ObjectMesh, object: SceneObject): void {
+    if (object.kind === 'model') {
+      this.fillModel(entry, object);
+      return;
+    }
     const material = this.materialOf(entry.material);
     if (isPropShape(object.kind)) {
       const prop = this.props.build(object.kind, material, object.shape.seed ?? 1);
@@ -184,8 +196,37 @@ export class SceneLayer implements RenderLayer {
     entry.mesh = mesh;
   }
 
+  /** 모델 파일: 불러온 뒤 복제를 넣는다 (그사이 바뀌거나 지웠으면 버린다). 못 불러오면 빈 채로 두고 알린다 */
+  private fillModel(entry: ObjectMesh, object: SceneObject): void {
+    const ticket = ++this.tickets;
+    entry.ticket = ticket;
+    if (!object.asset) return;
+    this.models
+      .load(object.asset)
+      .then((model) => {
+        if (entry.ticket !== ticket || !this.meshes.has(object.id) || this.meshes.get(object.id) !== entry) return;
+        const copy = model.instance();
+        entry.model = copy;
+        this.paintModel(entry);
+        entry.root.add(copy);
+      })
+      .catch((error: unknown) => console.warn(`씬 모델 ${object.asset}를 불러오지 못했다`, error));
+  }
+
+  /** 모델 복제에 재질을 입힌다: 모델에 든 재질이거나 씬 재질 하나 */
+  private paintModel(entry: ObjectMesh): void {
+    if (!entry.model) return;
+    if (entry.material === MODEL_MATERIAL) useModelMaterial(entry.model);
+    else useMaterial(entry.model, this.materialOf(entry.material));
+  }
+
   /** `fillShape`로 넣은 모양을 뺀다 */
   private clearShape(entry: ObjectMesh, key: string): void {
+    entry.ticket = undefined;
+    if (entry.model) {
+      entry.root.remove(entry.model);
+      entry.model = undefined;
+    }
     if (entry.prop) {
       entry.root.remove(entry.prop.group);
       entry.prop.dispose();
@@ -218,11 +259,17 @@ export class SceneLayer implements RenderLayer {
   setLook(object: SceneObject): void {
     const found = this.meshes.get(object.id);
     if (!found) return;
-    const key = shapeKey(object.kind, object.shape);
+    const key = shapeKey(object.kind, object.shape) + (object.asset ? ` asset=${object.asset}` : "");
     if (key === found.shape && object.material === found.material) return;
     if (key === found.shape && found.mesh) {
       found.material = object.material;
       found.mesh.material = this.materialOf(object.material);
+      return;
+    }
+    // 모델은 다시 부르지 않고 재질만 갈아입힌다 (불러오는 중이면 다 온 뒤 입힌다)
+    if (key === found.shape && object.kind === 'model') {
+      found.material = object.material;
+      this.paintModel(found);
       return;
     }
     const old = found.shape;
@@ -304,6 +351,7 @@ export class SceneLayer implements RenderLayer {
     for (const { geometry } of this.shapes.values()) geometry.dispose();
     for (const { material } of this.materials.values()) material.dispose();
     this.props.dispose();
+    this.models.dispose();
     this.plane.dispose();
     this.groundMaterial.dispose();
     this.picker.dispose();

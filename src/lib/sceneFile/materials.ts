@@ -8,6 +8,8 @@ import type { PageStore, Param, ShaderPage, Value } from '../tuning';
 
 /** 기본 재질 id: 새 씬에 늘 있고 지우지 않는다. "＋ 추가"로 넣은 기본 도형이 쓴다 */
 export const DEFAULT_MATERIAL = 'default';
+/** 모델 파일 오브젝트가 모델에 든 재질(그림 포함)을 그대로 쓴다는 표시. 재질 목록의 id로는 쓰지 않는다 */
+export const MODEL_MATERIAL = 'model';
 /** 재질 수 상한 */
 export const MATERIAL_MAX = 200;
 /** 재질 이름 길이 */
@@ -41,6 +43,7 @@ export function readSceneMaterial(raw: unknown, where: string): SceneMaterial {
   if (extra.length > 0) throw new Error(`${where}: 모르는 값 (${extra.join(', ')})`);
   const { id, label, color } = raw;
   if (!isMaterialId(id)) throw new Error(`${where}.id: 영문 소문자로 시작하는 40자 안의 이름이어야 한다`);
+  if (id === MODEL_MATERIAL) throw new Error(`${where}.id: ${MODEL_MATERIAL}는 모델에 든 재질 표시라 쓰지 않는다`);
   if (typeof label !== 'string' || label.trim() === '' || label.length > MATERIAL_LABEL_MAX) throw new Error(`${where}.label: 1~${MATERIAL_LABEL_MAX}자 글이어야 한다`);
   if (!Array.isArray(color) || color.length !== 3 || !color.every((c) => typeof c === 'number' && c >= 0 && c <= 1)) throw new Error(`${where}.color: 0~1의 수 3개여야 한다`);
   const unit = (key: 'roughness' | 'metalness'): number => {

@@ -70,6 +70,13 @@ export function assetEntryOf(id: string): AssetEntry | undefined {
   return Object.hasOwn(manifest.assets, id) ? manifest.assets[id] : undefined;
 }
 
+/** 그 종류(`model`·`texture` 등)의 리소스 이름 (이름 차례). 배포본에서는 초안을 뺀다 */
+export function assetIdsOfKind(kind: string): string[] {
+  return Object.keys(manifest.assets)
+    .filter((id) => manifest.assets[id].kind === kind && (import.meta.env.DEV || !manifest.assets[id].draft))
+    .sort();
+}
+
 /** 글로 받은 리소스 이름의 주소. 목록에 없으면 빈 글 */
 export function findAssetUrl(id: string): string {
   return assetEntryOf(id) ? resolveAndRecord(id) : '';
