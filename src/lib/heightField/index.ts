@@ -5,4 +5,6 @@
 export { FACE_NAMES, SphereGrid, faceCoords, faceDirection, sphereGrid, type FaceName, type Vec3 } from './cubeSphere';
 export { SphereHeightField, directionAround, rayHitSurface, surfaceMesh, surfaceNormal, tangentFrame, type SurfaceHit } from './sphereHeightField';
 export { BrushStroke, HeightEdit, brushWeight, type Brush, type BrushTool } from './brush';
-export { decodeTerrain, encodeTerrain, fromBase64, toBase64, type DecodedTerrain, type TerrainFile } from './terrainFile';
+export { PACK_STEPS, decodeTerrain, encodeTerrain, fromBase64, packTerrain, toBase64, unpackTerrain, type DecodedTerrain, type TerrainFile } from './terrainFile';
+export { generateTerrain, replaceTerrain, smoothHeights, type TerrainRecipe } from './generate';
+export { fbm, gradientNoise, ridged, type Noise3 } from './noise';

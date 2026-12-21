@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateRawSync } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createTuningMiddleware, formatLayout, formatTerrain, formatTuning, isEditorValueFile, isLocalRequest, tuningTarget } from './save.mjs';
@@ -65,6 +66,16 @@ describe('튜닝 저장 경로', () => {
     expect(() => formatTerrain({ format: 1, resolution: 2, relief: 0.25, faces })).toThrow(/맞지 않는다/);
     expect(() => formatTerrain({ format: 1, resolution: 1, relief: 0, faces })).toThrow(/높이 한계/);
     expect(() => formatTerrain({ format: 1, resolution: 1, relief: 0.2, faces: { px: face } })).toThrow(/차례/);
+  });
+
+  it('형식 2 지형은 풀어 본 길이가 해상도와 맞아야 한다', () => {
+    const packed = (bytes) => deflateRawSync(new Uint8Array(bytes)).toString('base64');
+    const faces = Object.fromEntries(['px', 'nx', 'py', 'ny', 'pz', 'nz'].map((name) => [name, packed(8)]));
+    const text = formatTerrain({ format: 2, resolution: 1, relief: 0.25, steps: 2047, faces });
+    expect(text.split('\n').slice(0, 6)).toEqual(['{', '  "format": 2,', '  "resolution": 1,', '  "relief": 0.25,', '  "steps": 2047,', '  "faces": {']);
+    expect(() => formatTerrain({ format: 2, resolution: 2, relief: 0.25, steps: 2047, faces })).toThrow(/맞지 않는다/);
+    expect(() => formatTerrain({ format: 2, resolution: 1, relief: 0.25, faces })).toThrow(/눈금/);
+    expect(() => formatTerrain({ format: 2, resolution: 1, relief: 0.25, steps: 2047, faces: { ...faces, px: 'AAAA' } })).toThrow(/맞지 않는다/);
   });
 
   it('배치 파일은 들여쓰기 2칸, 수 배열과 작은 객체는 한 줄', () => {

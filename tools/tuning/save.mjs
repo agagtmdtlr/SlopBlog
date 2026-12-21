@@ -4,6 +4,7 @@
 // (lib/heightField, docs/lib/heightField.md)만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { inflateRawSync } from 'node:zlib';
 import { mergeValues } from './mergeValues.mjs';
 
 export const SAVE_PATH = '/__tuning/save';
@@ -74,18 +75,31 @@ const TERRAIN_FACES = ['px', 'nx', 'py', 'ny', 'pz', 'nz'];
  */
 export function formatTerrain(terrain) {
   if (!isObject(terrain)) throw new Error('지형이 객체가 아니다');
-  const { format, resolution, relief, faces } = terrain;
-  if (format !== 1) throw new Error(`지형 형식이 틀렸다: ${JSON.stringify(format)}`);
+  const { format, resolution, relief, steps, faces } = terrain;
+  if (format !== 1 && format !== 2) throw new Error(`지형 형식이 틀렸다: ${JSON.stringify(format)}`);
   if (!Number.isInteger(resolution) || resolution < 1 || resolution > 512) throw new Error(`지형 해상도가 틀렸다: ${JSON.stringify(resolution)}`);
   if (typeof relief !== 'number' || !Number.isFinite(relief) || relief <= 0) throw new Error(`지형 높이 한계가 틀렸다: ${JSON.stringify(relief)}`);
+  if (format === 2 && (!Number.isInteger(steps) || steps < 1 || steps > 32767)) throw new Error(`지형 눈금 수가 틀렸다: ${JSON.stringify(steps)}`);
   if (!isObject(faces) || Object.keys(faces).join() !== TERRAIN_FACES.join()) throw new Error(`지형 면은 ${TERRAIN_FACES.join(', ')} 차례다`);
-  const length = Math.ceil(((resolution + 1) ** 2 * 2) / 3) * 4;
+  const bytes = (resolution + 1) ** 2 * 2;
   for (const name of TERRAIN_FACES) {
     const text = faces[name];
-    if (typeof text !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(text) || text.length !== length) throw new Error(`지형 면 ${name}의 높이가 해상도와 맞지 않는다`);
+    if (typeof text !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) throw new Error(`지형 면 ${name}이 base64가 아니다`);
+    if (!terrainFaceFits(format, text, bytes)) throw new Error(`지형 면 ${name}의 높이가 해상도와 맞지 않는다`);
   }
   const lines = TERRAIN_FACES.map((name) => `    ${JSON.stringify(name)}: ${JSON.stringify(faces[name])}`);
-  return `{\n  "format": 1,\n  "resolution": ${resolution},\n  "relief": ${JSON.stringify(relief)},\n  "faces": {\n${lines.join(',\n')}\n  }\n}\n`;
+  const head = format === 2 ? `  "format": 2,\n  "resolution": ${resolution},\n  "relief": ${JSON.stringify(relief)},\n  "steps": ${steps},\n` : `  "format": 1,\n  "resolution": ${resolution},\n  "relief": ${JSON.stringify(relief)},\n`;
+  return `{\n${head}  "faces": {\n${lines.join(',\n')}\n  }\n}\n`;
+}
+
+/** 면 글자가 해상도만큼의 높이를 담는지 (형식 2는 풀어 본다, docs/lib/heightField.md "저장 파일") */
+function terrainFaceFits(format, text, bytes) {
+  if (format === 1) return text.length === Math.ceil(bytes / 3) * 4;
+  try {
+    return inflateRawSync(Buffer.from(text, 'base64'), { maxOutputLength: bytes + 1 }).length === bytes;
+  } catch {
+    return false;
+  }
 }
 
 /** 값 파일 하나의 저장 꼴 (튜닝·배치·지형) */

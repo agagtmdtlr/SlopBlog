@@ -1,8 +1,9 @@
 import type { Vec3 } from './cubeSphere';
+import { fbm, gradientNoise } from './noise';
 import type { SphereHeightField } from './sphereHeightField';
 
-/** 붓 종류 (docs/lib/heightField.md "붓"): 올리기, 내리기, 누른 곳 높이로 고르기, 이웃과 고르게 */
-export type BrushTool = 'raise' | 'lower' | 'flatten' | 'smooth';
+/** 붓 종류 (docs/lib/heightField.md "붓"): 올리기, 내리기, 누른 곳 높이로 고르기, 이웃과 고르게, 잔 높낮이 얹기(울퉁불퉁) */
+export type BrushTool = 'raise' | 'lower' | 'flatten' | 'smooth' | 'roughen';
 
 export interface Brush {
   readonly tool: BrushTool;
@@ -18,6 +19,12 @@ export interface Brush {
 const RAISE_RATE = 0.9;
 /** 세기 1에서 1초에 목표(평탄화 높이·이웃 평균)로 얼마나 다가가는지 */
 const BLEND_RATE = 6;
+/** 울퉁불퉁: 세기 1에서 1초에 높이 한계의 몇 배까지 잔 높낮이를 얹는지 */
+const ROUGHEN_RATE = 0.35;
+/** 울퉁불퉁 무늬의 노이즈 (늘 같은 무늬라 같은 곳을 다시 칠하면 같은 높낮이가 짙어진다) */
+const ROUGH = gradientNoise(9173);
+/** 울퉁불퉁 무늬 하나의 크기: 붓 반지름의 이만큼 */
+const ROUGH_SIZE = 0.3;
 
 /** 가운데에서 떨어진 정도(0 가운데 ~ 1 가장자리)의 무게 */
 export function brushWeight(distance: number, hardness: number): number {
@@ -65,7 +72,11 @@ export class BrushStroke {
       let next = old;
       if (brush.tool === 'raise') next = old + relief * RAISE_RATE * w * seconds;
       else if (brush.tool === 'lower') next = old - relief * RAISE_RATE * w * seconds;
-      else {
+      else if (brush.tool === 'roughen') {
+        const f = 1 / (brush.angle * ROUGH_SIZE);
+        const n = fbm(ROUGH, d[k * 3] * f, d[k * 3 + 1] * f, d[k * 3 + 2] * f, 3);
+        next = old + relief * ROUGHEN_RATE * w * seconds * n;
+      } else {
         const goal = brush.tool === 'flatten' ? this.target : smoothTo!.get(k)!;
         next = old + (goal - old) * Math.min(1, w * BLEND_RATE * seconds);
       }

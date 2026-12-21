@@ -5,11 +5,11 @@ import type { Vec3 } from './pick';
  * 편집기는 콘텐츠를 모른 채 붓 고르기·원 그리기·실행 취소·저장을 한다. 높이 계산은 콘텐츠(`lib/heightField`)가 한다.
  */
 
-/** 붓 종류 (차례가 단축키 1~4) */
-export const SCULPT_TOOLS = ['raise', 'lower', 'flatten', 'smooth'] as const;
+/** 붓 종류 (차례가 단축키 1~5) */
+export const SCULPT_TOOLS = ['raise', 'lower', 'flatten', 'smooth', 'roughen'] as const;
 export type SculptTool = (typeof SCULPT_TOOLS)[number];
 
-export const SCULPT_TOOL_LABELS: Readonly<Record<SculptTool, string>> = { raise: '올리기', lower: '내리기', flatten: '평탄화', smooth: '부드럽게' };
+export const SCULPT_TOOL_LABELS: Readonly<Record<SculptTool, string>> = { raise: '올리기', lower: '내리기', flatten: '평탄화', smooth: '부드럽게', roughen: '울퉁불퉁' };
 
 /** 붓 하나의 값 */
 export interface SculptBrush {
@@ -51,8 +51,10 @@ export interface EditSculpt {
   paint(hit: SculptHit, brush: SculptBrush, seconds: number): void;
   /** 획을 끝낸다. 바뀐 것이 없으면 `null` */
   end(): SculptEdit | null;
-  /** 지형을 저장할 파일: 저장소 기준 경로와 그 안에 쓸 JSON 값 (편집기가 저장 경로로 보낸다) */
-  file(): { readonly file: string; readonly values: unknown };
+  /** 지형을 저장할 파일: 저장소 기준 경로와 그 안에 쓸 JSON 값 (편집기가 저장 경로로 보낸다). 압축하느라 늦을 수 있다 */
+  file(): Promise<{ readonly file: string; readonly values: unknown }>;
+  /** 씨앗 하나로 땅 전체를 무작위 자연 지형으로 바꾼다 (되돌리기 한 단계). 없으면 단추가 숨는다 */
+  generate?(seed: number): SculptEdit;
   /** 오른쪽 끌기로 콘텐츠 카메라를 돌린다 (CSS 픽셀). 없으면 돌릴 수 없다 */
   orbit?(dx: number, dy: number): void;
   /** 바퀴로 다가가거나 물러선다 (`WheelEvent.deltaY` 꼴). 없으면 바퀴를 받지 않는다 */

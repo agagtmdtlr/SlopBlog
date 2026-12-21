@@ -9,7 +9,17 @@ import {
   type SculptHit,
   type Vec3,
 } from '../../lib/editable';
-import { BrushStroke, directionAround, encodeTerrain, rayHitSurface, surfaceNormal, type SphereHeightField } from '../../lib/heightField';
+import {
+  BrushStroke,
+  directionAround,
+  generateTerrain,
+  packTerrain,
+  rayHitSurface,
+  replaceTerrain,
+  surfaceNormal,
+  type HeightEdit,
+  type SphereHeightField,
+} from '../../lib/heightField';
 import { normalize } from '../../lib/math/math';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
 import { PointerControls } from '../../runtime/controls/pointerControls';
@@ -18,7 +28,7 @@ import type { Graphics } from '../../runtime/render/graphics';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import { PlanetLayer } from './graphics/planetLayer';
-import { PLANET_RADIUS, TERRAIN_FILE, loadTerrain } from './objects/terrain';
+import { PLANET_RADIUS, TERRAIN_FILE, savedTerrain } from './objects/terrain';
 import { TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
@@ -61,7 +71,7 @@ class PlanetContent implements ContentInstance {
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT, CONTROLS));
     this.pointer = ctx.own(new PointerControls(ctx));
     ctx.graphics.setSkybox(null);
-    this.field = loadTerrain().field;
+    this.field = savedTerrain();
     this.layer = new PlanetLayer(this.field);
     ctx.graphics.addLayer(this.layer);
     if (import.meta.env.DEV) ctx.own(this.editScene(ctx.graphics));
@@ -74,6 +84,16 @@ class PlanetContent implements ContentInstance {
     let stroke: BrushStroke | null = null;
     const angleOf = (brush: SculptBrush) => brush.radius / PLANET_RADIUS;
     const directionOf = (hit: SculptHit): Vec3 => normalize([hit.point[0] - CENTER[0], hit.point[1] - CENTER[1], hit.point[2] - CENTER[2]]) as Vec3;
+    const sculptEdit = (edit: HeightEdit) => ({
+      undo: () => {
+        edit.undo();
+        this.layer.terrainChanged();
+      },
+      redo: () => {
+        edit.redo();
+        this.layer.terrainChanged();
+      },
+    });
     const toolBrush = (brush: SculptBrush) => ({ tool: brush.tool, angle: angleOf(brush), strength: brush.strength, hardness: brush.hardness });
     const sculpt: EditSculpt = {
       label: '행성 지형',
@@ -103,19 +123,14 @@ class PlanetContent implements ContentInstance {
       end: () => {
         const edit = stroke?.finish() ?? null;
         stroke = null;
-        if (!edit) return null;
-        return {
-          undo: () => {
-            edit.undo();
-            this.layer.terrainChanged();
-          },
-          redo: () => {
-            edit.redo();
-            this.layer.terrainChanged();
-          },
-        };
+        return edit && sculptEdit(edit);
       },
-      file: () => ({ file: TERRAIN_FILE, values: encodeTerrain(field) }),
+      generate: (seed) => {
+        const edit = replaceTerrain(field, () => generateTerrain(field, { seed, seaLevel: TUNED.sea.level }));
+        this.layer.terrainChanged();
+        return sculptEdit(edit);
+      },
+      file: async () => ({ file: TERRAIN_FILE, values: await packTerrain(field) }),
       orbit: (dx, dy) => this.camera.drag(dx, dy),
       zoom: (wheel) => this.camera.zoom(wheel),
     };

@@ -29,13 +29,16 @@ const MAX_PAINT_SECONDS = 0.05;
 const RADIUS_STEP = 1.15;
 
 /** 붓마다 원 색 */
-const TOOL_COLORS: Readonly<Record<SculptTool, string>> = { raise: '#ffd166', lower: '#7cc6ff', flatten: '#b8f28c', smooth: '#f3a6ff' };
+const TOOL_COLORS: Readonly<Record<SculptTool, string>> = { raise: '#ffd166', lower: '#7cc6ff', flatten: '#b8f28c', smooth: '#f3a6ff', roughen: '#ff9f6e' };
 
-/** 붓 종류 단축키 (Digit1~4) */
+/** 붓 종류 단축키 (Digit1~5) */
 const TOOL_KEYS: Readonly<Record<string, SculptTool>> = Object.fromEntries(SCULPT_TOOLS.map((tool, i) => [`Digit${i + 1}`, tool]));
 
-/** Shift를 누른 동안 반대로 미는 붓 */
-const OPPOSITE: Partial<Record<SculptTool, SculptTool>> = { raise: 'lower', lower: 'raise' };
+/** Shift를 누른 동안 반대로 미는 붓 (울퉁불퉁은 반대로 고르게) */
+const OPPOSITE: Partial<Record<SculptTool, SculptTool>> = { raise: 'lower', lower: 'raise', roughen: 'smooth' };
+
+/** 무작위 지형 씨앗의 범위 (정수) */
+const SEED_MAX = 999_999;
 
 /**
  * 편집기의 지형 탭 (docs/tools/editor/sculpt.md): 콘텐츠가 밝힌 땅(`EditScene.sculpt`)을 붓으로 올리고 내리고 고르게 한다.
@@ -52,6 +55,8 @@ export class SculptView {
   private readonly values: { radius: HTMLElement; strength: HTMLElement; hardness: HTMLElement };
   private readonly saveNote = el('p', 'te-autosave');
   private readonly retry: HTMLButtonElement;
+  private readonly seedRow = el('div', 'te-sculpt-row te-sculpt-seed');
+  private readonly seed = el('input');
   private scene: EditScene | null = null;
   private sculpt: EditSculpt | null = null;
   private tool: SculptTool = 'raise';
@@ -109,6 +114,24 @@ export class SculptView {
     this.retry.type = 'button';
     this.retry.hidden = true;
     this.retry.addEventListener('click', () => void this.save());
+    this.seed.type = 'number';
+    this.seed.min = '0';
+    this.seed.max = String(SEED_MAX);
+    this.seed.step = '1';
+    this.seed.value = String(randomSeed());
+    this.seed.title = '같은 씨앗은 같은 지형을 만든다';
+    const dice = el('button', 'te-action', '🎲');
+    dice.type = 'button';
+    dice.title = '씨앗을 새로 뽑아 만든다';
+    dice.addEventListener('click', () => {
+      this.seed.value = String(randomSeed());
+      this.generate();
+    });
+    const make = el('button', 'te-action', '무작위 지형');
+    make.type = 'button';
+    make.title = '이 씨앗으로 땅 전체를 새로 만든다 (Ctrl+Z로 한 번에 되돌린다)';
+    make.addEventListener('click', () => this.generate());
+    this.seedRow.append(el('span', 'te-sculpt-label', '씨앗'), this.seed, dice, make);
     const saveRow = el('div', 'te-actions');
     saveRow.append(this.saveNote, this.retry);
     this.root.append(
@@ -117,7 +140,8 @@ export class SculptView {
       radius.row,
       strength.row,
       hardness.row,
-      el('p', 'te-chain-help', '왼쪽 끌기로 칠한다. Shift를 누르면 올리기·내리기가 반대로. 오른쪽 끌기는 돌려 보기, 바퀴는 다가가기. 1~4 붓, [ ] 반경, Ctrl+Z 한 획 되돌리기.'),
+      this.seedRow,
+      el('p', 'te-chain-help', '왼쪽 끌기로 칠한다. Shift를 누르면 올리기·내리기가 반대로, 울퉁불퉁은 고르게. 오른쪽 끌기는 돌려 보기, 바퀴는 다가가기. 1~5 붓, [ ] 반경, Ctrl+Z 한 획 되돌리기.'),
       saveRow,
     );
     this.renderBrush();
@@ -192,6 +216,7 @@ export class SculptView {
     this.done.length = 0;
     this.undone.length = 0;
     this.title.textContent = sculpt?.label ?? '';
+    this.seedRow.hidden = !sculpt?.generate;
     if (sculpt) {
       const { min, max, initial } = sculpt.radius;
       this.sliders.radius.min = String(min);
@@ -230,7 +255,18 @@ export class SculptView {
     this.renderBrush();
   }
 
-  /** 지형 탭의 키 (1~4 붓, [ ] 반경, Shift 반대). 받았으면 `true` */
+  /** 씨앗 칸의 수로 땅 전체를 새로 만든다. 한 번의 실행 취소로 되돌린다 */
+  generate(): void {
+    const sculpt = this.sculpt;
+    if (!sculpt?.generate) return;
+    if (this.painting) this.finishStroke();
+    const seed = Math.min(SEED_MAX, Math.max(0, Math.round(Number(this.seed.value) || 0)));
+    this.seed.value = String(seed);
+    this.record(sculpt.generate(seed));
+    this.changed(`무작위 지형: 씨앗 ${seed}`);
+  }
+
+  /** 지형 탭의 키 (1~5 붓, [ ] 반경, Shift 반대). 받았으면 `true` */
   key(event: KeyboardEvent, down: boolean): boolean {
     if (!this.active || !this.sculpt) return false;
     if (event.key === 'Shift') {
@@ -355,10 +391,14 @@ export class SculptView {
     if (!painting?.started || !this.sculpt) return;
     const edit = this.sculpt.end();
     if (!edit) return;
+    this.record(edit);
+    this.changed(null);
+  }
+
+  private record(edit: SculptEdit): void {
     this.done.push(edit);
     if (this.done.length > UNDO_LIMIT) this.done.shift();
     this.undone.length = 0;
-    this.changed(null);
   }
 
   /** 땅이 바뀌었다: 잠깐 뒤 저장한다 */
@@ -375,10 +415,11 @@ export class SculptView {
     if (!sculpt) return Promise.resolve();
     window.clearTimeout(this.saveTimer);
     this.dirty = false;
-    const { file, values } = sculpt.file();
+    const pending = sculpt.file();
     const run = async () => {
       await this.saving?.catch(() => {});
       try {
+        const { file, values } = await pending;
         const response = await fetch(SAVE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file, values }) });
         const result = (await response.json()) as { error?: string };
         if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
@@ -448,4 +489,8 @@ export class SculptView {
     }
     context.restore();
   }
+}
+
+function randomSeed(): number {
+  return Math.floor(Math.random() * (SEED_MAX + 1));
 }
