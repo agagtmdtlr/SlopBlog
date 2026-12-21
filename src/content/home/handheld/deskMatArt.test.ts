@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DESK_MAT_ART, deskMatArt, type ArtShape } from './graphics/deskMatArt';
+import { DESK_MAT_ART, deskMatArt, type ArtShape } from './look/deskMatArt';
 
 const W = 2048;
 const H = 1038;
