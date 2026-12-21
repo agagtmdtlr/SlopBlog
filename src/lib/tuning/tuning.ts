@@ -235,7 +235,7 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
 
   /**
    * 값을 제 파일(`store`, 배치 파일 `layout.json`·씬 파일)에 두는 페이지인지. 편집기는 어느 페이지든 저장 단추로만 쓴다
-   * (자동 저장 없음, 2026-12-21 사용자 요청, docs/tools/editor.md D16).
+   * (자동 저장 없음, 2026-12-21 사용자 요청, docs/tools/editor/decisions.md D16).
    */
   hasStore(pageId: string): boolean {
     return this.page(pageId).store !== undefined;

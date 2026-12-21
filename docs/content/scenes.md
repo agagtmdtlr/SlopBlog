@@ -23,7 +23,7 @@
 1. 편집기를 연다 ([tools/editor.md](../tools/editor.md) "실행하기"). 씬 메뉴 옆 **＋ 새 씬**을 누른다.
 2. **이름**(주소에 쓰는 영문 id: 소문자로 시작하는 2~32자, 소문자·숫자·하이픈)과 **제목**(시작 화면과 메뉴, 40자 안)을 넣고 **만들기**.
 3. 개발 서버가 `src/content/scenes/<id>/scene.json`을 만들고(`POST /__scene/create`, `tools/tuning/save.mjs`의 `createScene`) 편집기가 그 씬으로 옮긴다 (`?content=<id>&edit`). 저장 안 한 셰이더 값이 있으면 옮기기 전에 묻는다.
-4. 셰이더 탭의 **카메라**, **하늘과 빛**, **바닥** 페이지로 고친다. 고친 값은 패널의 **저장** 단추(Ctrl+S)를 누르면 씬 파일에 쓴다 (자동 저장 없음, [editor.md](../tools/editor.md) D16).
+4. 셰이더 탭의 **카메라**, **하늘과 빛**, **바닥** 페이지로 고친다. 고친 값은 패널의 **저장** 단추(Ctrl+S)를 누르면 씬 파일에 쓴다 (자동 저장 없음, [editor/decisions.md](../tools/editor/decisions.md) D16).
 5. 원래 폴더(main) 서버면 **main에 반영**이 새 씬 파일도 올린다. 작업 워크트리면 커밋해 PR로 올린다.
 
 - 이미 있는 콘텐츠 폴더(`src/content/<id>`), 씬 폴더, 등록된 콘텐츠 id(편집기가 넘긴다), `scenes`는 이름으로 받지 않는다.
