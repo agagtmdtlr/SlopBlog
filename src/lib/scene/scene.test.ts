@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { boxGeometry } from '../geometry';
 import { Matrix4 } from '../math';
-import { Camera, InstanceSet, Material, Mesh, Node, Scene } from '.';
+import { Camera, InstanceSet, Material, Mesh, Node, Scene, SceneLights } from '.';
 
 const close = (a: ArrayLike<number>, b: ArrayLike<number>) => {
   expect(a.length).toBe(b.length);
@@ -100,5 +100,20 @@ describe('scene 층 재질·인스턴스·카메라', () => {
     const depth = (z: number) => (e[2] * 0 + e[6] * 0 + e[10] * z + e[14]) / (e[3] * 0 + e[7] * 0 + e[11] * z + e[15]);
     expect(depth(9)).toBeCloseTo(0, 5);
     expect(depth(-90)).toBeCloseTo(1, 5);
+  });
+});
+
+describe('빛 묶음 (SceneLights)', () => {
+  it('값이 바뀔 때만 version을 올리고, 환경에서 해·하늘·땅을 옮겨 담는다', () => {
+    const lights = SceneLights.fromEnvironment({ lightDirection: [0, 1, 0], lightColor: [2, 2, 2], skyColor: [0.4, 0.5, 0.6], groundColor: [0.1, 0.1, 0.1], background: [0, 0, 0] });
+    expect(lights.sun.color).toEqual([2, 2, 2]);
+    expect(lights.ambient.sky).toEqual([0.4, 0.5, 0.6]);
+    const version = lights.version;
+    lights.setSun([0, 1, 0], [2, 2, 2]).setAmbient([0.4, 0.5, 0.6], [0.1, 0.1, 0.1]);
+    expect(lights.version).toBe(version);
+    lights.setRoom(0.5).setShadow({ center: [0, 0, 0], radius: 4 });
+    expect(lights.version).toBe(version + 2);
+    expect(lights.sun.shadow?.radius).toBe(4);
+    expect(lights.room).toBe(0.5);
   });
 });

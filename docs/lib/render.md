@@ -1,26 +1,28 @@
 # render 층 (`lib/render/`)
 
-scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리는 층과, 콘텐츠에 여는 창구 `RenderContext`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3판이다.
+scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리는 층과, 콘텐츠에 여는 창구 `RenderContext`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3에 단계 4(조각 조립·빛 묶음·그림자)를 더한 판이다. 공용 WGSL 조각과 재질 타입은 [shading/wgsl.md](shading/wgsl.md).
 
-- **기준:** main `20c31c3` + 단계 3 (2026-12-21)
+- **기준:** main `4ac0294` + 단계 4 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "구조", "three.js"(포팅 공존 기간의 예외)
 
 ## 한눈에
 
-- 콘텐츠는 GPU를 만지지 않는다. 재질 타입을 등록하고(`renderContext.materials.register`), scene 데이터(`Scene`·`Mesh`·`InstanceSet`·`Material`)를 만들어 `addScene`으로 더한 뒤, `render(alpha)`에서 값을 쓰고 카메라·빛(`FrameView`)을 돌려준다. 실행 틀이 `renderContext.render(view)`로 그린다 (three 길의 `addLayer` + `render`와 같은 꼴).
+- 콘텐츠는 GPU를 만지지 않는다. 공용 조각·재질 타입을 넣고(`installShading(renderContext)`, 자기 것은 `shaders.register`·`materials.register`), scene 데이터(`Scene`·`Mesh`·`InstanceSet`·`Material`)를 만들어 `addScene`으로 더한 뒤, `render(alpha)`에서 값을 쓰고 카메라·빛(`FrameView`)을 돌려준다. 실행 틀이 `renderContext.render(view)`로 그린다 (three 길의 `addLayer` + `render`와 같은 꼴).
 - 확장은 등록으로 한다: 새 재질 = `MaterialType` 하나, 새 패스 = `RenderPass` 하나, 여러 콘텐츠가 켜는 기능 = `RenderFeature` 하나. 코어(`SceneRenderer`)는 고치지 않는다.
 - 데이터와 GPU 자원이 나뉘어 있다: scene 객체는 `version`만 올리고, render 층이 그 수를 보고 GPU 짝을 만들거나 다시 올린다. 그래서 장치를 잃었다 다시 얻어도 장면은 그대로 이어 그린다 ("장치 손실").
-- 지금 이 층으로 그리는 콘텐츠: box-stack (`?content=box-stack&engine=gpu`).
+- 빛은 프레임 묶음 하나(`frame`)로 모든 재질이 같이 읽는다: 해·하늘·땅·판 광원·톤 매핑 ("빛 묶음"). 해 그림자는 기능 하나(`ShadowFeature`)가 깊이 그림을 그려 패스 묶음(그룹 1)으로 넘긴다 ("그림자").
+- 지금 이 층으로 그리는 콘텐츠: box-stack (`?content=box-stack&engine=gpu`, 공용 툰. `&shading=pbr`이면 공용 PBR과 그림자).
 
 ## 층과 객체
 
 ```
-RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialRegistry) · scenes · features · render(view) · attach(gpu) · reset()
+RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialRegistry) · shaders(ShaderLibrary) · lights · tone · scenes · features · render(view) · attach(gpu) · reset()
   └ SceneRenderer ─ 장치 하나에 묶인 쪽 (장치를 잃으면 통째로 새로 만든다)
       ├ GeometryBuffers   Geometry·InstanceSet → 꼭짓점·색인·인스턴스 버퍼
       ├ MaterialBindings  Material → uniform·텍스처·바인드 그룹·작은 번호
       ├ 변형 표           (타입·변형·꼭짓점 흐름·상태) → PipelineDesc → GpuPipeline
-      ├ RenderQueue       DrawItem 평평한 목록 + 정렬 키
+      ├ RenderQueue       DrawItem 평평한 목록 + 정렬 키 (메인 카메라 하나, 기능이 부탁한 보기마다 하나)
+      ├ DrawView          보기 하나 (깊이만 그리는 그림자 지도): 제 프레임 묶음·절두체·그리기 목록
       └ RenderGraph       RenderPass들 (ScenePass + 기능이 더한 패스), 임시 타깃 풀
 ```
 
@@ -29,14 +31,18 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 | `renderContext.ts` | `RenderContext`: 창구. 장면·기능·재질 타입을 지키고, 장치 쪽(`SceneRenderer`)을 만들고 바꾼다 |
 | `sceneRenderer.ts` | `SceneRenderer`: 한 프레임의 차례 (아래 "그리는 차례"), 객체 칸, 화면 밖 고르기, 오류 알리기 |
 | `materialType.ts` | `MaterialType`·`MaterialRegistry`·`MaterialState` (아래 "재질 타입") |
-| `shaderAssembly.ts` | `assembleShader`: 템플릿 앞에 머리를 붙인다 (아래 "셰이더 조립") |
-| `frameUniforms.ts` | 바인드 그룹 0(`FRAME_LAYOUT`)과 3(`OBJECT_LAYOUT`, 칸 256바이트) |
+| `shaderAssembly.ts` | `assembleShader`: 템플릿 앞에 머리를 붙이고 `#import`를 펼친다 (아래 "셰이더 조립") |
+| `shaderLibrary.ts` | `ShaderLibrary`: 셰이더 조각 등록과 `#import` 펼치기 |
+| `frameUniforms.ts` | 바인드 그룹 0(`FRAME_LAYOUT`, 빛 묶음), 1(`PASS_LAYOUT`·`PASS_GROUP`, 해 그림자), 3(`OBJECT_LAYOUT`, 칸 256바이트) |
+| `drawView.ts` | `DrawView`·`DrawViewDesc`: 메인 카메라 말고 따로 그리는 보기 (아래 "보기") |
+| `features/shadowFeature.ts` | `ShadowFeature`·`DepthViewPass`: 해 그림자 (아래 "그림자") |
 | `geometryBuffers.ts`·`materialBindings.ts` | GPU 짝 (아래 "GPU 짝") |
 | `renderQueue.ts` | `RenderQueue`·`DrawItem` (아래 "그리기 목록") |
 | `renderGraph.ts`·`scenePass.ts` | `RenderGraph`·`RenderPass`·`ScenePass` (아래 "렌더 그래프") |
 | `renderFeature.ts` | `RenderFeature` (아래 "기능") |
 | `unlitMaterial.ts` | 기본 재질 타입 `unlit` (색 하나, 빛 없음, `opacity` < 1이면 반투명 통) |
-| `testing/fakeGpu.ts` | GPU 없이 시험하는 가짜 장치 (`render.test.ts`) |
+| `testing/fakeGpu.ts` | GPU 없이 시험하는 가짜 장치 (`render.test.ts`). 이름 붙은 버퍼의 내용을 따라 적어 uniform 값을 읽는다 |
+| `testing/wgslLint.ts` | 조립한 WGSL을 GPU 없이 훑는 검사 (아래 "함정·한계") |
 
 ## 재질 타입
 
@@ -49,7 +55,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 | `textures` | 자리 `{ name, sampler? }` → 셰이더 `<이름>Texture`·`<이름>Sampler` (비면 흰 1×1) |
 | `vertex`·`optionalVertex` | 늘 읽는 지오메트리 속성과, 있으면 읽는 속성. 이것만 끼운 흐름 하나로 올린다 |
 | `defines` | 쓸 수 있는 변형 이름(대문자). 재질이 `define`으로 켠 값이 `const`가 된다 (끈 것은 `false`) |
-| `state` | `bucket`(opaque·cutout·transparent·overlay)·`blend`·`depthWrite`·`depthCompare`·`cull`. 값에 따라 바뀌면 함수로 (`unlit`의 반투명) |
+| `state` | `bucket`(opaque·cutout·transparent·overlay)·`blend`·`depthWrite`·`depthCompare`·`cull`·`castShadow`(주지 않으면 불투명·잘라내기 통만 참). 값에 따라 바뀌면 함수로 (`unlit`의 반투명) |
 
 - 등록부: 같은 객체를 다시 등록하면 그대로, 같은 이름의 다른 정의는 예외. 콘텐츠를 바꾸면 기본 타입만 남긴다 (`resetContent`). 없는 타입은 등록된 이름을 적어 알린다.
 - 튜닝·편집기는 스키마 이름으로 `material.set(이름, 값)`한다. 같은 값이면 `version`이 오르지 않아 다시 올리지 않는다.
@@ -58,12 +64,15 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 `assembleShader`가 템플릿 앞에 붙이는 것 (결정 N3: 조립된 글이 그대로 셰이더·파이프라인 캐시 키다):
 
-- `frame`(그룹 0: 투영·뷰, 카메라 자리, 시간, 해 방향·색, 하늘·땅·배경 색, 안개, 해상도), `object`(그룹 3: `world`·`normalMatrix`), `material`(그룹 2 자리 0)과 텍스처 자리.
-- 변형 `const` (타입의 `defines` 모두, 그리고 `INSTANCED`).
+- `frame`(그룹 0: 투영·뷰, 카메라 자리, 시간, 빛 묶음, 배경 색, 안개, 해상도, 톤 매핑), `passData`·`shadowMap`·`shadowSampler`(그룹 1), `object`(그룹 3: `world`·`normalMatrix`·`flags`), `material`(그룹 2 자리 0)과 텍스처 자리.
+- 변형 `const` (타입의 `defines` 모두, 그리고 `INSTANCED`·`INSTANCE_COLOR`(인스턴스 색이 있다)·`DEPTH_PASS`(깊이만 그리는 보기)).
+- 해 그림자 읽기 `sunShadow(world, normal)`·`receivedShadow(world, normal)` (노드의 `receiveShadow`가 거짓이면 1).
 - 꼭짓점 레이아웃에서 만든 `struct VertexIn` (자리는 gpu 층 의미 표, 인스턴스 행렬은 `instanceMatrix0`~`3`, `instanceIndex`).
 - 읽기 함수: `modelMatrix(v)`(객체 × 인스턴스 행렬), `normalMatrix(v)`, `instanceColor(v)`(없으면 1), `instanceData(v)`, `vertexNormal`·`vertexUv`·`vertexUv1`·`vertexTangent`·`vertexColor` (없으면 기본값). 그래서 템플릿 하나가 인스턴싱 여부와 지오메트리 속성에 상관없이 컴파일된다.
 
-템플릿은 `@vertex fn vs(v: VertexIn)`와 `@fragment fn fs(…)`만 두면 된다 (예: `content/box-stack/graphics/gpu/toon.wgsl`). 조각 모음(`#import`, 공용 조각 `lib/shading/wgsl/`)은 단계 4에서 이 조립기에 더한다.
+템플릿은 `@vertex fn vs(v: VertexIn)`와 `@fragment fn fs(…)`만 두면 된다 (예: `lib/shading/wgsl/toonMaterial.wgsl`).
+
+**조각 (`#import`).** 템플릿과 조각의 `#import 이름, 이름` 줄은 `RenderContext.shaders`(`ShaderLibrary`)가 그 조각 글로 바꾼다. 조각은 한 셰이더에 한 번만, 부르는 조각이 먼저 들어간다. 없는 조각은 등록된 이름을, 서로 부르는 고리는 그 길(`a → b → a`)을 적어 그 그리기를 건너뛰고 한 번 알린다. 같은 이름에 다른 글을 다시 등록하면 예외. 공용 조각은 콘텐츠를 바꿔도 남고(`register(chunk, true)`), 콘텐츠 조각(`<콘텐츠>.<이름>`)은 `reset`이 지운다.
 
 ## GPU 짝
 
@@ -92,14 +101,46 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 ## 기능
 
-`RenderFeature { name, attach?(gpu), beforeScene?(frame), afterScene?(frame), detach?() }`. 콘텐츠가 `renderContext.enable(feature)`로 켜고(같은 이름이면 바꾼다), render 층이 프레임마다 메인 패스 앞·뒤에서 불러 패스를 더하게 한다. 받는 `FeatureFrame`은 gpu 창구·그래프·장면들·카메라·`FrameView`·메인 패스다. GPU 자원은 `attach`에서 만들고 `detach`에서 놓는다. 그림자·후처리 체인·렌더 모드·고르기가 단계 4~7에서 기능이 된다.
+`RenderFeature { name, attach?(gpu), prepare?(frame), beforeScene?(frame), afterScene?(frame), detach?() }`. 콘텐츠가 `renderContext.enable(feature)`로 켜고(같은 이름이면 바꾼다), render 층이 프레임마다 부른다.
+
+- `prepare`: 그리기 목록을 모으기 전. `FeaturePrepare.addView`로 보기를 부탁한다 (아래 "보기").
+- `beforeScene`·`afterScene`: 메인 패스 앞·뒤. 받는 `FeatureFrame`은 gpu 창구·그래프·장면들·카메라·`FrameView`·빛 묶음·메인 패스·`drawer`(보기 그리기)·`passInputs`(메인 패스 묶음에 넘길 것)다. 앞 패스의 결과를 메인 패스가 읽게 하려면 `scenePass.read(handle)` (그래프가 차례를 맞춘다).
+- GPU 자원은 `attach`에서 만들고 `detach`에서 놓는다. 그림자(단계 4)에 이어 후처리 체인·렌더 모드·고르기가 단계 5~7에서 기능이 된다.
+
+## 보기
+
+메인 카메라 말고 따로 그리는 보기 (`DrawView`). 기능이 `prepare`에서 `addView({ name, flavor: 'depth', view, projection, position, near, far, depthFormat, depthBias?, slopeBias? })`로 부탁하면, render 층이 메인 그리기 목록과 같은 훑기에서 그 보기의 절두체로 고르고 제 그리기 목록에 넣는다. 보기마다 제 프레임 묶음(투영·뷰·자리만 다르다)을 갖고, 객체 칸은 메인과 나눠 쓴다 (한 노드는 한 프레임에 칸 하나). 한 프레임 부탁하지 않은 보기는 놓는다.
+
+- 깊이 보기(`flavor: 'depth'`)는 그림자를 드리우는 노드(`castShadow`)와 재질(`MaterialState.castShadow`)만 넣는다. 파이프라인은 같은 템플릿을 `DEPTH_PASS = true`로 조립해 조각 단계 없이(`fragmentEntry: null`) 그 보기의 깊이 형식·치우침으로 따로 만든다 (변형 키에 맛과 깊이 형식이 든다).
+- 패스는 `frame.drawer.drawView(pass, view)`로 그린다: 보기의 프레임 묶음과 그림자 없는 패스 묶음을 꽂는다.
+- 새 종류(반사 카메라, 고르기 번호 그림)는 맛을 더해 같은 길로 그린다.
+
+## 빛 묶음
+
+모든 재질이 같은 프레임 묶음(`frame`)으로 빛을 읽는다. 재질마다 빛을 넣지 않는다.
+
+- `RenderContext.lights`(scene 층 `SceneLights`, [scene.md](scene.md) "빛 묶음")가 있으면 그 해·하늘·땅·위쪽·판 광원(최대 3)·방 빛 세기를, 없으면 `FrameView.environment`의 해·하늘·땅을 쓴다.
+- `RenderContext.tone`: 톤 매핑 `{ kind: 0 ACES | 1 AgX | 2 없음, exposure, saturation, contrast }` (three 길 `PBR_TONE`·`PBR_TONE_CONTRAST`). 공용 PBR의 `toneMap`이 읽는다.
+- 판 광원은 uniform 배열(`array<vec4f, 3>`, gpu 층 `UniformField.count`)이다.
+
+## 그림자
+
+`ShadowFeature`(`features/shadowFeature.ts`, 계획 W4 "직접 깊이"): 해 그림자 둘레(`SceneLights.setShadow({ center, radius })`, 없으면 기능의 `area`)를 덮는 정사영으로 깊이 그림(`depth32float`, 기본 2048)을 그린다.
+
+1. `prepare`: 해 쪽으로 지름만큼 물러난 자리에서 둘레를 보는 뷰·정사영, 빛 행렬과 `shadowParams`(켬, 깊이 치우침, 법선 치우침, 칸 크기)를 기능의 uniform 버퍼에 쓰고 깊이 보기를 부탁한다.
+2. `beforeScene`: 깊이 그림을 그래프에 들여와(`importTexture`) `DepthViewPass`로 그리고, 메인 패스가 읽는다고 밝혀(`scenePass.read`) 차례를 맞추고, 패스 묶음에 넘긴다 (`passInputs.useShadow`).
+3. 메인 패스: 그룹 1에 그 버퍼·그림·비교 샘플러를 꽂는다. 기능이 없거나 둘레가 없으면 render 층의 그림자 없는 묶음(켬 0, 1×1 깊이)을 꽂는다. 재질은 `receivedShadow(world, normal)`로 3×3 비교 샘플을 읽는다.
+
+- 노드 표시: `Mesh`·`InstanceSet`의 `castShadow`(깊이 그림에 그린다)·`receiveShadow`(객체 칸 `flags.x`). 둘 다 기본 거짓이다.
+- 깊이 그림은 기능이 지키는 텍스처라 장치를 잃으면 `detach` → `attach`로 새로 만든다.
+- 아직 없는 것: 화면 빛(판 광원) 그림자, 그림자 캐시(멈춘 장면이면 다시 그리지 않기), 그림자 둘레를 칸에 맞춰 떨림 줄이기. 메인 페이지를 옮길 때(단계 6) 더한다.
 
 ## 그리는 차례
 
 `RenderContext.render(view)` → `SceneRenderer.render`:
 
 1. 캔버스 크기 맞추기, 카메라(`Camera.setFromView`, 깊이 0~1 투영).
-2. `prep` 구간: 프레임 uniform 쓰기 → 장면마다 `updateWorld`(바뀐 것만) → 보이는 노드 훑기(고르기, GPU 짝, 변형 고르기, `DrawItem`) → 객체 칸 올리기 → 정렬.
+2. `prep` 구간: 프레임 uniform 쓰기(빛 묶음·톤 매핑) → 기능 `prepare`(보기 부탁) → 장면마다 `updateWorld`(바뀐 것만) → 보이는 노드 훑기(메인과 보기마다 고르기, GPU 짝, 변형 고르기, `DrawItem`) → 객체 칸 올리기 → 정렬.
 3. `scene` 구간: `GpuFrame` 하나 → 기능 `beforeScene` → `ScenePass` → 기능 `afterScene` → 그래프 돌리기 → 보내기.
 4. 돌려주는 값: 그린 수·고른 수·파이프라인을 기다린 수·오류로 건너뛴 수 (`RenderStats`).
 
@@ -117,7 +158,9 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 ## 함정·한계
 
 - 클라우드(헤드리스)에서는 WGSL 컴파일과 실제 화면을 볼 수 없다. 단위 시험은 가짜 장치로 차례·올리기·키만 본다. 실제 화면은 배포 버전에서 `?engine=gpu`로 로컬에서 본다.
+- 조립한 WGSL은 `testing/wgslLint.ts`가 GPU 없이 훑는다: 괄호 짝, 펼치지 않은 `#import`, 겹친 이름, 예약어(`pass`·`filter`·`target`·`set` 따위)를 이름으로 씀, 모르는 함수·이름, 선언한 함수의 인자 수, `let`에 다시 넣기. 형 검사와 uniformity(미분·`textureSample`은 고른 흐름에서) 검사는 하지 않으므로 그런 오류는 브라우저에서만 드러난다. 공용 재질은 변형·흐름·맛 조합마다 이 검사를 돈다 (`lib/shading/wgsl/wgsl.test.ts`).
 - 인스턴스 행렬의 법선은 고른 크기로 본다 (위 3×3을 그대로 곱하고 조각에서 정규화). 고르지 않은 크기 인스턴스는 단계 4에서 본다.
 - 지오메트리 재질 칸(`groups`)은 아직 읽지 않는다: 메시 하나 = 재질 하나 (여러 재질은 콘텐츠 이식 때).
-- 그림자·빛 묶음(`SceneLights`) 업로드·후처리·하늘 상자는 아직 없다 (단계 4·5). `setScreenPasses`는 빈 목록만 받는다.
+- 후처리·하늘 상자·환경 큐브 맵은 아직 없다 (단계 5·6). `setScreenPasses`는 빈 목록만 받는다.
+- 깊이 보기는 재질의 알파 자르기를 모른다 (잘라내기 통도 꽉 찬 모양으로 그림자를 드리운다). 잎처럼 구멍 난 그림자가 필요한 콘텐츠를 옮길 때 깊이 맛에 조각 단계를 더한다.
 - `prep` 구간을 디버그 패널에서 끄면 지난 그리기 목록을 그대로 그린다.

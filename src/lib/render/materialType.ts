@@ -11,6 +11,11 @@ export interface MaterialState {
   readonly depthWrite: boolean;
   readonly depthCompare: GPUCompareFunction;
   readonly cull: GPUCullMode;
+  /**
+   * 그림자 지도(깊이만 그리는 보기)에 그리는가. 노드의 `castShadow`와 함께 참이어야 그린다. 주지 않으면 불투명·잘라내기 통만 참이다
+   * (반투명·덧그리기는 그림자를 드리우지 않는다). 화면에서 정점을 미는 재질(외곽선)은 거짓으로 둔다.
+   */
+  readonly castShadow: boolean;
 }
 
 export const DEFAULT_MATERIAL_STATE: MaterialState = {
@@ -19,6 +24,7 @@ export const DEFAULT_MATERIAL_STATE: MaterialState = {
   depthWrite: true,
   depthCompare: 'less',
   cull: 'back',
+  castShadow: true,
 };
 
 /** 텍스처 자리 하나: 셰이더에서 `<name>Texture`·`<name>Sampler`로 읽는다 */
@@ -73,11 +79,13 @@ const EMPTY_PARAMS: readonly UniformField[] = [{ name: 'unused', type: 'f32' }];
 /** 재질의 상태 (타입의 기본 위에 덮는다) */
 export function materialState(type: MaterialType, material: Material): MaterialState {
   const state = typeof type.state === 'function' ? type.state(material) : type.state;
-  return { ...DEFAULT_MATERIAL_STATE, ...state };
+  const merged = { ...DEFAULT_MATERIAL_STATE, ...state };
+  if (state?.castShadow === undefined) merged.castShadow = merged.bucket === 'opaque' || merged.bucket === 'cutout';
+  return merged;
 }
 
 /** 상태를 키 글로 (파이프라인 고르기) */
-export const stateKey = (s: MaterialState): string => `${s.bucket}/${s.blend}/${s.depthWrite ? 'w' : 'r'}/${s.depthCompare}/${s.cull}`;
+export const stateKey = (s: MaterialState): string => `${s.bucket}/${s.blend}/${s.depthWrite ? 'w' : 'r'}/${s.depthCompare}/${s.cull}/${s.castShadow ? 'c' : '-'}`;
 
 /**
  * 재질 타입 등록부 (docs/lib/render.md). 이름 → 타입. 같은 이름을 다른 타입으로 다시 등록하면 예외를 던지고, 같은 객체면 그대로 둔다

@@ -1,9 +1,10 @@
 import type { GpuContext } from '../gpu';
-import type { Scene } from '../scene';
+import type { Scene, SceneLights } from '../scene';
 import type { FrameView } from '../../runtime/frame';
 import { MaterialRegistry } from './materialType';
 import type { RenderFeature } from './renderFeature';
-import { NO_TIMER, SceneRenderer, type RenderStats, type RenderTimer } from './sceneRenderer';
+import { DEFAULT_TONE, NO_TIMER, SceneRenderer, type RenderStats, type RenderTimer, type ToneMapping } from './sceneRenderer';
+import { ShaderLibrary } from './shaderLibrary';
 import { UNLIT_MATERIAL } from './unlitMaterial';
 
 export interface RenderContextOptions {
@@ -15,12 +16,19 @@ export interface RenderContextOptions {
 
 /**
  * 콘텐츠에 여는 render 층 창구 (docs/lib/render.md, 계획 "핵심 객체"의 `RenderContext`). three 길의 `Graphics`(층·후처리 등록) 자리를 gpu 길에서 잇는다.
- * - 재질 타입 등록(`materials`), 장면 더하기(`addScene`, 더한 차례로 같은 메인 패스), 기능 켜기(`enable`), 후처리 정하기(단계 5).
+ * - 재질 타입 등록(`materials`), 셰이더 조각 등록(`shaders`, 템플릿의 `#import`), 장면 더하기(`addScene`, 더한 차례로 같은 메인 패스),
+ *   빛 묶음(`lights`)·톤 매핑(`tone`), 기능 켜기(`enable`), 후처리 정하기(단계 5).
  * - 장치는 감춘다: 콘텐츠는 scene 데이터만 만들고, 이 창구가 프레임마다 그린다 (`render`).
  * - 장치를 잃었다 다시 얻으면(`attach`) 장치 쪽(`SceneRenderer`)만 새로 만든다. 장면·재질 타입·기능은 그대로라 다음 프레임에 GPU 짝이 다시 올라간다.
  */
 export class RenderContext {
   readonly materials = new MaterialRegistry();
+  /** 셰이더 조각 모음 (재질 템플릿의 `#import`를 펼친다). 공용 조각은 `lib/shading/wgsl`의 `installShading`이 넣는다 */
+  readonly shaders = new ShaderLibrary();
+  /** 장면 광원 묶음. 없으면 콘텐츠가 돌려준 `FrameView.environment`의 해·하늘·땅만 쓴다 */
+  lights: SceneLights | null = null;
+  /** 톤 매핑 (프레임 uniform `tone`, 공용 PBR이 읽는다) */
+  tone: ToneMapping = DEFAULT_TONE;
   private readonly sceneList: Scene[] = [];
   private readonly featureList: RenderFeature[] = [];
   private renderer: SceneRenderer;
@@ -85,7 +93,7 @@ export class RenderContext {
 
   /** 한 프레임을 그린다 */
   render(view: FrameView): RenderStats {
-    const stats = this.renderer.render(this.sceneList, view, this.featureList, (now() - this.startedAt) / 1000);
+    const stats = this.renderer.render(this.sceneList, view, this.featureList, (now() - this.startedAt) / 1000, this.lights, this.tone);
     const elements = this.renderer.camera.viewProjection.elements;
     for (let i = 0; i < 16; i++) this.lastViewProjection[i] = elements[i];
     this.drawnOnce = true;
@@ -131,6 +139,9 @@ export class RenderContext {
     this.featureList.length = 0;
     this.sceneList.length = 0;
     this.materials.resetContent();
+    this.shaders.resetContent();
+    this.lights = null;
+    this.tone = DEFAULT_TONE;
     this.renderer.dispose();
     this.renderer = this.makeRenderer(this.context);
     this.drawnOnce = false;
@@ -144,7 +155,7 @@ export class RenderContext {
   }
 
   private makeRenderer(gpu: GpuContext): SceneRenderer {
-    return new SceneRenderer(gpu, this.materials, this.options.timer ?? NO_TIMER, this.options.onError);
+    return new SceneRenderer(gpu, this.materials, this.shaders, this.options.timer ?? NO_TIMER, this.options.onError);
   }
 }
 

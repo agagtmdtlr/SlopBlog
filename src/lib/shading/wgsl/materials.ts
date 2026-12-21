@@ -1,0 +1,96 @@
+import type { MaterialType } from '../../render';
+import { PBR_DEFAULTS } from '../styles/pbr/pbrDefaults';
+import { TOON_DEFAULTS } from '../styles/toon/toonMaterial';
+import outlineSource from './outlineMaterial.wgsl?raw';
+import pbrSource from './pbrMaterial.wgsl?raw';
+import toonSource from './toonMaterial.wgsl?raw';
+
+/**
+ * 공용 재질 타입 (gpu 길, docs/lib/shading/wgsl.md). three 길의 공용 스타일(`styles/toon`·`styles/outline`·`styles/pbr`)과 같은 옵션 이름·식이다.
+ * 콘텐츠는 `installShading(render)`로 조각과 함께 등록하고 scene `Material`에 이 이름과 값을 준다. 게임·씬마다 셰이더를 따로 만들지 않고 먼저 이것을 쓴다.
+ */
+
+/** 툰: sRGB 바탕색, 세 단계 밝기, 밝은 띠, 바래기·번쩍임. 인스턴스 색이 있으면 `color` 대신 그 색 */
+export const TOON_MATERIAL: MaterialType = {
+  name: 'toon',
+  params: [
+    { name: 'color', type: 'vec3f', default: [1, 1, 1] },
+    /** 밝음 시작, 중간 시작 (N·L) */
+    { name: 'shadeEdges', type: 'vec2f', default: TOON_DEFAULTS.shadeEdges },
+    { name: 'rim', type: 'f32', default: TOON_DEFAULTS.rim },
+    /** 밝음, 중간, 어두움 */
+    { name: 'shadeLevels', type: 'vec3f', default: TOON_DEFAULTS.shadeLevels },
+    { name: 'fade', type: 'f32', default: 0 },
+    /** `fade`가 다가가는 종이색 (sRGB) */
+    { name: 'paper', type: 'vec3f', default: TOON_DEFAULTS.paper },
+    { name: 'flash', type: 'f32', default: 0 },
+  ],
+  vertex: ['position'],
+  optionalVertex: ['normal'],
+  shader: toonSource,
+};
+
+/** 외곽선: 뒷면 껍데기를 화면에서 `thickness` 픽셀 밀어낸 잉크 (sRGB). 그림자를 드리우지 않는다 */
+export const OUTLINE_MATERIAL: MaterialType = {
+  name: 'outline',
+  params: [
+    { name: 'ink', type: 'vec3f', default: [0.05, 0.05, 0.08] },
+    /** 테두리 두께 (그리는 타깃 픽셀) */
+    { name: 'thickness', type: 'f32', default: 2 },
+    /** RECEDE를 켰을 때 껍데기를 카메라 뒤로 물리는 거리 (월드) */
+    { name: 'recede', type: 'f32', default: 0 },
+  ],
+  vertex: ['position'],
+  optionalVertex: ['normal'],
+  defines: ['RECEDE'],
+  state: { cull: 'front', castShadow: false },
+  shader: outlineSource,
+};
+
+const d = PBR_DEFAULTS;
+
+/**
+ * PBR: 금속성·거칠기, 해(그림자 받기)·판 광원·반구 앰비언트, 노출, 프레임 톤 매핑. 값 이름은 three 길 `PbrOptions`와 같다.
+ * `opacity` < 1이면 반투명 통·미리 곱한 알파로 그리고 그림자를 드리우지 않는다. 앞뒤를 모두 그리려면 `DOUBLE_SIDED` 변형을 켠다 (컬링을 끄고 뒷면은 법선을 뒤집는다).
+ */
+export const PBR_MATERIAL: MaterialType = {
+  name: 'pbr',
+  params: [
+    { name: 'baseColor', type: 'vec3f', default: d.baseColor },
+    { name: 'metallic', type: 'f32', default: d.metallic },
+    { name: 'emissive', type: 'vec3f', default: d.emissive },
+    { name: 'roughness', type: 'f32', default: d.roughness },
+    { name: 'sheen', type: 'vec3f', default: d.sheen },
+    { name: 'opacity', type: 'f32', default: d.opacity },
+    { name: 'translucency', type: 'vec3f', default: d.translucency },
+    { name: 'exposure', type: 'f32', default: d.exposure },
+    /** 해짐 채널 넷의 무게 */
+    { name: 'wearWeights', type: 'vec4f', default: [0, 0, 0, 0] },
+    { name: 'sheenRoughness', type: 'f32', default: d.sheenRoughness },
+    /** 무늬 번호 (`SURFACE_KINDS`, -1 끔). SURFACE 변형을 켜야 읽는다 */
+    { name: 'surface', type: 'f32', default: d.surface },
+    /** 월드 1 = 몇 미터 (무늬·요철의 잣대) */
+    { name: 'metersPerUnit', type: 'f32', default: d.metersPerUnit },
+    { name: 'mapBump', type: 'f32', default: d.mapBump },
+    { name: 'normalScale', type: 'f32', default: d.normalScale },
+    { name: 'alphaTest', type: 'f32', default: d.alphaTest },
+    { name: 'wearEdge', type: 'f32', default: 0 },
+    { name: 'wearStrength', type: 'f32', default: d.wearStrength },
+    /** 해짐 그림 한 칸의 크기 (미터) */
+    { name: 'wearTile', type: 'f32', default: d.wearTile },
+  ],
+  textures: [{ name: 'map' }, { name: 'metalRough' }, { name: 'normalMap' }, { name: 'wear' }],
+  vertex: ['position'],
+  optionalVertex: ['normal', 'uv', 'color'],
+  defines: ['MAP', 'MAP_BUMP', 'METAL_ROUGH_MAP', 'NORMAL_MAP', 'SURFACE', 'WEAR', 'SHEEN', 'TRANSLUCENCY', 'ALPHA_TEST', 'DOUBLE_SIDED'],
+  state: (material) => {
+    const opacity = material.get('opacity');
+    const doubleSided = material.defines().some(([name, value]) => name === 'DOUBLE_SIDED' && value !== false);
+    const cull: GPUCullMode = doubleSided ? 'none' : 'back';
+    return typeof opacity === 'number' && opacity < 1 ? { bucket: 'transparent', blend: 'premultiplied', depthWrite: false, cull } : { cull };
+  },
+  shader: pbrSource,
+};
+
+/** 공용 재질 타입 전부 (등록 차례) */
+export const SHARED_MATERIALS: readonly MaterialType[] = [TOON_MATERIAL, OUTLINE_MATERIAL, PBR_MATERIAL];

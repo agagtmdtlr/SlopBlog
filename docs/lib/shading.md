@@ -4,8 +4,8 @@
 
 - **기준:** main (2026-12-14, 단계 9: GLSL 길 삭제)
 - **규칙:** [rules.md](../rules.md)의 "공용 셰이더"
-- **조립 모듈:** 해시·노이즈·색·안개 마감·회전 같은 공용 TSL 조각과 짜 맞추는 법은 [shading/modules.md](shading/modules.md)
-- **관련:** 화면 후처리 체인은 [screenPass.md](screenPass.md), 렌더러·셰이더 규약·색공간은 [engine/rendering.md](../engine/rendering.md), 재질 바꾸기·튜닝은 [tools/editor.md](../tools/editor.md)
+- **조립 모듈:** 공용 TSL 조각(해시·노이즈·색·안개·회전)은 [shading/modules.md](shading/modules.md), gpu 길 WGSL판은 [shading/wgsl.md](shading/wgsl.md)
+- **관련:** 후처리 [screenPass.md](screenPass.md), 렌더러·색공간 [engine/rendering.md](../engine/rendering.md), 튜닝 [tools/editor.md](../tools/editor.md)
 
 ## 한눈에
 

@@ -9,34 +9,7 @@ export function isPbrMaterial(material: Material): boolean {
   return Boolean((material.userData as { pbrNode?: unknown } | undefined)?.pbrNode);
 }
 
-export const PBR_DEFAULTS = {
-  baseColor: [0.8, 0.8, 0.8] as const,
-  metallic: 0,
-  roughness: 0.5,
-  emissive: [0, 0, 0] as const,
-  lightColor: [1.6, 1.6, 1.6] as const,
-  skyColor: [0.35, 0.4, 0.5] as const,
-  groundColor: [0.15, 0.13, 0.1] as const,
-  up: [0, 1, 0] as const,
-  exposure: 1,
-  surface: -1,
-  metersPerUnit: 1,
-  opacity: 1,
-  envIntensity: 0,
-  envMaxLod: 8,
-  mapBump: 0,
-  normalScale: 1,
-  alphaTest: 0,
-  shadowBias: 0.0005,
-  shadowNormalBias: 0.02,
-  occlusionBias: 0.05,
-  occlusionStrength: 1,
-  sheen: [0, 0, 0] as const,
-  sheenRoughness: 0.5,
-  translucency: [0, 0, 0] as const,
-  wearTile: 0.15,
-  wearStrength: 1,
-};
+export { PBR_DEFAULTS } from './pbrDefaults';
 
 /**
  * 모든 PBR 재질이 함께 읽는 톤 매핑 (페이지 하나에 하나): x 종류(0 ACES 근사식, 1 AgX, 2 없음), y AgX 노출, z AgX 채도.

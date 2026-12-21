@@ -2,7 +2,8 @@ import {
   BIND_GROUP,
   BufferUsage,
   DEPTH_FORMAT,
-  EMPTY_GROUP,
+  SAMPLERS,
+  TextureUsage,
   UniformBlock,
   VertexLayout,
   type BindGroupLayoutDesc,
@@ -10,22 +11,26 @@ import {
   type GpuContext,
   type GpuPipeline,
   type GpuRenderPass,
+  type GpuTexture,
   type PipelineDesc,
   type VertexSemantic,
 } from '../gpu';
 import type { Geometry } from '../geometry';
 import { Frustum, Matrix4, normalize, type Sphere } from '../math';
-import { Camera, type InstanceSet, type Material, type Mesh, type Node, type Scene } from '../scene';
+import { Camera, MAX_PANEL_LIGHTS, SceneLights, type InstanceSet, type Material, type Mesh, type Node, type Scene } from '../scene';
+import type { Vec3 } from '../math/math';
 import type { FrameView } from '../../runtime/frame';
-import { FRAME_LAYOUT, OBJECT_LAYOUT, OBJECT_STRIDE } from './frameUniforms';
+import { DrawView, type DrawViewDesc } from './drawView';
+import { FRAME_LAYOUT, OBJECT_LAYOUT, OBJECT_STRIDE, PASS_GROUP, PASS_LAYOUT, SHADOW_DEPTH_FORMAT } from './frameUniforms';
 import { GeometryBuffers, EVICT_AFTER_FRAMES } from './geometryBuffers';
 import { MaterialBindings } from './materialBindings';
 import type { MaterialRegistry, MaterialType } from './materialType';
 import { RenderGraph } from './renderGraph';
-import type { FeatureFrame, RenderFeature } from './renderFeature';
+import type { FeatureFrame, FeaturePrepare, RenderFeature, ScenePassInputs, ViewDrawer } from './renderFeature';
 import { RenderQueue } from './renderQueue';
 import { ScenePass, type SceneDrawer } from './scenePass';
-import { assembleShader } from './shaderAssembly';
+import { assembleShader, type ShaderFlavor } from './shaderAssembly';
+import type { ShaderLibrary } from './shaderLibrary';
 
 /**
  * 구간 시간을 재는 쪽 (실행 틀이 공용 프로파일러를 넣는다. render 층은 프로파일러를 가져오지 않는다).
@@ -49,12 +54,33 @@ export interface RenderStats {
   readonly failed: number;
 }
 
+/** 톤 매핑 (프레임 uniform `tone`): 종류 0 ACES 근사식, 1 AgX, 2 없음 (HDR 타깃에 그리고 후처리가 맡는다) */
+export interface ToneMapping {
+  readonly kind: 0 | 1 | 2;
+  /** AgX 노출 (곱) */
+  readonly exposure?: number;
+  readonly saturation?: number;
+  readonly contrast?: number;
+}
+
+export const DEFAULT_TONE: ToneMapping = { kind: 0 };
+
 const FRAME_GROUP: BindGroupLayoutDesc = [{ kind: 'uniform' }];
 const OBJECT_GROUP: BindGroupLayoutDesc = [{ kind: 'uniform', dynamic: true }];
 /** 객체 칸 하나의 수 개수 */
 const OBJECT_FLOATS = OBJECT_STRIDE / 4;
 /** 몇 프레임마다 쓰지 않은 GPU 짝을 치운다 */
 const SWEEP_EVERY = 60;
+
+/** 프레임 uniform에 쓸 카메라 한 벌 (메인 카메라 또는 보기) */
+interface FrameCamera {
+  readonly viewProjection: ArrayLike<number>;
+  readonly view: ArrayLike<number>;
+  readonly projection: ArrayLike<number>;
+  readonly position: Vec3;
+  readonly near: number;
+  readonly far: number;
+}
 
 /** 재질 타입·변형·꼭짓점 흐름·상태 하나의 파이프라인 */
 interface Variant {
@@ -70,7 +96,7 @@ interface Variant {
  * 프레임마다: 월드 행렬 갱신(바뀐 것만) → 화면 밖 고르기(경계 구) → GPU 짝 맞추기(`version`이 바뀐 것만 올리기) → 파이프라인 고르기(변형 키,
  * 없으면 비동기로 맡기고 그 그리기는 건너뜀) → 객체 칸 한 번에 올리기 → 정렬 → 기능이 더한 패스와 메인 패스를 그래프로 돌리기.
  */
-export class SceneRenderer implements SceneDrawer {
+export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
   readonly buffers: GeometryBuffers;
   readonly materials: MaterialBindings;
   readonly graph: RenderGraph;
@@ -87,6 +113,19 @@ export class SceneRenderer implements SceneDrawer {
   private objectData = new Float32Array(OBJECT_FLOATS * 64);
   private objectCount = 0;
   private readonly variants = new Map<string, Variant>();
+  /** 기능이 부탁한 보기 (이름 → 장치 쪽 상태). 한 프레임 부탁하지 않으면 놓는다 */
+  private readonly views = new Map<string, DrawView>();
+  /** 이번 프레임에 객체 칸을 받은 노드 (보기 여럿이 한 칸을 나눠 쓴다) */
+  private readonly slots = new Map<Node, number>();
+  private readonly ownLights = new SceneLights();
+  private readonly passBlock = new UniformBlock(PASS_LAYOUT);
+  private readonly passBuffer: GpuBuffer;
+  private readonly emptyShadow: GpuTexture;
+  private emptyPassGroup: GPUBindGroup | null = null;
+  private shadowInput: { readonly buffer: GpuBuffer; readonly texture: GpuTexture } | null = null;
+  private shadowGroup: { group: GPUBindGroup; buffer: GpuBuffer; texture: GpuTexture; bufferVersion: number; textureVersion: number } | null = null;
+  private viewMatrix = new Float32Array(16);
+  private projectionMatrix = new Float32Array(16);
   private readonly normals = new WeakMap<Node, { version: number; data: Float32Array }>();
   private readonly frustum = new Frustum();
   private readonly scratch = new Matrix4();
@@ -98,6 +137,7 @@ export class SceneRenderer implements SceneDrawer {
   constructor(
     readonly gpu: GpuContext,
     private readonly registry: MaterialRegistry,
+    private readonly library: ShaderLibrary | null = null,
     private readonly timer: RenderTimer = NO_TIMER,
     private readonly onError: (error: unknown) => void = (error) => console.error(error),
   ) {
@@ -107,32 +147,84 @@ export class SceneRenderer implements SceneDrawer {
     this.scenePass = new ScenePass(this);
     this.frameBuffer = gpu.buffer(BufferUsage.UNIFORM, FRAME_LAYOUT.size, 'frame uniforms');
     this.objectBuffer = gpu.buffer(BufferUsage.UNIFORM, OBJECT_STRIDE * 64, 'object uniforms');
+    this.passBuffer = gpu.buffer(BufferUsage.UNIFORM, PASS_LAYOUT.size, 'pass uniforms (no shadow)');
+    this.passBlock.flush(this.passBuffer);
+    this.emptyShadow = gpu.texture({ width: 1, height: 1, format: SHADOW_DEPTH_FORMAT, usage: TextureUsage.TEXTURE_BINDING | TextureUsage.RENDER_ATTACHMENT, label: 'no shadow' });
   }
 
-  /** 장면들을 한 프레임 그린다. 장치를 잃었으면 아무것도 하지 않는다 */
-  render(scenes: readonly Scene[], view: FrameView, features: readonly RenderFeature[], seconds: number): RenderStats {
+  /**
+   * 장면들을 한 프레임 그린다. 장치를 잃었으면 아무것도 하지 않는다.
+   * `lights`가 없으면 `view.environment`의 해·하늘·땅으로 채운 묶음을 쓴다.
+   */
+  render(
+    scenes: readonly Scene[],
+    view: FrameView,
+    features: readonly RenderFeature[],
+    seconds: number,
+    lights: SceneLights | null = null,
+    tone: ToneMapping = DEFAULT_TONE,
+  ): RenderStats {
     if (this.gpu.isLost) return { draws: 0, culled: 0, pending: 0, failed: 0 };
     this.gpu.resizeToDisplay();
     this.frameNumber++;
     this.buffers.beginFrame(this.frameNumber);
     this.materials.beginFrame(this.frameNumber);
     this.stats = { draws: 0, culled: 0, pending: 0, failed: 0 };
+    const frameLights = lights ?? SceneLights.fromEnvironment(view.environment, this.ownLights);
     this.timer.time('prep', () => {
-      this.camera.setFromView(view.camera).update(this.gpu.aspect);
-      this.writeFrame(view, seconds);
-      this.frustum.setFromMatrix(this.camera.viewProjection.toArray(this.matrix), 'webgpu');
+      const camera = this.camera.setFromView(view.camera).update(this.gpu.aspect);
+      camera.viewProjection.toArray(this.matrix);
+      this.writeFrame(
+        this.frameBlock,
+        { viewProjection: this.matrix, view: camera.view.toArray(this.viewMatrix), projection: camera.projection.toArray(this.projectionMatrix), position: camera.position, near: camera.near, far: camera.far },
+        view,
+        frameLights,
+        tone,
+        seconds,
+      );
+      this.frameBlock.flush(this.frameBuffer);
+      this.clearColor = [view.environment.background[0], view.environment.background[1], view.environment.background[2]];
+      this.frustum.setFromMatrix(this.matrix, 'webgpu');
       this.queue.clear();
       this.objectCount = 0;
+      this.slots.clear();
+      for (const v of this.views.values()) v.requested = false;
+      const prepare: FeaturePrepare = {
+        gpu: this.gpu,
+        scenes,
+        camera: this.camera,
+        view,
+        lights: frameLights,
+        addView: (desc) => this.addView(desc, view, frameLights, tone, seconds),
+      };
+      for (const feature of features) feature.prepare?.(prepare);
+      for (const [name, v] of this.views) {
+        if (v.requested) continue;
+        v.buffer.destroy();
+        this.views.delete(name);
+      }
       for (const scene of scenes) {
         scene.updateWorld();
         scene.traverseVisible((node) => this.collect(node));
       }
       if (this.objectCount > 0) this.objectBuffer.write(this.objectData.subarray(0, this.objectCount * OBJECT_FLOATS));
       this.queue.sort(this.camera.near, this.camera.far);
+      for (const v of this.views.values()) v.queue.sort(v.desc.near, v.desc.far);
     });
     this.timer.time('scene', () => {
       const frame = this.gpu.beginFrame();
-      const featureFrame: FeatureFrame = { gpu: this.gpu, graph: this.graph, scenes, camera: this.camera, view, scenePass: this.scenePass };
+      this.shadowInput = null;
+      const featureFrame: FeatureFrame = {
+        gpu: this.gpu,
+        graph: this.graph,
+        scenes,
+        camera: this.camera,
+        view,
+        lights: frameLights,
+        scenePass: this.scenePass,
+        drawer: this,
+        passInputs: this,
+      };
       for (const feature of features) feature.beforeScene?.(featureFrame);
       this.graph.addPass(this.scenePass);
       for (const feature of features) feature.afterScene?.(featureFrame);
@@ -146,15 +238,33 @@ export class SceneRenderer implements SceneDrawer {
     return { ...this.stats };
   }
 
+  /** 기능이 이번 프레임의 해 그림자를 넘긴다 (`ScenePassInputs`) */
+  useShadow(shadow: { readonly buffer: GpuBuffer; readonly texture: GpuTexture }): void {
+    this.shadowInput = shadow;
+  }
+
+  /** 보기 하나를 그린다 (`ViewDrawer`): 보기의 프레임 묶음과 그림자 없는 패스 묶음으로 */
+  drawView(pass: GpuRenderPass, view: DrawView): void {
+    if (view.queue.order.length === 0) return;
+    if (!view.group) {
+      view.group = this.gpu.device.createBindGroup({ layout: this.gpu.bindGroupLayouts.get(FRAME_GROUP), entries: [{ binding: 0, resource: { buffer: view.buffer.gpu } }], label: `frame ${view.desc.name}` });
+    }
+    this.drawItems(pass, view.queue, view.group, this.emptyPassGroupFor());
+  }
+
   /** 메인 패스가 부른다: 정렬한 차례로 그린다 */
   drawQueue(pass: GpuRenderPass): void {
-    const order = this.queue.order;
+    this.drawItems(pass, this.queue, this.frameGroupFor(), this.passGroupFor());
+  }
+
+  private drawItems(pass: GpuRenderPass, queue: RenderQueue, frameGroup: GPUBindGroup, passGroup: GPUBindGroup): void {
+    const order = queue.order;
     if (order.length === 0) return;
-    pass.setBindGroup(BIND_GROUP.frame, this.frameGroupFor());
-    pass.setBindGroup(BIND_GROUP.pass, this.gpu.bindGroupLayouts.emptyGroup());
+    pass.setBindGroup(BIND_GROUP.frame, frameGroup);
+    pass.setBindGroup(BIND_GROUP.pass, passGroup);
     const objectGroup = this.objectGroupFor();
     for (const index of order) {
-      const item = this.queue.item(index);
+      const item = queue.item(index);
       pass.setPipeline(item.pipeline);
       pass.setBindGroup(BIND_GROUP.material, item.material.group!);
       pass.setBindGroup(BIND_GROUP.object, objectGroup, [item.objectOffset]);
@@ -181,52 +291,104 @@ export class SceneRenderer implements SceneDrawer {
     this.materials.dispose();
     this.frameBuffer.destroy();
     this.objectBuffer.destroy();
+    this.passBuffer.destroy();
+    this.emptyShadow.destroy();
+    for (const v of this.views.values()) v.buffer.destroy();
+    this.views.clear();
     this.variants.clear();
   }
 
-  private writeFrame(view: FrameView, seconds: number): void {
-    const camera = this.camera;
+  /** 보기를 만들거나 다시 쓰고 이번 프레임 값(투영·뷰·자리)을 적는다 */
+  private addView(desc: DrawViewDesc, frameView: FrameView, lights: SceneLights, tone: ToneMapping, seconds: number): DrawView {
+    let view = this.views.get(desc.name);
+    if (!view) {
+      view = new DrawView(desc, this.gpu.buffer(BufferUsage.UNIFORM, FRAME_LAYOUT.size, `frame uniforms ${desc.name}`));
+      this.views.set(desc.name, view);
+    }
+    view.desc = desc;
+    view.requested = true;
+    view.queue.clear();
+    view.draws = 0;
+    const vp = this.scratch.fromArray(desc.projection).multiply(Matrix4.from(desc.view)).toArray(new Float32Array(16)) as Float32Array;
+    view.frustum.setFromMatrix(vp, 'webgpu');
+    this.writeFrame(view.block, { viewProjection: vp, view: desc.view, projection: desc.projection, position: desc.position, near: desc.near, far: desc.far }, frameView, lights, tone, seconds);
+    view.block.flush(view.buffer);
+    return view;
+  }
+
+  private writeFrame(block: UniformBlock, camera: FrameCamera, view: FrameView, lights: SceneLights, tone: ToneMapping, seconds: number): void {
     const env = view.environment;
-    const block = this.frameBlock;
-    block.set('viewProjection', camera.viewProjection.toArray(this.matrix));
-    block.set('view', camera.view.toArray(this.matrix));
-    block.set('projection', camera.projection.toArray(this.matrix));
+    block.set('viewProjection', camera.viewProjection);
+    block.set('view', camera.view);
+    block.set('projection', camera.projection);
     block.set('cameraPosition', camera.position);
     block.set('time', seconds);
-    block.set('lightDirection', normalize(env.lightDirection));
     block.set('near', camera.near);
     block.set('far', camera.far);
-    block.set('lightColor', env.lightColor);
-    block.set('skyColor', env.skyColor);
-    block.set('groundColor', env.groundColor);
+    const sun = lights.sun;
+    const ambient = lights.ambient;
+    block.set('lightDirection', normalize(sun.direction));
+    block.set('lightColor', sun.color);
+    block.set('skyColor', ambient.sky);
+    block.set('groundColor', ambient.ground);
+    block.set('up', normalize(ambient.up));
+    block.set('room', lights.room);
     block.set('background', env.background);
     block.set('fog', env.fog ? [env.fog.near, env.fog.far] : [0, 0]);
     block.set('resolution', [this.gpu.canvas.width, this.gpu.canvas.height]);
-    block.flush(this.frameBuffer);
-    this.clearColor = [env.background[0], env.background[1], env.background[2]];
+    block.set('tone', [tone.kind, tone.exposure ?? 1, tone.saturation ?? 1, tone.contrast ?? 1]);
+    const panels = lights.panels;
+    block.set('panelCount', panels.length);
+    block.set('panelSize', lights.panelExtent);
+    const position = new Array<number>(MAX_PANEL_LIGHTS * 4).fill(0);
+    const normal = new Array<number>(MAX_PANEL_LIGHTS * 4).fill(0);
+    const color = new Array<number>(MAX_PANEL_LIGHTS * 4).fill(0);
+    panels.forEach((panel, i) => {
+      const n = normalize(panel.normal);
+      for (let c = 0; c < 3; c++) {
+        position[i * 4 + c] = panel.position[c];
+        normal[i * 4 + c] = n[c];
+        color[i * 4 + c] = panel.color[c];
+      }
+    });
+    block.set('panelPosition', position);
+    block.set('panelNormal', normal);
+    block.set('panelColor', color);
   }
 
   private collect(node: Node): void {
+    let geometry: Geometry;
+    let material: Material;
+    let set: InstanceSet | null = null;
+    let bounds: Sphere | null;
+    let castShadow: boolean;
     if (node.kind === 'mesh') {
       const mesh = node as Mesh;
-      if (mesh.frustumCulled && !this.visible(mesh.geometry.boundingSphere, node)) {
-        this.stats.culled++;
-        return;
-      }
-      this.push(node, mesh.geometry, mesh.material, null);
+      geometry = mesh.geometry;
+      material = mesh.material;
+      bounds = mesh.frustumCulled ? mesh.geometry.boundingSphere : null;
+      castShadow = mesh.castShadow;
     } else if (node.kind === 'instances') {
-      const set = node as InstanceSet;
+      set = node as InstanceSet;
       if (set.count === 0) return;
-      if (set.bounds && !this.visible(set.bounds, node)) {
-        this.stats.culled++;
-        return;
-      }
-      this.push(node, set.geometry, set.material, set);
+      geometry = set.geometry;
+      material = set.material;
+      bounds = set.bounds;
+      castShadow = set.castShadow;
+    } else {
+      return;
+    }
+    if (bounds && !this.visible(bounds, node, this.frustum)) this.stats.culled++;
+    else this.push(this.queue, node, geometry, material, set, 'color', null);
+    if (!castShadow) return;
+    for (const view of this.views.values()) {
+      if (!view.requested || (bounds && !this.visible(bounds, node, view.frustum))) continue;
+      if (this.push(view.queue, node, geometry, material, set, 'depth', view)) view.draws++;
     }
   }
 
-  /** 노드 좌표의 구가 화면에 닿는가 */
-  private visible(sphere: Sphere, node: Node): boolean {
+  /** 노드 좌표의 구가 절두체에 닿는가 */
+  private visible(sphere: Sphere, node: Node, frustum: Frustum): boolean {
     if (sphere.isEmpty()) return true;
     const w = node.world;
     const { x, y, z } = sphere.center;
@@ -234,56 +396,67 @@ export class SceneRenderer implements SceneDrawer {
     const cy = w[1] * x + w[5] * y + w[9] * z + w[13];
     const cz = w[2] * x + w[6] * y + w[10] * z + w[14];
     const scale = Math.sqrt(Math.max(w[0] ** 2 + w[1] ** 2 + w[2] ** 2, w[4] ** 2 + w[5] ** 2 + w[6] ** 2, w[8] ** 2 + w[9] ** 2 + w[10] ** 2));
-    return this.frustum.intersectsSphere(cx, cy, cz, sphere.radius * scale);
+    return frustum.intersectsSphere(cx, cy, cz, sphere.radius * scale);
   }
 
-  private push(node: Node, geometry: Geometry, material: Material, set: InstanceSet | null): void {
+  /** 그리기 하나를 목록에 넣는다. 넣었으면 `true` (깊이 보기에서 재질이 그림자를 드리우지 않으면 `false`) */
+  private push(queue: RenderQueue, node: Node, geometry: Geometry, material: Material, set: InstanceSet | null, flavor: ShaderFlavor, view: DrawView | null): boolean {
+    const main = flavor === 'color';
     try {
       const entry = this.registry.entry(material.type);
       const type = entry.type;
+      const binding = this.materials.get(material, entry);
+      if (!main && !binding.state.castShadow) return false;
       const geo = this.buffers.geometry(geometry, vertexSemantics(type, geometry));
       const instances = set ? this.buffers.instanceSet(set) : null;
-      const binding = this.materials.get(material, entry);
-      const key = `${type.name}|${binding.definesKey}|${geo.streamKey}|${instances?.streamKey ?? '-'}|${binding.stateKey}|${geo.topology}`;
+      const depthKey = view ? `${view.desc.depthFormat}/${view.desc.depthBias ?? 0}/${view.desc.slopeBias ?? 0}` : '';
+      const key = `${type.name}|${binding.definesKey}|${geo.streamKey}|${instances?.streamKey ?? '-'}|${binding.stateKey}|${geo.topology}|${flavor}${depthKey}`;
       let variant = this.variants.get(key);
       if (!variant) {
         const streams = instances ? [geo.stream, instances.stream] : [geo.stream];
-        const desc: PipelineDesc = {
-          label: type.name,
-          code: assembleShader({ entry, streams, defines: binding.defines }),
-          vertexLayout: new VertexLayout(streams),
-          bindGroups: [FRAME_GROUP, EMPTY_GROUP, entry.groupLayout, OBJECT_GROUP],
-          targets: [{ format: this.gpu.format, blend: binding.state.blend }],
-          depth: { format: DEPTH_FORMAT, write: binding.state.depthWrite, compare: binding.state.depthCompare },
-          cull: binding.state.cull,
-          topology: geo.topology,
-          samples: this.scenePass.samples,
-        };
+        const code = assembleShader({ entry, streams, defines: binding.defines, library: this.library ?? undefined, flavor });
+        const common = { label: main ? type.name : `${type.name} (${view!.desc.name})`, code, vertexLayout: new VertexLayout(streams), bindGroups: [FRAME_GROUP, PASS_GROUP, entry.groupLayout, OBJECT_GROUP], cull: binding.state.cull, topology: geo.topology };
+        const desc: PipelineDesc = main
+          ? {
+              ...common,
+              targets: [{ format: this.gpu.format, blend: binding.state.blend }],
+              depth: { format: DEPTH_FORMAT, write: binding.state.depthWrite, compare: binding.state.depthCompare },
+              samples: this.scenePass.samples,
+            }
+          : {
+              ...common,
+              fragmentEntry: null,
+              targets: [],
+              depth: { format: view!.desc.depthFormat, write: true, compare: 'less', bias: view!.desc.depthBias, slopeBias: view!.desc.slopeBias },
+              samples: 1,
+            };
         variant = { desc, pipeline: null, failed: false };
         this.variants.set(key, variant);
         this.request(variant);
       }
       if (variant.failed) {
-        this.stats.failed++;
-        return;
+        if (main) this.stats.failed++;
+        return false;
       }
       if (!variant.pipeline) {
-        this.stats.pending++;
-        return;
+        if (main) this.stats.pending++;
+        return false;
       }
-      const item = this.queue.push();
+      const item = queue.push();
       item.pipeline = variant.pipeline;
       item.geometry = geo;
       item.material = binding;
       item.instances = instances?.buffer ?? null;
       item.instanceCount = set ? set.count : 1;
-      item.objectOffset = this.writeObject(node);
-      item.bucket = binding.state.bucket;
-      item.distance = this.distanceTo(node);
-      this.stats.draws++;
+      item.objectOffset = this.objectSlot(node);
+      item.bucket = main ? binding.state.bucket : 'opaque';
+      item.distance = main ? this.distanceTo(node, this.camera.position) : this.distanceTo(node, view!.desc.position);
+      if (main) this.stats.draws++;
+      return true;
     } catch (error) {
-      this.stats.failed++;
+      if (main) this.stats.failed++;
       this.report(error);
+      return false;
     }
   }
 
@@ -308,8 +481,10 @@ export class SceneRenderer implements SceneDrawer {
     this.onError(error);
   }
 
-  /** 객체 칸에 월드·법선 행렬을 쓰고 바이트 오프셋을 돌려준다 */
-  private writeObject(node: Node): number {
+  /** 노드의 이번 프레임 객체 칸 (없으면 월드·법선 행렬·표시를 써서 만든다). 바이트 오프셋을 돌려준다 */
+  private objectSlot(node: Node): number {
+    const known = this.slots.get(node);
+    if (known !== undefined) return known;
     const slot = this.objectCount++;
     if (this.objectData.length < this.objectCount * OBJECT_FLOATS) {
       const data = new Float32Array(this.objectData.length * 2);
@@ -319,7 +494,12 @@ export class SceneRenderer implements SceneDrawer {
     const at = slot * OBJECT_FLOATS;
     this.objectData.set(node.world, at);
     this.objectData.set(this.normalMatrix(node), at + 16);
-    return slot * OBJECT_STRIDE;
+    const receive = (node as { receiveShadow?: boolean }).receiveShadow === true;
+    this.objectData[at + 32] = receive ? 1 : 0;
+    this.objectData[at + 33] = this.objectData[at + 34] = this.objectData[at + 35] = 0;
+    const offset = slot * OBJECT_STRIDE;
+    this.slots.set(node, offset);
+    return offset;
   }
 
   /** 월드 행렬의 역전치 (위 3×3). 월드가 바뀐 노드만 다시 계산한다 */
@@ -337,9 +517,8 @@ export class SceneRenderer implements SceneDrawer {
     return cached.data;
   }
 
-  private distanceTo(node: Node): number {
+  private distanceTo(node: Node, p: Vec3): number {
     const w = node.world;
-    const p = this.camera.position;
     return Math.hypot(w[12] - p[0], w[13] - p[1], w[14] - p[2]);
   }
 
@@ -350,6 +529,33 @@ export class SceneRenderer implements SceneDrawer {
       this.frameGroup = this.gpu.device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: this.frameBuffer.gpu } }], label: 'frame' });
     }
     return this.frameGroup;
+  }
+
+  /** 메인 패스의 패스 묶음: 기능이 넘긴 해 그림자, 없으면 그림자 없는 묶음 */
+  private passGroupFor(): GPUBindGroup {
+    const input = this.shadowInput;
+    if (!input) return this.emptyPassGroupFor();
+    const cached = this.shadowGroup;
+    if (cached && cached.buffer === input.buffer && cached.texture === input.texture && cached.bufferVersion === input.buffer.version && cached.textureVersion === input.texture.version) return cached.group;
+    const group = this.passGroup(input.buffer, input.texture, 'pass (shadow)');
+    this.shadowGroup = { group, buffer: input.buffer, texture: input.texture, bufferVersion: input.buffer.version, textureVersion: input.texture.version };
+    return group;
+  }
+
+  private emptyPassGroupFor(): GPUBindGroup {
+    return (this.emptyPassGroup ??= this.passGroup(this.passBuffer, this.emptyShadow, 'pass (no shadow)'));
+  }
+
+  private passGroup(buffer: GpuBuffer, texture: GpuTexture, label: string): GPUBindGroup {
+    return this.gpu.device.createBindGroup({
+      layout: this.gpu.bindGroupLayouts.get(PASS_GROUP),
+      entries: [
+        { binding: 0, resource: { buffer: buffer.gpu } },
+        { binding: 1, resource: texture.view },
+        { binding: 2, resource: this.gpu.samplers.get(SAMPLERS.shadow) },
+      ],
+      label,
+    });
   }
 
   private objectGroupFor(): GPUBindGroup {

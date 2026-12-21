@@ -1,6 +1,6 @@
 /**
  * uniform 값의 형. WGSL 이름 그대로다.
- * 배열은 아직 없다 (필요해지면 `arrayOf`로 더한다: uniform 배열은 원소마다 16바이트로 맞춘다).
+ * 배열은 스키마 한 줄의 `count`로 만든다 (`array<vec4f, 4>`). uniform 배열은 원소마다 16바이트로 맞춰야 해서 `vec4f`·`mat4x4f`만 받는다.
  */
 export type UniformType = 'f32' | 'i32' | 'u32' | 'vec2f' | 'vec3f' | 'vec4f' | 'mat3x3f' | 'mat4x4f';
 
@@ -22,6 +22,8 @@ export interface UniformField {
   readonly name: string;
   readonly type: UniformType;
   readonly default?: number | ArrayLike<number>;
+  /** 배열 원소 수 (`array<type, count>`). `vec4f`·`mat4x4f`만. 값은 원소를 이어 붙인 수 목록이다 */
+  readonly count?: number;
 }
 
 export interface UniformSlot {
@@ -29,7 +31,18 @@ export interface UniformSlot {
   readonly type: UniformType;
   /** 바이트 위치 */
   readonly offset: number;
+  /** 배열이면 원소 수, 아니면 1 */
+  readonly count: number;
 }
+
+/** 배열로 둘 수 있는 형: 원소 크기가 16바이트 배수라 uniform 배열 보폭 규칙을 저절로 지킨다 */
+const ARRAY_TYPES: ReadonlySet<UniformType> = new Set(['vec4f', 'mat4x4f']);
+
+/** 칸 하나의 바이트 크기 (배열이면 원소 크기 × 수) */
+const slotBytes = (slot: { type: UniformType; count: number }): number => UNIFORM_TYPES[slot.type].size * slot.count;
+
+/** 칸 하나에 드는 수 개수 (`mat3x3f`는 열마다 빈 칸을 두므로 9) */
+const slotValues = (slot: { type: UniformType; count: number }): number => (slot.type === 'mat3x3f' ? 9 : UNIFORM_TYPES[slot.type].size / 4) * slot.count;
 
 /** WGSL 이름으로 쓸 수 있나 */
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -56,12 +69,17 @@ export class UniformLayout {
     for (const field of fields) {
       if (!IDENTIFIER.test(field.name)) throw new Error(`uniform 이름이 WGSL 이름이 아닙니다: ${field.name}`);
       if (byName.has(field.name)) throw new Error(`uniform 이름이 두 번 나옵니다: ${field.name}`);
-      const { align, size } = UNIFORM_TYPES[field.type];
+      const count = field.count ?? 1;
+      if (field.count !== undefined) {
+        if (!ARRAY_TYPES.has(field.type)) throw new Error(`uniform 배열은 vec4f·mat4x4f만 됩니다: ${field.name}(${field.type})`);
+        if (!(Number.isInteger(count) && count >= 1)) throw new Error(`uniform 배열 수가 1 이상 정수가 아닙니다: ${field.name}(${count})`);
+      }
+      const { align } = UNIFORM_TYPES[field.type];
       const offset = Math.ceil(cursor / align) * align;
-      const slot = { name: field.name, type: field.type, offset };
+      const slot = { name: field.name, type: field.type, offset, count };
       slots.push(slot);
       byName.set(field.name, slot);
-      cursor = offset + size;
+      cursor = offset + slotBytes(slot);
       maxAlign = Math.max(maxAlign, align);
     }
     this.slots = slots;
@@ -81,7 +99,7 @@ export class UniformLayout {
 
   /** WGSL struct 글 */
   get wgsl(): string {
-    const lines = this.slots.map((s) => `  ${s.name}: ${s.type},`);
+    const lines = this.fields.map((f) => `  ${f.name}: ${f.count !== undefined ? `array<${f.type}, ${f.count}>` : f.type},`);
     return `struct ${this.structName} {\n${lines.join('\n')}\n}`;
   }
 }
@@ -119,7 +137,7 @@ export class UniformBlock {
     const slot = this.layout.slot(name);
     const at = slot.offset / 4;
     const values = typeof value === 'number' ? [value] : value;
-    const count = slot.type === 'mat3x3f' ? 9 : UNIFORM_TYPES[slot.type].size / 4;
+    const count = slotValues(slot);
     if (values.length !== count) throw new Error(`uniform ${name}(${slot.type})에는 수 ${count}개가 필요합니다 (${values.length}개)`);
     let changed = false;
     for (let i = 0; i < count; i++) {
@@ -137,7 +155,7 @@ export class UniformBlock {
     }
     if (!changed) return;
     this.version++;
-    const end = slot.offset + UNIFORM_TYPES[slot.type].size;
+    const end = slot.offset + slotBytes(slot);
     this.dirtyStart = Math.min(this.dirtyStart, slot.offset);
     this.dirtyEnd = Math.max(this.dirtyEnd, end);
   }
@@ -146,7 +164,7 @@ export class UniformBlock {
   get(name: string): number[] {
     const slot = this.layout.slot(name);
     const at = slot.offset / 4;
-    const count = slot.type === 'mat3x3f' ? 9 : UNIFORM_TYPES[slot.type].size / 4;
+    const count = slotValues(slot);
     const view = slot.type === 'i32' ? this.ints : slot.type === 'u32' ? this.uints : this.data;
     return Array.from({ length: count }, (_, i) => view[slot.type === 'mat3x3f' ? at + Math.floor(i / 3) * 4 + (i % 3) : at + i]);
   }
