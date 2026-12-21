@@ -104,9 +104,9 @@ describe('책상 위 볼 마우스', () => {
     const { rim, lift, skirt, recess, bevel, dish } = MOUSE.buttons;
     expect(skirt).toBeGreaterThan(lift);
     for (const side of [-1, 1] as const) {
-      const position = buttonGeometry(side).getAttribute('position');
+      const position = buttonGeometry(side).attribute('position');
       for (let i = 0; i < position.count; i++) {
-        const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+        const [x, y, z] = [position.get(i, 0), position.get(i, 1), position.get(i, 2)];
         expect(outlineRadius(x, y)).toBeLessThanOrEqual(rim + 1e-6);
         expect(Math.sign(x)).toBe(side);
         // 윗면은 파지 않은 곡면 위 lift 아래, 둥근 둘레·손가락 홈만큼 내려와도 파인 바닥 위다. 옆면 밑은 파인 바닥 근처까지
@@ -122,12 +122,12 @@ describe('책상 위 볼 마우스', () => {
     const { bevel, lift, dish } = MOUSE.buttons;
     for (const side of [-1, 1] as const) {
       const geometry = buttonGeometry(side, 16, 22);
-      const position = geometry.getAttribute('position');
-      const normal = geometry.getAttribute('normal');
+      const position = geometry.attribute('position');
+      const normal = geometry.attribute('normal');
       // 윗면 격자 점 (17 × 23개) 가운데 둘레에서 떨어진 것
       for (let i = 0; i < 17 * 23; i++) {
-        const x = Math.abs(position.getX(i));
-        if (buttonEdgeDistance(x, position.getY(i)) > bevel) expect(normal.getZ(i)).toBeGreaterThan(0.5);
+        const x = Math.abs(position.get(i, 0));
+        if (buttonEdgeDistance(x, position.get(i, 1)) > bevel) expect(normal.get(i, 2)).toBeGreaterThan(0.5);
       }
     }
     // 둘레에서는 bevel만큼 내려가고, 홈 가운데는 그 둘레 곡면보다 낮다
@@ -217,7 +217,7 @@ describe('책상 위 볼 마우스', () => {
     expect(moved[moved.length - 1].distanceTo(rest[rest.length - 1])).toBe(0);
     for (let i = 1; i < MOUSE.cableFollow.length; i++) expect(MOUSE.cableFollow[i]).toBeLessThanOrEqual(MOUSE.cableFollow[i - 1]);
     // 어디까지 끌어도 꼭지 밖의 선이 마우스 몸체 밑으로 들어가지 않는다
-    const { CatmullRomCurve3 } = await import('three');
+    const { CatmullRomCurve3 } = await import('../../../lib/geometry');
     for (let k = 0; k < 32; k++) {
       const a = (k / 32) * Math.PI * 2;
       const [sx, sy] = clampSlide(Math.cos(a) * 9, Math.sin(a) * 9);

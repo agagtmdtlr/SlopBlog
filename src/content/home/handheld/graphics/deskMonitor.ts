@@ -24,12 +24,14 @@ import { homeMaterial } from './homeMaterial';
 import { homeMaterialSpec, type HomeMaterialSpec } from '../look/homeMaterial';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import type { HandheldControl } from './handheldModel';
-import { ROOM_BOOST } from './materials';
+import { MONITOR, MONITOR_TOP } from '../look/monitor';
 import { SCREEN_SAMPLE, averageLinearColor } from './screenLight';
 import { drawPlayButton, playButtonAt } from '../playButton';
 import { TUNED } from '../tuning';
 import { canvasTexture } from './canvasTexture';
 import { newCanvas } from '../../canvasArt';
+
+export { MONITOR, MONITOR_TOP };
 
 /**
  * 책상 위 17인치급 CRT 모니터 (2026-12-10 사용자 요청, docs/content/home/crtMonitor.md). 메인 페이지의 주인공 장치다:
@@ -45,37 +47,6 @@ import { newCanvas } from '../../canvasArt';
  * 모델은 미터 단위, glTF y 위·앞이 +z다. 월드 1 = 9cm로 키우고 눕힌 책상 판(z 위)에 세운다. 원점은 받침 바닥 가운데.
  * 세운 뒤 그룹 좌표는 Blender 좌표와 같다 (x 오른쪽, −y 앞, z 위) — 아래 `SHAPE`의 값이 그 좌표다.
  */
-export const MONITOR = {
-  /** 모델 단위(미터) → 월드 */
-  scale: 1 / 0.09,
-  /** 렌더 타깃 크기 (보이는 화면 4:3) */
-  targetSize: [640, 480] as const,
-  /** 케이스 색 (밝은 회백색 플라스틱) */
-  caseColor: [0.9, 0.86, 0.78] as const,
-  /**
-   * 케이스가 스스로 내는 옅은 빛 (선형). 어두운 남색 방 빛만 받으면 회백색이 짙은 파랑으로 보여, 화면에서 새어 나온 빛을
-   * 받는 셈으로 중립색을 조금 더한다 (2026-12-11)
-   */
-  caseFill: [0.012, 0.011, 0.01] as const,
-  roughness: 0.45,
-  /** 빛줄기 밖에서 묻히지 않게 방 빛에 곱하는 몫 (이어폰의 `roomBoost`와 같은 꾀) */
-  roomBoost: ROOM_BOOST.monitor,
-  /**
-   * 화면 빛이 앞 책상에 번지는 자국 (2026-12-10 저녁 방): 크기(월드), 늘 있는 푸른 바탕빛.
-   * 세기(화면 평균색에 곱함)는 튜닝 `screenLight.deskGlow`다 (편집기 "모니터 화면 빛 → 책상 번짐", 2026-12-17 광원 구조 개선으로 뺐다)
-   */
-  glow: { width: 8, depth: 6, base: [0.03, 0.045, 0.08] as const },
-} as const;
-
-/**
- * 뒤 몸통 윗면 (미터, 그룹 좌표): 앞·뒤 끝의 y, 그곳의 윗면 높이 z와 반폭. `tools/blender/crtMonitor.py`의 `back` 몸통(`TUBE_*`)과 맞춘다.
- * 위에 태엽 양철 로봇(`deskRobot.ts`)이 서고, 테스트가 로봇 자리를 이것으로 잰다
- */
-export const MONITOR_TOP = {
-  front: { y: 0.116, z: 0.41, halfWidth: 0.15 },
-  back: { y: 0.4, z: 0.4, halfWidth: 0.125 },
-} as const;
-
 /** 모델 모양 (미터, 그룹 좌표 = Blender 좌표). `tools/blender/crtMonitor.py`의 치수와 맞춘다 */
 const SHAPE = {
   /** 보이는 화면 가운데 (유리 곡면의 가운데 쯤) */
