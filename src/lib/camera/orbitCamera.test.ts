@@ -17,6 +17,14 @@ describe('도는 카메라', () => {
     expect(Math.hypot(...sub(camera.position, [0, 1, 0]))).toBeCloseTo(4, 5);
   });
 
+  it('turn은 좌우 목표 각에 더하고, 끌기와 겹쳐도 함께 쌓인다', () => {
+    const camera = new OrbitCamera({ yaw: 0.5 });
+    camera.turn(0.3);
+    camera.drag(-50, 0);
+    settle(camera);
+    expect(camera.yaw).toBeCloseTo(0.5 + 0.3 + 50 * camera.settings.dragSensitivity, 4);
+  });
+
   it('위아래 각과 거리는 범위를 넘지 않는다', () => {
     const camera = new OrbitCamera({ distance: 4, minDistance: 2, maxDistance: 6 });
     camera.drag(0, 1e5);
