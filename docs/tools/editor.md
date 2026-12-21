@@ -32,7 +32,7 @@ npm run edit -- meadow --topic meadow-grass  # 원래 폴더: feature/meadow-gra
 npm run edit -- meadow                       # 작업 워크트리 안: 미리 보기 자리(25180)를 받아 그 서버로
 ```
 
-- `tools/dev/edit.mjs`. 콘텐츠 이름은 `contents.json`의 `open.content`와 `home`. 안 주면 터미널에서는 번호 메뉴(`menu.mjs`), 아니면 메인 페이지다.
+- `tools/dev/edit.mjs`. 콘텐츠 이름은 `contents.json`의 `open.content`, `home`, 목록에 아직 없는 등록 콘텐츠(`planet` 등). `--mode objects|sculpt`로 처음 탭을 고른다 (작은 행성 지형 탭은 `npm run sculpt`). 안 주면 터미널에서는 번호 메뉴(`menu.mjs`), 아니면 메인 페이지다.
 - 서버가 이미 떠 있으면 주소만 연다. `--no-open`은 주소만 찍는다. 원래 폴더면 main을 origin/main으로 빨리 감고, 작업 워크트리면 최신 main을 받는다. 미리 보기 자리를 다른 브랜치가 쓰면 알리고 멈춘다. 이 명령이 띄운 서버는 Ctrl+C로 끄고 자리도 돌려준다.
 - 손으로 열 때는 작업 워크트리에서 `npm run task:preview` 뒤 앱은 `preview_start {name: "preview"}`, 그 주소에 아래를 붙인다.
 

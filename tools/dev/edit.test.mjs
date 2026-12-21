@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EditError, editQuery, editUrl, parseArgs } from './edit.mjs';
+import { readFileSync } from 'node:fs';
+import { EditError, editQuery, editUrl, parseArgs, registeredContents } from './edit.mjs';
 
 const contents = [
   { open: { content: 'meadow' } },
@@ -8,8 +9,11 @@ const contents = [
 
 describe('편집기 한 줄 실행기', () => {
   it('인자를 읽는다: 콘텐츠 이름, --topic, --no-open', () => {
-    expect(parseArgs([])).toEqual({ id: null, topic: null, open: true });
-    expect(parseArgs(['meadow', '--topic', 'grass', '--no-open'])).toEqual({ id: 'meadow', topic: 'grass', open: false });
+    expect(parseArgs([])).toEqual({ id: null, topic: null, open: true, mode: null });
+    expect(parseArgs(['meadow', '--topic', 'grass', '--no-open'])).toEqual({ id: 'meadow', topic: 'grass', open: false, mode: null });
+    expect(parseArgs(['planet', '--mode', 'sculpt'])).toMatchObject({ id: 'planet', mode: 'sculpt' });
+    expect(() => parseArgs(['planet', '--mode', 'paint'])).toThrow('모르는 탭');
+    expect(() => parseArgs(['--mode'])).toThrow(EditError);
     expect(() => parseArgs(['home', '--layout'])).toThrow('모르는 옵션');
     expect(() => parseArgs(['--view'])).toThrow('모르는 옵션');
     expect(() => parseArgs(['--topic'])).toThrow(EditError);
@@ -24,5 +28,18 @@ describe('편집기 한 줄 실행기', () => {
 
   it('모르는 이름이면 고를 수 있는 이름을 보여 주고 멈춘다', () => {
     expect(() => editQuery(contents, 'nope')).toThrow('고를 수 있는 이름: home, meadow');
+    expect(() => editQuery(contents, 'nope', { registered: ['home', 'meadow', 'planet'] })).toThrow('고를 수 있는 이름: home, meadow, planet');
+  });
+
+  it('목록에 없는 등록 콘텐츠도 열고, 탭을 골라 연다', () => {
+    expect(editQuery(contents, 'planet', { registered: ['planet'], mode: 'sculpt' })).toBe('?content=planet&edit&mode=sculpt');
+    expect(editQuery(contents, 'home', { mode: 'objects' })).toBe('?edit&mode=objects');
+  });
+
+  it('등록부에서 콘텐츠 id를 읽는다 (작은 행성 포함)', () => {
+    const ids = registeredContents(readFileSync(new URL('../../src/content/index.ts', import.meta.url), 'utf8'));
+    expect(ids).toContain('planet');
+    expect(ids).toContain('giant-hand');
+    expect(ids).toContain('home');
   });
 });

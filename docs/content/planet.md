@@ -4,7 +4,7 @@
 
 - **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
 - **관련:** [lib/heightField.md](../lib/heightField.md)(높이·붓·저장 파일), [tools/editor/sculpt.md](../tools/editor/sculpt.md)(지형 탭), [lib/sceneLights.md](../lib/sceneLights.md)
-- 메인 페이지 목록(`contents.json`)에는 아직 없다. 모양이 잡히면 넣고 미리 보기를 찍는다 (2026-12-21 사용자 결정). 그때까지 `?content=planet`과 편집기 씬 메뉴로 연다. 옛 `?scene=planet`(지운 행성 산책)도 이 씬을 연다.
+- 메인 페이지 목록(`contents.json`)에는 아직 없다. 모양이 잡히면 넣고 미리 보기를 찍는다 (2026-12-21 사용자 결정). 그때까지 `?content=planet`과 편집기 씬 메뉴로 연다. 지형을 고칠 때는 바로가기 `GameBlog 지형 편집`(또는 `npm run sculpt`)이 지형 탭을 바로 연다. 옛 `?scene=planet`(지운 행성 산책)도 이 씬을 연다.
 
 ## 고칠 곳
 

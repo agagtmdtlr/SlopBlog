@@ -1,4 +1,4 @@
-// 편집 환경 한 줄 실행기: npm run edit -- [콘텐츠] [--topic <주제>] [--no-open]
+// 편집 환경 한 줄 실행기: npm run edit -- [콘텐츠] [--mode objects|sculpt] [--topic <주제>] [--no-open]
 // (docs/tools/editor.md "실행하기", docs/dev/environments.md)
 // 콘텐츠를 주지 않고 터미널에서 돌리면 번호 메뉴(`menu.mjs`)로 콘텐츠를 고른다.
 // 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 콘텐츠 편집기 주소(`?content=<id>&edit`)를 브라우저로 연다.
@@ -28,12 +28,19 @@ const fail = (message) => {
   throw new EditError(message);
 };
 
-/** 명령 인자: { id, topic, open }. 콘텐츠를 안 주면 id는 null (메뉴로 고르거나 메인 페이지) */
+/** 편집기를 열 때 고를 수 있는 탭 (`&mode=`, src/editor/state.ts) */
+export const EDIT_MODES = ['objects', 'sculpt'];
+
+/** 명령 인자: { id, topic, open, mode }. 콘텐츠를 안 주면 id는 null (메뉴로 고르거나 메인 페이지). `mode`는 처음 열 편집기 탭 */
 export function parseArgs(argv) {
-  const options = { id: null, topic: null, open: true };
+  const options = { id: null, topic: null, open: true, mode: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--no-open') options.open = false;
+    else if (arg === '--mode') {
+      options.mode = argv[++i] ?? fail(`--mode 뒤에 탭을 씁니다 (${EDIT_MODES.join(', ')})`);
+      if (!EDIT_MODES.includes(options.mode)) fail(`모르는 탭: ${options.mode}. 고를 수 있는 탭: ${EDIT_MODES.join(', ')}`);
+    }
     else if (arg === '--topic') options.topic = argv[++i] ?? fail('--topic 뒤에 주제를 씁니다 (예: --topic meadow-grass)');
     else if (arg.startsWith('--')) fail(`모르는 옵션: ${arg}`);
     else options.id = arg;
@@ -41,22 +48,36 @@ export function parseArgs(argv) {
   return options;
 }
 
-/** contents.json의 `open`에서 편집기 주소의 쿼리를 만든다. id가 없으면 고를 수 있는 이름과 함께 멈춘다 */
-export function editQuery(contents, id) {
-  if (id === HOME_ID) return '?edit';
-  const entries = contents.map((content) => content.open).filter((open) => open?.content);
-  const found = entries.find((open) => open.content === id);
-  if (!found) {
-    const ids = [HOME_ID, ...entries.map((open) => open.content)];
+/**
+ * 편집기 주소의 쿼리를 만든다. 이름은 contents.json의 `open.content`나, 아직 목록에 없는 등록 콘텐츠(`registered`, 작은 행성 같은 것)다.
+ * `mode`를 주면 그 탭으로 연다 (`&mode=sculpt`는 지형 탭). id가 없으면 고를 수 있는 이름과 함께 멈춘다
+ */
+export function editQuery(contents, id, { registered = [], mode = null } = {}) {
+  const tab = mode ? `&mode=${mode}` : '';
+  if (id === HOME_ID) return `?edit${tab}`;
+  const listed = contents.map((content) => content.open?.content).filter(Boolean);
+  if (!listed.includes(id) && !registered.includes(id)) {
+    const ids = [...new Set([HOME_ID, ...listed, ...registered.filter((name) => name !== HOME_ID)])];
     fail(`모르는 콘텐츠: ${id}. 고를 수 있는 이름: ${ids.join(', ')}`);
   }
-  return `?content=${found.content}&edit`;
+  return `?content=${id}&edit${tab}`;
+}
+
+/** 등록부(`src/content/index.ts`의 `CONTENT_LOADERS`)의 콘텐츠 id. 메인 페이지 목록에 아직 없는 콘텐츠도 편집기로 연다 */
+export function registeredContents(source) {
+  const block = /CONTENT_LOADERS[^{]*\{([\s\S]*?)\n\};/.exec(source)?.[1] ?? '';
+  return [...block.matchAll(/^\s*'?([a-z0-9-]+)'?\s*:\s*\(\)\s*=>/gm)].map((match) => match[1]);
 }
 
 export const editUrl = (port, query) => `http://localhost:${port}/${query}`;
 
 function readContents(root) {
   return JSON.parse(readFileSync(join(root, 'src/content/home/contents.json'), 'utf8')).contents;
+}
+
+function readRegistered(root) {
+  const file = join(root, 'src/content/index.ts');
+  return existsSync(file) ? registeredContents(readFileSync(file, 'utf8')) : [];
 }
 
 /** 브라우저로 주소 열기. 셸을 거치지 않아 주소의 &가 깨지지 않는다 */
@@ -155,7 +176,7 @@ export async function editTask({ argv = [], log = console.log, interactive = Boo
   const options = parseArgs(argv);
   await chooseMissing(options, interactive);
   const server = await plan(options, log);
-  const url = editUrl(server.port, editQuery(readContents(server.root), options.id));
+  const url = editUrl(server.port, editQuery(readContents(server.root), options.id, { registered: readRegistered(server.root), mode: options.mode }));
   const open = () => {
     log(`편집기 → ${url}`);
     if (options.open) openBrowser(url);
