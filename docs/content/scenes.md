@@ -123,6 +123,16 @@
 
 **구조:** 편집 장면 카메라 창구의 `saveStart`(`EditCamera.saveStart`, 있을 때만 단추가 보인다)를 씬 실행기의 `saveStart`가 채운다.
 
+## 두 그리기 길
+
+WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 three 길(`SceneLayer`), `?engine=gpu`면 순수 WebGPU 길(`SceneGpuScene`)이다. `preload`가 고른 길의 그림 코드만 받는다.
+
+- 두 길 모두 `SceneObjectView` 꼴이라 `SceneObjects`(튜닝 칸과 그림을 함께 더하고 빼는 일)는 그대로 쓴다. 빛은 두 길이 같은 `sceneEnvironment(light)`(프레임 환경)를 받는다.
+- 기본 도형은 `lib/geometry`, 공용 소품은 three 없는 `propParts`([../lib/props.md](../lib/props.md)), 모델 파일은 three 없는 glTF 읽기([../lib/gltf.md](../lib/gltf.md))로 짓는다. 모델 크기·자리 맞추기(메시 상자 꼭짓점 여덟을 월드로)와 재질 옮기기(바탕·노멀 그림, 색·거칠기·금속성)는 three 길 `ModelLibrary`와 같다.
+- 바닥 값(튜닝)은 그리기 전 `sync()`가 쓴다.
+- 편집기(고르기·자유 카메라·오브젝트 편집)는 three 길뿐이다.
+- 확인: `npm run test:gpu`의 `scenes`가 기본 도형 여섯·소품 셋·씬 재질 둘·모델 하나(소시지 의자, 그림 없이, `SAUSAGE_CHAIR`에 받아 둔 때만)를 놓은 시험 씬을 두 길로 견준다. 결과는 [plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md).
+
 ## 구조·파일
 
 | 자리 | 하는 일 |
@@ -132,6 +142,7 @@
 | `src/content/scenes/index.ts` | 씬 실행기 `sceneContent(id, data)`: 튜닝을 올리고(`tuning.json` 대신 씬 파일에 저장), 도는 카메라(`orbitOf`, 끌기·바퀴), 시작 화면 |
 | `src/content/scenes/graphics/sceneLayer.ts` | 바닥·오브젝트(공용 PBR, 기본 도형은 모양을 함께 쓰고 공용 소품은 `PropShapes`로 짓는다, 오브젝트마다 재질)와 빛 묶음(`SceneLights`: 해·둘레 빛), 광선 고르기 |
 | `src/content/scenes/graphics/models.ts` | 모델 파일 불러오기·크기 맞추기·복제, 모델에 든 재질 옮기기 (위 "모델 파일") |
+| `src/content/scenes/graphics/gpu/sceneGpuScene.ts` | gpu 길: 바닥·오브젝트·모델을 scene 데이터로 (위 "두 그리기 길", three 없음) |
 | `src/content/scenes/objects.ts` | `SceneObjects`: 튜닝 칸(자세·속성)과 그림을 함께 더하고 빼는 일, 속성 바뀜을 그림에, 편집 대상, `objectList` (GPU 없음) |
 | `src/lib/editable/pose.ts` | 3D 자세 계산: 사원수·돌린 각, 행렬, 옮기기·돌리기·크기, 고리·손잡이 모양 |
 | `src/content/index.ts` | `import.meta.glob('./scenes/*/scene.json')`로 씬 파일을 찾아 `SCENE_IDS`·`SCENE_LOADERS`. 코드 콘텐츠는 `BUILT_IN_LOADERS`(`BUILT_IN_IDS`), 둘을 합친 것이 `CONTENT_LOADERS`. 연 씬의 파일만 내려받는다 |

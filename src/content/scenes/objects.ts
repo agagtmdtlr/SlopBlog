@@ -35,7 +35,7 @@ import { assetIdsOfKind } from '../../lib/assets/assetUrl';
 import { MATERIAL_PRESETS } from '../../lib/shading/materialPresets';
 import type { SceneTuning } from '.';
 
-/** 오브젝트를 그리는 쪽 (`graphics/sceneLayer.ts`) */
+/** 오브젝트를 그리는 쪽 (three 길 `graphics/sceneLayer.ts`, gpu 길 `graphics/gpu/sceneGpuScene.ts`) */
 export interface SceneObjectView {
   addObject(object: SceneObject): void;
   removeObject(id: string): void;

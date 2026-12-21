@@ -1,7 +1,7 @@
 import { OrbitCamera } from '../../lib/camera/orbitCamera';
 import { defineEditScene, editSceneChanged, rayFromScreen, type CameraPose } from '../../lib/editable';
 import { add, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
-import { SCENE_LOOK, SceneObjectBook, readSceneFile, sceneFilePath, scenePages, type SceneCamera } from '../../lib/sceneFile';
+import { SCENE_LOOK, SceneObjectBook, readSceneFile, sceneFilePath, scenePages, type SceneCamera, type SceneLight } from '../../lib/sceneFile';
 import { defineTuning, type Tuning } from '../../lib/tuning';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
 import { PointerControls } from '../../runtime/controls/pointerControls';
@@ -9,13 +9,24 @@ import type { FrameView } from '../../runtime/frame';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import type { Graphics } from '../../runtime/render/graphics';
-import { SceneLayer, srgbToLinear } from './graphics/sceneLayer';
+import type { Engine } from '../../runtime/engine';
+import { srgbToLinear as channelToLinear } from '../../lib/math/color';
+import type { SceneLayer } from './graphics/sceneLayer';
+import type { SceneGpuScene } from './graphics/gpu/sceneGpuScene';
 import { SceneObjects } from './objects';
+
+/** 고른 길의 그림 코드 (`preload`가 받는다). 다른 길의 코드는 받지 않는다 */
+let threeGraphics: typeof import('./graphics/sceneLayer') | null = null;
+let gpuGraphics: typeof import('./graphics/gpu/sceneGpuScene') | null = null;
+
+/** sRGB 색 (튜닝 값) → 선형 RGB */
+const srgbToLinear = ([r, g, b]: readonly number[]): Vec3 => [channelToLinear(r), channelToLinear(g), channelToLinear(b)];
 
 /**
  * 씬 실행기 (docs/content/scenes.md). 편집기에서 만든 씬 파일(`scenes/<id>/scene.json`, `lib/sceneFile`) 하나를 읽어 그린다.
  * 씬마다 코드가 없다: 등록부(`content/index.ts`)가 폴더의 씬 파일을 찾아 id마다 `sceneContent`로 콘텐츠를 만든다.
  * 값(카메라·하늘과 빛·바닥)은 튜닝 페이지로 고치고 저장 단추로 씬 파일에 쓴다.
+ * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 three 길(`SceneLayer`), `?engine=gpu`면 순수 WebGPU 길(`SceneGpuScene`, 편집기 없음).
  */
 
 const CONTROLS: readonly ControlHint[] = [
@@ -50,6 +61,11 @@ export function sceneContent(id: string, data: unknown): ContentDefinition {
   const tuning: SceneTuning = defineTuning(id, file.replace(/scene\.json$/, 'tuning.json'), scenePages(scene, file, book), {}, { look: SCENE_LOOK });
   return {
     id,
+    engines: ['three', 'gpu'],
+    async preload(engine: Engine) {
+      if (engine === 'gpu') gpuGraphics ??= await import('./graphics/gpu/sceneGpuScene');
+      else threeGraphics ??= await import('./graphics/sceneLayer');
+    },
     create(ctx) {
       return new SceneRunner(ctx, id, tuning, book, scene.title);
     },
@@ -74,6 +90,18 @@ export function orbitOf(camera: SceneCamera): OrbitCamera {
   });
 }
 
+/** 하늘과 빛 값 → 프레임 환경 (두 길이 같은 값을 받는다) */
+export function sceneEnvironment(light: SceneLight): FrameView['environment'] {
+  const ambient = (color: readonly number[]): Vec3 => scaleRgb(srgbToLinear(color), light.ambient);
+  return {
+    lightDirection: normalize(light.sunDirection),
+    lightColor: scaleRgb(srgbToLinear(light.sunColor), light.sunIntensity),
+    skyColor: ambient(light.sky),
+    groundColor: ambient(light.ground),
+    background: [...light.background] as Vec3,
+  };
+}
+
 /** 사원수로 벡터를 돌린다 */
 function rotateByQuat([x, y, z, w]: readonly number[], v: Vec3): Vec3 {
   // v + 2w(q × v) + 2 q × (q × v)
@@ -86,7 +114,8 @@ function rotateByQuat([x, y, z, w]: readonly number[], v: Vec3): Vec3 {
 class SceneRunner implements ContentInstance {
   private readonly pointer: PointerControls;
   private camera: OrbitCamera;
-  private readonly layer: SceneLayer;
+  private readonly layer: SceneLayer | null = null;
+  private readonly gpuScene: SceneGpuScene | null = null;
   private readonly objects: SceneObjects;
   /** 편집기 자유 카메라가 덮어쓴 자리 (없으면 도는 카메라) */
   private editorPose: CameraPose | null = null;
@@ -102,19 +131,31 @@ class SceneRunner implements ContentInstance {
     ctx.own(new PlayScreen(ctx.session, screenText(title), CONTROLS));
     this.pointer = ctx.own(new PointerControls(ctx));
     ctx.graphics.setSkybox(null);
-    this.layer = new SceneLayer(tuning);
-    ctx.graphics.addLayer(this.layer);
-    this.objects = new SceneObjects(tuning, book, this.layer, () => editSceneChanged());
+    let view: SceneLayer | SceneGpuScene;
+    if (ctx.engine === 'gpu') {
+      const render = ctx.graphics.renderContext;
+      if (!gpuGraphics || !render) throw new Error('scenes: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
+      const scene = new gpuGraphics.SceneGpuScene(render, () => tuning.values.ground);
+      view = this.gpuScene = scene;
+      ctx.own({ dispose: () => scene.dispose() });
+    } else {
+      if (!threeGraphics) throw new Error('scenes: three 길의 그림 코드를 먼저 받아야 한다 (preload)');
+      const layer = new threeGraphics.SceneLayer(tuning);
+      view = this.layer = layer;
+      ctx.graphics.addLayer(layer);
+    }
+    this.objects = new SceneObjects(tuning, book, view, () => editSceneChanged());
     ctx.own(() => this.objects.dispose());
     this.camera = orbitOf(tuning.values.camera);
     // 카메라 값을 고치면 그 자리에서 다시 본다
     ctx.own(tuning.onChange(() => (this.camera = orbitOf(tuning.values.camera)), 'camera'));
-    if (import.meta.env.DEV) ctx.own(this.editScene(ctx.graphics));
-    this.debug = { tuning, layer: this.layer, objects: this.objects };
+    // 편집기(고르기·자유 카메라)는 three 길뿐이다
+    if (import.meta.env.DEV && this.layer) ctx.own(this.editScene(ctx.graphics, this.layer));
+    this.debug = { tuning, layer: view, objects: this.objects };
   }
 
   /** 편집기 장면: 놓인 오브젝트(3D 자세), 더하기·복제·빼기, 자유 카메라 (개발 서버에서만) */
-  private editScene(graphics: Graphics): () => void {
+  private editScene(graphics: Graphics, layer: SceneLayer): () => void {
     const editables = () => this.objects.editables();
     let listed = editables();
     const refresh = () => (listed = editables());
@@ -138,7 +179,7 @@ class SceneRunner implements ContentInstance {
       viewProjection: () => graphics.viewProjection(),
       pick: (x, y, limit) => {
         const { clientWidth, clientHeight } = graphics.canvas;
-        return this.layer.pick(x, y, limit, clientWidth / Math.max(1, clientHeight));
+        return layer.pick(x, y, limit, clientWidth / Math.max(1, clientHeight));
       },
       objects: () => listed,
       camera: {
@@ -205,17 +246,7 @@ class SceneRunner implements ContentInstance {
   }
 
   render(): FrameView {
-    const { light } = this.tuning.values;
-    const ambient = (color: readonly number[]): Vec3 => scaleRgb(srgbToLinear(color), light.ambient);
-    return {
-      camera: this.cameraView(),
-      environment: {
-        lightDirection: normalize(light.sunDirection),
-        lightColor: scaleRgb(srgbToLinear(light.sunColor), light.sunIntensity),
-        skyColor: ambient(light.sky),
-        groundColor: ambient(light.ground),
-        background: [...light.background] as Vec3,
-      },
-    };
+    this.gpuScene?.sync();
+    return { camera: this.cameraView(), environment: sceneEnvironment(this.tuning.values.light) };
   }
 }

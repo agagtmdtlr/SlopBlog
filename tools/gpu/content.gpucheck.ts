@@ -21,6 +21,10 @@ import { TUNED as SPONZA } from '../../src/content/sponza/tuning';
 import { parseGlb, withoutTextures } from '../../src/lib/gltf';
 import { SausageActor } from '../../src/content/sausage/actor';
 import { TUNED as SAUSAGE } from '../../src/content/sausage/tuning';
+import { orbitOf, sceneEnvironment, type SceneTuning } from '../../src/content/scenes';
+import { SceneObjects } from '../../src/content/scenes/objects';
+import { newModelObject, newSceneFile, newSceneObject, readSceneFile, sceneFilePath, scenePages, SceneObjectBook, type SceneShape } from '../../src/lib/sceneFile';
+import { defineTuning } from '../../src/lib/tuning';
 
 
 /** 기차의 카메라·빛 (`TrainContent.render`와 같다) */
@@ -244,6 +248,90 @@ if (SAUSAGE_GLB) {
       },
     });
   }
+}
+
+/**
+ * 씬 실행기 (scenes): 기본 도형 여섯, 공용 소품, 씬 재질 둘, 모델 파일 하나(소시지 의자, 그림 없이)를 놓은 시험 씬.
+ * 저장된 씬 파일이 아직 없어 시험이 씬 파일을 짓는다. 모델은 three 길이 주소로 받으므로 `GLTFLoader.loadAsync`를 의자 바이트 읽기로 바꿔 둔다.
+ */
+const SCENE_CHAIR = SAUSAGE_GLB && withoutTextures(parseGlb(SAUSAGE_GLB.chair));
+function sceneSetup(id: string) {
+  let objects0 = 1;
+  const place = (kind: SceneShape, at: [number, number, number], material = 'default', shape: Record<string, number> = {}, rotate: [number, number, number] = [0, 0, 0], size = 1) => {
+    const object = newSceneObject(kind, `${kind.toLowerCase()}-${objects0++}`, at, material);
+    object.pose = [...at, ...rotate, size, size, size];
+    return { ...object, shape: { ...object.shape, ...shape } };
+  };
+  const objects = [
+    place('box', [-2.2, 0.5, 0], 'clay', {}, [0, 30, 0]),
+    place('sphere', [-0.7, 0.5, 0.4], 'metal', { detail: 24 }),
+    place('cylinder', [0.8, 0.5, -0.2], 'default', { top: 0.5 }),
+    place('cone', [2.2, 0.5, 0.3], 'clay', {}, [0, 0, 15]),
+    place('torus', [-1.4, 0.15, 1.8], 'metal', { thickness: 0.2 }),
+    place('plane', [1.2, 0.01, 1.8], 'clay', {}, [0, 20, 0], 1.5),
+    place('house', [-2.5, 0, -2.5], 'clay'),
+    place('pine', [0, 0, -2.8], 'default'),
+    place('rock', [2.5, 0, -2.2], 'metal', { seed: 3 }),
+    ...(SCENE_CHAIR ? [{ ...newModelObject('sausage/chair', 'chair', [0.2, 0, 1.6]), pose: [0.2, 0, 1.6, 0, -35, 0, 1.4, 1.4, 1.4] }] : []),
+  ];
+  const file = readSceneFile({
+    ...newSceneFile('비교 씬'),
+    camera: { fovY: 45, position: [5.5, 4.2, 7.5], target: [0, 0.6, 0] },
+    materials: [
+      { id: 'clay', label: '흙', color: [0.78, 0.46, 0.32], roughness: 0.85, metalness: 0 },
+      { id: 'metal', label: '쇠', color: [0.62, 0.66, 0.72], roughness: 0.35, metalness: 0.9 },
+    ],
+    objects,
+  });
+  const book = new SceneObjectBook(file.objects);
+  const tuning: SceneTuning = defineTuning(id, sceneFilePath(id), scenePages(file, sceneFilePath(id), book), {});
+  const view = (aspect: number): FrameView => {
+    void aspect;
+    const camera = orbitOf(tuning.values.camera);
+    const distance = camera.distance;
+    return { camera: camera.view(tuning.values.camera.fovY, distance * 0.005, Math.max(distance, tuning.values.ground.size) * 60), environment: sceneEnvironment(tuning.values.light) };
+  };
+  return { tuning, book, view };
+}
+
+/** 모델이 다 놓일 때까지 (모델 오브젝트의 경계가 생길 때까지) 기다린다 */
+async function untilModel(bounds: (id: string) => unknown): Promise<void> {
+  if (!SCENE_CHAIR) return;
+  for (let i = 0; i < 200 && !bounds('chair'); i++) await new Promise((resolve) => setTimeout(resolve, 20));
+  if (!bounds('chair')) throw new Error('씬 모델이 놓이지 않았다');
+}
+
+{
+  const three = sceneSetup('gpucheck-scene-three');
+  const gpu = sceneSetup('gpucheck-scene-gpu');
+  CASES.push({
+    name: 'scenes',
+    view: three.view,
+    async three(graphics) {
+      const { SceneLayer } = await import('../../src/content/scenes/graphics/sceneLayer');
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockImplementation(function (this: InstanceType<typeof GLTFLoader>) {
+        return this.parseAsync(SCENE_CHAIR!.slice(0), '');
+      });
+      const layer = new SceneLayer(three.tuning);
+      graphics.addLayer(layer);
+      new SceneObjects(three.tuning, three.book, layer);
+      await untilModel((id) => layer.bounds(id)).finally(() => load.mockRestore());
+    },
+    async gpu(render) {
+      const { SceneGpuScene } = await import('../../src/content/scenes/graphics/gpu/sceneGpuScene');
+      const scene = new SceneGpuScene(render, () => gpu.tuning.values.ground, null, async () => SCENE_CHAIR!.slice(0));
+      const objects = new SceneObjects(gpu.tuning, gpu.book, scene);
+      await untilModel((id) => scene.bounds(id));
+      return {
+        sync: () => scene.sync(),
+        dispose: () => {
+          objects.dispose();
+          scene.dispose();
+        },
+      };
+    },
+  });
 }
 
 /** 소시지 방의 시작 카메라·빛 (`SausageContent.render`와 같다: 빛은 카메라와 함께 돈다) */
