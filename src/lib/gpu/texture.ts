@@ -68,9 +68,14 @@ export interface GpuTextureOwner {
  * GPU 텍스처 하나와 그 모양 (docs/lib/gpu.md "자원"). 크기를 바꾸면(`resize`) 새로 만들고 `version`을 올린다 (바인드 그룹을 다시 만들 신호).
  * 바이트는 `GpuMemory`에 적는다. 기본 보기(`view`)는 한 번 만들어 둔다.
  */
+let nextTextureId = 1;
+
 export class GpuTexture {
+  /** 바인드 그룹 키에 넣는 번호 (만들 때 하나) */
+  readonly id = nextTextureId++;
   private texture: GPUTexture;
   private defaultView: GPUTextureView | null = null;
+  private cube: GPUTextureView | null = null;
   private release: () => void = () => {};
   private current: GpuTextureDesc;
   version = 0;
@@ -108,6 +113,11 @@ export class GpuTexture {
     return (this.defaultView ??= this.texture.createView());
   }
 
+  /** 면 여섯을 큐브로 보는 보기 (층 6의 텍스처). 텍스처를 새로 만들면 다시 만든다 */
+  cubeView(): GPUTextureView {
+    return (this.cube ??= this.texture.createView({ dimension: 'cube', label: `${this.current.label ?? 'texture'} cube` }));
+  }
+
   /** 크기를 맞춘다. 바뀌었으면 새로 만들고 `true` (내용은 사라진다) */
   resize(width: number, height: number): boolean {
     if (width === this.current.width && height === this.current.height) return false;
@@ -138,6 +148,7 @@ export class GpuTexture {
   destroy(): void {
     this.texture.destroy();
     this.defaultView = null;
+    this.cube = null;
     this.release();
   }
 

@@ -16,6 +16,11 @@ export interface MaterialState {
    * (반투명·덧그리기는 그림자를 드리우지 않는다). 화면에서 정점을 미는 재질(외곽선)은 거짓으로 둔다.
    */
   readonly castShadow: boolean;
+  /**
+   * 뒷배경을 읽는다 (`sceneColorAt(uv, mip)`, three `viewportMipTexture`): 메인 패스를 이 재질의 첫 그리기 앞에서 나눠, 그때까지 그린 그림을
+   * 밉맵 있는 타깃에 풀어 둔다 (docs/lib/render.md "뒷배경 읽기"). 반투명 통에 둔다.
+   */
+  readonly readsScene: boolean;
 }
 
 export const DEFAULT_MATERIAL_STATE: MaterialState = {
@@ -25,6 +30,7 @@ export const DEFAULT_MATERIAL_STATE: MaterialState = {
   depthCompare: 'less',
   cull: 'back',
   castShadow: true,
+  readsScene: false,
 };
 
 /** 텍스처 자리 하나: 셰이더에서 `<name>Texture`·`<name>Sampler`로 읽는다 */
@@ -32,6 +38,8 @@ export interface TextureSlot {
   readonly name: string;
   /** 기본 `SAMPLERS.linearRepeat`와 같은 고른 반복 */
   readonly sampler?: SamplerDesc;
+  /** 셰이더 자리의 모양. `cube`면 `texture_cube<f32>` (환경 큐브 맵, 꽂는 것은 `TextureRef`). 기본 2D */
+  readonly dimension?: '2d' | 'cube';
 }
 
 /**
@@ -103,7 +111,7 @@ export class MaterialRegistry {
     validate(type);
     const layout = new UniformLayout('MaterialParams', type.params.length > 0 ? type.params : EMPTY_PARAMS);
     const groupLayout: BindingDesc[] = [{ kind: 'uniform' }];
-    for (let i = 0; i < (type.textures?.length ?? 0); i++) groupLayout.push({ kind: 'texture' }, { kind: 'sampler' });
+    for (const slot of type.textures ?? []) groupLayout.push({ kind: slot.dimension === 'cube' ? 'texture-cube' : 'texture' }, { kind: 'sampler' });
     const entry: MaterialTypeEntry = { type, layout, groupLayout, builtIn };
     this.entries.set(type.name, entry);
     return entry;

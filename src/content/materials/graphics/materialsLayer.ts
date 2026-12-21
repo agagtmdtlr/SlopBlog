@@ -13,33 +13,8 @@ import { createFrostedMaterial, createJellyMaterial, jellyPosition, type JellyDe
 import { jellyIdle, JellySpring, pickRay, raySphere, squashMatrix } from '../jelly';
 import { createGlowShell } from '../shaders/common';
 import { createMaterialLabels } from './labels';
+import { EYES, SHELL_SCALE, SHELLS, type Rgb } from './look';
 
-type Rgb = readonly [number, number, number];
-
-/** 몸을 감싸는 둘레 빛 껍데기: 색, 세기 (몸 크기의 1.22배) */
-const SHELLS: Partial<Record<MaterialStyleId, readonly [Rgb, number]>> = {
-  frosted: [[0.25, 0.55, 1], 0.6],
-  quicksand: [[1, 0.65, 0.1], 0.75],
-  cathode: [[0.4, 1, 0.2], 0.35],
-  aurora: [[0.5, 0.4, 1], 0.5],
-  sunset: [[1, 0.85, 0.2], 0.8],
-  jelly: [[0.8, 0.4, 1], 0.3],
-};
-
-/** 눈 색 (sRGB) */
-const EYES: Record<MaterialStyleId, Rgb> = {
-  frosted: [0.85, 0.95, 1],
-  quicksand: [1, 0.95, 0.85],
-  cathode: [0.75, 1, 0.6],
-  titanium: [0.9, 0.9, 0.92],
-  clay: [0.62, 0.62, 0.64],
-  aurora: [0.45, 0.65, 1],
-  sunset: [1, 1, 0.92],
-  jelly: [1, 1, 1],
-  toon: [0.45, 0.2, 0.85],
-};
-
-const SHELL_SCALE = 1.22;
 
 /**
  * 재질 격자: 아홉 스타일을 3 × 3 칸에 하나씩 둔 층 (docs/content/materials.md).
@@ -56,7 +31,7 @@ export class MaterialsLayer implements RenderLayer {
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: Material[] = [];
   private readonly cells: Group[] = [];
-  private readonly labels = createMaterialLabels();
+  private readonly labels: ReturnType<typeof createMaterialLabels> | null;
   /** 젤리 눌러 보기: 스프링, 몸과 껍데기가 읽는 uniform, 몸과 함께 눌리는 속 물체·눈 묶음 */
   private readonly jelly = new JellySpring();
   private readonly jellyAxis = uniform(new Vector3(0, 1, 0));
@@ -75,7 +50,12 @@ export class MaterialsLayer implements RenderLayer {
     if (event.pointerType === 'mouse') this.canvas.style.cursor = this.jellyHit(event) ? 'pointer' : '';
   };
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  /** `labels: false`면 이름표를 빼고 그린다 (그림 그릴 문서가 없는 두 길 픽셀 견주기) */
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    options: { readonly labels?: boolean } = {},
+  ) {
+    this.labels = options.labels === false ? null : createMaterialLabels();
     const sphere = this.keep(new SphereGeometry(1, 64, 40));
     const cube = this.keep(new RoundedBoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE, 8, CUBE_RADIUS));
     const eye = this.keep(new CapsuleGeometry(0.075, 0.22, 6, 16));
@@ -89,7 +69,7 @@ export class MaterialsLayer implements RenderLayer {
       this.cells.push(cell);
     });
     // 이름표는 칸 밖(돌지 않는 자리)에 한 메시로 둔다
-    this.object.add(this.labels.mesh);
+    if (this.labels) this.object.add(this.labels.mesh);
     canvas.addEventListener('pointerdown', this.onPointerDown);
     canvas.addEventListener('pointermove', this.onPointerMove);
   }
@@ -157,7 +137,7 @@ export class MaterialsLayer implements RenderLayer {
     this.canvas.style.cursor = '';
     this.environment?.dispose();
     this.titanium.dispose();
-    this.labels.dispose();
+    this.labels?.dispose();
     for (const g of this.geometries) g.dispose();
     for (const m of this.materials) m.dispose();
   }

@@ -24,8 +24,22 @@ export interface SceneDrawer {
   readonly canvasFormat: GPUTextureFormat;
   /** 캔버스의 sRGB 보기 형식 (없으면 `null`) */
   readonly canvasSrgbFormat: GPUTextureFormat | null;
-  /** 정렬한 그리기 목록을 이 패스에 꽂는다 */
-  drawQueue(pass: GpuRenderPass): void;
+  /**
+   * 정렬한 그리기 목록의 [`from`, `to`) 차례를 이 패스에 꽂는다 (기본 전부). `sceneColor`는 뒷배경을 읽는 재질에 줄 앞부분 그림
+   * (메인 패스를 나눴을 때, 아니면 `null`)
+   */
+  drawQueue(pass: GpuRenderPass, from?: number, to?: number, sceneColor?: GPUTextureView | null): void;
+}
+
+/** 메인 패스를 뒷배경 읽기 앞에서 나눈 모양 (`ScenePass.splitAt`) */
+interface SceneSplit {
+  /** 앞부분이 그릴 그리기 수 (정렬한 차례에서 뒷배경을 읽는 첫 그리기의 자리) */
+  readonly at: number;
+  /** 앞부분을 풀어 둘 밉맵 있는 타깃 */
+  readonly snapshot: TextureHandle;
+  /** 앞부분 패스가 만든 MSAA 색·깊이 (뒷부분이 이어 그린다) */
+  color: TextureHandle | null;
+  depth: TextureHandle | null;
 }
 
 /**
@@ -48,6 +62,8 @@ export class ScenePass implements RenderPass {
   private reads: TextureHandle[] = [];
   private depth!: TextureHandle;
   private resolved!: TextureHandle;
+  /** 이번 프레임에 뒷배경 읽기로 나눴으면 그 모양 (render 층이 프레임마다 비운다) */
+  private split: SceneSplit | null = null;
 
   constructor(
     private readonly drawer: SceneDrawer,
@@ -72,14 +88,64 @@ export class ScenePass implements RenderPass {
     return this.target ? this.target.linear : this.drawer.canvasSrgbFormat !== null;
   }
 
+  /** 이번 프레임에 나누지 않는다 (render 층이 프레임 처음에 부른다) */
+  clearSplit(): void {
+    this.split = null;
+  }
+
+  /** 이번 프레임에 나눴나 */
+  get isSplit(): boolean {
+    return this.split !== null;
+  }
+
+  /**
+   * 메인 패스를 정렬한 차례 `at`에서 나눈다 (뒷배경 읽기): 돌려준 앞부분 패스를 먼저 그래프에 더하고, 그 뒤 `snapshot`의 밉을 채우는 패스, 그다음 이 패스를 더한다.
+   * 앞부분은 [0, `at`)를 그려 `snapshot` 밉 0에 풀고 MSAA 색·깊이를 남긴다. 이 패스는 그것을 이어받아 나머지를 그리며 `snapshot`을 뒷배경으로 읽는다.
+   * MSAA(표본 둘 이상)일 때만 나눌 수 있다.
+   */
+  splitAt(at: number, snapshot: TextureHandle): RenderPass {
+    if (this.samples <= 1) throw new Error('뒷배경 읽기는 MSAA 메인 패스에서만 나눌 수 있습니다');
+    const split: SceneSplit = { at, snapshot, color: null, depth: null };
+    this.split = split;
+    const scene = this;
+    return {
+      name: 'scene (before backdrop)',
+      setup(builder) {
+        for (const handle of scene.reads) builder.read(handle);
+        scene.reads = [];
+        const t = scene.target;
+        const format = t?.format ?? scene.drawer.canvasSrgbFormat ?? 'canvas';
+        split.color = builder.create({ label: 'scene msaa color', format, size: t?.size, samples: scene.samples });
+        split.depth = builder.create({ label: 'scene depth', format: DEPTH_FORMAT, size: t?.size, samples: scene.samples });
+        builder.write(snapshot);
+      },
+      execute(context) {
+        const [r, g, b] = scene.linearOutput ? scene.drawer.clearColor.map(srgbToLinear) : scene.drawer.clearColor;
+        const pass = context.frame.beginRenderPass({
+          colorAttachments: [{ view: context.view(split.color!), resolveTarget: context.mipView(snapshot, 0), clearValue: { r, g, b, a: 1 }, loadOp: 'clear', storeOp: 'store' }],
+          depthStencilAttachment: { view: context.view(split.depth!), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
+        });
+        scene.drawer.drawQueue(pass, 0, split.at, null);
+        pass.end();
+      },
+    };
+  }
+
   setup(builder: PassBuilder): void {
     for (const handle of this.reads) builder.read(handle);
     this.reads = [];
     const t = this.target;
     const format = t?.format ?? this.drawer.canvasSrgbFormat ?? 'canvas';
     const size = t?.size;
-    this.color = this.samples > 1 ? builder.create({ label: 'scene msaa color', format, size, samples: this.samples }) : null;
-    this.depth = builder.create({ label: 'scene depth', format: DEPTH_FORMAT, size, samples: this.samples });
+    const split = this.split;
+    if (split) {
+      builder.read(split.snapshot);
+      this.color = builder.write(split.color!);
+      this.depth = builder.write(split.depth!);
+    } else {
+      this.color = this.samples > 1 ? builder.create({ label: 'scene msaa color', format, size, samples: this.samples }) : null;
+      this.depth = builder.create({ label: 'scene depth', format: DEPTH_FORMAT, size, samples: this.samples });
+    }
     this.colorHandle = t ? builder.create({ label: 'scene color', format, size }) : null;
     this.depthHandle = t?.keepDepth ? this.depth : null;
     this.resolved = builder.write(this.colorHandle ?? this.output ?? builder.canvas);
@@ -89,21 +155,23 @@ export class ScenePass implements RenderPass {
     const [r, g, b] = this.linearOutput ? this.drawer.clearColor.map(srgbToLinear) : this.drawer.clearColor;
     const toCanvasSrgb = !this.colorHandle && !this.output && this.drawer.canvasSrgbFormat !== null;
     const target = toCanvasSrgb ? context.srgbCanvasView() : context.view(this.resolved);
+    const split = this.split;
     const pass = context.frame.beginRenderPass({
       colorAttachments: [
         {
           view: this.color ? context.view(this.color) : target,
           resolveTarget: this.color ? target : undefined,
           clearValue: { r, g, b, a: 1 },
-          loadOp: 'clear',
+          loadOp: split ? 'load' : 'clear',
           // MSAA 표본은 풀어 낸 뒤 버린다 (타일 GPU에서 메모리 쓰기를 아낀다)
           storeOp: this.color ? 'discard' : 'store',
         },
       ],
       // 뒤 패스가 깊이를 읽으면 남긴다
-      depthStencilAttachment: { view: context.view(this.depth), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: this.depthHandle ? 'store' : 'discard' },
+      depthStencilAttachment: { view: context.view(this.depth), depthClearValue: 1, depthLoadOp: split ? 'load' : 'clear', depthStoreOp: this.depthHandle ? 'store' : 'discard' },
     });
-    this.drawer.drawQueue(pass);
+    if (split) this.drawer.drawQueue(pass, split.at, undefined, context.view(split.snapshot));
+    else this.drawer.drawQueue(pass);
     pass.end();
   }
 }

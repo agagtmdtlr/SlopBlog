@@ -25,6 +25,8 @@ import { FRAME_LAYOUT, OBJECT_LAYOUT, OBJECT_STRIDE, PASS_GROUP, PASS_LAYOUT, SH
 import { GeometryBuffers, EVICT_AFTER_FRAMES } from './geometryBuffers';
 import { MaterialBindings } from './materialBindings';
 import type { MaterialRegistry, MaterialType } from './materialType';
+import { generateMips } from './post/builtins';
+import { PostRunner } from './post/postRunner';
 import { RenderGraph } from './renderGraph';
 import type { FeatureFrame, FeaturePrepare, RenderFeature, ScenePassInputs, ViewDrawer } from './renderFeature';
 import { RenderQueue } from './renderQueue';
@@ -123,7 +125,10 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
   private readonly emptyShadow: GpuTexture;
   private emptyPassGroup: GPUBindGroup | null = null;
   private shadowInput: { readonly buffer: GpuBuffer; readonly texture: GpuTexture } | null = null;
-  private shadowGroup: { group: GPUBindGroup; buffer: GpuBuffer; texture: GpuTexture; bufferVersion: number; textureVersion: number } | null = null;
+  private shadowGroup: { group: GPUBindGroup; buffer: GpuBuffer; texture: GpuTexture; bufferVersion: number; textureVersion: number; sceneColor: GPUTextureView | null } | null = null;
+  /** 뒷배경이 없을 때 꽂는 검정 한 점, 뒷배경 밉을 채우는 셰이더 그리기 */
+  private blackColor: GpuTexture | null = null;
+  private backdropRunner: PostRunner | null = null;
   private viewMatrix = new Float32Array(16);
   private projectionMatrix = new Float32Array(16);
   private readonly normals = new WeakMap<Node, { version: number; data: Float32Array }>();
@@ -233,12 +238,15 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
         drawer: this,
         passInputs: this,
       };
+      this.scenePass.clearSplit();
       for (const feature of features) feature.beforeScene?.(featureFrame);
+      this.addBackdrop(this.scenePass.target);
       this.graph.addPass(this.scenePass);
       for (const feature of features) feature.afterScene?.(featureFrame);
       this.graph.execute(frame);
       frame.submit();
       for (const feature of features) this.stats.pending += feature.pending?.() ?? 0;
+      if (this.scenePass.isSplit) this.stats.pending += this.backdropRunner?.pending ?? 0;
     });
     if (this.frameNumber % SWEEP_EVERY === 0) {
       this.buffers.sweep();
@@ -271,13 +279,35 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     this.drawItems(pass, view.queue, view.group, this.emptyPassGroupFor());
   }
 
-  /** 메인 패스가 부른다: 정렬한 차례로 그린다 */
-  drawQueue(pass: GpuRenderPass): void {
-    this.drawItems(pass, this.queue, this.frameGroupFor(), this.passGroupFor());
+  /** 메인 패스가 부른다: 정렬한 차례로 그린다 (`SceneDrawer`). 나눈 메인 패스는 앞부분·뒷부분을 따로 부른다 */
+  drawQueue(pass: GpuRenderPass, from = 0, to?: number, sceneColor: GPUTextureView | null = null): void {
+    this.drawItems(pass, this.queue, this.frameGroupFor(), this.passGroupFor(sceneColor), from, to);
   }
 
-  private drawItems(pass: GpuRenderPass, queue: RenderQueue, frameGroup: GPUBindGroup, passGroup: GPUBindGroup): void {
-    const order = queue.order;
+  /** 정렬한 차례에서 뒷배경을 읽는 첫 그리기의 자리 (없으면 -1) */
+  private firstSceneReader(): number {
+    const order = this.queue.order;
+    for (let i = 0; i < order.length; i++) if (this.queue.item(order[i]).material.state.readsScene) return i;
+    return -1;
+  }
+
+  /**
+   * 뒷배경 읽기 (`MaterialState.readsScene`): 읽는 그리기가 있으면 메인 패스를 그 앞에서 나누고, 앞부분 그림의 밉을 채운다 (three `viewportMipTexture`).
+   * MSAA가 아니면 나누지 않는다 (읽는 재질은 검정을 읽는다).
+   */
+  private addBackdrop(target: SceneTarget | null): void {
+    const at = this.firstSceneReader();
+    if (at < 0 || this.scenePass.samples <= 1) return;
+    const size = sceneSize(target, this.gpu.canvas.width, this.gpu.canvas.height);
+    const snapshot = this.graph.createTexture({ label: 'scene backdrop', format: this.scenePass.colorFormat, size: target?.size, mips: 'full' });
+    this.graph.addPass(this.scenePass.splitAt(at, snapshot));
+    this.backdropRunner ??= new PostRunner(this.gpu, this.library, this.onError);
+    this.backdropRunner.beginFrame();
+    generateMips(this.backdropRunner, this.graph, snapshot, size);
+  }
+
+  private drawItems(pass: GpuRenderPass, queue: RenderQueue, frameGroup: GPUBindGroup, passGroup: GPUBindGroup, from = 0, to?: number): void {
+    const order = queue.order.subarray(from, to ?? queue.order.length);
     if (order.length === 0) return;
     pass.setBindGroup(BIND_GROUP.frame, frameGroup);
     pass.setBindGroup(BIND_GROUP.pass, passGroup);
@@ -305,6 +335,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
   }
 
   dispose(): void {
+    this.backdropRunner?.dispose();
+    this.blackColor?.destroy();
     this.graph.dispose();
     this.buffers.dispose();
     this.materials.dispose();
@@ -470,6 +502,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
       item.instanceCount = set ? set.count : 1;
       item.objectOffset = this.objectSlot(node);
       item.bucket = main ? binding.state.bucket : 'opaque';
+      item.pass = main ? Math.min(15, Math.max(0, Math.round(node.renderOrder) + 8)) : 0;
       item.distance = main ? this.distanceTo(node, this.camera.position) : this.distanceTo(node, view!.desc.position);
       if (main) this.stats.draws++;
       return true;
@@ -551,28 +584,44 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     return this.frameGroup;
   }
 
-  /** 메인 패스의 패스 묶음: 기능이 넘긴 해 그림자, 없으면 그림자 없는 묶음 */
-  private passGroupFor(): GPUBindGroup {
+  /** 메인 패스의 패스 묶음: 기능이 넘긴 해 그림자(없으면 그림자 없는 묶음)와 뒷배경 그림(없으면 검정 한 점) */
+  private passGroupFor(sceneColor: GPUTextureView | null = null): GPUBindGroup {
     const input = this.shadowInput;
-    if (!input) return this.emptyPassGroupFor();
+    if (!input && !sceneColor) return this.emptyPassGroupFor();
+    const buffer = input?.buffer ?? this.passBuffer;
+    const texture = input?.texture ?? this.emptyShadow;
     const cached = this.shadowGroup;
-    if (cached && cached.buffer === input.buffer && cached.texture === input.texture && cached.bufferVersion === input.buffer.version && cached.textureVersion === input.texture.version) return cached.group;
-    const group = this.passGroup(input.buffer, input.texture, 'pass (shadow)');
-    this.shadowGroup = { group, buffer: input.buffer, texture: input.texture, bufferVersion: input.buffer.version, textureVersion: input.texture.version };
+    if (
+      cached &&
+      cached.buffer === buffer &&
+      cached.texture === texture &&
+      cached.bufferVersion === buffer.version &&
+      cached.textureVersion === texture.version &&
+      cached.sceneColor === sceneColor
+    )
+      return cached.group;
+    const group = this.passGroup(buffer, texture, sceneColor, input ? 'pass (shadow)' : 'pass (backdrop)');
+    this.shadowGroup = { group, buffer, texture, bufferVersion: buffer.version, textureVersion: texture.version, sceneColor };
     return group;
   }
 
   private emptyPassGroupFor(): GPUBindGroup {
-    return (this.emptyPassGroup ??= this.passGroup(this.passBuffer, this.emptyShadow, 'pass (no shadow)'));
+    return (this.emptyPassGroup ??= this.passGroup(this.passBuffer, this.emptyShadow, null, 'pass (no shadow)'));
   }
 
-  private passGroup(buffer: GpuBuffer, texture: GpuTexture, label: string): GPUBindGroup {
+  private passGroup(buffer: GpuBuffer, texture: GpuTexture, sceneColor: GPUTextureView | null, label: string): GPUBindGroup {
+    if (!this.blackColor) {
+      this.blackColor = this.gpu.texture({ width: 1, height: 1, format: 'rgba8unorm', usage: TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST, label: 'no backdrop' });
+      this.blackColor.write(new Uint8Array([0, 0, 0, 255]), 4);
+    }
     return this.gpu.device.createBindGroup({
       layout: this.gpu.bindGroupLayouts.get(PASS_GROUP),
       entries: [
         { binding: 0, resource: { buffer: buffer.gpu } },
         { binding: 1, resource: texture.view },
         { binding: 2, resource: this.gpu.samplers.get(SAMPLERS.shadow) },
+        { binding: 3, resource: sceneColor ?? this.blackColor.view },
+        { binding: 4, resource: this.gpu.samplers.get(SAMPLERS.linearClamp) },
       ],
       label,
     });

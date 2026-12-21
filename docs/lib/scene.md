@@ -15,13 +15,17 @@
 
 | 객체 | 맡는 일 |
 |---|---|
-| `Node` | 자리·회전(사원수)·크기, 자식, `visible`, `name`, `userData`. `setPosition`·`setQuaternion`·`setScale`로 바꾼다 (같은 값이면 더럽히지 않는다). `add`는 다른 부모에서 옮기고 고리를 막는다 |
+| `Node` | 자리·회전(사원수)·크기, 자식, `visible`, `name`, `userData`. `setPosition`·`setQuaternion`·`setScale`로 바꾼다 (같은 값이면 더럽히지 않는다). `setLocalMatrix(열 우선 16개)`는 지역 행렬을 통째로 정한다 (`null`이면 자리·회전·크기로 돌아간다, three `matrixAutoUpdate = false`). `renderOrder`(정수, 기본 0)는 같은 통 안에서 작은 값을 먼저 그린다 ([render/sceneReads.md](render/sceneReads.md) "그리는 순서 값"). `add`는 다른 부모에서 옮기고 고리를 막는다 |
 | `Scene` | 장면 뿌리. `RenderContext.addScene`으로 더한 차례대로 같은 메인 패스에 그린다 |
 | `Mesh` | 지오메트리 하나 + 재질 하나. `frustumCulled`(기본 켬), 그림자 표시(`castShadow`·`receiveShadow`, 기본 끔, render.md "그림자") |
 | `InstanceSet` | 같은 모양 여러 번. 속성은 의미 목록(`instanceMatrix` 16·`instanceColor` 3·`instanceData` 4)으로 정하고 `Float32Array` 하나에 칸마다 끼운다. `setCount`(모자라면 두 배로, 앞 값 지킴)·`setMatrix`·`setColor`·`setData`가 `version`을 올린다. `bounds`(노드 좌표 구)가 있으면 통째로 고른다. 그림자 표시는 `Mesh`와 같다 |
-| `Material` | 타입 이름(render 층에 등록한 `MaterialType`) + 값 + 텍스처 + 변형. 값이 바뀌면 `version`, 텍스처·변형이 바뀌면 `layoutVersion` |
+| `Material` | 타입 이름(render 층에 등록한 `MaterialType`) + 값 + 텍스처(그림 `ImageTexture` 또는 텍스처 이름표 `TextureRef`) + 변형. 값이 바뀌면 `version`, 텍스처·변형이 바뀌면 `layoutVersion` |
 | `SceneLights` | 빛 묶음 (아래 "빛 묶음") |
 | `Camera` | 자리·바라보는 점·위쪽·시야·near·far. `setFromView(CameraView)`로 실행 틀의 값을 받고 `update(aspect)`가 뷰·투영(깊이 0~1)·투영×뷰를 만든다 |
+
+## 텍스처 이름표
+
+`TextureRef(label, dimension)`(`textureRef.ts`, `'2d'` 또는 `'cube'`): GPU에서 만들어지는 텍스처(구운 환경 큐브 맵 따위)를 scene 데이터에서 가리키는 이름표. 재질에 `setTexture(자리, ref)`로 걸면 render 층이 `RenderContext.textures`(이름표 → GPU 텍스처)에서 찾아 묶는다. 아직 없으면 검은 텍스처(큐브 자리는 검은 큐브)로 대신하고, 자리와 이름표의 차원이 다르면 알린다. 만드는 쪽은 기능이다 ([render/sceneReads.md](render/sceneReads.md) "환경 큐브 맵").
 
 ## 빛 묶음
 

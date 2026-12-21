@@ -15,6 +15,10 @@ export interface ContentCase {
   readonly name: string;
   /** 이번 프레임의 카메라·빛 (`aspect`는 캔버스 가로:세로) */
   view(aspect: number): FrameView;
+  /** gpu 길의 카메라·빛이 다르면 (재질이 빛을 따로 받는 three 길 대신 프레임 빛으로 넘길 때) */
+  viewGpu?(aspect: number): FrameView;
+  /** 시계(`performance.now`)를 멈춰 두 길의 움직임을 맞춘다 */
+  readonly frozenClock?: boolean;
   /** three 길: 층을 더한다. 프레임마다 부를 것을 돌려줘도 된다 */
   three(graphics: Graphics): void | Promise<void>;
   /** gpu 길: 장면을 더한다. 그리기 전 부를 것(`sync`)을 돌려줘도 된다 */
@@ -53,13 +57,14 @@ export async function compareContent(test: ContentCase, width = CONTENT_WIDTH, h
   const { RenderContext } = await import('../../src/lib/render');
   const render = new RenderContext(gpu, { onError: (e) => errors.push(String((e as Error).message ?? e)) });
   const scene = (await test.gpu(render)) ?? {};
+  const gpuView = test.viewGpu ?? test.view;
   scene.sync?.();
-  let stats = render.render(test.view(aspect));
+  let stats = render.render(gpuView(aspect));
   for (let i = 0; i < 300 && (stats.pending > 0 || stats.draws === 0); i++) {
     await gpu.idle();
     await new Promise((r) => setTimeout(r, 5));
     scene.sync?.();
-    stats = render.render(test.view(aspect));
+    stats = render.render(gpuView(aspect));
   }
   await gpu.idle();
   const ours = await readTexture(gpu.device, gpu.currentTexture());

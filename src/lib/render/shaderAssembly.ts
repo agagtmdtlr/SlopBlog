@@ -119,11 +119,28 @@ fn outputFromSrgb(c: vec3f) -> vec3f {
 }`;
 
 /**
+ * 뒷배경 읽기 (`MaterialState.readsScene`): 화면 uv(왼쪽 위 0, 아래로 +)와 밉 단계로 메인 패스 앞부분의 그림을 선형 값으로 읽는다.
+ * 그림이 캔버스 형식(sRGB 값, 프레임이 sRGB를 낼 때)이면 선형으로 바꾼다. 나누지 않은 프레임에서는 검정이다.
+ */
+const SCENE_COLOR_HELPERS = /* wgsl */ `fn sceneColorAt(uv: vec2f, mip: f32) -> vec3f {
+  let c = textureSampleLevel(sceneColorTexture, sceneColorSampler, uv, mip).rgb;
+  if (frame.outputLinear > 0.5) {
+    return c;
+  }
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3f(2.4)), step(vec3f(0.04045), c));
+}
+
+fn screenUv(position: vec4f) -> vec2f {
+  return position.xy / frame.resolution;
+}`;
+
+/**
  * 재질 템플릿 앞에 render 층의 머리를 붙여 WGSL 한 벌을 만든다 (docs/lib/render.md "셰이더 조립", 결정 N3: 글이 그대로 캐시 키).
  * 머리에 드는 것:
  * - `frame`(그룹 0)과 출력 변환 `outputFromLinear`·`outputFromSrgb`, `object`(그룹 3, 동적 오프셋), `material`(그룹 2 자리 0)과 텍스처 자리마다 `<이름>Texture`·`<이름>Sampler`
  * - 변형 `const`: 타입이 적은 이름마다 하나 (재질이 켜지 않았으면 `false`), 그리고 `INSTANCED`·`INSTANCE_COLOR`(인스턴스 색이 있다)·`DEPTH_PASS`(깊이만 그리는 보기)
- * - 패스 묶음(그룹 1: `passData`·`shadowMap`·`shadowSampler`)과 해 그림자 읽기 `sunShadow(world, normal)`·`receivedShadow(world, normal)`
+ * - 패스 묶음(그룹 1: `passData`·`shadowMap`·`shadowSampler`·`sceneColorTexture`·`sceneColorSampler`)과 해 그림자 읽기 `sunShadow(world, normal)`·`receivedShadow(world, normal)`,
+ *   뒷배경 읽기 `sceneColorAt(uv, mip)`와 조각 자리의 화면 uv `screenUv(position)`
  * - 템플릿의 `#import` 줄은 조각 모음(`ShaderLibrary`)이 펼친다
  * - 꼭짓점 레이아웃에서 만든 `struct VertexIn` (자리는 gpu 층 의미 표, 인스턴스 행렬은 `instanceMatrix0`~`3`)
  * - 읽기 함수 `modelMatrix(v)`·`normalMatrix(v)`·`instanceColor(v)`·`instanceData(v)`·`vertexNormal(v)` 따위:
@@ -140,11 +157,14 @@ export function assembleShader(variant: ShaderVariant): string {
     `@group(${BIND_GROUP.pass}) @binding(0) var<uniform> passData: PassData;`,
     `@group(${BIND_GROUP.pass}) @binding(1) var shadowMap: texture_depth_2d;`,
     `@group(${BIND_GROUP.pass}) @binding(2) var shadowSampler: sampler_comparison;`,
+    `@group(${BIND_GROUP.pass}) @binding(3) var sceneColorTexture: texture_2d<f32>;`,
+    `@group(${BIND_GROUP.pass}) @binding(4) var sceneColorSampler: sampler;`,
+    SCENE_COLOR_HELPERS,
   );
   out.push(OBJECT_LAYOUT.wgsl, `@group(${BIND_GROUP.object}) @binding(0) var<uniform> object: ObjectData;`);
   out.push(entry.layout.wgsl, `@group(${BIND_GROUP.material}) @binding(0) var<uniform> material: MaterialParams;`);
   (type.textures ?? []).forEach((slot, i) => {
-    out.push(`@group(${BIND_GROUP.material}) @binding(${1 + i * 2}) var ${slot.name}Texture: texture_2d<f32>;`);
+    out.push(`@group(${BIND_GROUP.material}) @binding(${1 + i * 2}) var ${slot.name}Texture: ${slot.dimension === 'cube' ? 'texture_cube' : 'texture_2d'}<f32>;`);
     out.push(`@group(${BIND_GROUP.material}) @binding(${2 + i * 2}) var ${slot.name}Sampler: sampler;`);
   });
 

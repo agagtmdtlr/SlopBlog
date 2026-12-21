@@ -66,8 +66,8 @@ export const PASS_LAYOUT = new UniformLayout('PassData', [
   { name: 'shadowParams', type: 'vec4f' },
 ]);
 
-/** 그룹 1 레이아웃: uniform 하나 + 해 그림자 깊이 텍스처 + 비교 샘플러 */
-export const PASS_GROUP: BindGroupLayoutDesc = [{ kind: 'uniform' }, { kind: 'texture-depth' }, { kind: 'sampler-comparison' }];
+/** 그룹 1 레이아웃: uniform 하나 + 해 그림자 깊이 텍스처 + 비교 샘플러 + 뒷배경(메인 패스를 나눈 앞부분의 밉맵 그림) + 거르는 샘플러 */
+export const PASS_GROUP: BindGroupLayoutDesc = [{ kind: 'uniform' }, { kind: 'texture-depth' }, { kind: 'sampler-comparison' }, { kind: 'texture' }, { kind: 'sampler' }];
 
 /** 깊이 그림의 형식 (그림자 지도). 비교 샘플러로 읽는다 */
 export const SHADOW_DEPTH_FORMAT: GPUTextureFormat = 'depth32float';

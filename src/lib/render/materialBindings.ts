@@ -8,7 +8,7 @@ import {
   type GpuContext,
   type GpuTexture,
 } from '../gpu';
-import type { Material, MaterialDefine } from '../scene';
+import { TextureRef, type Material, type MaterialDefine } from '../scene';
 import type { ImageTexture } from '../texture';
 import { materialState, stateKey, type MaterialState, type MaterialTypeEntry } from './materialType';
 
@@ -54,7 +54,16 @@ export class MaterialBindings {
   private readonly imageIds = new WeakMap<ImageTexture, number>();
   private nextImageId = 1;
 
+  /** 기능이 만든 텍스처 (`TextureRef` → GPU 텍스처, `RenderContext.textures`) */
+  private provided: ReadonlyMap<TextureRef, GpuTexture> = new Map();
+  private blackCube: GpuTexture | null = null;
+
   constructor(private readonly gpu: GpuContext) {}
+
+  /** `TextureRef`를 풀 곳 (render 층이 한 번 잇는다) */
+  useProvided(textures: ReadonlyMap<TextureRef, GpuTexture>): void {
+    this.provided = textures;
+  }
 
   beginFrame(frame: number): void {
     this.frame = frame;
@@ -135,10 +144,19 @@ export class MaterialBindings {
     let key = `${binding.buffer.version}`;
     for (const slot of slots) {
       const image = material.texture(slot.name);
-      if (image) {
+      if (image instanceof TextureRef) {
+        if (image.dimension !== (slot.dimension ?? '2d')) throw new Error(`재질 ${material.label}: 자리 ${slot.name}은 ${slot.dimension ?? '2d'}인데 ${image.dimension} 이름표를 꽂았습니다`);
+        const texture = this.provided.get(image);
+        const cube = image.dimension === 'cube';
+        views.push(texture ? (cube ? texture.cubeView() : texture.view) : cube ? this.blackCubeTexture().cubeView() : this.whiteTexture().view);
+        key += texture ? `|r${texture.id}#${texture.version}` : '|r-';
+      } else if (image) {
         const texture = this.texture(image);
         views.push(texture.texture.view);
         key += `|${this.idOf(image)}#${texture.version}`;
+      } else if (slot.dimension === 'cube') {
+        views.push(this.blackCubeTexture().cubeView());
+        key += '|c-';
       } else {
         views.push(this.whiteTexture().view);
         key += '|-';
@@ -170,6 +188,15 @@ export class MaterialBindings {
     entry.gpu.update();
     entry.lastFrame = this.frame;
     return entry.gpu;
+  }
+
+  /** 큐브 자리의 기본값: 검정 1×1 면 여섯 (환경 맵이 아직 없을 때 반사가 없다) */
+  private blackCubeTexture(): GpuTexture {
+    if (!this.blackCube) {
+      this.blackCube = this.gpu.texture({ width: 1, height: 1, layers: 6, format: 'rgba8unorm', usage: TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST, label: 'black cube' });
+      for (let face = 0; face < 6; face++) this.blackCube.write(new Uint8Array([0, 0, 0, 255]), 4, face);
+    }
+    return this.blackCube;
   }
 
   private whiteTexture(): GpuTexture {

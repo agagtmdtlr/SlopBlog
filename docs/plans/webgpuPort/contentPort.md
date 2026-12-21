@@ -8,9 +8,14 @@
 |---|---|---|---|---|---|---|
 | 2 | train | 0.006 | 1 | 0% | 367.4KB → 102.7KB | 65줄 / 63줄 (+ 두 길 공용 11줄) |
 | 3 | giant-hand | 0.082 | 64 | 0.21% | 371.5KB → 106.6KB | 96줄 / 64줄 (+ 두 길 공용 75줄) |
+| 4 | materials | 0.128 | 21 | 0.76% | 391.4KB → 140.4KB | 703줄 (TSL 414줄) / 579줄 (WGSL 361줄) (+ 두 길 공용 102줄) |
 
 **train.** 지형 메시와 상자 칸 둘을 공용 툰(`toon`)으로 그린다. 툰 값·지형 판 크기는 두 길이 함께 읽는 `graphics/shape.ts`로 뺐다. 콘텐츠가 그림 코드를 `preload`로 받게 해 gpu 길은 three.js를 받지 않는다 (three 길은 366.3KB → 367.4KB gzip, 그림 코드가 따로 갈렸다). 처음 잰 값(PR #254, 2026.12.21-34)은 평균 0.065·8 넘는 픽셀 0.53%였고 넘는 곳은 MSAA 가장자리였다. giant-hand에서 원인을 찾아 고친 뒤 표의 값이다 (아래). 기차 그림 코드에 TSL이 따로 없어(공용 툰 TSL판만 쓴다) 지울 TSL이 없다. 공용 TSL과 three 층은 단계 8에서 지운다.
 
 **giant-hand.** 큐브마다 툰 면과 모서리 선, 풀밭·바위·연못 메시. 새로 필요했던 것: 공용 툰의 `DOUBLE_SIDED` 변형(컬링만 끈다, TSL판 `side: DoubleSide`와 같다), `lib/geometry`의 `edgesGeometry`(three `EdgesGeometry`와 같은 식, 시험으로 견줌), 선은 render 층 기본 `unlit` 재질에 `line-list` 모양으로 그린다. 지형·연못 삼각형과 큐브 자세 계산은 두 길이 함께 쓰는 `graphics/shape.ts`로 뺐다 (three 없음).
 
 처음 비교는 평균 1.88/255, 8 넘는 픽셀 12%였다. 모서리 선을 빼도 3.7%여서 가장자리를 보니 MSAA를 푸는 공간이 달랐다: three 길은 선형 버퍼에서 풀고 sRGB로 내보내는데, gpu 길은 sRGB 값을 캔버스에서 바로 풀었다. 그래서 render 층 메인 패스가 캔버스의 sRGB 보기(`bgra8unorm-srgb`, `GpuContext.canvasSrgbFormat`)로 그리고 재질이 선형을 내게 했다 ([../../lib/gpu.md](../../lib/gpu.md) "색과 깊이"). 체인 없이 그리는 반투명도 이제 선형으로 섞인다. 고친 뒤 남은 차이(최대 64)는 모서리 선과 면이 같은 깊이에서 겹치는 곳(z 싸움)과 오리·연못처럼 맞닿은 면이다. 후처리 모듈 비교·체인 비교·재질 컴파일(Tint)은 그대로 통과하고, 조립한 공용 재질 WGSL(툰 `DOUBLE_SIDED`·unlit 포함)은 naga 31로도 오류가 없다 (`GPU_DUMP=<폴더> npm run test:gpu` 뒤 `naga <파일>`).
+
+**materials.** 재질 아홉 가지가 공용이 아닌 제 셰이더라 처음으로 콘텐츠 재질 타입(`materials.*`, WGSL)을 썼다. render 층에 새로 넣은 것 셋 ([../../lib/render/sceneReads.md](../../lib/render/sceneReads.md)): 노드의 `renderOrder`(정렬 키 `pass` 칸), 반투명 몸이 먼저 그린 화면을 흐려 읽는 뒷배경 읽기(`readsScene`, 메인 패스를 나눠 밉 달린 복사본), 구운 텍스처를 scene 데이터에서 가리키는 텍스처 이름표(`TextureRef`)와 큐브 자리, 환경 큐브 맵 기능(`EnvironmentCubeFeature`). 방 환경 빛은 three `RoomEnvironment`를 광선으로 다시 계산하고 three의 큐브 맵과 면·밉마다 견줬다 (평균 상대 차이 0.0000, `environment.gpucheck.ts`). 젤리 속 물체는 노드 지역 행렬(`setLocalMatrix`).
+
+견주다가 three 길 버그를 찾아 고쳤다: 실행 틀이 `autoClear`를 끄고 그려 방 환경 맵의 면 두세 장이 검게 구워졌다 (티타늄 반사가 어둡고 얼룩졌다). 고치기 전 비교는 평균 1.35/255·8 넘는 픽셀 1.9%(티타늄 칸만), 고친 뒤가 표의 값이다. 남은 차이는 반투명 몸의 흐린 뒷배경(밉 사이 걸러 읽기)과 MSAA 가장자리다. 색인(`lib/render`·`lib/shading/wgsl`)에서 환경 맵을 빼 다른 콘텐츠 번들에 들지 않게 했다 (기차 gpu 길 102.7KB → 104.8KB, 늘어난 2KB는 뒷배경 읽기·텍스처 이름표 같은 render 층 공통 코드). 재질 WGSL은 Tint(`npm run test:gpu`)와 naga로 컴파일된다.

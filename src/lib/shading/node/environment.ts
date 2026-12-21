@@ -20,6 +20,10 @@ export function createNodeRoomEnvironment(renderer: WebGPURenderer, options: Roo
 /** 직접 꾸민 장면을 원점에서 둘러보아 환경 큐브 맵을 만든다 (`createSceneEnvironment`의 TSL판) */
 export function createNodeSceneEnvironment(renderer: WebGPURenderer, stage: Scene, size = 256): EnvironmentMap {
   const target = new CubeRenderTarget(size, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+  // 면마다 지우고 그린다: 실행 틀은 `autoClear`를 끄고 그리므로(runtime/render/renderer.ts), 끈 채로 두면 앞 면의 깊이가 남아 뒤 면 몇 장이 비어 검게 나온다
+  const autoClear = renderer.autoClear;
+  renderer.autoClear = true;
   new CubeCamera(0.05, 50, target).update(renderer, stage);
+  renderer.autoClear = autoClear;
   return { texture: target.texture, maxLod: Math.log2(size), dispose: () => target.dispose() };
 }

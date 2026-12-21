@@ -4,6 +4,7 @@ import type { VertexBufferDesc } from '../../src/lib/gpu';
 import { assembleShader, MaterialRegistry, ShaderLibrary, UNLIT_MATERIAL, type ShaderFlavor } from '../../src/lib/render';
 import { SHARED_CHUNKS } from '../../src/lib/shading/wgsl/install';
 import { SHARED_MATERIALS } from '../../src/lib/shading/wgsl/materials';
+import { MATERIALS_TYPES } from '../../src/content/materials/graphics/gpu/materialTypes';
 import { headlessGpu, loadDawn } from './headless';
 
 const GEOMETRY: VertexBufferDesc = {
@@ -39,11 +40,13 @@ describe.skipIf(!dawn)('공용 재질 WGSL을 실제로 컴파일한다', () => 
     const registry = new MaterialRegistry();
     const failures: string[] = [];
     let count = 0;
-    for (const type of [...SHARED_MATERIALS, UNLIT_MATERIAL]) {
+    // 옮긴 콘텐츠의 제 재질 타입은 메시 흐름만 (법선·uv를 늘 읽는다)
+    const content = new Set<string>(MATERIALS_TYPES.map((t) => t.name));
+    for (const type of [...SHARED_MATERIALS, UNLIT_MATERIAL, ...MATERIALS_TYPES]) {
       const entry = registry.register(type);
       const sets: string[][] = [[], ...(type.defines ?? []).map((d) => [d]), type.defines ? [...type.defines] : []];
       for (const defines of sets)
-        for (const streams of [[GEOMETRY], [POSITION_ONLY], [GEOMETRY, INSTANCES]])
+        for (const streams of content.has(type.name) ? [[GEOMETRY]] : [[GEOMETRY], [POSITION_ONLY], [GEOMETRY, INSTANCES]])
           for (const flavor of ['color', 'depth'] as ShaderFlavor[]) {
             const code = assembleShader({ entry, streams, defines: defines.map((d) => [d, true] as const), library, flavor });
             // GPU_DUMP=폴더면 조립한 WGSL을 적는다 (naga 같은 다른 검사기로 한 번 더 볼 때)

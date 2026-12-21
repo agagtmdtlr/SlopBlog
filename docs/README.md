@@ -31,6 +31,7 @@
 | three.js 렌더러 | `runtime/render/`, `Graphics`, `RenderLayer`, three.js와 우리 코드의 경계, 셰이더 규약, 색공간, 브라우저 확인 | [engine/rendering.md](engine/rendering.md) |
 | 순수 WebGPU 길 | `lib/gpu/`, `GpuContext`·`PipelineCache`·`VertexLayout`·`UniformLayout`·정렬 키·`GpuFrame`, `?engine=gpu`, 번들 표 `tools/gpu` | [lib/gpu.md](lib/gpu.md) |
 | render 층 | `lib/render/`, `RenderContext`·`MaterialType`·`#import` 조립·`RenderGraph`·`RenderFeature`·`ShadowFeature`, 장치 손실 | [lib/render.md](lib/render.md) |
+| render 층 그리는 순서 값·뒷배경 읽기·환경 큐브 맵 | `renderOrder`, `readsScene`·`sceneColorAt`, `EnvironmentCubeFeature`·`TextureRef`·큐브 자리 | [lib/render/sceneReads.md](lib/render/sceneReads.md) |
 | render 층 후처리·실제 GPU 확인 | `lib/render/post/`, `ScreenPassChain`·`PostProgram`·`PostRunner`, `setScreenPasses`, Dawn `npm run test:gpu` | [lib/render/post.md](lib/render/post.md) |
 | scene 층 | `lib/scene/`, `Node`·`Scene`·`Mesh`·`InstanceSet`·`Material`·`Camera`·`SceneLights`, `version`·`userData` | [lib/scene.md](lib/scene.md) |
 | 지오메트리 | `lib/geometry/`, `Geometry`·`vertexStreams`, three와 같은 빌더 18종, 곡선·`Shape`, `mergeGeometries`, 종류 등록부 | [lib/geometry.md](lib/geometry.md) |
