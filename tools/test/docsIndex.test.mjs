@@ -14,6 +14,10 @@ const KEYWORD_LIMIT = 120;
 const INDEX_BYTES_LIMIT = 14_000;
 /** 문서 하나의 크기 한도 (바이트). 넘으면 주제별로 나눈다 (docs/README.md의 "문서 관리") */
 const DOC_BYTES_LIMIT = 24_000;
+/** CLAUDE.md 크기 한도 (바이트). 모든 요청에 실리므로 짧게 둔다 (docs/dev/reading.md "왜") */
+const CLAUDE_BYTES_LIMIT = 5_000;
+/** 스킬 본문 하나의 크기 한도 (바이트). 규칙은 옮겨 적지 않고 문서 절을 가리킨다 */
+const SKILL_BYTES_LIMIT = 4_000;
 
 /** 기능 표의 행: 머리가 `| 기능 | 키워드 |`인 표만 */
 function featureRows(text) {
@@ -153,6 +157,14 @@ describe('docs 밖 문서와 절 참조', () => {
         .map((href) => `${file} → ${href}`),
     );
     expect(missing).toEqual([]);
+  });
+
+  it(`CLAUDE.md가 ${CLAUDE_BYTES_LIMIT}바이트, 스킬 하나가 ${SKILL_BYTES_LIMIT}바이트를 넘지 않는다`, () => {
+    const sizes = outsideDocs()
+      .filter((file) => file === 'CLAUDE.md' || file.startsWith('.claude/skills/'))
+      .map((file) => [file, Buffer.byteLength(readFileSync(join(root, file), 'utf8').replaceAll('\r\n', '\n'))]);
+    const big = sizes.filter(([file, bytes]) => bytes > (file === 'CLAUDE.md' ? CLAUDE_BYTES_LIMIT : SKILL_BYTES_LIMIT));
+    expect(big).toEqual([]);
   });
 
   it('프로젝트 스킬이 문서에 링크로 걸려 있다', () => {

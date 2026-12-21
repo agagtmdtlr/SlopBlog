@@ -5,13 +5,14 @@ description: 클라우드 세션(CLAUDE_CODE_REMOTE=true)에서 claude/ 브랜�
 
 # pr
 
-클라우드 세션은 로컬 작업 흐름(`task:*`) 대신 `claude/` 브랜치 PR로 반영한다 ([docs/dev/cloud.md](../../../docs/dev/cloud.md)). 초안이 아닌 PR은 CI(`.github/workflows/pr.yml`)가 통과하면 저절로 병합되고 배포된다. 그래서 PR을 여는 것이 곧 배포 요청이다. 로컬 세션이면 이 스킬 대신 [/land](../land/SKILL.md)를 쓴다.
+클라우드 세션은 로컬 작업 흐름(`task:*`) 대신 `claude/` 브랜치 PR로 반영한다. 이 스킬에 마무리에 필요한 것이 다 있으니 [docs/dev/cloud.md](../../../docs/dev/cloud.md)는 워크플로(`pr.yml`)가 이상할 때만 읽는다. 초안이 아닌 PR은 CI(`.github/workflows/pr.yml`)가 통과하면 저절로 병합되고 배포된다. 그래서 PR을 여는 것이 곧 배포 요청이다. 로컬 세션이면 이 스킬 대신 [/land](../land/SKILL.md)를 쓴다.
 
 1. **브랜치.** 지금 브랜치가 `main`이면 `git switch -c claude/<주제>`. 클라우드가 정해 준 `claude/…` 브랜치면 그대로 쓴다. main에는 push하지 않는다 (훅이 막는다).
 2. **커밋 확인.** `git status`로 이 작업에서 바꾼 파일만 경로로 골라 커밋한다 (`git add -A`·`.`는 막힌다). 모르는 변경이 보이면 커밋하지 말고 사용자에게 알린다.
 3. **콘텐츠·문서.** 콘텐츠의 보이는 모습이나 놀이가 바뀌었으면 `src/content/home/contents.json`의 `updated`를 고쳤는지 본다. 미리 보기 그림은 클라우드에서 찍을 수 없으니 PR 본문과 보고에 "로컬에서 미리 보기 확인·그림 최신화 필요"라고 적는다. 구조나 동작이 바뀌었으면 [docs/README.md](../../../docs/README.md) 색인의 해당 문서를 같은 커밋에서 고쳤는지 본다.
 4. **검사.** CI와 같은 순서로 돌린다: `npm run assets:check` → 바꾼 곳의 `npm run test:only <이름>`(여러 곳이거나 공용 코드면 `npm test`) → `npm run build`. 실패하면 고쳐서 다시 돌린다.
 5. **push와 PR.** `git push -u origin <브랜치>` 뒤 main으로 PR을 연다. 본문은 저장소에 PR 서식이 있으면 그 꼴을, 없으면 "Before:"·"After:" 두 문단과 짧은 "How"로 쓴다.
+   - 본문 첫 줄에 병합하면 받을 배포 버전명을 적는다: `git fetch origin main` 뒤 `npm run version:next` (예: `2026.12.21-5`, FPS 옆에 뜨는 이름. 먼저 들어가는 PR이 있으면 번호가 밀린다고 함께 적는다, 2026-12-14 사용자 요청).
    - 사용자가 병합 전에 보고 싶어 하거나, 보이는 모습이 바뀌어 로컬 확인이 필요하면 **초안(draft)으로** 연다. 초안은 검사만 하고 병합하지 않는다. 사용자가 "검토 준비"로 바꾸면 그때 병합·배포된다.
    - 사용자가 바로 반영을 바란 작업만 초안이 아닌 PR로 연다.
 6. **CI 결과.** 실패하면 같은 브랜치에서 고쳐 다시 push한다 (CI가 다시 돈다). main과 부딪히면 `git merge origin/main`으로 풀어 push한다. 리베이스·강제 push는 하지 않는다.
