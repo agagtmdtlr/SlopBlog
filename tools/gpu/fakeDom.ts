@@ -82,10 +82,45 @@ export function fakeCanvas(width = 300, height = 150) {
   return sized;
 }
 
+/** 사건을 달고 보낼 수 있는 요소 흉내 (`width`×`height` 자리, 왼쪽 위 0, 0). `dispatch`로 포인터 사건을 보낸다 */
+export function fakeElement(width = 320, height = 240) {
+  const listeners = new Map<string, Set<(event: unknown) => void>>();
+  const element = {
+    style: {} as Record<string, string>,
+    children: [] as unknown[],
+    classList: { add() {}, remove() {}, toggle() {} },
+    append(...nodes: unknown[]) {
+      element.children.push(...nodes);
+    },
+    appendChild(node: unknown) {
+      element.children.push(node);
+    },
+    remove() {},
+    setAttribute() {},
+    setPointerCapture() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
+    addEventListener(type: string, listener: (event: unknown) => void) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type)!.add(listener);
+    },
+    removeEventListener(type: string, listener: (event: unknown) => void) {
+      listeners.get(type)?.delete(listener);
+    },
+    /** 포인터 사건 하나 (마우스 주 단추, 포인터 1) */
+    dispatch(type: string, clientX: number, clientY: number) {
+      const event = { type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse', cancelable: true, preventDefault() {} };
+      for (const listener of listeners.get(type) ?? []) listener(event);
+    },
+    /** 달린 사건 수 (뗀 뒤 0인지 본다) */
+    listenerCount: () => [...listeners.values()].reduce((n, set) => n + set.size, 0),
+  };
+  return element;
+}
+
 /** 전역에 DOM 흉내를 단다 (테스트 파일 맨 위에서 한 번) */
 export function installFakeDom(): { canvasLog: typeof canvasLog; fakeCanvas: typeof fakeCanvas; hash: typeof hash } {
   vi.stubGlobal('document', {
-    createElement: (tag: string) => (tag === 'canvas' ? fakeCanvas() : { style: {}, appendChild() {}, setAttribute() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) }),
+    createElement: (tag: string) => (tag === 'canvas' ? fakeCanvas() : fakeElement(0, 0)),
     documentElement: { addEventListener() {}, removeEventListener() {} },
     fonts: { load: async () => [], check: () => true, ready: Promise.resolve() },
     body: { appendChild() {} },
@@ -95,6 +130,8 @@ export function installFakeDom(): { canvasLog: typeof canvasLog; fakeCanvas: typ
   } as unknown as typeof OffscreenCanvas);
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal('window', globalThis);
+  if (typeof globalThis.requestAnimationFrame !== 'function') vi.stubGlobal('requestAnimationFrame', () => 0);
+  if (typeof globalThis.cancelAnimationFrame !== 'function') vi.stubGlobal('cancelAnimationFrame', () => {});
   // 요소 종류 검사 (`instanceof`): 흉내 요소는 어느 것도 아니다
   for (const name of ['HTMLVideoElement', 'HTMLImageElement', 'HTMLCanvasElement'] as const) if (!(name in globalThis)) vi.stubGlobal(name, class {});
   // 창 입력 (포인터를 따라 고개를 돌리는 카메라 따위): 테스트는 보내지 않으니 달고 떼기만 한다

@@ -52,7 +52,7 @@ export {
 export { CurvePath, Path, Shape } from './curves/path';
 export { contourArea, isClockWise, triangulateShape } from './curves/shapeUtils';
 export { mergeGeometries, mergeVertices } from './merge';
-export { intersectGeometry, type GeometryHit } from './raycast';
+export { attributeAt, intersectGeometry, type GeometryHit } from './raycast';
 export {
   registerGeometryKind,
   geometryKind,

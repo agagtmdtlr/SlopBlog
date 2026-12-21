@@ -23,6 +23,7 @@ import {
   GeometryCache,
   geometryKinds,
   icosahedronGeometry,
+  attributeAt,
   intersectGeometry,
   latheGeometry,
   mergeGeometries,
@@ -306,6 +307,18 @@ describe('Geometry', () => {
     expect(hit?.distance).toBeCloseTo(4, 6);
     expect(hit?.point[2]).toBeCloseTo(-4, 6);
     expect(intersectGeometry(new Ray([0, 3, 0], [0, 0, -1]), box, world)).toBeNull();
+  });
+
+  it('광선 닿기: 닿은 곳의 uv를 세 꼭짓점 무게로 읽는다', () => {
+    const quad = new Geometry('quad')
+      .setAttribute('position', new Float32Array([0, 0, 0, 2, 0, 0, 0, 2, 0]), 3)
+      .setAttribute('uv', new Float32Array([0, 0, 1, 0, 0, 1]), 2);
+    const hit = intersectGeometry(new Ray([0.5, 1, 1], [0, 0, -1]), quad);
+    expect(hit?.barycentric.reduce((a, b) => a + b)).toBeCloseTo(1, 9);
+    const uv = hit && attributeAt(quad, hit, 'uv');
+    expect(uv?.[0]).toBeCloseTo(0.25, 9);
+    expect(uv?.[1]).toBeCloseTo(0.5, 9);
+    expect(hit && attributeAt(quad, hit, 'color')).toBeNull();
   });
 });
 

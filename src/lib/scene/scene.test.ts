@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { boxGeometry } from '../geometry';
-import { Matrix4 } from '../math';
-import { Camera, InstanceSet, Material, Mesh, Node, Scene, SceneLights } from '.';
+import { Matrix4, Ray } from '../math';
+import { Camera, InstanceSet, Material, Mesh, Node, Scene, SceneLights, intersectMeshes } from '.';
 
 const close = (a: ArrayLike<number>, b: ArrayLike<number>) => {
   expect(a.length).toBe(b.length);
@@ -58,6 +58,21 @@ describe('scene 층 노드', () => {
     expect(seen).toEqual(['', 'shown']);
     hidden.userData.selectable = true;
     expect(hidden.userData.selectable).toBe(true);
+  });
+});
+
+describe('scene 층 고르기', () => {
+  it('광선이 닿은 가장 가까운 메시를 고른다 (보이지 않는 판도)', () => {
+    const material = new Material('test', {});
+    const near = new Mesh(boxGeometry({ width: 1, height: 1, depth: 1 }), material).setPosition(0, 0, -3);
+    const far = new Mesh(boxGeometry({ width: 1, height: 1, depth: 1 }), material).setPosition(0, 0, -6);
+    near.visible = false;
+    const root = new Node().add(far, near);
+    root.updateWorld();
+    const hit = intersectMeshes(new Ray([0, 0, 0], [0, 0, -1]), [far, near]);
+    expect(hit?.mesh).toBe(near);
+    expect(hit?.distance).toBeCloseTo(2.5, 6);
+    expect(intersectMeshes(new Ray([0, 5, 0], [0, 0, -1]), [far, near])).toBeNull();
   });
 });
 

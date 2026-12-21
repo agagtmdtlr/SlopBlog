@@ -540,3 +540,14 @@ export function windowNodes(light: { boost: number; fill: number }): WindowNodes
     },
   };
 }
+
+/**
+ * 창을 끄는 고르기 판 (창 무리 좌표): 창 면 안쪽(판 x)에 선 창 구멍 크기의 직사각형. 그리지 않고 누르기만 한다
+ * (three 길 `graphics/deskWindow.ts`의 `handle`과 같은 자리)
+ */
+export function windowHandleGeometry(): Geometry {
+  const [y0, y1] = WINDOW.y;
+  const [z0, z1] = WINDOW.z;
+  const x = WINDOW.wallX - WINDOW.frame.depth[0];
+  return new Geometry('window-handle').setAttribute('position', new Float32Array([x, y0, z0, x, y1, z0, x, y1, z1, x, y0, z0, x, y1, z1, x, y0, z1]), 3);
+}
