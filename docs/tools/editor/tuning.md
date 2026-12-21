@@ -20,7 +20,7 @@ TUNING.values.grass.saturation; // 0.7
 - **페이지:** 셰이더 하나에 한 페이지. `label`, 원문 파일 `files`(튜닝 파일 폴더 기준, `../../lib/...`도 된다), 함께 읽는 다른 페이지 값 `shared`(`'<페이지>.<키>'`), 값 스키마 `params`. 넣은 순서가 넘기는 순서이자 저장 파일의 순서다.
 - **환경 페이지 (D8):** 여러 셰이더가 함께 읽는 값(빛, 안개, 하늘)과 셰이더에 닿지 않는 보이는 값은 맨 앞 "환경" 페이지에 둔다. 다른 페이지에는 `shared` 링크만 둔다.
 - **무리 (D9):** 여러 쓰임이 쓰는 공용 스타일은 한 페이지 안에 `group`으로 나눈다.
-- **등록부:** `defineTuning(content, file, pages, saved)`. `content`는 주소 `?content=` 값과 같아야 편집기가 찾는다 (메인 페이지 `home`, 홀로그램 들판 `holo`). 같은 id로 다시 만들면 바꾼다. 콘텐츠 등록부(`content/index.ts`)는 연 콘텐츠의 코드만 내려받으므로, 튜닝 등록부에는 보통 연 콘텐츠의 것만 올라온다. `findTuning`, `listTunings`, `onTuningsChanged`.
+- **등록부:** `defineTuning(content, file, pages, saved)`. `content`는 주소 `?content=` 값과 같아야 편집기가 찾는다 (메인 페이지 `home`, 홀로그램 들판 `holo`). 같은 id로 다시 만들면 바꾼다. 콘텐츠 등록부(`content/index.ts`)는 연 콘텐츠의 코드만 내려받으므로, 튜닝 등록부에는 보통 연 콘텐츠의 것만 올라온다. `findTuning`, `listTunings`, `onTuningsChanged`. `options.sections`(`lib/tuning/sections.ts`)는 편집기 페이지 목록의 묶음 `{ name, pages }`이다: 페이지 정의는 그대로 두고 id로 묶으며, 밝히지 않은 페이지는 "기타", 모르는 페이지나 두 번 든 페이지는 만들 때 멈춘다 ([panel.md](panel.md) "패널 배치").
 - `lib/`이라 `runtime/`·`content/`를 가져오지 않고, GPU·DOM 없이 돈다.
 
 **값 종류 (`schema.ts`)**
@@ -48,7 +48,7 @@ TUNING.values.grass.saturation; // 0.7
 
 | 항목 | 뜻 |
 |---|---|
-| `kind: 'objects'` | 오브젝트 배치 페이지 (키 = 편집 대상 id). 셰이더 넘기기·바로 가기에 들지 않는다 |
+| `kind: 'objects'` | 오브젝트 배치 페이지 (키 = 편집 대상 id). 셰이더 넘기기·페이지 목록에 들지 않는다 |
 | `store: { file, saved, write(values, base?) }` | 값을 `tuning.json` 대신 다른 파일에 둔다 (C8). 콘텐츠가 그 파일을 읽어 `saved`로 넘기고, 저장 때 `write`가 만든 파일 전체 내용을 쓴다. 이런 페이지는 편집기가 저절로 저장한다 (`autoSaved`, L9). `tuning.json`에 그 페이지가 있으면 `problems` |
 
 **값 객체 `Tuning`**

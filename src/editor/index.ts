@@ -232,6 +232,11 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       else panel.redo();
       return true;
     }
+    // `/`: 셰이더·소리 탭의 검색 칸으로 (docs/tools/editor/panel.md "패널 배치")
+    if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !isTyping(event.target) && panel.focusSearch()) {
+      event.preventDefault();
+      return true;
+    }
     if (event.code === 'Escape' && !isTyping(event.target) && panel.clearSelection()) {
       event.preventDefault();
       return true;
