@@ -1,4 +1,5 @@
 import { Material, TextureRef } from '../../../../lib/scene';
+import { TUNED } from '../tuning';
 import { HOME_CURTAIN_MASK, HOME_ENVIRONMENT, HOME_LIGHT_MASK, HOME_ROOM, windowMaskMatrix } from './homeLights';
 import { WEAR_PROFILES, type HomeMaterialSpec, type LiveNumber, type LiveRgb, type Rgb, type WearProfile } from './homeMaterial';
 
@@ -12,7 +13,8 @@ import { WEAR_PROFILES, type HomeMaterialSpec, type LiveNumber, type LiveRgb, ty
  */
 export const HOME_WEAR_TEXTURE = 'home.wear';
 
-const wearRef = new TextureRef(HOME_WEAR_TEXTURE);
+/** 해진 느낌 그림 이름표 (모든 소품이 함께 쓰는 한 장. gpu 길 보기가 그림을 단다) */
+export const HOME_WEAR_REF = new TextureRef(HOME_WEAR_TEXTURE);
 
 /** 공용 PBR 재질 타입 이름 (`lib/shading/wgsl/materials.ts`의 `PBR_MATERIAL`. 셰이더 글을 three 길 번들에 넣지 않으려고 이름만 쓴다) */
 const PBR_TYPE = 'pbr';
@@ -43,7 +45,7 @@ export function homeSceneMaterial(spec: HomeMaterialSpec): Material {
     if (profile.edge !== undefined) material.set('wearEdge', profile.edge);
     if (profile.tile !== undefined) material.set('wearTile', profile.tile);
     if (profile.uvScale !== undefined) material.set('wearUvScale', profile.uvScale);
-    material.setTexture('wear', wearRef).define('WEAR', true);
+    material.setTexture('wear', HOME_WEAR_REF).define('WEAR', true);
   }
   if (spec.sheen) material.set('sheen', spec.sheen).define('SHEEN', true);
   if (spec.translucency) material.set('translucency', spec.translucency).define('TRANSLUCENCY', true);
@@ -64,6 +66,8 @@ export function syncHomeSceneMaterial(material: Material): void {
   if (spec.baseColor) material.set('baseColor', rgb(spec.baseColor));
   if (spec.emissive) material.set('emissive', rgb(spec.emissive));
   if (spec.normalScale !== undefined) material.set('normalScale', typeof spec.normalScale === 'number' ? spec.normalScale : spec.normalScale.value);
+  // 해진 느낌 세기 (튜닝 `wear.strength`, 편집기 "해진 느낌". three 길 `wear.ts`와 같다)
+  if (spec.wear) material.set('wearStrength', TUNED.wear.strength);
   // 방 빛 세기 × 소품 배율 (three 길 `boostedRoomIntensity`와 같다)
   const boost = spec.roomBoost === undefined ? 1 : typeof spec.roomBoost === 'number' ? spec.roomBoost : spec.roomBoost.value;
   material.set('envIntensity', HOME_ROOM.intensity.value * boost);

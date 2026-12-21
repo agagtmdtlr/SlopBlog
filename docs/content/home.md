@@ -42,6 +42,7 @@
 | `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw`. 점진 공개(`progressive.ts`)는 [plans/progressiveLoad.md](../plans/progressiveLoad.md) |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면 / 추상화 보기 등록부 ([abstractView.md](../tools/abstractView.md)) |
 | `handheld/graphics/deskRoom.ts`, `outsideView.ts`, `deskWindow.ts`, `deskCurtain.ts`(커튼 모양·면 결은 `look/curtain.ts`·`look/curtainWeave.ts`), `duskRoom.ts`, `windowLight.ts`·`windowMaskGpu.ts`, `screenLight.ts`·`screenShadow.ts`, `ceilingLight.ts`, `sunShadow.ts`·`shadowCasters.ts`, `dustMotes.ts`, `screenPasses.ts` | 방(벽), 창밖 풍경([outside.md](home/outside.md)), 미닫이 창, 커튼 자락과 천 시뮬레이션(공용 `lib/cloth`), 커튼 면 결, 노을 빛·환경 맵, 창 모양·방 치수·창빛 가림 그림(그늘은 GPU에서), 모니터 화면 빛·그림자와 그늘 대비([screenShadow.md](home/screenShadow.md)), 천장 등([ceilingLight.md](home/ceilingLight.md)), 그림자 깊이 그림, 먼지, 스크린 패스 |
+| `handheld/look/`, `handheld/graphics/gpu/` | 소품·방의 three 없는 한 벌(값·모양·scene 노드 트리) / 순수 WebGPU 길(`?engine=gpu`): `homeGpuScene.ts`가 방 장면·빛·그림자를 그리고, `homeTypes.ts`가 빛 안 받는 재질·커피 김 WGSL ([plans/webgpuPort/homePort.md](../plans/webgpuPort/homePort.md)) |
 | 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [radio.md](home/radio.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md), [fan.md](home/fan.md)) |
 
 ## 콘텐츠 목록 (`contents.json`)
