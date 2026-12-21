@@ -16,7 +16,9 @@
 | `noise.ts` | 씨앗 있는 3D 그래디언트 노이즈 `gradientNoise`, 여러 겹 `fbm`, 능선 `ridged` |
 | `generate.ts` | 무작위 자연 지형 `generateTerrain`, 다듬기 `smoothHeights`, 통째 바꾸기 `replaceTerrain` |
 | `terrainFile.ts` | 저장 꼴 `TerrainFile`: 형식 2 `packTerrain`·`unpackTerrain`(비동기), 형식 1 `encodeTerrain`·`decodeTerrain`, base64 |
+| `equirect.ts` | 높이를 위도·경도 격자로 펼치기 `equirectHeights`, 방향 → 좌표 `equirectUv` |
 | `graphics/sphereTerrain.ts` | `SphereTerrainGeometry`: 높이를 three.js `BufferGeometry`로 굽고 `update()`로 다시 굽는다 |
+| `graphics/heightTexture.ts` | `HeightTexture`: 셰이더가 읽는 높이 그림, 좌표 노드 `equirectUvNode` |
 
 `graphics/` 밖은 GPU·DOM을 쓰지 않는다 (`layers.test.ts`). 테스트는 `heightField.test.ts`(`shared`).
 
@@ -73,6 +75,14 @@
 
 - `SphereTerrainGeometry`는 정점 자리·법선을 CPU에서 굽는다. 실행 중 매 프레임 하는 일은 없고, 높이를 고친 뒤 `update()`가 전부 다시 굽는다 (편집기에서만. Node에서 잰 값: 해상도 64에서 2ms쯤, 128에서 9ms쯤에 GPU 올리기 2.4MB가 더해진다).
 - 법선은 둘레 삼각형 넓이 무게로 모으고 겹친 정점은 양쪽 면을 다 모은다 (`surfaceMesh`).
+
+## 높이 그림
+
+셰이더가 표면 자리의 방향으로 땅 높이를 읽어야 할 때(행성 바다의 얕은 곳·해안 거품) 쓴다 (2026-12-21).
+
+- `HeightTexture`는 1024 × 512 등장방형, Half-float 한 채널이다. Half-float라 어느 GPU에서나 선형으로 걸러 읽는다 (Float32 걸러 읽기는 GPU 기능 선택). 높이 0.1 둘레에서 0.00006 단위로 담긴다.
+- 칸 (i, j) 가운데: 경도 `(i + 0.5) / 가로 · 2π - π`, 위도 `((j + 0.5) / 세로 - 0.5) · π`, j = 0이 남극(텍스처 v = 0). 방향 `[cos위도·cos경도, sin위도, cos위도·sin경도]`. 셰이더 `equirectUvNode`(`atan(z, x)`, `asin(y)`)와 CPU `equirectUv`가 같은 식이다. 가로는 반복으로 이어 읽는다.
+- 한 번 굽는 데 70ms쯤 (Node). 칠하는 동안은 콘텐츠가 간격을 두고 다시 굽는다 (행성은 0.3초).
 
 ## 함정·한계
 

@@ -1,8 +1,9 @@
 import { Group, Mesh, SphereGeometry, Vector3, type Material } from 'three';
 import { abs, float, frontFacing, mix, normalView, normalWorldGeometry, select, vec3 } from 'three/tsl';
-import { MeshBasicNodeMaterial } from 'three/webgpu';
+import { MeshBasicNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import type { RenderMode } from '../../../lib/editable';
 import type { SphereHeightField } from '../../../lib/heightField';
+import { HeightTexture } from '../../../lib/heightField/graphics/heightTexture';
 import { SphereTerrainGeometry } from '../../../lib/heightField/graphics/sphereTerrain';
 import { PBR_CLAY, type SceneLights } from '../../../lib/shading';
 import { srgbToLinear } from '../../../lib/shading/node/color';
@@ -10,15 +11,20 @@ import { createPbrNodeMaterial } from '../../../lib/shading/node';
 import type { FrameView } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { PLANET_RADIUS } from '../objects/terrain';
+import { seaCoat, seaColorUniforms } from '../shaders/seaColor';
 import { terrainCoat, terrainColorUniforms } from '../shaders/terrainColor';
+import { PlanetShadow, SHADOW_SIZE } from './planetShadow';
 import { PLANET_TUNING, TUNED } from '../tuning';
 
 /** 바다 구의 나눔 (가로·세로) */
-const SEA_SEGMENTS = [96, 64] as const;
+const SEA_SEGMENTS = [128, 96] as const;
+
+/** 칠하는 동안 높이 그림(바다 깊이)을 다시 굽는 가장 짧은 간격 (ms). 한 번에 70ms쯤 걸린다 */
+const HEIGHT_BAKE_MS = 300;
 
 /**
- * 작은 행성을 그리는 층 (docs/content/planet.md): 높이 마당으로 구운 땅 메시와 해수면의 바다 구.
- * 땅 높이는 `terrainChanged`로 다시 굽는다 (편집기 지형 탭). 렌더 모드(광원·와이어·노멀)는 개발 서버에서만 바꿔 끼운다.
+ * 작은 행성을 그리는 층 (docs/content/planet.md): 높이 마당으로 구운 땅 메시와 해수면의 바다 구, 해 그림자.
+ * 바다는 땅 높이 그림으로 깊이를 읽어 얕은 곳·거품을 칠한다. 땅 높이는 `terrainChanged`로 다시 굽는다 (편집기 지형 탭). 렌더 모드(광원·와이어·노멀)는 개발 서버에서만 바꿔 끼운다.
  */
 export class PlanetLayer implements RenderLayer {
   readonly object = new Group();
@@ -32,9 +38,14 @@ export class PlanetLayer implements RenderLayer {
   private readonly sunColor = new Vector3();
   private readonly sky = new Vector3();
   private readonly groundLight = new Vector3();
-  private readonly seaColor = new Vector3();
   private readonly lights: SceneLights;
   private readonly colors = terrainColorUniforms();
+  private readonly seaColors = seaColorUniforms();
+  private readonly heights: HeightTexture;
+  private readonly shadowUniforms = { texel: { value: 1 / SHADOW_SIZE }, bias: { value: 0.0008 }, normalBias: { value: 0.006 } };
+  private readonly shadow = new PlanetShadow(this.shadowUniforms);
+  private heightsDirty = false;
+  private heightsBaked = 0;
   private readonly debugMaterials = new Map<'wireframe' | 'normals', Material>();
   private mode: RenderMode = 'lit';
   private readonly stops: (() => void)[] = [];
@@ -42,10 +53,12 @@ export class PlanetLayer implements RenderLayer {
   constructor(field: SphereHeightField) {
     // 둘레 빛의 위쪽은 해 쪽: 낮 쪽은 하늘빛, 밤 쪽은 어두운 빛을 받는다
     this.lights = {
-      sun: { direction: this.sunDirection, color: this.sunColor },
+      sun: { direction: this.sunDirection, color: this.sunColor, shadow: this.shadow.shadow },
       ambient: { sky: this.sky, ground: this.groundLight, up: this.sunDirection },
     };
     this.terrain = new SphereTerrainGeometry(field, PLANET_RADIUS);
+    this.heights = new HeightTexture(field);
+    this.heightsBaked = performance.now();
     this.groundMaterial = createPbrNodeMaterial({ lights: this.lights, coat: terrainCoat(this.colors) });
     this.ground = new Mesh(this.terrain.geometry, this.groundMaterial);
     this.ground.name = 'planet-ground';
@@ -63,17 +76,19 @@ export class PlanetLayer implements RenderLayer {
   }
 
   private createSeaMaterial(): Material {
-    return createPbrNodeMaterial({
-      lights: this.lights,
-      baseColor: this.seaColor,
-      roughness: PLANET_TUNING.uniform('sea', 'roughness'),
-      opacity: TUNED.sea.opacity,
-    });
+    return createPbrNodeMaterial({ lights: this.lights, coat: seaCoat(this.seaColors, this.heights.texture), opacity: TUNED.sea.opacity });
   }
 
-  /** 땅 높이가 바뀌었다: 메시를 다시 굽는다 */
+  /** 땅 높이가 바뀌었다: 메시를 다시 굽고, 그림자와 높이 그림(바다 깊이)을 다시 그리게 한다 */
   terrainChanged(): void {
     this.terrain.update();
+    this.shadow.markDirty();
+    this.heightsDirty = true;
+  }
+
+  /** 해 그림자 깊이 그림 (해나 땅이 바뀔 때만 그린다) */
+  prepare(renderer: WebGPURenderer): void {
+    this.shadow.draw(renderer, this.ground, this.sunDirection, TUNED.shadow.enabled);
   }
 
   /** 편집기 렌더 모드 (개발 서버에서만 부른다). 광원 보기는 공용 PBR의 회색 흙, 와이어·노멀은 땅만 그린다 */
@@ -129,8 +144,29 @@ export class PlanetLayer implements RenderLayer {
     c.rock.value.set(...t.rock);
     c.snow.value.set(...t.snow);
 
+    const shadow = TUNED.shadow;
+    this.shadowUniforms.texel.value = shadow.softness / SHADOW_SIZE;
+    this.shadowUniforms.bias.value = shadow.bias;
+    this.shadowUniforms.normalBias.value = shadow.normalBias;
+
+    const now = performance.now();
+    if (this.heightsDirty && now - this.heightsBaked >= HEIGHT_BAKE_MS) {
+      this.heights.update();
+      this.heightsDirty = false;
+      this.heightsBaked = now;
+    }
     const sea = TUNED.sea;
-    this.seaColor.set(...sea.color);
+    const s = this.seaColors;
+    s.seaLevel.value = sea.level;
+    s.deep.value.set(...sea.color);
+    s.shallow.value.set(...sea.shallow);
+    s.shallowDepth.value = sea.shallowDepth;
+    s.foam.value.set(...sea.foam);
+    s.foamWidth.value = sea.foamWidth;
+    s.waves.value = sea.waves;
+    s.waveScale.value = sea.waveScale;
+    s.roughness.value = sea.roughness;
+    s.time.value = (now / 1000) % 1000;
     this.sea.scale.setScalar(PLANET_RADIUS + sea.level);
     // 와이어·노멀에서는 땅 모양만 본다
     this.sea.visible = sea.visible && (this.mode === 'lit' || this.mode === 'lighting');
@@ -140,6 +176,8 @@ export class PlanetLayer implements RenderLayer {
     for (const stop of this.stops) stop();
     if (this.mode === 'lighting') PBR_CLAY.value = 0;
     this.terrain.dispose();
+    this.heights.dispose();
+    this.shadow.dispose();
     this.seaGeometry.dispose();
     this.groundMaterial.dispose();
     this.seaMaterial.dispose();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { packTerrain } from '../../lib/heightField';
 import { loadTerrain, savedTerrain } from './objects/terrain';
+import { passOrderProblem } from '../../lib/shading/post/passes/modules';
 import { PLANET_TUNING, TUNED } from './tuning';
 
 describe('작은 행성', () => {
@@ -28,6 +29,11 @@ describe('작은 행성', () => {
     const { field, problem } = await loadTerrain({ format: 9 });
     expect(problem).toBeTruthy();
     expect(field.heights.every((h) => h === 0)).toBe(true);
+  });
+
+  it('후처리 순서는 규칙에 맞는다', () => {
+    expect(passOrderProblem(TUNED.post.chain)).toBeNull();
+    expect(TUNED.post.chain).toContain('watercolor');
   });
 
   it('높이 띠는 아래부터 차례로 오른다', () => {

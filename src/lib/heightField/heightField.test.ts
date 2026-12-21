@@ -7,6 +7,8 @@ import {
   brushWeight,
   decodeTerrain,
   encodeTerrain,
+  equirectHeights,
+  equirectUv,
   faceCoords,
   faceDirection,
   fbm,
@@ -274,5 +276,24 @@ describe('무작위 지형', () => {
     expect(up).toBeGreaterThan(0);
     expect(down).toBeGreaterThan(0);
     expect(stroke.finish()).not.toBeNull();
+  });
+});
+
+describe('높이 그림 (등장방형)', () => {
+  it('칸 가운데 방향의 좌표가 그 칸 가운데이고, 칸 값이 그 방향의 높이다', () => {
+    const field = new SphereHeightField(16, 0.25);
+    generateTerrain(field, { seed: 3, seaLevel: 0 });
+    const width = 32;
+    const height = 16;
+    const out = equirectHeights(field, width, height);
+    for (const [i, j] of [[0, 0], [5, 3], [31, 15], [16, 8]]) {
+      const lon = ((i + 0.5) / width) * Math.PI * 2 - Math.PI;
+      const lat = ((j + 0.5) / height - 0.5) * Math.PI;
+      const dir: Vec3 = [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)];
+      const [u, v] = equirectUv(dir);
+      expect(u).toBeCloseTo((i + 0.5) / width, 6);
+      expect(v).toBeCloseTo((j + 0.5) / height, 6);
+      expect(out[j * width + i]).toBeCloseTo(field.heightAt(dir), 6);
+    }
   });
 });

@@ -21,6 +21,9 @@ import {
   type SphereHeightField,
 } from '../../lib/heightField';
 import { normalize } from '../../lib/math/math';
+import { debugControls } from '../../lib/profiler';
+import { ScreenPassList } from '../../lib/shading/post';
+import { standaloneNodePassFactories, type NodeScreenPass } from '../../lib/shading/post/node';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
 import { PointerControls } from '../../runtime/controls/pointerControls';
 import type { FrameView } from '../../runtime/frame';
@@ -29,7 +32,7 @@ import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import { PlanetLayer } from './graphics/planetLayer';
 import { PLANET_RADIUS, TERRAIN_FILE, savedTerrain } from './objects/terrain';
-import { TUNED } from './tuning';
+import { PLANET_PASS_OPTIONS, PLANET_TUNING, TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
   ready: ['작은 행성', '손바닥만 한 행성을 이리저리 돌려 봅니다.', '시작하기'],
@@ -65,6 +68,10 @@ class PlanetContent implements ContentInstance {
   });
   private readonly layer: PlanetLayer;
   private readonly field: SphereHeightField;
+  private readonly passes = new ScreenPassList<NodeScreenPass>(standaloneNodePassFactories(TUNED), false);
+  /** 후처리를 쓰는지 (`?post=off`면 끈다). 렌더 모드가 실제가 아니면 땅 모양을 보도록 끈다 */
+  private readonly post = new URLSearchParams(location.search).get('post') !== 'off';
+  private renderMode: RenderMode = 'lit';
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(ctx: RuntimeContext) {
@@ -74,8 +81,20 @@ class PlanetContent implements ContentInstance {
     this.field = savedTerrain();
     this.layer = new PlanetLayer(this.field);
     ctx.graphics.addLayer(this.layer);
+    // 후처리: 순서는 튜닝 `post.chain`(처음 수채화). 편집기에서 바꾸면 새 순서로 다시 넘긴다 (빠진 모듈은 엔진이 지운다)
+    debugControls.flag({ param: 'post', on: this.post });
+    ctx.own(this.passes);
+    ctx.graphics.setScreenPasses(this.chain());
+    ctx.own(PLANET_TUNING.onChange(() => ctx.graphics.setScreenPasses(this.chain()), 'post', 'chain'));
     if (import.meta.env.DEV) ctx.own(this.editScene(ctx.graphics));
     this.debug = { camera: this.camera, layer: this.layer, field: this.field };
+  }
+
+  /** 지금 넣을 스크린 패스 */
+  private chain(): NodeScreenPass[] {
+    const names = this.post && this.renderMode === 'lit' ? TUNED.post.chain : [];
+    for (const name of PLANET_PASS_OPTIONS) PLANET_TUNING.setActive(name, names.includes(name));
+    return this.passes.update(names);
   }
 
   /** 편집기 장면: 고를 오브젝트는 아직 없고, 지형 탭의 붓과 렌더 모드를 밝힌다 (개발 서버에서만) */
@@ -140,7 +159,15 @@ class PlanetContent implements ContentInstance {
       viewProjection: () => graphics.viewProjection(),
       pick: () => [],
       objects: () => [],
-      renderModes: { supported: RENDER_MODES, lightPages: ['light'], set: (mode: RenderMode) => this.layer.setRenderMode(mode) },
+      renderModes: {
+        supported: RENDER_MODES,
+        lightPages: ['light'],
+        set: (mode: RenderMode) => {
+          this.layer.setRenderMode(mode);
+          this.renderMode = mode;
+          graphics.setScreenPasses(this.chain());
+        },
+      },
       sculpt,
     });
   }
@@ -153,6 +180,8 @@ class PlanetContent implements ContentInstance {
 
   update(seconds: number): void {
     this.camera.update(seconds);
+    // 수채화는 시각을 쓰지 않지만 필름 룩을 넣으면 그레인이 흐른다
+    this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: seconds });
   }
 
   render(): FrameView {

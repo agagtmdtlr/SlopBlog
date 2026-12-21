@@ -13,6 +13,7 @@ export { createLensFlareNode } from './node/passes/lensFlare';
 export { createLightShaftsNode, type LightShaftsNodeSource } from './node/passes/lightShafts';
 export { createSsaoNode } from './node/passes/ssao';
 export { createRetroNode, type RetroNodePass } from './node/passes/retro';
+export { createWatercolorNode } from './node/passes/watercolor';
 export { createTitleCardNode, type TitleCardNodeSource } from './node/passes/titleCard';
 export { createWetLensNode, type WetLensNodePass } from './node/passes/wetLens';
 export type { NodePassContext, NodePassIO, NodeScreenPass } from './node/types';

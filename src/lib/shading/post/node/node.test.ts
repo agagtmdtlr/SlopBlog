@@ -9,6 +9,7 @@ import { LENS_DISTORTION_PARAMS } from '../passes/lensDistortion/params';
 import { LENS_FLARE_PARAMS } from '../passes/lensFlare/params';
 import { LIGHT_SHAFTS_PARAMS } from '../passes/lightShafts/params';
 import { RETRO_PARAMS } from '../passes/retro/params';
+import { WATERCOLOR_PARAMS } from '../passes/watercolor/params';
 import { SSAO_PARAMS } from '../passes/ssao/params';
 import { TITLE_CARD_PARAMS } from '../passes/titleCard/params';
 import { WET_LENS_PARAMS } from '../passes/wetLens/params';
@@ -23,6 +24,7 @@ import { createLensDistortionNode } from './passes/lensDistortion';
 import { createLensFlareNode } from './passes/lensFlare';
 import { createLightShaftsNode } from './passes/lightShafts';
 import { createRetroNode } from './passes/retro';
+import { createWatercolorNode } from './passes/watercolor';
 import { createSsaoNode } from './passes/ssao';
 import { createTitleCardNode } from './passes/titleCard';
 import { createWetLensNode } from './passes/wetLens';
@@ -74,6 +76,7 @@ describe('WebGPU 후처리 모듈', () => {
     createWetLensNode(defaults(WET_LENS_PARAMS)),
     createRetroNode(defaults(RETRO_PARAMS)),
     createFilmLookNode(defaults(FILM_LOOK_PARAMS)),
+    createWatercolorNode(defaults(WATERCOLOR_PARAMS)),
     createTitleCardNode(defaults(TITLE_CARD_PARAMS), { texture }),
     createBloomNode(defaults(BLOOM_PARAMS)),
     createHdrCameraNode(defaults(HDR_CAMERA_PARAMS)),
@@ -115,6 +118,7 @@ describe('WebGPU 후처리 모듈', () => {
       bloom: defaults(BLOOM_PARAMS),
       ssao: defaults(SSAO_PARAMS),
       hdrCamera: defaults(HDR_CAMERA_PARAMS),
+      watercolor: defaults(WATERCOLOR_PARAMS),
     });
     expect(Object.keys(factories).sort()).toEqual(standalone);
   });

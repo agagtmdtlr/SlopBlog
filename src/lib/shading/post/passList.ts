@@ -4,6 +4,7 @@ import type { FilmLookValues } from './passes/filmLook/params';
 import type { LensDistortionValues } from './passes/lensDistortion/params';
 import type { LensFlareValues } from './passes/lensFlare/params';
 import type { RetroValues } from './passes/retro/params';
+import type { WatercolorValues } from './passes/watercolor/params';
 import type { SsaoValues } from './passes/ssao/params';
 import type { WetLensValues } from './passes/wetLens/params';
 
@@ -26,6 +27,7 @@ export interface StandalonePassValues {
   ssao?: SsaoValues;
   retro?: RetroValues;
   hdrCamera?: HdrCameraValues;
+  watercolor?: WatercolorValues;
 }
 
 /** 모듈이 따라가는 시각 (초) */
