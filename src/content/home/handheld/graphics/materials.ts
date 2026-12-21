@@ -1,14 +1,13 @@
 import type { Texture } from 'three';
-import type { Finish, PlasticOptions } from '../../../../lib/handheld/graphics/skin';
-import { SURFACE_KINDS, type SceneLights } from '../../../../lib/shading';
+import type { PlasticOptions } from '../../../../lib/handheld/graphics/skin';
+import { plasticSpec } from '../look/plastic';
+import type { SceneLights } from '../../../../lib/shading';
 import type { PbrMaterial } from './pbr';
 import { homeMaterial } from './homeMaterial';
-import { homeMaterialSpec, type HomeMaterialSpec } from '../look/homeMaterial';
 import { DUSK } from './duskRoom';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
-import { linearHex } from '../../../../lib/math/color';
 
 /**
  * 모든 파츠가 함께 쓰는 환경 큐브 맵 (공유 uniform). 렌더러가 생긴 뒤 `handheldView`가 노을 지는 방 맵을 그려 넣는다.
@@ -44,31 +43,7 @@ export const HOME_LIGHTS: SceneLights = {
 
 export { ROOM_BOOST } from '../look/roomBoost';
 
-/** 월드 단위 1(몸체 너비)이 실제 몇 미터인지. 표면 결의 크기를 실제 기기(너비 9cm)에 맞춘다. */
-const METERS_PER_UNIT = 0.09;
-
-const SURFACE: Record<Finish, number> = {
-  rough: SURFACE_KINDS.plastic,
-  glossy: SURFACE_KINDS.glossyPlastic,
-  lens: SURFACE_KINDS.glass,
-  flat: -1,
-};
-
-/** 게임기 플라스틱 재질 값 묶음 (마감 `finish`가 표면 무늬·해진 느낌·렌즈 투명도를 고른다) */
-export function plasticSpec(options: PlasticOptions): HomeMaterialSpec {
-  const finish = options.finish ?? 'flat';
-  const glow = options.glow ? linearHex(options.glow.color).map((v) => v * options.glow!.strength) : [0, 0, 0];
-  return homeMaterialSpec({
-    srgb: options.color,
-    roughness: options.roughness ?? 0.5,
-    metallic: 0,
-    emissive: glow as [number, number, number],
-    exposure: 1,
-    surface: SURFACE[finish],
-    metersPerUnit: METERS_PER_UNIT,
-    opacity: finish === 'lens' ? 0.16 : 1,
-  });
-}
+export { plasticSpec } from '../look/plastic';
 
 /** 게임기 플라스틱 재질 (three 길) */
 export function plastic(options: PlasticOptions): PbrMaterial {

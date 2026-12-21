@@ -8,7 +8,7 @@ import { businessCardNode } from './businessCard';
 import { calendarNodes } from './calendar';
 import { cassettesNode } from './cassettes';
 import { ceilingLightNodes, type CeilingLightNodes } from './ceilingLight';
-import { chairNodes } from './chair';
+import { chairNodes, type ChairNodes } from './chair';
 import { clockNodes } from './clock';
 import { computerNode } from './computer';
 import { deskMatNodes } from './deskMat';
@@ -40,7 +40,7 @@ import { worldMapNode } from './worldMapPoster';
 /**
  * 메인 방 장면을 scene 노드 트리 한 벌로 짓는다 (three 없음, docs/plans/webgpuPort/homePort.md "방 구성"). gpu 길(H5)이 이 트리를 그린다.
  * 트리는 three 길(`graphics/deskScene.ts`)과 같다: 눕힌 판(`root`) 아래 책상·방(천장 등 포함)과 배치 파일 차례의 소품, 자리는 공간 표(`deskSpaces.ts`의 `deskPose`).
- * glTF 모델 소품(게임기·모니터·이어폰)은 자리를 잡은 빈 노드이고 모델은 그리는 길이 불러 단다 (모니터 스티커는 이미 붙어 있다).
+ * glTF 모델 소품(게임기·모니터·이어폰)은 자리를 잡은 빈 노드이고 모델은 그리는 길이 불러 단다 (모니터 스티커는 이미 붙어 있다). 의자에 걸친 옷도 그리는 길이 `chair.swivel`에 단다.
  * 움직임(시각·누르기)은 아직 없다: 소품 노드 함수가 돌려준 움직임 함수를 gpu 길 프레임 고리가 부른다 (H5).
  */
 
@@ -53,6 +53,8 @@ export interface DeskNodeObject {
   readonly loaded?: Promise<void>;
   /** 디스크 무더기 (잡지·게임기를 옮기면 다시 쌓는다) */
   readonly discs?: DiscsNodes;
+  /** 의자 (걸친 옷 모델을 돌아가는 윗부분에 단다) */
+  readonly chair?: ChairNodes;
 }
 
 export interface DeskSceneNodes {
@@ -113,8 +115,10 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
       return of(speakerNodes().group);
     case 'computer':
       return of(computerNode());
-    case 'chair':
-      return of(chairNodes().group);
+    case 'chair': {
+      const chair = chairNodes();
+      return of(chair.group, { chair });
+    }
     case 'mug':
       return of(mugNodes().group);
     case 'fan':

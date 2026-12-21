@@ -3,7 +3,7 @@ import { Matrix4 } from '../../../../lib/math';
 import { Mesh, Node, type Material } from '../../../../lib/scene';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { SPECKLES } from '../deskPaint';
-import { DESK, DESK_COLORS, SceneParts, drawSpeckle, finishMaterial, textureOf } from './studentDesk';
+import { DESK, DESK_COLORS, SceneParts, drawSpeckle, finishMaterial, knitColorMap, knitNormalMap, textureOf, type FinishOptions } from './studentDesk';
 
 /**
  * 책상과 한 벌인 90년대 학생 회전의자 (2026-12-13 사용자 요청: 메인 페이지에 의자). 책상(`studentDesk.ts`)과 같은 아이보리 플라스틱 등판·좌판 받침,
@@ -150,4 +150,34 @@ export function mergeByMaterial(parts: Node): Node {
 /** z축으로 세운 원기둥 (가운데가 원점) */
 function cylinder(radius: number, height: number, material: Material): Mesh {
   return new Mesh(cylinderGeometry({ radiusTop: radius, radiusBottom: radius, height, radialSegments: 24 }), material).setRotation(Math.PI / 2, 0, 0);
+}
+
+/** 의자에 걸친 가디건 모델 (리소스 `handheld/chair-cardigan`): 단추 메시 이름 (의자 PVC 재질을 같이 쓴다) */
+export const GARMENT_MODEL = { asset: 'handheld/chair-cardigan', buttons: 'cardigan_buttons' } as const;
+
+/**
+ * 가디건 메시 이름 → 재질 값 (니트 그림·노멀 맵, 보풀 광택, 방 빛 배율). three 길 `graphics/deskChair.ts`와 같은 값이다.
+ * 몸판은 아가일, 고무단·목둘레는 립 니트에 색을 곱한다. 이름이 없는 메시는 몸판(`cardigan`)을 쓴다
+ */
+export function garmentFinishes(): Record<'cardigan' | 'cardigan_rib' | 'cardigan_neck', FinishOptions> {
+  const lit = { boost: DESK.bodyBoost, fill: DESK.fillBoost };
+  const { sheen, relief, fill } = CHAIR.garment;
+  const ribMaps = { map: knitColorMap('rib'), normalMap: knitNormalMap('rib') };
+  const knit = (maps: { map: FinishOptions['map']; normalMap: FinishOptions['normalMap'] }, color?: number): FinishOptions => ({
+    ...maps,
+    color,
+    normalScale: relief,
+    roughness: 0.97,
+    wear: 'fabric',
+    doubleSided: true,
+    sheen,
+    sheenRoughness: 0.6,
+    ...lit,
+    fill: lit.fill * fill,
+  });
+  return {
+    cardigan: knit({ map: knitColorMap('argyle'), normalMap: knitNormalMap('argyle') }),
+    cardigan_rib: knit(ribMaps, CHAIR.garment.rib),
+    cardigan_neck: knit(ribMaps, CHAIR.garment.neck),
+  };
 }

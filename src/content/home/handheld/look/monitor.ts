@@ -1,3 +1,5 @@
+import { SURFACE_KINDS } from '../../../../lib/shading/surfaceKinds';
+import { homeMaterialSpec, type HomeMaterialSpec } from './homeMaterial';
 import { ROOM_BOOST } from './roomBoost';
 
 /** CRT 모니터의 크기·색 값 (모양과 화면은 `graphics/deskMonitor.ts`, docs/content/home/crtMonitor.md). 케이스와 한 벌인 소품(`caseMaterial.ts`)과 로봇 자리가 함께 쓴다 */
@@ -34,3 +36,18 @@ export const MONITOR_TOP = {
   front: { y: 0.116, z: 0.41, halfWidth: 0.15 },
   back: { y: 0.4, z: 0.4, halfWidth: 0.125 },
 } as const;
+
+/** 모니터 케이스 재질 값 묶음 (광택 플라스틱, 그늘에서 옅게 스스로 밝다) */
+export function monitorCaseSpec(): HomeMaterialSpec {
+  return homeMaterialSpec({
+    color: [...MONITOR.caseColor],
+    emissive: [...MONITOR.caseFill],
+    roughness: MONITOR.roughness,
+    surface: SURFACE_KINDS.glossyPlastic,
+    wear: 'plasticGlossy',
+    roomBoost: MONITOR.roomBoost,
+  });
+}
+
+/** CRT 모델 (리소스 `handheld/crt-monitor`): 화면 유리 메시 이름 (나머지 메시는 케이스) */
+export const MONITOR_MODEL = { asset: 'handheld/crt-monitor', screenMesh: 'crt_screen' } as const;

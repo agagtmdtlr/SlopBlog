@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RenderContext } from '../../src/lib/render';
 import { fakeGpu, flush } from '../../src/lib/render/testing/fakeGpu';
+import { writeGlb, type GltfJson } from '../../src/lib/gltf';
 import { installFakeDom } from './fakeDom';
 
 /**
@@ -42,4 +43,71 @@ describe('메인 페이지 gpu 길 장면', () => {
     scene.dispose();
     render.dispose();
   });
+
+  it('모델 소품을 불러 제자리에 달고 메시 이름대로 재질을 입힌다 (모니터 화면 유리, 가디건 단추)', async () => {
+    // 모든 모델 주소에 삼각형 둘짜리 GLB를 낸다: 노드 `crt_screen`(모니터 화면)과 `cardigan_buttons`(단추)
+    const glb = tinyGlb(['crt_screen', 'cardigan_buttons']);
+    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, arrayBuffer: async () => glb.slice(0) }));
+    const { HomeGpuScene } = await import('../../src/content/home/handheld/graphics/gpu/homeGpuScene');
+    const fake = fakeGpu({ width: 320, height: 240 });
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    const scene = new HomeGpuScene(render, 'GameBlog', (e) => errors.push(e));
+    await scene.ready;
+    let stats = render.render(scene.view());
+    for (let i = 0; i < 20 && stats.pending > 0; i++) {
+      await flush();
+      stats = render.render(scene.view());
+    }
+    expect(errors).toEqual([]);
+    const meshesUnder = (kind: string) => {
+      const out: { name: string; type: string; castShadow: boolean }[] = [];
+      for (const { instance } of scene.nodes.objects)
+        if (instance.kind === kind)
+          instance.node.traverse((node) => {
+            const mesh = node as unknown as { kind?: string; material?: { type: string }; castShadow?: boolean; parent?: { name: string } | null };
+            if (mesh.kind === 'mesh' && mesh.parent?.name && ['crt_screen', 'cardigan_buttons'].includes(mesh.parent.name))
+              out.push({ name: mesh.parent.name, type: mesh.material!.type, castShadow: mesh.castShadow! });
+          });
+      return out;
+    };
+    const monitor = meshesUnder('monitor');
+    expect(monitor.length).toBeGreaterThan(0);
+    expect(monitor.find((m) => m.name === 'crt_screen')).toMatchObject({ type: 'home.unlit', castShadow: false });
+    expect(monitor.find((m) => m.name === 'cardigan_buttons')).toMatchObject({ type: 'pbr', castShadow: true });
+    expect(meshesUnder('chair').find((m) => m.name === 'cardigan_buttons')).toMatchObject({ type: 'pbr', castShadow: true });
+    expect(meshesUnder('earphones').length).toBe(2);
+    scene.dispose();
+    render.dispose();
+  });
 });
+
+/** 노드마다 삼각형 하나인 GLB (자리·법선·uv) */
+function tinyGlb(names: readonly string[]): ArrayBuffer {
+  const positions = new Float32Array([0, 0, 0, 0.1, 0, 0, 0, 0.1, 0]);
+  const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  const uvs = new Float32Array([0, 0, 1, 0, 0, 1]);
+  const bytes: number[] = [];
+  const views: { buffer: number; byteOffset: number; byteLength: number }[] = [];
+  for (const part of [positions, normals, uvs]) {
+    const u8 = new Uint8Array(part.buffer);
+    views.push({ buffer: 0, byteOffset: bytes.length, byteLength: u8.length });
+    bytes.push(...u8);
+  }
+  const json: GltfJson = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: names.map((_, i) => i) }],
+    nodes: names.map((name) => ({ name, mesh: 0 })),
+    meshes: [{ name: 'tri', primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 }, material: 0 }] }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 2, componentType: 5126, count: 3, type: 'VEC2' },
+    ],
+    bufferViews: views,
+    buffers: [{ byteLength: bytes.length }],
+    materials: [{ pbrMetallicRoughness: {} }],
+  };
+  return writeGlb(json, new Uint8Array(bytes));
+}
