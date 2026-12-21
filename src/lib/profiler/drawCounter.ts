@@ -54,7 +54,7 @@ type Patchable = Record<string, unknown>;
 type NumberList = ArrayLike<number>;
 
 /**
- * WebGL 컨텍스트의 그리기 함수를 감싸 실제로 보낸 호출·정점·도형 수를 센다 (docs/lib/profiler.md "그리기 세기").
+ * WebGL 컨텍스트의 그리기 함수를 감싸 실제로 보낸 호출·정점·도형 수를 센다 (docs/lib/profiler/webgl.md "그리기 세기").
  * three.js의 `renderer.info`는 정점을 세지 않고 띠·부채 모드와 여러 개 그리기(BatchedMesh)를 다르게 세므로, 그리기 API 자리에서 직접 센다.
  * 인스턴싱 호출(`InstancedMesh`, `InstancedBufferGeometry`)은 호출의 인스턴스 수를 곱한다. GPU가 컬링·클리핑으로 버리기 전, 보낸 수다.
  */

@@ -3,7 +3,7 @@ import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../r
 import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
 import { PlayScreen } from '../../runtime/ui/playScreen';
 import { FlyCamera } from '../../lib/camera/flyCamera';
-import { DebugPanel } from './graphics/debugPanel';
+import { SpheresDebug } from './graphics/debugPanel';
 import { ShapeLayer } from './graphics/shapeLayer';
 import { SphereLayer } from './graphics/sphereLayer';
 import { fieldSpec, splitField } from './field';
@@ -43,8 +43,8 @@ class SpheresContent implements ContentInstance {
   private readonly shapes: ShapeLayer;
   /** 플레이한 시간 (초). 도형이 도는 각을 정한다. */
   private time = 0;
-  /** FPS·그린 인스턴스 수 패널 (배포 사이트에도 뜬다) */
-  private readonly panel: DebugPanel;
+  /** 그린 인스턴스 수와 컬링 단추 (공용 디버그 패널에 붙는다) */
+  private readonly panel: SpheresDebug;
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(ctx: RuntimeContext) {
@@ -68,11 +68,9 @@ class SpheresContent implements ContentInstance {
     // 재질 비중을 바꾸면 재질만 다시 고른다 (자리·모양은 같은 난수라 그대로).
     ctx.own(SPHERES_TUNING.onChange(scatter, 'materials'));
     this.debug = { camera: this.camera, spheres: this.spheres, shapes: this.shapes };
-    this.panel = ctx.own(new DebugPanel(
-      document.body,
+    this.panel = ctx.own(new SpheresDebug(
       () => ({ spheres: this.spheres.stats, shapes: this.shapes.stats, perShape: this.shapes.perShape(), culling: this.spheres.culling }),
-      () => {
-        const on = !this.spheres.culling;
+      (on) => {
         this.spheres.culling = on;
         this.shapes.culling = on;
       },

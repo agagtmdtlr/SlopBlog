@@ -1,5 +1,6 @@
 export { FrameMeter, FRAME_WINDOW_SECONDS, formatFrameStats, type FrameStats } from './meter';
 export { detailFlag, latestFrameStats, latestProfile, profiler, showFrameCounter } from './frameCounter';
+export { DebugControls, debugControls, flagHref, type DebugFlag, type DebugToggle } from './debugControls';
 export {
   Profiler,
   formatProfileLines,

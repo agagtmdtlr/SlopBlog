@@ -1,7 +1,7 @@
 /**
  * GPU 시간 측정 확장이 없는 브라우저(대부분 모바일, Safari, Firefox)에서 GPU 시간을 어림하는 표본기.
  * 가끔 한 프레임만 그리기 앞뒤로 GPU가 일을 다 마칠 때까지 메인 스레드를 세워(`finish` + 1픽셀 `readPixels`) 시각을 잰다.
- * 정확한 값이 아니라 어림값이다 (docs/lib/profiler.md "GPU 어림값").
+ * 정확한 값이 아니라 어림값이다 (docs/lib/profiler/webgl.md "GPU 어림값").
  */
 
 /** 이 표본기가 쓰는 WebGL 함수만 (테스트가 가짜를 넣는다). WebGL1·WebGL2 모두 맞는다. */

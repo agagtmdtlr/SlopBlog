@@ -521,19 +521,25 @@ kbd {
   border-bottom-right-radius: 4px;
   background: rgba(10, 10, 20, 0.6);
   color: #e6e6f0;
-  /* 한 줄 높이 12px: 콘텐츠의 왼쪽 위 버튼(top 12px)에 닿지 않는다. 버전은 같은 줄 끝에 붙는다. `?profile`이면 버전 줄과 측정 줄이 더 붙는다 (docs/lib/profiler.md). */
+  /* 한 줄 높이 12px: 콘텐츠의 왼쪽 위 버튼(top 12px)에 닿지 않는다. 버전은 같은 줄 끝에 붙는다. 그 밑에 디버그 패널(단추 줄, 버전 줄과 측정 줄, 그래프, 씬 단추)이 기본으로 붙고 `?profile=0`이면 첫 줄만 남는다 (docs/lib/profiler.md). */
   font: 10px/12px ui-monospace, Consolas, monospace;
   white-space: pre;
   pointer-events: none;
   user-select: none;
 }
 
-/* `?profile` 접기 단추 (lib/profiler): 접어도 남아 다시 펼 수 있다. 휴대폰에서 누르기 쉽게 높이 32px 이상. */
-.frame-counter-collapse {
+/* 디버그 패널 단추 줄 (lib/profiler): 접기(접어도 남아 다시 펼 수 있다)와 save trace. 휴대폰에서 누르기 쉽게 높이 32px 이상. */
+.frame-counter-bar {
+  display: flex;
+  gap: 4px;
+  margin: 2px 0;
+}
+
+.frame-counter-collapse,
+.frame-counter-trace {
   display: block;
   min-width: 72px;
   min-height: 32px;
-  margin: 2px 0;
   padding: 0 10px;
   border: 1px solid #6a6a80;
   border-radius: 4px;
@@ -545,21 +551,24 @@ kbd {
   touch-action: manipulation;
 }
 
-.frame-counter.is-collapsed > :not(:first-child):not(.frame-counter-collapse) {
+/* 접으면 첫 줄과 단추 줄(접기 단추)만 남는다 */
+.frame-counter.is-collapsed > :not(.frame-counter-head):not(.frame-counter-bar),
+.frame-counter.is-collapsed .frame-counter-trace {
   display: none;
 }
 
-/* `?profile` 프레임 간격 그래프 (lib/profiler): 막대 하나가 한 프레임, 가로줄은 16.7·33.3 ms. */
+/* 디버그 패널 프레임 간격 그래프 (lib/profiler): 막대 하나가 한 프레임, 가로줄은 16.7·33.3 ms. */
 .frame-counter-graph {
   display: block;
   margin: 2px 0;
   background: rgba(0, 0, 0, 0.35);
 }
 
-/* `?profile` 구간 단추 (lib/profiler): 이 줄만 누를 수 있다. 누르면 그 구간을 끄고 켠다. */
+/* 디버그 패널 단추 줄 (lib/profiler, docs/lib/profiler/debugPanel.md "디버그 패널"): 구간 `sec`, 씬 값 `scene`, 주소 값 `url`. 이 줄만 누를 수 있다. */
 .frame-counter-toggles {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 3px;
   max-width: 260px;
   padding: 3px 0;
@@ -567,8 +576,13 @@ kbd {
   pointer-events: auto;
 }
 
-.frame-counter-toggles:empty {
+.frame-counter-toggles[hidden] {
   display: none;
+}
+
+.frame-counter-row-name {
+  min-width: 34px;
+  color: #9a9ab0;
 }
 
 .frame-counter-toggles button {

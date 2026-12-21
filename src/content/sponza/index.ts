@@ -3,6 +3,7 @@ import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../r
 import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
 import { PlayScreen } from '../../runtime/ui/playScreen';
 import { FlyCamera } from '../../lib/camera/flyCamera';
+import { debugControls } from '../../lib/profiler';
 import { PBR_TONE, TONE_MAPPINGS } from '../../lib/shading';
 import { ScreenPassList } from '../../lib/shading/post';
 import { standaloneNodePassFactories, type NodeScreenPass } from '../../lib/shading/post/node';
@@ -76,6 +77,9 @@ class SponzaContent implements ContentInstance {
 
     // 후처리: 순서는 튜닝 `post.chain`(처음 블룸 → HDR 카메라). 편집기에서 바꾸면 새 순서로 다시 넘긴다 (빠진 모듈은 엔진이 지운다).
     const post = postEnabled();
+    // 디버그 패널 `url` 줄: `?post=off`·`?cloth=off`를 바꿔 다시 불러온다 (docs/lib/profiler/debugPanel.md "디버그 패널")
+    debugControls.flag({ param: 'post', on: post });
+    debugControls.flag({ param: 'cloth', on: new URLSearchParams(location.search).get('cloth') !== 'off' });
     const chain = () => {
       const names = post ? TUNED.post.chain : [];
       for (const name of SPONZA_PASS_OPTIONS) SPONZA_TUNING.setActive(name, names.includes(name));

@@ -11,7 +11,7 @@
 - 절반은 도형(정육면체, 토러스, 원뿔, 원기둥, 팔면체, 토러스 매듭)이고 제 축으로 천천히 돈다. 개체마다 재질이 하나 붙는다: 툰, 유광·무광 플라스틱, 솔질한 금속, 크롬, 금, 나무, 돌, 도자기 흙.
 - 중력·충돌 없이 난다: 마우스 보기, W·S 바라보는 쪽 앞뒤, A·D 옆, E·Q 곧장 위·아래, Shift 빠르게 (공용 `lib/camera/flyCamera.ts`의 `FLY`). 공간 바깥 +Z에서 가운데를 보고 시작한다.
 - 시야 밖 개체는 격자 칸 단위로 걸러 그리지 않는다 ([culling.md](../lib/culling.md)).
-- 디버그 패널(왼쪽 위 프레임 표시 밑): FPS·프레임 시간([profiler.md](../lib/profiler.md)의 `latestFrameStats`), 그린 수, 칸 안·걸침·밖, 컬링 시간. `C` 컬링 켜고 끄기, `F3` 숨기기. 배포 사이트에도 띄운다.
+- 디버그 보기: 따로 패널을 띄우지 않고 공용 디버그 패널([profiler/debugPanel.md](../lib/profiler/debugPanel.md))에 `CULL` 줄(컬링 켬·끔과 시간, 전체·층·모양별 그린 수 / 전체 수, 칸 안·걸침·밖)을 적고 `scene` 줄에 `culling` 단추를 올린다. `C` 키로도 컬링을 켜고 끈다. 패널이 기본이라 배포 사이트에도 뜬다. 숨기기는 패널의 접기(`F3`는 없앴다, 2026-12-21).
 
 ## 고칠 곳
 
@@ -24,7 +24,7 @@
 | `shaders/material.ts`, `graphics/fieldMaterial.ts` | 구·도형이 함께 쓰는 음영(툰 또는 공용 PBR + 절차 무늬, TSL). 층은 음영 갈래 `FieldLook`(`shade`가 노드를 돌려준다)을 받는다. `shaders/fieldFrame.ts`는 두 층이 함께 쓰는 카메라 자리·거리 안개·톤 매핑 |
 | `graphics/sphereLayer.ts`, `shaders/sphere.ts` | 임포스터 구: 카메라를 보는 사각형에 픽셀마다 광선-구 교차로 면·법선·깊이(`depthNode`) |
 | `graphics/shapeLayer.ts`, `shaders/shape.ts` | 도형: `BASE_GEOMETRY`(감싸는 구 반지름 1)를 모양마다 인스턴싱. 한 격자로 컬링하고 모양별 버퍼에 나눠 모은다 |
-| `graphics/cullView.ts`, `debugPanel.ts` | 두 층이 함께 쓰는 컬링 행렬·통계 / 디버그 패널 |
+| `graphics/cullView.ts`, `debugPanel.ts` | 두 층이 함께 쓰는 컬링 행렬·통계 / 공용 패널에 올리는 줄·단추(`SpheresDebug`) |
 
 개발 콘솔: `__content.spheres.stats`, `__content.shapes.stats`, `.culling = false`, `__content.camera`.
 

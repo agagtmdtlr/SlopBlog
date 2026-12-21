@@ -298,6 +298,21 @@ describe('formatProfileLines', () => {
     expect(lines.slice(0, 3)).toEqual(['CPU  3.2 ms (max 6.1)  19%  fair', 'WAIT 3.0 ms (max 5.2)  upd 2.1  send 3.0  gl 4.2', 'GPU  5.1 ms (max 7.0)']);
   });
 
+  it('WebGL 호출을 재지 않았으면 WAIT 대신 SPLIT 줄, 구간은 gl·wait 없이 적는다', () => {
+    const w = (averageMs: number, worstMs: number) => ({ averageMs, worstMs, totalMs: averageMs * 4, samples: 4 });
+    const lines = formatProfileLines({
+      ...base,
+      cpuSplit: { wait: w(0, 0), update: w(1.24, 2), send: w(2.96, 4), gl: w(0, 0), metered: false },
+      sections: [{ name: 'scene', total: w(2.5, 3), gl: w(0, 0), wait: w(0, 0), on: false }],
+    });
+    expect(lines.slice(1, 3)).toEqual(['SPLIT upd 1.2 ms (max 2.0)  send 3.0 ms (max 4.0)', '  scene    2.5 ms (max 3.0)  off']);
+  });
+
+  it('여러 줄 글은 둘째 줄부터 들여 적는다', () => {
+    const lines = formatProfileLines({ ...base, notes: [['CULL', 'culling ON\nall 1 / 2']] });
+    expect(lines.slice(5)).toEqual(['CULL culling ON', '     all 1 / 2']);
+  });
+
   it('구간은 WAIT 밑 GPU 위에 한 줄씩, 끈 구간은 off를 붙인다', () => {
     const w = (averageMs: number, worstMs: number) => ({ averageMs, worstMs, totalMs: averageMs * 4, samples: 4 });
     const lines = formatProfileLines({
@@ -322,11 +337,14 @@ describe('formatProfileLines', () => {
 });
 
 describe('detailFlag', () => {
-  it('?profile로 켜고 기억하고, ?profile=0으로 끄고 지운다', () => {
-    expect(detailFlag('?content=meadow&profile', null)).toEqual({ show: true, store: '1' });
-    expect(detailFlag('?profile=0', '1')).toEqual({ show: false, store: null });
+  it('기본은 켬이고, ?profile=0으로 끄고 기억하고, ?profile로 다시 켜고 끈 기억을 지운다', () => {
+    expect(detailFlag('', null)).toEqual({ show: true, store: undefined });
+    expect(detailFlag('?profile=0', null)).toEqual({ show: false, store: '0' });
+    expect(detailFlag('?profile=off', '1')).toEqual({ show: false, store: '0' });
+    expect(detailFlag('?content=meadow', '0')).toEqual({ show: false, store: undefined });
+    expect(detailFlag('?content=meadow&profile', '0')).toEqual({ show: true, store: null });
+    // 옛 기억(켬)
     expect(detailFlag('?content=meadow', '1')).toEqual({ show: true, store: undefined });
-    expect(detailFlag('', null)).toEqual({ show: false, store: undefined });
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { barKind } from './frameGraph';
-import { FrameTrace, formatHitchLines, groupHitches, TRACE_FRAMES, type Hitch } from './frameTrace';
+import { FrameTrace, formatHitchLines, groupHitches, selectNth, TRACE_FRAMES, type Hitch } from './frameTrace';
 import { Profiler } from './profiler';
 
 interface FakeFrame {
@@ -201,5 +201,22 @@ describe('실시간 그래프', () => {
     expect(barKind(20, Number.POSITIVE_INFINITY)).toBe('ok');
     expect(barKind(36, Number.POSITIVE_INFINITY)).toBe('slow');
     expect(barKind(33.4, Number.POSITIVE_INFINITY)).toBe('ok');
+  });
+});
+
+describe('selectNth', () => {
+  it('정렬했을 때 k번째 값을 고르고 그 앞은 모두 그 값 이하다', () => {
+    let seed = 7;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 40;
+    for (const n of [1, 2, 3, 10, 101, 600]) {
+      const values = Float64Array.from({ length: n }, () => Math.round(random() * 4) / 4);
+      const sorted = Float64Array.from(values).sort();
+      for (const k of [0, n >> 1, n - 1]) {
+        const copy = Float64Array.from(values);
+        const picked = selectNth(copy, k);
+        expect(picked).toBe(sorted[k]);
+        for (let i = 0; i < k; i++) expect(copy[i] <= picked).toBe(true);
+      }
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { FRAME_WINDOW_SECONDS, latestFrameStats } from '../../../lib/profiler';
+import { FRAME_WINDOW_SECONDS, debugControls, profiler } from '../../../lib/profiler';
 import type { CullStats } from './cullView';
 
 /** 패널에 보일 줄 하나의 재료 */
@@ -12,64 +12,43 @@ export interface DebugSource {
 
 /** 글을 고치는 간격 (ms). 공용 프레임 측정기가 수치를 내는 간격과 같다. */
 const REFRESH_MS = FRAME_WINDOW_SECONDS * 1000;
+/** 공용 디버그 패널에 적는 줄 이름 */
+const NOTE = 'CULL';
 
 /**
- * 구체 들판의 디버그 보기 (docs/content/spheres.md). 화면 왼쪽 위, 공용 프레임 표시 밑에 뜬다 (개발 서버와 배포 사이트 모두).
- * 프레임 수(FPS)·프레임 시간은 공용 측정기(`lib/profiler`)의 값을 읽고,
- * 전체 인스턴스 중 컬링을 지나 그리기에 든 수를 층·모양별로 보인다.
- * `C` 키로 컬링을 켜고 끄고, `F3` 키로 패널을 숨기고 보인다.
+ * 구체 들판의 디버그 보기 (docs/content/spheres.md). 따로 패널을 띄우지 않고 공용 디버그 패널(`lib/profiler`, docs/lib/profiler/debugPanel.md "디버그 패널")에
+ * 전체 인스턴스 중 컬링을 지나 그리기에 든 수를 층·모양별로 적고(`CULL` 줄), `scene` 줄에 컬링 단추를 올린다.
+ * FPS·프레임 시간은 공용 패널 첫 줄이 보인다. `C` 키로도 컬링을 켜고 끈다. 패널을 접거나 `?profile=0`이면 글은 보이지 않는다.
  */
-export class DebugPanel {
-  private readonly root = document.createElement('div');
-  private readonly body = document.createElement('pre');
+export class SpheresDebug {
   private lastRefresh = -Infinity;
+  private readonly button: { dispose(): void };
   private readonly onKey = (event: KeyboardEvent) => {
     if (event.repeat) return;
-    if (event.code === 'KeyC') this.toggleCulling();
-    else if (event.code === 'F3') {
-      event.preventDefault();
-      this.root.hidden = !this.root.hidden;
-    }
+    if (event.code === 'KeyC') this.setCulling(!this.read().culling);
   };
 
   constructor(
-    host: HTMLElement,
     private readonly read: () => DebugSource,
-    private readonly toggleCulling: () => void,
+    private readonly setCulling: (on: boolean) => void,
   ) {
-    this.root.className = 'spheres-debug';
-    Object.assign(this.root.style, {
-      position: 'fixed',
-      left: '12px',
-      top: '28px',
-      zIndex: '5',
-      padding: '8px 10px',
-      borderRadius: '6px',
-      background: 'rgba(10, 10, 20, 0.72)',
-      color: '#e6e6f0',
-      font: '12px/1.45 ui-monospace, Consolas, monospace',
-      pointerEvents: 'none',
-      whiteSpace: 'pre',
-    } satisfies Partial<CSSStyleDeclaration>);
-    this.body.style.margin = '0';
-    this.body.style.font = 'inherit';
-    this.root.append(this.body);
-    host.append(this.root);
+    this.button = debugControls.toggle('culling', () => this.read().culling, (on) => this.setCulling(on));
     window.addEventListener('keydown', this.onKey);
   }
 
-  /** 프레임마다 부른다. 간격마다 공용 측정기의 수치와 그린 수로 글을 고친다. */
+  /** 프레임마다 부른다. 간격마다 그린 수로 패널 줄을 고친다 (패널이 없으면 아무것도 하지 않는다). */
   frame(): void {
+    if (!profiler.enabled) return;
     const now = performance.now();
     if (now - this.lastRefresh < REFRESH_MS) return;
     this.lastRefresh = now;
-    const stats = latestFrameStats();
-    if (!this.root.hidden) this.body.textContent = formatPanel(this.read(), stats?.fps ?? 0, stats?.averageMs ?? 0, stats?.worstMs ?? 0);
+    profiler.note(NOTE, formatPanel(this.read()));
   }
 
   dispose(): void {
     window.removeEventListener('keydown', this.onKey);
-    this.root.remove();
+    this.button.dispose();
+    profiler.note(NOTE, null);
   }
 }
 
@@ -77,21 +56,17 @@ const number = (n: number) => n.toLocaleString('en-US');
 const percent = (part: number, whole: number) => (whole > 0 ? ((part / whole) * 100).toFixed(1) : '0.0') + '%';
 const pad = (text: string, width: number) => text.padStart(width);
 
-/** 패널 글. GPU·DOM 없이 만든다. */
-export function formatPanel(source: DebugSource, fps: number, averageMs: number, worstMs: number): string {
+/** 패널 글 (여러 줄). GPU·DOM 없이 만든다. */
+export function formatPanel(source: DebugSource): string {
   const { spheres, shapes } = source;
   const drawn = spheres.visible + shapes.visible;
   const total = spheres.total + shapes.total;
   const row = (name: string, d: number, t: number) => `${name.padEnd(11)}${pad(number(d), 8)} / ${pad(number(t), 8)}  ${pad(percent(d, t), 6)}`;
   return [
-    `FPS ${fps.toFixed(1)}   frame ${averageMs.toFixed(2)} ms (max ${worstMs.toFixed(1)})`,
-    `culling ${source.culling ? 'ON ' : 'OFF'}  ${(spheres.milliseconds + shapes.milliseconds).toFixed(2)} ms   [C] toggle  [F3] hide`,
-    '',
-    `${'rendered'.padEnd(11)}${pad('drawn', 8)} / ${pad('total', 8)}`,
+    `culling ${source.culling ? 'ON ' : 'OFF'}  ${(spheres.milliseconds + shapes.milliseconds).toFixed(2)} ms  [C]`,
     row('all', drawn, total),
     row('sphere', spheres.visible, spheres.total),
     ...source.perShape.map((shape) => row(shape.name, shape.drawn, shape.total)),
-    '',
     `cells  in ${number(spheres.cellsInside + shapes.cellsInside)}  partial ${number(spheres.cellsPartial + shapes.cellsPartial)}  out ${number(spheres.cellsOutside + shapes.cellsOutside)}`,
   ].join('\n');
 }
