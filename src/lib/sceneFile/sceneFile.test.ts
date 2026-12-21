@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSceneId, newSceneFile, readSceneFile, sceneFilePath, scenePages } from '.';
+import { SceneObjectBook, isSceneId, newSceneFile, newSceneObject, nextObjectId, readSceneFile, readSceneObject, sceneFilePath, scenePages } from '.';
 
 describe('씬 파일 (lib/sceneFile)', () => {
   it('새 씬은 바닥·해·하늘색·카메라를 갖춘 빈 씬이다', () => {
@@ -27,12 +27,13 @@ describe('씬 파일 (lib/sceneFile)', () => {
   });
 
   it('페이지는 제 묶음만 바꾸고 다른 묶음·오브젝트·모르는 맨 위 값은 그대로 둔다', () => {
-    const scene = { ...newSceneFile('정원'), objects: [{ id: 'box' }], note: '손으로 적음' };
+    const box = newSceneObject('box', 'box-1');
+    const scene = { ...newSceneFile('정원'), objects: [box], note: '손으로 적음' };
     const pages = scenePages(readSceneFile(scene), sceneFilePath('garden'));
     expect(pages.ground.store?.file).toBe('src/content/scenes/garden/scene.json');
     const out = pages.ground.store!.write({ ...scene.ground, size: 40 }, scene) as typeof scene;
     expect(out.ground.size).toBe(40);
-    expect(out.objects).toEqual([{ id: 'box' }]);
+    expect(out.objects).toEqual([box]);
     expect(out.note).toBe('손으로 적음');
     // 같은 파일을 쓰는 앞 페이지가 만든 내용 위에 쓴다
     const both = pages.light.store!.write({ ...scene.light, ambient: 2 }, out) as typeof scene;
@@ -43,5 +44,30 @@ describe('씬 파일 (lib/sceneFile)', () => {
   it('씬 id는 주소에 쓰는 꼴이다', () => {
     for (const id of ['garden', 'tiny-garden', 'a1']) expect(isSceneId(id), id).toBe(true);
     for (const id of ['a', 'Garden', '1a', 'a_b', 'a--b', '-a', 'a-', 'a'.repeat(33), 3]) expect(isSceneId(id), String(id)).toBe(false);
+  });
+
+  it('오브젝트는 종류·자세를 보고, 빠진 색·거칠기·금속성은 종류의 기본값이다', () => {
+    const object = readSceneObject({ id: 'box-1', kind: 'box', pose: [0, 0.5, 0, 0, 45, 0, 1, 2, 1] }, 'o');
+    expect(object).toEqual({ ...newSceneObject('box', 'box-1'), pose: [0, 0.5, 0, 0, 45, 0, 1, 2, 1] });
+    expect(() => readSceneObject({ id: 'Box', kind: 'box', pose: object.pose }, 'o')).toThrow(/o\.id/);
+    expect(() => readSceneObject({ id: 'a', kind: 'teapot', pose: object.pose }, 'o')).toThrow(/o\.kind/);
+    expect(() => readSceneObject({ id: 'a', kind: 'box', pose: [0, 0, 0] }, 'o')).toThrow(/o\.pose/);
+    expect(() => readSceneObject({ id: 'a', kind: 'box', pose: [0, 0, 0, 0, 0, 0, 0, 1, 1] }, 'o')).toThrow(/o\.pose/);
+    expect(() => readSceneObject({ id: 'a', kind: 'box', pose: object.pose, color: [2, 0, 0] }, 'o')).toThrow(/o\.color/);
+    expect(() => readSceneFile({ ...newSceneFile('x'), objects: [object, object] })).toThrow(/겹친다/);
+    expect(nextObjectId('box', ['box-1', 'box-3'])).toBe('box-2');
+  });
+
+  it('오브젝트 페이지는 id마다 자세 칸이고, 저장할 때 종류·색과 합친다 (뺀 것은 빠진다)', () => {
+    const a = newSceneObject('box', 'box-1');
+    const b = { ...newSceneObject('sphere', 'sphere-1', [2, 0, 1]), label: '공' };
+    const scene = readSceneFile({ ...newSceneFile('정원'), objects: [a, b] });
+    const book = new SceneObjectBook(scene.objects);
+    const pages = scenePages(scene, sceneFilePath('garden'), book);
+    expect(pages.objects.kind).toBe('objects');
+    expect(Object.keys(pages.objects.params)).toEqual(['box-1', 'sphere-1']);
+    expect(pages.objects.params['sphere-1'].label).toBe('공');
+    const out = pages.objects.store!.write({ 'sphere-1': [3, 0.5, 1, 0, 90, 0, 2, 2, 2] }, scene) as typeof scene;
+    expect(out.objects).toEqual([{ ...b, pose: [3, 0.5, 1, 0, 90, 0, 2, 2, 2] }]);
   });
 });

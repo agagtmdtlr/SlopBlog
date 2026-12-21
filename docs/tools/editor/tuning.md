@@ -37,7 +37,9 @@ TUNING.values.grass.saturation; // 0.7
 | `transform` | `[a, b, turn, scale]` | 오브젝트 기준 자리. `space: 'plane'`(판 x·y, `extent` 필수) 또는 `'sphere'`(위도·경도 °). 각 ±2π, 크기 `scale` 범위(기본 0.25~4). `axes`에서 뺀 축은 늘 기본값 |
 | `material` | 글자 | 재질 슬롯. `style: 'pbr'`, `options`는 `materialOptions(style)`(`original` + 프리셋), 기본 보통 `original` |
 
-`transform`·`material`은 오브젝트 모드에서만 바꾼다 ([objects.md](objects.md)). 셰이더 패널은 이 칸을 그리지 않는다.
+`pose`(`[x, y, z, rx, ry, rz, sx, sy, sz]`, 월드 자리 ±`extent`, 돌린 각 °를 (-180, 180]로 감음, 축마다 크기 `scale` 범위)는 편집기에서 만든 씬의 오브젝트 자세다 ([content/scenes.md](../../content/scenes.md) "오브젝트"). 그런 페이지는 `addParam`·`removeParam`으로 칸을 더하고 빼며 `onParamsChanged`로 알린다.
+
+`transform`·`pose`·`material`은 오브젝트 모드에서만 바꾼다 ([objects.md](objects.md)). 셰이더 패널은 이 칸을 그리지 않는다.
 
 **적용 방식 `apply`:** `live`(기본, 다음 프레임에 보임), `rebuild`(손을 뗄 때 넣고 콘텐츠가 `onChange`에서 다시 만든다), `reload`(구워 넣는 값, 저장 뒤 다시 불러와야 보임).
 
