@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
  *   three.js 패키지에서는 패널 UI `lil-gui`만 가져온다.
  * - 순수 WebGPU 길(포팅 계획 docs/plans/webgpuPort.md): `navigator.gpu`는 gpu 층(`lib/gpu/`)만 만지고, gpu 층은 three.js를 가져오지 않는다.
  *   scene 데이터(`lib/math`·`lib/geometry`·`lib/texture`·`lib/scene`)와 gpu 층은 서로 가져오지 않고, render 층(`lib/render`)만 둘을 잇는다.
- *   scene 데이터는 render 층도 가져오지 않는다. `lib/geometry`(graphics/ 밖)·`lib/scene`은 DOM과 three.js를 쓰지 않고, render 층은 three.js를 쓰지 않는다.
+ *   scene 데이터는 render 층도 가져오지 않는다. `lib/geometry`·`lib/scene`(graphics/ 밖)은 DOM과 three.js를 쓰지 않고, render 층은 three.js를 쓰지 않는다.
  *   three 길의 `runtime/render/renderer.ts`(WebGPU가 있는지 보기)는 단계 8에 지울 때까지 예외다.
  *   gpu 길의 공용 셰이더(`lib/shading/wgsl/`)와 후처리 모듈(`lib/shading/post/gpu/`)은 three.js와 three 길 TSL 조각을 가져오지 않는다.
  * - 물리 엔진 Rapier(`@dimforge/rapier3d`)는 `lib/rapier/`에서만 가져온다 (`docs/rules.md` "컨셉"의 런타임 라이브러리 예외).
@@ -73,7 +73,7 @@ describe('계층 규칙', () => {
         f.startsWith('./runtime/physics/') ||
         (f.startsWith('./lib/heightField/') && !f.includes('/graphics/')) ||
         (f.startsWith('./lib/geometry/') && !f.includes('/graphics/')) ||
-        f.startsWith('./lib/scene/') ||
+        (f.startsWith('./lib/scene/') && !f.includes('/graphics/')) ||
         STATE_MODULES.some((m) => f.startsWith(m)),
     );
     expect(stateFiles.length).toBeGreaterThanOrEqual(20);

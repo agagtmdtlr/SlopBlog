@@ -57,15 +57,15 @@ const eraserPoints = () => {
 describe('포켓 다이어리', () => {
   it('바닥이 z 0에 닿고, 표지 위 높이는 diaryTop이며, 가름끈만 바닥 아래로 늘어진다', () => {
     const geometry = diaryGeometry();
-    const position = geometry.attributes.position;
+    const position = geometry.attribute('position');
     let bottom = Infinity;
     let coverMinZ = Infinity;
     let coverMaxZ = -Infinity;
     let lowest = Infinity;
     for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i);
-      const y = position.getY(i);
-      const z = position.getZ(i);
+      const x = position.get(i, 0);
+      const y = position.get(i, 1);
+      const z = position.get(i, 2);
       lowest = Math.min(lowest, z);
       // 앞으로 늘어진 가름끈을 뺀 가장 낮은 곳
       if (y >= -DIARY.length / 2 - DIARY.band.thickness - 1e-6) bottom = Math.min(bottom, z);
@@ -85,7 +85,6 @@ describe('포켓 다이어리', () => {
     expect(diaryTop() * 9).toBeCloseTo(1.5, 0);
     // 그리기 하나에 삼각형 몇 개뿐이다
     expect(position.count / 3).toBeLessThan(200);
-    geometry.dispose();
   });
 
   it('배치 파일 자리에서 책상 위(앞 끝에 2cm 안으로 걸침)에 있고, 가름끈은 책상 앞 끝 밖으로 늘어진다', () => {

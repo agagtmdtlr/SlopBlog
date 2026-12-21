@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DataTexture, ImageTexture } from '../../../../../lib/texture';
-import { SURFACE_KINDS } from '../../../../../lib/shading/surfaceKinds';
-import { WEAR_PROFILES } from '../../look/homeMaterial';
+import { DataTexture, ImageTexture } from '../../../../lib/texture';
+import { SURFACE_KINDS } from '../../../../lib/shading/surfaceKinds';
+import { WEAR_PROFILES } from './homeMaterial';
 import { HOME_WEAR_TEXTURE, homeRoomBoost, homeSceneMaterial, syncHomeSceneMaterial } from './homeSceneMaterial';
 
 const canvas = { width: 4, height: 4 } as HTMLCanvasElement;
