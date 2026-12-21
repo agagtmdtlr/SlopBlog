@@ -88,6 +88,24 @@
     "tracking": 0.06,
     "trackingSpeed": 0.06
   },
+  "forest": {
+    "enabled": true,
+    "seed": 1,
+    "candidates": 14000,
+    "density": 0.75,
+    "clump": -0.2,
+    "clumpScale": 5,
+    "shore": 0.009,
+    "treeLine": 0.062,
+    "pineLine": 0.03,
+    "flatness": 0.9,
+    "clear": 0.03,
+    "sizeMin": 0.55,
+    "sizeMax": 1,
+    "pine": [0.114, 0.323, 0.156],
+    "leaf": [0.262, 0.539, 0.195],
+    "tint": 0.18
+  },
   "camera": {
     "fovDegrees": 30
   }

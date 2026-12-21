@@ -17,6 +17,9 @@ import { seaCoat, seaColorUniforms } from '../shaders/seaColor';
 import { terrainCoat, terrainColorUniforms } from '../shaders/terrainColor';
 import { PlanetShadow, SHADOW_SIZE } from './planetShadow';
 import { PlanetProps, type Prop } from './props';
+import { PlanetForest } from './forest';
+import { scatterForest } from '../forest';
+import { surfaceDirection } from '../../../lib/editable';
 import { followTuning, placeSpawned, spawnLayout, type SpawnedObject } from '../../../lib/sceneObjects';
 import { LAYOUT } from '../placement';
 import { PLANET_TUNING, TUNED } from '../tuning';
@@ -26,6 +29,9 @@ const SEA_SEGMENTS = [128, 96] as const;
 
 /** 칠하는 동안 높이 그림(바다 깊이)을 다시 굽는 가장 짧은 간격 (ms). 한 번에 70ms쯤 걸린다 */
 const HEIGHT_BAKE_MS = 300;
+
+/** 땅을 칠하거나 숲 값을 바꾸는 동안 숲을 다시 뿌리는 가장 짧은 간격 (ms). 사이에는 나무를 새 땅 높이에 다시 앉히기만 한다 */
+const FOREST_GROW_MS = 300;
 
 /**
  * 작은 행성을 그리는 층 (docs/content/planet.md): 높이 마당으로 구운 땅 메시와 해수면의 바다 구, 해 그림자.
@@ -56,6 +62,10 @@ export class PlanetLayer implements RenderLayer {
   readonly props: SpawnedObject<Prop>[];
   readonly propKinds: PlanetProps;
   private readonly propGroup = new Group();
+  /** 저절로 자라는 숲 (튜닝 `forest`) */
+  readonly forest: PlanetForest;
+  private forestDirty = false;
+  private forestGrown = 0;
   /** 편집기 고르기용: 지난 프레임 카메라를 따라 둔다 (WebGPU는 픽셀을 동기로 읽을 수 없어 광선을 쏜다) */
   private readonly pickCamera = new PerspectiveCamera();
   private readonly picker = new RayPicker();
@@ -66,7 +76,7 @@ export class PlanetLayer implements RenderLayer {
   private mode: RenderMode = 'lit';
   private readonly stops: (() => void)[] = [];
 
-  constructor(field: SphereHeightField) {
+  constructor(private readonly field: SphereHeightField) {
     // 둘레 빛의 위쪽은 해 쪽: 낮 쪽은 하늘빛, 밤 쪽은 어두운 빛을 받는다
     this.lights = {
       sun: { direction: this.sunDirection, color: this.sunColor, shadow: this.shadow.shadow },
@@ -85,9 +95,18 @@ export class PlanetLayer implements RenderLayer {
     this.props = spawnLayout<Prop>(LAYOUT, this.propKinds.kinds, TUNED.objects);
     for (const prop of this.props) this.propGroup.add(prop.instance.group);
     this.propGroup.name = 'planet-props';
-    this.object.add(this.ground, this.sea, this.propGroup);
-    // 편집기에서 소품을 옮기면 그림자를 다시 그린다
-    this.stops.push(followTuning(PLANET_TUNING, 'objects', this.props, this.propKinds.kinds, () => this.shadow.markDirty()));
+    this.forest = new PlanetForest(field, this.lights);
+    this.object.add(this.ground, this.sea, this.propGroup, this.forest.object);
+    this.growForest();
+    // 편집기에서 소품을 옮기면 그림자를 다시 그리고, 숲이 새 빈터를 비우게 다시 뿌린다
+    this.stops.push(
+      followTuning(PLANET_TUNING, 'objects', this.props, this.propKinds.kinds, () => {
+        this.shadow.markDirty();
+        this.forestDirty = true;
+      }),
+    );
+    this.stops.push(PLANET_TUNING.onChange(() => (this.forestDirty = true), 'forest'));
+    this.stops.push(PLANET_TUNING.onChange(() => (this.forestDirty = true), 'sea', 'level'));
     this.stops.push(
       PLANET_TUNING.onChange(() => {
         this.seaMaterial.dispose();
@@ -106,8 +125,21 @@ export class PlanetLayer implements RenderLayer {
     this.terrain.update();
     // 소품은 새 땅 높이에 다시 앉는다
     for (const prop of this.props) placeSpawned(prop, this.propKinds.kinds, prop.spot);
+    // 나무는 곧바로 새 땅에 다시 앉고, 자라는 자리는 조금 뒤에 다시 고른다
+    this.forest.refit();
+    this.forestDirty = true;
     this.shadow.markDirty();
     this.heightsDirty = true;
+  }
+
+  /** 지금 땅·규칙·소품 자리로 숲을 다시 뿌린다 */
+  private growForest(): void {
+    const keepOut = this.props.map((p) => surfaceDirection(p.spot[0], p.spot[1]));
+    const rules = TUNED.forest;
+    this.forest.setTrees(scatterForest(this.field, rules, TUNED.sea.level, keepOut, PLANET_RADIUS), rules);
+    this.forestDirty = false;
+    this.forestGrown = performance.now();
+    this.shadow.markDirty();
   }
 
   /** 해 그림자 깊이 그림 (해나 땅이 바뀔 때만 그린다) */
@@ -213,6 +245,7 @@ export class PlanetLayer implements RenderLayer {
       this.heightsDirty = false;
       this.heightsBaked = now;
     }
+    if (this.forestDirty && now - this.forestGrown >= FOREST_GROW_MS) this.growForest();
     const sea = TUNED.sea;
     const s = this.seaColors;
     s.seaLevel.value = sea.level;
@@ -238,6 +271,7 @@ export class PlanetLayer implements RenderLayer {
     this.strokes.dispose();
     this.shadow.dispose();
     this.propKinds.dispose();
+    this.forest.dispose();
     this.seaGeometry.dispose();
     this.groundMaterial.dispose();
     this.seaMaterial.dispose();

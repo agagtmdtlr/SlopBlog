@@ -106,6 +106,29 @@ export const PLANET_TUNING = defineTuning(
       params: FILM_LOOK_PARAMS,
     },
     objects: layoutPage({ file: LAYOUT_FILE, layout: LAYOUT, kinds: KIND_SPECS, spaces: SPACES, label: '소품 배치', help: '위도·경도·방향. 높이는 그 자리 땅을 따른다' }),
+    // 씨앗과 규칙으로 나무를 뿌린다. 땅을 고치거나 소품을 옮기면 다시 뿌린다 (forest.ts)
+    forest: {
+      label: '숲 (저절로 자란다)',
+      files: ['forest.ts', 'graphics/forest.ts'],
+      params: {
+        enabled: { type: 'bool', default: true, label: '켜기' },
+        seed: { type: 'int', default: 1, min: 0, max: 9999, label: '씨앗', help: '바꾸면 같은 규칙으로 다른 숲이 자란다' },
+        candidates: { type: 'int', default: 14000, min: 500, max: 40000, label: '후보 자리 수', help: '구 전체에 고르게 흩는 자리. 많을수록 숲이 촘촘하다', group: '얼마나' },
+        density: { type: 'number', default: 0.75, min: 0, max: 1, step: 0.01, label: '빽빽함', help: '알맞은 자리에 나무가 설 몫', group: '얼마나' },
+        clump: { type: 'number', default: -0.2, min: -1, max: 1, step: 0.01, label: '뭉침 문턱', help: '클수록 숲이 작은 무리로 갈라지고 빈 풀밭이 늘어난다', group: '얼마나' },
+        clumpScale: { type: 'number', default: 5, min: 0.5, max: 30, step: 0.1, label: '뭉치 크기', help: '구 반지름 1에 들어가는 숲 무리 무늬 수. 클수록 무리가 잘다', group: '얼마나' },
+        shore: { type: 'number', default: 0.009, min: 0, max: 0.1, step: 0.001, label: '가장 낮은 높이 (해수면 위)', help: '모래톱 위에서부터 자라게 둔다', group: '어디에' },
+        treeLine: { type: 'number', default: 0.062, min: 0.005, max: 0.3, step: 0.001, label: '나무 한계선 (해수면 위)', help: '이 높이 위 바위·눈 쪽에는 자라지 않는다. 끝으로 갈수록 성기고 작아진다', group: '어디에' },
+        pineLine: { type: 'number', default: 0.03, min: 0, max: 0.3, step: 0.001, label: '뾰족한 나무가 늘어나는 높이', help: '아래는 둥근 나무, 위는 뾰족한 나무가 많다', group: '어디에' },
+        flatness: { type: 'number', default: 0.9, min: 0, max: 1, step: 0.005, label: '자랄 수 있는 기울기 (1이 평지)', help: '이보다 가파른 비탈에는 자라지 않는다', group: '어디에' },
+        clear: { type: 'number', default: 0.03, min: 0, max: 0.2, step: 0.001, label: '소품 둘레 빈터', help: '손으로 놓은 집·등대·바위·나무 둘레를 비우는 거리 (구 반지름 1 기준)', group: '어디에' },
+        sizeMin: { type: 'number', default: 0.55, min: 0.2, max: 3, step: 0.01, label: '가장 작은 크기', group: '모양' },
+        sizeMax: { type: 'number', default: 1.0, min: 0.2, max: 3, step: 0.01, label: '가장 큰 크기', group: '모양' },
+        pine: { type: 'color', default: [0.114, 0.323, 0.156], space: 'linear', label: '뾰족한 나무 잎', group: '모양' },
+        leaf: { type: 'color', default: [0.262, 0.539, 0.195], space: 'linear', label: '둥근 나무 잎', group: '모양' },
+        tint: { type: 'number', default: 0.18, min: 0, max: 0.6, step: 0.01, label: '나무마다 색 흔들림', group: '모양' },
+      },
+    },
     camera: {
       label: '구도',
       params: {

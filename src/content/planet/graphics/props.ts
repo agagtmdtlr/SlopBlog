@@ -13,6 +13,7 @@ import {
   Mesh,
   Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { surfaceAxes } from '../../../lib/editable';
 import type { SphereHeightField } from '../../../lib/heightField';
 import { createRandom } from '../../../lib/math/random';
@@ -38,8 +39,8 @@ const linear = (hex: number): [number, number, number] => {
   return [c.r, c.g, c.b];
 };
 
-/** 파스텔 색 (선형) */
-const COLORS = {
+/** 파스텔 색 (선형). 저절로 자라는 숲도 나무 색을 여기서 가져간다 */
+export const COLORS = {
   wall: linear(0xf3e6cf),
   roofs: [linear(0xd9785f), linear(0x7f9ccf), linear(0x8fb27a)],
   door: linear(0x7a5a46),
@@ -54,6 +55,44 @@ const COLORS = {
 
 /** id에서 고른 정수 (같은 id면 같은 지붕 색) */
 const pickIndex = (id: string, count: number): number => [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % count;
+
+/** 낮은 폴리곤 조각: 면마다 법선을 따로 두고 (색인 없는 도형) 자리를 옮긴다 */
+function flatPiece(geometry: BufferGeometry, x = 0, y = 0, z = 0): BufferGeometry {
+  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+  if (flat !== geometry) geometry.dispose();
+  flat.translate(x, y, z);
+  flat.computeVertexNormals();
+  return flat;
+}
+
+/** 조각들을 한 도형으로 합친다 (조각은 지운다) */
+function mergePieces(pieces: BufferGeometry[]): BufferGeometry {
+  const merged = mergeGeometries(pieces);
+  for (const piece of pieces) piece.dispose();
+  if (!merged) throw new Error('나무 조각을 합치지 못했다');
+  return merged;
+}
+
+/** 나무 한 그루의 줄기와 잎 도형 (손으로 놓는 나무와 저절로 자라는 숲이 같은 모양을 쓴다). 한 칸 단위, 밑동이 원점 */
+export function treeParts(kind: 'pine' | 'roundTree'): { trunk: BufferGeometry; crown: BufferGeometry } {
+  if (kind === 'pine') {
+    const tiers: [number, number, number][] = [
+      [1.0, 1.6, 1.3],
+      [0.8, 1.4, 2.0],
+      [0.55, 1.2, 2.6],
+    ];
+    return {
+      trunk: flatPiece(new CylinderGeometry(0.15, 0.2, 0.9, 6), 0, 0.45, 0),
+      crown: mergePieces(tiers.map(([radius, height, y]) => flatPiece(new ConeGeometry(radius, height, 7), 0, y, 0))),
+    };
+  }
+  const crown = new IcosahedronGeometry(1.1, 0);
+  crown.scale(1, 0.9, 1);
+  return {
+    trunk: flatPiece(new CylinderGeometry(0.18, 0.24, 1.1, 6), 0, 0.55, 0),
+    crown: mergePieces([flatPiece(crown, 0, 1.85, 0), flatPiece(new IcosahedronGeometry(0.6, 0), 0.55, 2.35, 0.2)]),
+  };
+}
 
 /** 소품 한 개: 모양 무리와 그 크기 */
 export interface Prop {
@@ -113,8 +152,8 @@ export class PlanetProps {
     this.kinds = {
       house: kind(KIND_SPECS.house, (id) => this.house(id)),
       lighthouse: kind(KIND_SPECS.lighthouse, () => this.lighthouse()),
-      pine: kind(KIND_SPECS.pine, () => this.pine()),
-      roundTree: kind(KIND_SPECS.roundTree, () => this.roundTree()),
+      pine: kind(KIND_SPECS.pine, () => this.tree('pine')),
+      roundTree: kind(KIND_SPECS.roundTree, () => this.tree('roundTree')),
       rock: kind<RockShape>(KIND_SPECS.rock, (_, params) => this.rock(params.seed)),
     };
   }
@@ -165,27 +204,11 @@ export class PlanetProps {
     return group;
   }
 
-  private pine(): Group {
+  private tree(kind: 'pine' | 'roundTree'): Group {
+    const { trunk, crown } = treeParts(kind);
+    this.geometries.push(trunk, crown);
     const group = new Group();
-    group.add(this.mesh(this.shape(new CylinderGeometry(0.15, 0.2, 0.9, 6)), COLORS.trunk, 0, 0.45, 0));
-    for (const [radius, height, y] of [
-      [1.0, 1.6, 1.3],
-      [0.8, 1.4, 2.0],
-      [0.55, 1.2, 2.6],
-    ]) {
-      group.add(this.mesh(this.shape(new ConeGeometry(radius, height, 7)), COLORS.pine, 0, y, 0));
-    }
-    return group;
-  }
-
-  private roundTree(): Group {
-    const group = new Group();
-    group.add(this.mesh(this.shape(new CylinderGeometry(0.18, 0.24, 1.1, 6)), COLORS.trunk, 0, 0.55, 0));
-    const crown = new IcosahedronGeometry(1.1, 0);
-    crown.scale(1, 0.9, 1);
-    group.add(this.mesh(this.shape(crown), COLORS.leaf, 0, 1.85, 0));
-    const tuft = new IcosahedronGeometry(0.6, 0);
-    group.add(this.mesh(this.shape(tuft), COLORS.leaf, 0.55, 2.35, 0.2));
+    group.add(this.mesh(trunk, COLORS.trunk), this.mesh(crown, kind === 'pine' ? COLORS.pine : COLORS.leaf));
     return group;
   }
 
