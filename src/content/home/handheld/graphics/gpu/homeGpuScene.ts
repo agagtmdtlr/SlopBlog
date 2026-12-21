@@ -6,7 +6,7 @@ import { installShading } from '../../../../../lib/shading/wgsl';
 import { createRansomCanvas } from '../../../../../lib/ransomText';
 import type { HandheldScene } from '../../../../../lib/handheld/model';
 import { resourceCache } from '../../../../../lib/resourceCache';
-import type { CameraView, FrameView } from '../../../../../runtime/frame';
+import type { FrameView } from '../../../../../runtime/frame';
 import { drawSunsetSky } from '../../../sunsetSky';
 import type { MainCamera } from '../../cameraLayout';
 import { CEILING_LIGHT_AREA, CEILING_LIGHT_CENTER } from '../../look/ceilingLight';
@@ -28,6 +28,7 @@ import { enableScreenShadow, type ScreenShadowGpu } from './screenShadow';
 import { HOME_TYPES } from './homeTypes';
 import { blankLcd, homeHandheld, loadEarphones, loadGarment, loadMonitor } from './homeModels';
 import { WindowMaskFeature } from './windowMaskFeature';
+import { HomeCamera, followPointer } from './homeCamera';
 
 /**
  * 메인 방의 gpu 길 장면 (`?engine=gpu`, docs/plans/webgpuPort/homePort.md H5): three 없는 장면 트리(`look/deskNodes.ts`) 한 벌을 render 층으로 그린다.
@@ -50,6 +51,10 @@ export class HomeGpuScene {
   readonly handheld: HandheldScene;
   /** 모델을 다 불러와 단 때 (못 불러온 것은 빈 채로 둔다) */
   readonly ready: Promise<void>;
+  /** 손에 든 메인 카메라 (포인터는 `followPointer`로 잇는다) */
+  readonly camera = new HomeCamera();
+  private lastSeconds: number | null = null;
+  private cameraPosition: Vec3 = [0, 0, 0];
   private disposed = false;
 
   constructor(
@@ -171,8 +176,21 @@ export class HomeGpuScene {
     return out;
   }
 
+  /** 소품·게임기 단추·창짝·카메라를 한 프레임 움직인다 (three 길 `handheldView`의 `tick` 중 `anim`). 움직임 줄이기면 시각 숫자·창짝만 따른다 */
+  private animate(seconds: number, dt: number): void {
+    const still = this.camera.still;
+    const frame = { dt, seconds: still ? 0 : seconds, time: new Date(), blink: !still, camera: this.cameraPosition };
+    for (const { instance } of this.nodes.objects) instance.animate?.(frame);
+    this.handheld.update(dt);
+    this.nodes.room.window.update(dt);
+    this.camera.step(seconds, dt, TUNED.handheldCamera);
+  }
+
   /** 프레임마다 (초): 커튼이 바람에 흔들리면 창빛 가림 그림의 커튼 그늘을 다시 그리고, 커튼 뒤 그림·바뀌는 재질 값을 따라간다 */
   update(seconds: number): void {
+    const dt = this.lastSeconds === null ? 0 : Math.min(Math.max(seconds - this.lastSeconds, 0), 0.05);
+    this.lastSeconds = seconds;
+    this.animate(seconds, dt);
     const shadows = this.nodes.room.curtain.update(seconds);
     if (shadows) this.windowMask.setTriangles(shadowTriangles(shadows, null));
     this.curtainMask.update(seconds);
@@ -180,9 +198,16 @@ export class HomeGpuScene {
     for (const material of this.materials) syncMaterial(material);
   }
 
-  /** 메인 카메라 (튜닝 `camera`, three 길 `handheldView`의 `resize`와 같다: 위쪽은 책상 면 법선, 가장자리 여유 `overscan`만큼 당긴다) */
+  /** 메인 카메라 (튜닝 `camera`에 손떨림·포인터 쪽 고개, `HomeCamera`) */
   view(): FrameView {
-    return { camera: mainCamera(TUNED.camera as unknown as MainCamera, this.deskUp, 1 + TUNED.handheldCamera.overscan), environment: ENVIRONMENT };
+    const camera = this.camera.view(TUNED.camera as unknown as MainCamera, this.deskUp, TUNED.handheldCamera);
+    this.cameraPosition = camera.position as Vec3;
+    return { camera, environment: ENVIRONMENT };
+  }
+
+  /** 창 전체의 포인터를 따라 카메라 고개를 돌린다 (`container`는 그림이 덮는 요소). 돌려준 함수로 뗀다 */
+  followPointer(container: HTMLElement): () => void {
+    return followPointer(this.camera, container, () => TUNED.handheldCamera);
   }
 
   dispose(): void {
@@ -236,11 +261,6 @@ function syncMaterial(material: Material): void {
   }
 }
 
-/** 카메라 (three `zoom`은 세로 시야를 tan으로 나눈다) */
-function mainCamera(main: MainCamera, up: Vec3, zoom: number): CameraView {
-  const fov = (main.fovY * Math.PI) / 180;
-  return { position: [...main.position], target: [...main.target], up, fovY: 2 * Math.atan(Math.tan(fov / 2) / zoom), near: 0.1, far: 400 };
-}
 
 /** 모든 소품이 함께 쓰는 해진 느낌 그림 (512², three 길 `wear.ts`와 같은 그림·저장본). 밉맵은 상자 거르기로 줄인다 */
 function wearTexture(gpu: GpuContext): GpuTexture {
