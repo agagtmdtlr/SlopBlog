@@ -4,7 +4,7 @@ import type { ShaderModuleCache } from './shader';
 import type { VertexLayout } from './vertexLayout';
 
 /** 섞기 방식. 재질 타입이 고른다 */
-export type BlendMode = 'opaque' | 'alpha' | 'premultiplied' | 'additive';
+export type BlendMode = 'opaque' | 'alpha' | 'premultiplied' | 'additive' | 'multiply';
 
 export const BLEND_STATES: Readonly<Record<BlendMode, GPUBlendState | undefined>> = {
   opaque: undefined,
@@ -19,6 +19,11 @@ export const BLEND_STATES: Readonly<Record<BlendMode, GPUBlendState | undefined>
   additive: {
     color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' },
     alpha: { srcFactor: 'one', dstFactor: 'one', operation: 'add' },
+  },
+  /** 곱하기: 그려진 색에 새 색을 곱한다 (알파는 그대로). 그림자 층처럼 어둡게 덧칠할 때 */
+  multiply: {
+    color: { srcFactor: 'dst', dstFactor: 'zero', operation: 'add' },
+    alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
   },
 };
 

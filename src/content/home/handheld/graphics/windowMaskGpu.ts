@@ -7,18 +7,4 @@
  * 결과 타깃의 텍스처가 책상 재질·먼지·빛줄기가 읽는 가림 그림이다. v는 위가 1이라 뒤집힌 캔버스 텍스처(`flipY`)와 같은 자리다.
  */
 
-/** 그늘 층 삼각형: 정점마다 클립 xy와 칠(0 어두움 ~ 1 밝음). 앞 `curtain`개 정점은 덮어 칠하고, 나머지는 곱해 칠한다 */
-export interface ShadowTriangles {
-  readonly positions: Float32Array;
-  readonly shades: Float32Array;
-  readonly curtain: number;
-  readonly count: number;
-}
-
-/** 표준편차 `sigma`(픽셀) 가우스 무게: 가운데부터 한쪽 몫 (합이 1이 되게 양쪽을 센다) */
-export function gaussianWeights(sigma: number): number[] {
-  const taps = Math.max(1, Math.ceil(sigma * 3)) + 1;
-  const raw = Array.from({ length: taps }, (_, i) => Math.exp(-(i * i) / (2 * sigma * sigma)));
-  const total = raw.reduce((sum, w, i) => sum + (i === 0 ? w : 2 * w), 0);
-  return raw.map((w) => w / total);
-}
+export { gaussianWeights, type ShadowTriangles } from '../look/windowMask';
