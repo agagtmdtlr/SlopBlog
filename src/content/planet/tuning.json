@@ -56,7 +56,15 @@
     "normalBias": 0.006
   },
   "post": {
-    "chain": ["watercolor"]
+    "chain": ["depthOfField", "watercolor"]
+  },
+  "depthOfField": {
+    "enabled": true,
+    "aperture": 1.6,
+    "maxRadius": 0.012,
+    "samples": 48,
+    "focusFront": 0.08,
+    "focusDepth": 0.45
   },
   "watercolor": {
     "enabled": true,
@@ -71,6 +79,7 @@
     "grain": 0.12,
     "grainSize": 2.5,
     "granulation": 0.3,
+    "grainBackgroundOnly": true,
     "wobble": 1.2,
     "wobbleSize": 40,
     "unitHeight": 720
@@ -106,7 +115,21 @@
     "leaf": [0.262, 0.539, 0.195],
     "tint": 0.18
   },
+  "clouds": {
+    "enabled": true,
+    "seed": 1,
+    "count": 12,
+    "size": 0.07,
+    "color": [0.97, 0.96, 0.94],
+    "height": 0.19,
+    "heightJitter": 0.03,
+    "band": 50,
+    "speed": 0.025,
+    "shadowRate": 6
+  },
   "camera": {
-    "fovDegrees": 30
+    "fovDegrees": 30,
+    "spin": 0.06,
+    "idleDelay": 4
   }
 }

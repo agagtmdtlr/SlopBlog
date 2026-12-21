@@ -18,6 +18,7 @@ import { terrainCoat, terrainColorUniforms } from '../shaders/terrainColor';
 import { PlanetShadow, SHADOW_SIZE } from './planetShadow';
 import { PlanetProps, type Prop } from './props';
 import { PlanetForest } from './forest';
+import { PlanetClouds } from './clouds';
 import { scatterForest } from '../forest';
 import { surfaceDirection } from '../../../lib/editable';
 import { followTuning, placeSpawned, spawnLayout, type SpawnedObject } from '../../../lib/sceneObjects';
@@ -66,6 +67,9 @@ export class PlanetLayer implements RenderLayer {
   readonly forest: PlanetForest;
   private forestDirty = false;
   private forestGrown = 0;
+  /** 행성 둘레를 도는 구름 띠 (튜닝 `clouds`) */
+  readonly clouds: PlanetClouds;
+  private cloudShadowAt = 0;
   /** 편집기 고르기용: 지난 프레임 카메라를 따라 둔다 (WebGPU는 픽셀을 동기로 읽을 수 없어 광선을 쏜다) */
   private readonly pickCamera = new PerspectiveCamera();
   private readonly picker = new RayPicker();
@@ -96,7 +100,9 @@ export class PlanetLayer implements RenderLayer {
     for (const prop of this.props) this.propGroup.add(prop.instance.group);
     this.propGroup.name = 'planet-props';
     this.forest = new PlanetForest(field, this.lights);
-    this.object.add(this.ground, this.sea, this.propGroup, this.forest.object);
+    this.clouds = new PlanetClouds(this.lights);
+    this.clouds.rebuild(TUNED.clouds, TUNED.clouds);
+    this.object.add(this.ground, this.sea, this.propGroup, this.forest.object, this.clouds.object);
     this.growForest();
     // 편집기에서 소품을 옮기면 그림자를 다시 그리고, 숲이 새 빈터를 비우게 다시 뿌린다
     this.stops.push(
@@ -107,6 +113,14 @@ export class PlanetLayer implements RenderLayer {
     );
     this.stops.push(PLANET_TUNING.onChange(() => (this.forestDirty = true), 'forest'));
     this.stops.push(PLANET_TUNING.onChange(() => (this.forestDirty = true), 'sea', 'level'));
+    // 구름 값을 바꾸면 새로 짓는다 (빠르기·그림자 횟수는 매 프레임 읽는다)
+    this.stops.push(
+      PLANET_TUNING.onChange(({ key }) => {
+        if (key === 'speed' || key === 'shadowRate') return;
+        this.clouds.rebuild(TUNED.clouds, TUNED.clouds);
+        this.shadow.markDirty();
+      }, 'clouds'),
+    );
     this.stops.push(
       PLANET_TUNING.onChange(() => {
         this.seaMaterial.dispose();
@@ -246,6 +260,14 @@ export class PlanetLayer implements RenderLayer {
       this.heightsBaked = now;
     }
     if (this.forestDirty && now - this.forestGrown >= FOREST_GROW_MS) this.growForest();
+    // 구름은 돌고, 해 그림자는 정한 횟수로만 다시 그린다 (그림자 깊이 그림을 매 프레임 그리면 무겁다)
+    const clouds = TUNED.clouds;
+    this.clouds.update(now / 1000);
+    this.clouds.object.visible = clouds.enabled && (this.mode === 'lit' || this.mode === 'lighting');
+    if (this.clouds.object.visible && this.clouds.count > 0 && clouds.speed > 0 && now - this.cloudShadowAt >= 1000 / clouds.shadowRate) {
+      this.cloudShadowAt = now;
+      this.shadow.markDirty();
+    }
     const sea = TUNED.sea;
     const s = this.seaColors;
     s.seaLevel.value = sea.level;
@@ -272,6 +294,7 @@ export class PlanetLayer implements RenderLayer {
     this.shadow.dispose();
     this.propKinds.dispose();
     this.forest.dispose();
+    this.clouds.dispose();
     this.seaGeometry.dispose();
     this.groundMaterial.dispose();
     this.seaMaterial.dispose();

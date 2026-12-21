@@ -7,6 +7,7 @@ import { filmLookUnit } from '../../passes/filmLook/params';
 import { WATERCOLOR_SECTOR_TAPS, type WatercolorValues } from '../../passes/watercolor/params';
 import { fragCoord, NodePassQuad, resolution, vUv } from '../quad';
 import type { NodeScreenPass } from '../types';
+import { createDepthReader } from './depth';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -17,6 +18,7 @@ const LUMA = vec3(0.299, 0.587, 0.114);
 /**
  * 수채화 모듈의 TSL판 (linear, `warps`: 화면을 조금 흔든다). 식은 화면 출력값(sRGB)에서 하고 선형으로 되돌려 낸다.
  * 입력 읽기는 쿠와하라 네 쪽 × 9 = 36번 + 가장자리 4번. PC 품질에 맞춘 값이다 (docs/lib/screenPass.md "모듈").
+ * 종이 결을 배경에만 입힐 때는 메인 패스 깊이를 다섯 번 읽어 (가운데와 둘레 넷) 장면 가장자리를 부드럽게 가른다.
  */
 export function createWatercolorNode(values: WatercolorValues): NodeScreenPass {
   const quad = new NodePassQuad();
@@ -34,6 +36,8 @@ export function createWatercolorNode(values: WatercolorValues): NodeScreenPass {
   const granulation = uniform(0);
   const wobble = uniform(0);
   const wobbleSize = uniform(40);
+  const backgroundOnly = uniform(0);
+  const depth = createDepthReader();
 
   quad.material.fragmentNode = Fn(() => {
     const pixel = vec2(1).div(resolution);
@@ -91,7 +95,17 @@ export function createWatercolorNode(values: WatercolorValues): NodeScreenPass {
     // 종이 결과 물감 가라앉음: 짙은 곳일수록 종이 오목한 데 고인다
     const fiber = fbm2(fragCoord.div(max(0.25, grainSize.mul(unit)))).div(0.9375).sub(0.5);
     const pigment = float(1).sub(dot(color, LUMA));
-    const tone = float(1).add(fiber.mul(grain)).sub(abs(fiber).mul(granulation).mul(pigment));
+    // 배경 몫: 깊이가 지운 값(가장 멂) 그대로인 곳. 둘레 넷과 고르게 섞어 장면 테두리에서 결이 뚝 끊기지 않게 한다
+    const blank = (at: V2): F => smoothstep(0.99995, 1, depth.depth(at));
+    const around = pixel.mul(unit.mul(1.5));
+    const background = blank(uv)
+      .add(blank(uv.add(vec2(around.x, 0))))
+      .add(blank(uv.sub(vec2(around.x, 0))))
+      .add(blank(uv.add(vec2(0, around.y))))
+      .add(blank(uv.sub(vec2(0, around.y))))
+      .div(5);
+    const paperShare = mix(float(1), background, backgroundOnly);
+    const tone = float(1).add(fiber.mul(grain).sub(abs(fiber).mul(granulation).mul(pigment)).mul(paperShare));
     color.assign(clamp(color.mul(tone), 0, 1));
     return vec4(srgbToLinear(color), center.a);
   })();
@@ -101,11 +115,15 @@ export function createWatercolorNode(values: WatercolorValues): NodeScreenPass {
     tsl: true,
     kind: 'linear',
     warps: true,
+    // 종이 결을 배경에만 입힐 때 깊이를 읽는다. 스스로 휘는 모듈이라 앞의 모듈은 휘지 않아야 한다
+    needsDepth: true,
     get enabled() {
       return values.enabled;
     },
     render(ctx, io) {
       quad.bind(io);
+      depth.bind(ctx);
+      backgroundOnly.value = values.grainBackgroundOnly ? 1 : 0;
       unit.value = filmLookUnit(ctx.size.x, ctx.size.y, values.unitHeight);
       radius.value = values.radius;
       edge.value = values.edge;
