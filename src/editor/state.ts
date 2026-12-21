@@ -156,3 +156,20 @@ export function insertWhereValid<T>(list: readonly T[], item: T, problem: (list:
   }
   return null;
 }
+
+/**
+ * 편집기 검색 칸의 낱말들 (docs/tools/editor/panel.md "패널 배치"). 띄어 쓴 낱말이 모두 들어 있어야 맞는다. 대소문자는 가리지 않는다
+ */
+export const searchTokens = (query: string): string[] =>
+  query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((token) => token.length > 0);
+
+/** 낱말이 모두 글(여러 조각을 이어 본다)에 들었는지. 낱말이 없으면 늘 맞다 */
+export const matchesAll = (tokens: readonly string[], ...texts: readonly (string | undefined)[]): boolean => {
+  if (tokens.length === 0) return true;
+  const text = texts.filter(Boolean).join(' ').toLowerCase();
+  return tokens.every((token) => text.includes(token));
+};
+

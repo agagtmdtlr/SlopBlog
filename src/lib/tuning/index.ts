@@ -6,12 +6,14 @@
  */
 import type { ShaderPages } from './schema';
 import type { LookEntry } from './look';
+import type { PageSection } from './sections';
 import { Tuning } from './tuning';
 
 export * from './schema';
 export { Tuning, type TuningChange, type TuningFile, type TuningListener, type TuningParamsChange } from './tuning';
 export { applyValues } from './apply';
 export { LOOK_GROUPS, LOOK_MAX, lookByGroup, lookProblems, splitLookRef, type LookEntry, type LookGroup } from './look';
+export { OTHER_SECTION, groupPages, sectionOf, sectionProblems, type PageSection } from './sections';
 export { onSoundPreviewsChanged, registerSoundPreviews, soundPreviewsOf, type SoundPreview, type SoundPreviews } from './soundPreview';
 
 const registry = new Map<string, Tuning>();
@@ -31,15 +33,16 @@ const registryListeners = new Set<() => void>();
  * ```
  *
  * `options.look`는 룩을 좌우하는 값 몇 개를 가리키는 목록이다 (docs/tools/lookPanel.md). 틀린 참조는 만들 때 멈춘다.
+ * `options.sections`는 편집기 페이지 목록의 묶음이다 (`sections.ts`). 모르는 페이지나 두 번 든 페이지는 만들 때 멈춘다.
  */
 export function defineTuning<const P extends ShaderPages>(
   content: string,
   file: string,
   pages: P,
   saved: unknown,
-  options: { look?: readonly LookEntry[] } = {},
+  options: { look?: readonly LookEntry[]; sections?: readonly PageSection[] } = {},
 ): Tuning<P> {
-  const tuning = new Tuning(content, file, pages, saved, options.look);
+  const tuning = new Tuning(content, file, pages, saved, options.look, options.sections);
   if (tuning.problems.length > 0) {
     console.warn(`튜닝 ${content} (${file}):\n  ${tuning.problems.join('\n  ')}`);
   }

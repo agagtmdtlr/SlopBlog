@@ -419,6 +419,15 @@ export const HOME_TUNING = defineTuning(
   },
   saved,
   {
+    // 편집기 페이지 목록의 묶음 (docs/tools/editor/panel.md "패널 배치"). 셰이더 탭과 소리 탭이 각자 제 페이지만 보인다
+    sections: [
+      { name: '카메라·재질', pages: ['handheldCamera', 'materials'] },
+      { name: '빛', pages: ['windowSun', 'screenLight', 'ceilingLight', 'robotEyes'] },
+      { name: '방·창밖', pages: ['wear', 'curtain', 'outside'] },
+      { name: '색·후처리', pages: ['toneMapping', 'post', 'ssao', 'depthOfField', 'lightShafts', 'titleCard', 'lensDistortion', 'wetLens', 'retro', 'filmLook'] },
+      { name: '배경 소리', pages: ['soundMusic', 'soundOutside', 'soundFan', 'soundMonitor'] },
+      { name: '손에 닿는 소리', pages: ['soundKey', 'soundMouse', 'soundButton', 'soundRobot', 'soundChair'] },
+    ],
     // 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md): 노을 방의 밝기·색을 정하는 값만
     look: [
       { ref: 'windowSun.intensity', group: '빛', label: '노을 창빛 세기' },

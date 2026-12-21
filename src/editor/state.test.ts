@@ -8,9 +8,11 @@ import {
   initialPage,
   insertWhereValid,
   linearToSrgb,
+  matchesAll,
   moveItem,
   readEditorState,
   sceneChoices,
+  searchTokens,
   shownPanelWidth,
   sceneEditHref,
   srgbToLinear,
@@ -163,3 +165,15 @@ describe('그리는 방식 주소 (그래픽스·추상화)', () => {
     expect(readEditorState('?edit&render=xray').render).toBeUndefined();
   });
 });
+
+describe('검색 칸', () => {
+  it('띄어 쓴 낱말이 모두 들어야 맞고, 대소문자는 가리지 않는다', () => {
+    const tokens = searchTokens('  창빛  세기 ');
+    expect(tokens).toEqual(['창빛', '세기']);
+    expect(matchesAll(tokens, '노을 창빛', '세기', 'strength')).toBe(true);
+    expect(matchesAll(tokens, '노을 창빛', '색')).toBe(false);
+    expect(matchesAll(searchTokens('AgX'), '톤 매핑', 'agxExposure')).toBe(true);
+    expect(matchesAll([], undefined)).toBe(true);
+  });
+});
+
