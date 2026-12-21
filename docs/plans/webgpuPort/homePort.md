@@ -25,7 +25,7 @@
 |---|---|---|
 | H1 | 재질 값 묶음 한 벌 (정리 C): 소품마다 따로 있던 재질 감싸개를 묶음 하나로, 캔버스·값 그림을 three 없는 텍스처로 | #265 |
 | H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF. 소품이 많아 여러 PR로 나눈다 (H2a 거울과 아틀라스 상자 소품 넷 #266, H2b 책상·의자·팔레트 #267, H2c 정적 소품 다섯 #268, H2d 움직이는 소품 다섯 #269, H2e 시계·달력·전화 #270, H2f 음악 기기·본체·키보드·마우스 #271, H2g 벽 포스터·디스크·멀티탭 #272, H2h 모니터 스티커·천장 등 #273. 방·창·창밖은 H3, 커튼은 H4) | #266~#273 |
-| H3 | 방 구성: 책상 장면 트리·배치(`deskScene`·`spawnLayout`)를 scene 데이터로, 공간 표(정리 9) 하나로. H3a 공간 표, H3b 방 벽·창·창밖 모양 | H3a 이 PR |
+| H3 | 방 구성: 책상 장면 트리·배치(`deskScene`·`spawnLayout`)를 scene 데이터로, 공간 표(정리 9) 하나로. H3a 공간 표 #274, H3b 방 벽·창·하늘 판 | H3b 이 PR |
 | H4 | 조명·그림자: 해 그림자·창 가림·화면 빛·천장 등·커튼 (그림자 공통 코드, 정리 6) | |
 | H5 | gpu 그리기: 메인 페이지 보기(`handheldView`)의 gpu 짝, 정적 묶기, `?engine=gpu` | |
 | H6 | 후처리 체인: ssao·빛줄기·제목 카드·레트로·필름 느낌 | |
@@ -96,3 +96,5 @@ node tools/gpu/homeFingerprintDiff.mjs /tmp/main.json /tmp/pr.json
 **H2h 모니터 스티커·천장 등.** 모니터 스티커·포스트잇(자리 `monitorDecals.ts`·그림 `monitorDecalArt.ts`·메시 `monitorDecalMesh.ts`)과 천장 등(`look/ceilingLight.ts`, 갓 빛은 재질이 `glow` 객체를 함께 참조)을 옮겼다. 이것으로 H2를 닫는다: 방 벽·창·창밖 풍경은 방 구성(H3), 커튼은 천과 창 가림이 얽혀 조명(H4)에서 옮긴다. 지문은 main과 같다.
 
 **H3a 공간 표.** 놓이는 곳 넷(책상 판·방 바닥·뒤 벽·창 벽)의 바탕과 종류마다 받침(장패드·다이어리 윗면, 게임기 뒷면)을 `look/deskSpaces.ts` 표 하나로 모았다. 전에는 소품을 놓는 셈(`deskObjects.ts`의 `placeOnWall`·`placeOnFloor`…, `deskPlacement.ts`의 `windowWallBasis`)과 편집기 판 행렬(`deskScene.ts`)이 같은 바탕을 따로 적었다. 이제 소품 자리는 `deskPose`(three 없음)가 구하고 three 길은 `applyPose`로 옮기기만 한다. gpu 길은 같은 값을 `placeNode`로 scene 노드에 넣는다 (H5). 지문은 main과 같다.
+
+**H3b 방 벽·창·하늘 판.** 방 벽·천장·바닥(`look/deskRoom.ts`), 미닫이 창(`look/window.ts`)과 창짝 자리·열린 몫(`look/sash.ts`, 창빛 가림 그림은 `watchWindowOpen`으로 따라간다), 커튼 봉, 창밖 하늘 판(빛 안 받는 재질 묶음)을 옮겼다. 커튼 자락과 창밖 풍경(직접 짠 흔들림 셰이더)은 three 길 짝(`graphics/deskRoom.ts`)이 붙이고, 그리는 차례가 전과 같게 커튼을 하늘 판 앞에 끼운다. 창을 끌어 여닫는 고르기 판만 three 길에 남는다 (고르기는 H7). 지문은 main과 같다.

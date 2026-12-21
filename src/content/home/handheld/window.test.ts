@@ -1,25 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3, type BufferGeometry } from 'three';
+import { Vector3 } from 'three';
+import type { Geometry, GeometryAttribute } from '../../../lib/geometry';
 import { SASH_VERTICES, WINDOW, sashGlass, sashSlide, setWindowOpenAmount, shadowTriangles, windowOpenAmount, windowOpening, windowSashes } from './graphics/windowLight';
 import { gaussianWeights } from './graphics/windowMaskGpu';
 import { windAt } from './graphics/deskCurtain';
 import { WINDOW_TRIM, stepSash, sweep, windowGeometries, type SashState } from './graphics/deskWindow';
 
 /** 모든 삼각형의 돌림(면 법선)이 정점 법선과 같은 쪽을 보는지 */
-function windingAgrees(geometry: BufferGeometry): boolean {
-  const p = geometry.attributes.position;
-  const n = geometry.attributes.normal;
+const at = (v: Vector3, attribute: GeometryAttribute, i: number) => v.set(attribute.get(i, 0), attribute.get(i, 1), attribute.get(i, 2));
+
+function windingAgrees(geometry: Geometry): boolean {
+  const p = geometry.attribute('position');
+  const n = geometry.attribute('normal');
   const a = new Vector3();
   const b = new Vector3();
   const c = new Vector3();
   const v = new Vector3();
   for (let i = 0; i < p.count; i += 3) {
-    a.fromBufferAttribute(p, i);
-    b.fromBufferAttribute(p, i + 1).sub(a);
-    c.fromBufferAttribute(p, i + 2).sub(a);
+    at(a, p, i);
+    at(b, p, i + 1).sub(a);
+    at(c, p, i + 2).sub(a);
     const face = b.cross(c);
     if (face.lengthSq() < 1e-12) continue;
-    v.fromBufferAttribute(n, i).add(new Vector3().fromBufferAttribute(n, i + 1)).add(new Vector3().fromBufferAttribute(n, i + 2));
+    at(v, n, i).add(at(new Vector3(), n, i + 1)).add(at(new Vector3(), n, i + 2));
     if (face.dot(v) <= 0) return false;
   }
   return true;
@@ -32,12 +35,12 @@ describe('미닫이 창', () => {
       const g = sweep(square, a, b, along, 0, 2);
       expect(windingAgrees(g)).toBe(true);
       // 옆면 법선은 단면 가운데(0.5, 0.5)에서 멀어지는 쪽
-      const p = g.attributes.position;
-      const n = g.attributes.normal;
+      const p = g.attribute('position');
+      const n = g.attribute('normal');
       for (let i = 0; i < p.count; i++) {
-        const out = new Vector3(p.getX(i) - 0.5, p.getY(i) - 0.5, p.getZ(i) - 0.5);
+        const out = new Vector3(p.get(i, 0) - 0.5, p.get(i, 1) - 0.5, p.get(i, 2) - 0.5);
         out.setComponent(along, 0);
-        expect(out.dot(new Vector3(n.getX(i), n.getY(i), n.getZ(i)))).toBeGreaterThanOrEqual(0);
+        expect(out.dot(new Vector3(n.get(i, 0), n.get(i, 1), n.get(i, 2)))).toBeGreaterThanOrEqual(0);
       }
     }
   });
@@ -45,7 +48,7 @@ describe('미닫이 창', () => {
   it('모양이 모두 유한하고 법선과 돌림이 맞다', () => {
     const shapes = windowGeometries();
     for (const [name, g] of Object.entries(shapes)) {
-      const p = g.attributes.position.array;
+      const p = g.attribute('position').array;
       expect(p.length, name).toBeGreaterThan(0);
       expect(Array.from(p).every(Number.isFinite), name).toBe(true);
       expect(windingAgrees(g), name).toBe(true);
@@ -112,8 +115,7 @@ describe('미닫이 창', () => {
 
   it('창은 벽 안팎을 넘지 않고 커튼 봉 아래, 커튼 걸린 자리 안쪽에 있다', () => {
     const g = windowGeometries().paint;
-    g.computeBoundingBox();
-    const box = g.boundingBox!;
+    const box = g.boundingBox;
     expect(box.min.x).toBeGreaterThanOrEqual(WINDOW.wallX - WINDOW.thickness);
     expect(box.max.x).toBeLessThanOrEqual(WINDOW.wallX + WINDOW.sill.reach + 1e-6);
     // 창턱 양끝은 몰딩보다 더 나온다
@@ -215,9 +217,8 @@ describe('끌어 여닫는 창', () => {
 
   it('움직이는 오른쪽 짝 모양은 닫힌 자리에 지어 두고 창틀 칠 메시에서 뺀다', () => {
     const shapes = windowGeometries();
-    shapes.sashPaint.computeBoundingBox();
     const [closed] = windowSashes(0);
-    expect(shapes.sashPaint.boundingBox!.min.y).toBeCloseTo(closed.y[0], 3);
-    expect(shapes.sashPaint.boundingBox!.max.y).toBeCloseTo(closed.y[1], 3);
+    expect(shapes.sashPaint.boundingBox.min.y).toBeCloseTo(closed.y[0], 3);
+    expect(shapes.sashPaint.boundingBox.max.y).toBeCloseTo(closed.y[1], 3);
   });
 });

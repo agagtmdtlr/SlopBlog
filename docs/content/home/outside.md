@@ -47,8 +47,8 @@
 
 2026-12-14 사용자 요청: 마우스로 끌어 창문을 열고 닫는다. 터치도 같다.
 
-- **움직이는 것 (2026-12-14 사용자 요청: 처음엔 닫혀 있고 오른쪽 창을 연다):** 바깥 홈의 오른쪽(뒤, 화면 오른쪽) 짝만 움직여 안쪽 홈의 앞 짝 뒤로 밀려 들어가고, 끝까지 열면 창 뒤 절반이 트인다. `windowSashes`는 [움직이는 짝, 고정 짝] 순서다. 열린 몫(0 닫힘 ~ 1 끝까지, 처음은 `WINDOW.sash.open` = 0)은 `windowLight.ts`의 `windowOpenAmount`·`setWindowOpenAmount`가 들고, 창짝 자리(`windowSashes`)·트인 자리(`windowOpening`)·바람·창빛이 이것을 읽는다.
-- **모양 (`deskWindow.ts`):** 움직이는 짝 칠·유리는 닫힌 자리에서 따로 지어(`sashPaint`·`sashGlass`) 판 y로 옮긴다(`sashSlide`). 그리기 호출이 둘 늘고, 멈춰 있으면 칠은 묶음이 창틀과 다시 잇는다 ([batching.md](../../lib/batching.md)).
+- **움직이는 것 (2026-12-14 사용자 요청: 처음엔 닫혀 있고 오른쪽 창을 연다):** 바깥 홈의 오른쪽(뒤, 화면 오른쪽) 짝만 움직여 안쪽 홈의 앞 짝 뒤로 밀려 들어가고, 끝까지 열면 창 뒤 절반이 트인다. `windowSashes`는 [움직이는 짝, 고정 짝] 순서다. 열린 몫(0 닫힘 ~ 1 끝까지, 처음은 `WINDOW.sash.open` = 0)은 `look/sash.ts`의 `windowOpenAmount`·`setWindowOpenAmount`가 들고 (창빛 가림 그림은 `watchWindowOpen`으로 따라간다), 창짝 자리(`windowSashes`)·트인 자리(`windowOpening`)·바람·창빛이 이것을 읽는다.
+- **모양 (`look/window.ts`, three 길 짝 `deskWindow.ts`는 끌기 고르기 판만 더한다):** 움직이는 짝 칠·유리는 닫힌 자리에서 따로 지어(`sashPaint`·`sashGlass`) 판 y로 옮긴다(`sashSlide`). 그리기 호출이 둘 늘고, 멈춰 있으면 칠은 묶음이 창틀과 다시 잇는다 ([batching.md](../../lib/batching.md)).
 - **끌기 (`handheldView.ts`):** 창 구멍 전체를 덮는 보이지 않는 판(`DeskWindow.handle`)을 누르기 레이캐스트에 넣어, 움직이는 짝이 앞 짝 뒤에 숨었거나 커튼 너머여도 창 어디를 눌러도 잡힌다. 누른 순간 움직이는 짝 가운데의 닫힘·끝까지 열림 자리를 화면에 옮겨 그 사이를 미는 방향으로 삼고, 포인터가 그 방향으로 간 몫만큼 목표 열린 몫이 바뀐다. 터치로 끄는 동안은 `touchmove`를 막아 브라우저가 화면을 밀지 않게 한다. 커서는 올리면 `grab`, 끄는 동안 `grabbing`, 말풍선은 "drag to open/close the window"다. 누르기만 해서는 움직이지 않는다.
 - **움직임 (`SASH_MOTION`, `stepSash`):** 끄는 동안 손을 임계 감쇠 용수철로 따라가고, 놓으면 남은 빠르기로 조금 미끄러지다 마찰로 선다. 양 끝에서 멈춘다.
 - **빛:** 움직이는 짝 막대는 창 구멍 그림에 굽지 않고 GPU 그늘 층에 그려(`sashTriangles`) 여닫으면 초당 12번까지 따라간다. 커튼에 비치는 작은 그림(`curtainLightMask`, 256²)은 초당 4번까지 다시 그린다. 움직임 줄이기에서도 그림이 따라올 때까지 그린다 (`windowMaskPending`).
