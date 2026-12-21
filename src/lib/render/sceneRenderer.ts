@@ -485,9 +485,11 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     }
     if (bounds && !this.visible(bounds, node, this.frustum)) this.stats.culled++;
     else this.push(this.queue, node, geometry, material, set, 'color', null);
-    if (!castShadow) return;
     for (const view of this.views.values()) {
-      if (!view.requested || (bounds && !this.visible(bounds, node, view.frustum))) continue;
+      if (!view.requested) continue;
+      const only = view.desc.only;
+      if (only ? !only.has(node) : !castShadow) continue;
+      if (bounds && !this.visible(bounds, node, view.frustum)) continue;
       if (this.push(view.queue, node, geometry, material, set, 'depth', view)) view.draws++;
     }
   }
@@ -511,7 +513,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
       const entry = this.registry.entry(material.type);
       const type = entry.type;
       const binding = this.materials.get(material, entry);
-      if (!main && !binding.state.castShadow) return false;
+      if (!main && !binding.state.castShadow && !view!.desc.only) return false;
       const geo = this.buffers.geometry(geometry, vertexSemantics(type, geometry, node instanceof SkinnedMesh));
       const instances = set ? this.buffers.instanceSet(set) : null;
       const depthFragment = !main && type.depthFragment && binding.defines.some(([name, on]) => name === type.depthFragment!.when && on !== false) ? type.depthFragment.entry : null;

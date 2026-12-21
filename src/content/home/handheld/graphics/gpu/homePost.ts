@@ -1,5 +1,5 @@
 import { TextureUsage, type GpuContext, type GpuTexture } from '../../../../../lib/gpu';
-import type { RenderContext, ScreenPass } from '../../../../../lib/render';
+import type { RenderContext, ScreenPass, TextureHandle } from '../../../../../lib/render';
 import type { Node } from '../../../../../lib/scene';
 import { ScreenPassList } from '../../../../../lib/shading/post';
 import { createLightShaftsGpu, createTitleCardGpu, standaloneGpuPassFactories } from '../../../../../lib/shading/post/gpu';
@@ -19,12 +19,14 @@ export interface HomePostSource {
   readonly floorZ: number;
   /** 이번 프레임의 창빛 가림 그림 (아직 없으면 null) */
   windowLight(): GpuTexture | null;
+  /** 이번 프레임의 제목 가림 깊이 그림 (가리는 메시만 그린 것, 없으면 null) */
+  titleMask(): TextureHandle | null;
 }
 
 /**
  * gpu 길 메인 페이지 후처리 (three 길 `shaders/screenPasses.ts`의 짝): 순서는 튜닝 `post.chain`(SSAO → 창 틈새 빛줄기 → 제목 카드 → 레트로 열화 → 필름 룩),
  * `?post=off`·`?retro=off`로 끄고, 내부 해상도는 `post.renderScale`이다. 빛줄기는 창빛 가림 그림을 빛 상자로 읽고, 제목 카드는 글꼴을 다 불러오면 그린다.
- * 제목을 가리는 로봇 그림(`titleMask`)은 아직 없어 제목이 로봇 위에 덮인다 (H6b).
+ * 제목은 로봇이 앞에서 가린다 (가리는 메시만 그린 깊이 그림, `titleMaskFeature.ts`).
  */
 export class HomePost {
   private readonly list: ScreenPassList<ScreenPass>;
@@ -53,7 +55,7 @@ export class HomePost {
             mask: { texture: () => source.windowLight() ?? this.blackTexture(gpu), matrix: windowMaskMatrix() },
             color: this.sunColor,
           }),
-        titleCard: () => createTitleCardGpu(TUNED.titleCard, { texture: titleImage }),
+        titleCard: () => createTitleCardGpu(TUNED.titleCard, { texture: titleImage, mask: () => source.titleMask(), maskIsDepth: true }),
       },
       false,
     );

@@ -82,9 +82,7 @@ function createGpuHome(ctx: RuntimeContext, root: HTMLElement): ContentInstance 
   ctx.own({ dispose: () => scene.dispose() });
   ctx.own(scene.followPointer(root));
   // 후처리: 순서는 튜닝 `post.chain`, 편집기에서 바꾸면 따라간다
-  const post = gpuGraphics.connectHomePost(render, { table: scene.nodes.root, floorZ: scene.nodes.floorZ, windowLight: () => scene.windowLight() }, title, (passes) =>
-    ctx.graphics.setScreenPasses(passes as never),
-  );
+  const post = gpuGraphics.connectHomePost(render, scene.postSource(), title, (passes) => ctx.graphics.setScreenPasses(passes as never));
   ctx.own(post);
   ctx.session.start();
   return {

@@ -1,4 +1,4 @@
-import { Node } from '../../../../lib/scene';
+import { Node, type Mesh } from '../../../../lib/scene';
 import { spawnLayout, type KindDef, type SpawnedObject, type Spot } from '../../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, DESK_LAYOUT, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE, POSE } from '../layout';
@@ -55,6 +55,8 @@ export interface DeskNodeObject {
   readonly discs?: DiscsNodes;
   /** 의자 (걸친 옷 모델을 돌아가는 윗부분에 단다) */
   readonly chair?: ChairNodes;
+  /** 제목 글자를 앞에서 가리는 메시 (로봇, 제목 가림 그림이 이것만 그린다) */
+  readonly titleMask?: readonly Mesh[];
   /** 한 프레임 저절로 움직인다 (노드·재질 값·그림에 적는다). 아직 움직이는 중이거나 그림이 바뀌었으면 true */
   readonly animate?: (frame: PropFrame) => boolean;
 }
@@ -199,6 +201,7 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
     case 'robot': {
       const made = robotNodes();
       return of(made.group, {
+        titleMask: made.meshes,
         animate: ({ seconds }) => {
           made.pose(seconds);
           made.glow(seconds);

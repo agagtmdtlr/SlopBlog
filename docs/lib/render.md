@@ -113,9 +113,9 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 ## 보기
 
-메인 카메라 말고 따로 그리는 보기 (`DrawView`). 기능이 `prepare`에서 `addView({ name, flavor: 'depth', view, projection, position, near, far, depthFormat, depthBias?, slopeBias? })`로 부탁하면, render 층이 메인 그리기 목록과 같은 훑기에서 그 보기의 절두체로 고르고 제 그리기 목록에 넣는다. 보기마다 제 프레임 묶음(투영·뷰·자리만 다르다)을 갖고, 객체 칸은 메인과 나눠 쓴다 (한 노드는 한 프레임에 칸 하나). 한 프레임 부탁하지 않은 보기는 놓는다.
+메인 카메라 말고 따로 그리는 보기 (`DrawView`). 기능이 `prepare`에서 `addView({ name, flavor: 'depth', view, projection, position, near, far, depthFormat, depthBias?, slopeBias?, cull?, only? })`로 부탁하면, render 층이 메인 그리기 목록과 같은 훑기에서 그 보기의 절두체로 고르고 제 그리기 목록에 넣는다. 보기마다 제 프레임 묶음(투영·뷰·자리만 다르다)을 갖고, 객체 칸은 메인과 나눠 쓴다 (한 노드는 한 프레임에 칸 하나). 한 프레임 부탁하지 않은 보기는 놓는다.
 
-- 깊이 보기(`flavor: 'depth'`)는 그림자를 드리우는 노드(`castShadow`)와 재질(`MaterialState.castShadow`)만 넣는다. 파이프라인은 같은 템플릿을 `DEPTH_PASS = true`로 조립해 조각 단계 없이(`fragmentEntry: null`) 그 보기의 깊이 형식·치우침으로 따로 만든다 (변형 키에 맛과 깊이 형식이 든다). 재질 타입의 `depthFragment: { entry, when }`이 있으면 변형 `when`을 켠 재질만 그 조각 함수(`discard`만 한다)를 단다 (공용 PBR의 `fsDepth`: 알파로 자르는 잎·천이 깊이에도 구멍을 낸다). 보기의 `cull`을 주면 재질의 면 고르기 대신 쓴다 (`none`: 한쪽 면 벽도 깊이에는 양면으로, Sponza).
+- 깊이 보기(`flavor: 'depth'`)는 그림자를 드리우는 노드(`castShadow`)와 재질(`MaterialState.castShadow`)만 넣는다. `only`(노드 모음)를 주면 그 노드만 넣는다 (그림자를 드리우지 않아도. 메인 페이지 제목 가림처럼 고른 메시의 깊이). 파이프라인은 같은 템플릿을 `DEPTH_PASS = true`로 조립해 조각 단계 없이(`fragmentEntry: null`) 그 보기의 깊이 형식·치우침으로 따로 만든다 (변형 키에 맛과 깊이 형식이 든다). 재질 타입의 `depthFragment: { entry, when }`이 있으면 변형 `when`을 켠 재질만 그 조각 함수(`discard`만 한다)를 단다 (공용 PBR의 `fsDepth`: 알파로 자르는 잎·천이 깊이에도 구멍을 낸다). 보기의 `cull`을 주면 재질의 면 고르기 대신 쓴다 (`none`: 한쪽 면 벽도 깊이에는 양면으로, Sponza).
 - 패스는 `frame.drawer.drawView(pass, view)`로 그린다: 보기의 프레임 묶음과 그림자 없는 패스 묶음을 꽂는다.
 - 새 종류(반사 카메라, 고르기 번호 그림)는 맛을 더해 같은 길로 그린다.
 

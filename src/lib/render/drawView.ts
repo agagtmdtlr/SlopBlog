@@ -1,3 +1,4 @@
+import type { Node } from '../scene';
 import { UniformBlock, type GpuBuffer } from '../gpu';
 import { Frustum } from '../math';
 import type { Vec3 } from '../math/math';
@@ -26,6 +27,8 @@ export interface DrawViewDesc {
   readonly slopeBias?: number;
   /** 재질의 면 고르기 대신 쓸 것 (`none`이면 앞뒤를 모두 그린다: 한쪽 면 재질도 깊이에는 양면으로, three 길 `side: DoubleSide` 깊이 재질) */
   readonly cull?: GPUCullMode;
+  /** 이 노드들만 그린다 (그림자를 드리우지 않아도. 제목 가림처럼 고른 메시의 깊이). 없으면 그림자를 드리우는 노드 모두 */
+  readonly only?: ReadonlySet<Node>;
 }
 
 /**

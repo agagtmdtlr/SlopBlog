@@ -120,7 +120,7 @@ chain.end(renderer, camera);
 
 - **식:** TSL판과 같은 식을 WGSL로 옮겼다. 좌표도 같은 말(왼쪽 아래 원점, `postUv`·`postCoord`)이라 한 줄씩 견줄 수 있다. 셰이더 한 장이 짧으면 `.ts` 안에, 길면 같은 이름 `.wgsl`에 둔다.
 - **여러 단:** 블룸 단·렌즈 플레어 밝은 점 그림·SSAO 작은 그림·빛줄기 그림·HDR 측광은 그래프의 임시 타깃(`graph.createTexture`)이다. 렌즈 플레어의 밉맵은 GPU에서 만든다 (`generateMips`). 프레임 사이에 남는 것(HDR 적응 1×1 두 장, 젖은 렌즈 노이즈)은 모듈이 지킨다 (`GpuOwned`).
-- **콘텐츠가 먹이는 것:** 빛줄기 `LightShaftsGpuSource`(상자는 scene `Node`, 가림 그림은 그래프 자원이나 `GpuTexture`, 행렬은 `lib/math` `Matrix4`), 제목 카드 `TitleCardGpuSource`(제목 그림은 `ImageTexture`, `colorSpace: 'linear'`).
+- **콘텐츠가 먹이는 것:** 빛줄기 `LightShaftsGpuSource`(상자는 scene `Node`, 가림 그림은 그래프 자원이나 `GpuTexture`, 행렬은 `lib/math` `Matrix4`), 제목 카드 `TitleCardGpuSource`(제목 그림은 `ImageTexture`, `colorSpace: 'linear'`. 가림 그림은 r 1이 가림인 그림, 또는 `maskIsDepth`면 가리는 메시만 그린 깊이 그림으로 지운 값 1이 아닌 곳이 가림).
 - **확인:** `npm run test:gpu`가 모듈마다 같은 입력을 두 길로 그려 픽셀을 견준다 (결정 N8, [render/post.md](render/post.md) "확인"). 2026-12-21: 열둘 모두 평균 차이 0.15/255 이하, 8/255를 넘는 픽셀 없음 (제목 카드는 셰이더만).
 - **새 모듈:** "새 모듈 추가"의 1~5에 더해 `post/gpu/<이름>.ts`에 gpu판을 두고 `post/gpu/index.ts`·`factories.ts`에 더하고, `tools/gpu/post.gpucheck.ts`에 견주기를 더한다.
 
