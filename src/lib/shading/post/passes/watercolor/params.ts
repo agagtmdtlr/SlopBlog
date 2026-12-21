@@ -4,7 +4,7 @@ import type { PageValues, Param } from '../../../../tuning/schema';
  * 수채화 모듈의 튜닝 값 (GPU 없이 읽는다, docs/lib/screenPass.md "모듈"). 2026-12-21 사용자 결정: 작은 행성은
  * "사실적인 표면보다 코지한 스타일(water color)". 어느 콘텐츠에나 더할 수 있는 공용 모듈이다.
  * 물감 뭉침(쿠와하라 꼴) → 물감 가장자리 짙어짐 → 그림자 쪽 색 물들임 → 종이 쪽으로 옅게 → 종이 결·물감 가라앉음 차례로 입히고,
- * 화면을 손으로 그린 듯 조금 흔든다. 픽셀 값은 기준 높이(`unitHeight`, 폭은 16:9) 화면에서의 크기다 (`filmLookUnit`과 같은 단위).
+ * 화면을 손으로 그린 듯 조금 흔든다. 종이 결은 메인 패스 깊이로 배경에만 입힐 수 있다 (`grainBackgroundOnly`). 픽셀 값은 기준 높이(`unitHeight`, 폭은 16:9) 화면에서의 크기다 (`filmLookUnit`과 같은 단위).
  */
 export const WATERCOLOR_PARAMS = {
   enabled: { type: 'bool', default: true, label: '켜기' },
@@ -19,6 +19,8 @@ export const WATERCOLOR_PARAMS = {
   grain: { type: 'number', default: 0.12, min: 0, max: 0.5, step: 0.01, label: '종이 결', help: '종이 섬유 무늬로 밝기가 오르내리는 몫', group: '종이' },
   grainSize: { type: 'number', default: 2.5, min: 0.5, max: 12, step: 0.25, label: '종이 결 크기 (픽셀)', group: '종이' },
   granulation: { type: 'number', default: 0.3, min: 0, max: 1, step: 0.01, label: '물감 가라앉음', help: '짙은 물감이 종이 오목한 곳에 가라앉아 얼룩지는 몫', group: '종이' },
+  // 2026-12-21 사용자 결정 (작은 행성): "종이 질감은 배경에만 적용해줘"
+  grainBackgroundOnly: { type: 'bool', default: true, label: '종이 결은 배경에만', help: '켜면 종이 결·물감 가라앉음을 장면이 그려지지 않은 배경에만 입힌다 (깊이로 가른다)', group: '종이' },
   wobble: { type: 'number', default: 1.2, min: 0, max: 6, step: 0.1, label: '흔들림 (픽셀)', help: '선이 손으로 그은 듯 구불구불한 거리', group: '흔들림' },
   wobbleSize: { type: 'number', default: 40, min: 4, max: 200, step: 1, label: '흔들림 크기 (픽셀)', help: '구불거림 한 번의 길이', group: '흔들림' },
   unitHeight: {

@@ -126,6 +126,7 @@ export const PASS_MODULES = {
     label: '수채화',
     kind: 'linear',
     warps: true,
+    needsDepth: true,
     params: WATERCOLOR_PARAMS,
     file: '../node/passes/watercolor.ts',
     standalone: true,

@@ -49,6 +49,11 @@ export class OrbitCamera {
     this.goal.pitch = clamp(this.goal.pitch + dy * s.dragSensitivity, s.minPitch, s.maxPitch);
   }
 
+  /** 좌우로 `yaw`(라디안)만큼 더 돈다 (가만히 두면 저절로 도는 구경 같은 것). +면 카메라가 +X 쪽으로 돈다 */
+  turn(yaw: number): void {
+    this.goal.yaw += yaw;
+  }
+
   /** 바퀴를 아래로 굴리면 멀어진다 */
   zoom(wheel: number): void {
     const s = this.settings;

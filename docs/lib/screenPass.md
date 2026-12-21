@@ -70,7 +70,7 @@ chain.end(renderer, camera);
 | 초원 | `lensDistortion`, `wetLens`, `filmLook` | 같음 | `content/meadow/graphics/screenPasses.ts`, 엔진 ([content/meadow.md](../content/meadow.md)) |
 | 메인 페이지 | `ssao`, `depthOfField`, `lightShafts`, `titleCard`, `lensDistortion`, `wetLens`, `retro`, `filmLook` | `ssao`, `lightShafts`, `titleCard`, `retro`, `filmLook` (`?retro=off`면 뒤 둘을, `?post=off`면 `titleCard` 말고 모두 뺀다) | `content/home/handheld/graphics/screenPasses.ts`, 체인 직접 ([content/home.md](../content/home.md)) |
 | 홀로그램 들판 | `lensFlare`, `bloom`, `lensDistortion`, `filmLook` | `lensFlare`, `bloom` | `content/spheres/holo/index.ts`, 엔진 ([content/spheres.md](../content/spheres.md)) |
-| 작은 행성 | `watercolor`, `filmLook` | `watercolor` (`?post=off`면 모두 뺀다) | `content/planet/index.ts`, 엔진 ([content/planet.md](../content/planet.md)) |
+| 작은 행성 | `depthOfField`, `watercolor`, `filmLook` | `depthOfField`, `watercolor` (`?post=off`면 모두 뺀다) | `content/planet/index.ts`, 엔진 ([content/planet.md](../content/planet.md)) |
 | Sponza | `bloom`, `hdrCamera`, `lensDistortion`, `filmLook` | `bloom`, `hdrCamera` (`?post=off`면 모두 뺀다) | `content/sponza/index.ts`, 엔진 ([content/sponza.md](../content/sponza.md)) |
 
 ## 모듈
@@ -87,7 +87,7 @@ chain.end(renderer, camera);
 | `hdrCamera` | linear, `needsHdr` | 매 프레임 `setClock` | HDR 카메라 (2026-12-17 Sponza). 톤 매핑 전 밝기를 받아야 하므로 재질의 `PBR_TONE`을 없음으로 둔다. 측광: 입력을 64² 그림으로 줄이며 칸마다 16점 log2 휘도 × 가운데 무게 → 쌍선형 4탭으로 16·4·1 → 1² 두 장을 번갈아 지난 값에서 잰 값으로 시간만큼 지수 적응(밝아질 때·어두워질 때 빠르기 따로). 화면 한 장: 노출(중간 회색 / 2^적응 × 2^보정) × 렌즈 주변 감광(코사인 4제곱, 시야각을 따름) → AgX(채도·대비 `contrast`, 메인 페이지의 공유 대비와 따로)나 ACES → 채도. 자동 노출을 끄면 측광을 건너뛴다. 식은 `passes/hdrCamera/params.ts`의 CPU 함수와 같다. 블룸은 이 앞에 둔다 |
 | `titleCard` | linear | 만들 때 제목 그림 텍스처 | 캔버스 제목 그림을 화면 위쪽에 덮는다. 뒤 모듈(렌즈 왜곡·필름 룩)이 글자에도 걸린다 ([titleCard.md](titleCard.md)) |
 | `retro` | linear, `warps` | 매 프레임 `setClock`, `setStill` | 레트로 열화. 셰이더 한 장(입력 8번 읽기)에 줄 흔들림 → 색 어긋남 → 밝기 흐림 → YIQ 색 번짐 → 화면 출력값 기준 색 단계 줄이기와 4×4 바이어 디더링. 밝은 곳을 1로 자르므로 linear 맨 뒤에. 픽셀 값은 기준 높이 화면 기준 (`filmLookUnit`) |
-| `watercolor` | linear, `warps` | 없음 | 수채화 (2026-12-21 작은 행성, 공용). 셰이더 한 장, 화면 출력값 기준: 낮은 결 노이즈로 화면을 조금 흔들고 → 쿠와하라 꼴 물감 뭉침(네 쪽 × 9점, 밝기 분산이 작은 쪽을 무겁게 섞는다, `sectorWeight`) → 밝기 기울기에 물감 가장자리 짙어짐(거듭제곱) → 채도 → 어두운 곳을 그림자 색으로 물들임 → 밝은 곳에 종이 비침 → 종이 결과 물감 가라앉음. 입력 40번 읽기. 흔들기 때문에 깊이 모듈보다 뒤에 둔다 |
+| `watercolor` | linear, `warps`, `needsDepth` | 없음 | 수채화 (2026-12-21 작은 행성, 공용). 셰이더 한 장, 화면 출력값 기준: 낮은 결 노이즈로 화면을 조금 흔들고 → 쿠와하라 꼴 물감 뭉침(네 쪽 × 9점, 밝기 분산이 작은 쪽을 무겁게 섞는다, `sectorWeight`) → 밝기 기울기에 물감 가장자리 짙어짐(거듭제곱) → 채도 → 어두운 곳을 그림자 색으로 물들임 → 밝은 곳에 종이 비침 → 종이 결과 물감 가라앉음(`grainBackgroundOnly`면 깊이로 배경에만, 2026-12-21 사용자 결정 "종이 질감은 배경에만"). 입력 40번 + 깊이 5번 읽기. 흔들기 때문에 깊이 모듈보다 뒤에 둔다 |
 | `filmLook` | display | 매 프레임 `setClock` | 그레인·주사선·비네트·물빠짐·밝기 떨림·트래킹 띠. 크기 단위 `filmLookUnit` |
 
 각 모듈의 튜닝 조각(`*_PARAMS`)은 콘텐츠 `tuning.ts`가 모듈 이름을 id로 페이지에 넣는다. 표본·걸음 수처럼 셰이더를 지을 때 굽는 값은 `apply: 'reload'`다.

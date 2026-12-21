@@ -1,13 +1,14 @@
 import { passChainParam, type PassModuleName } from '../../lib/shading/post/passes/modules';
 import { FILM_LOOK_PARAMS } from '../../lib/shading/post/passes/filmLook/params';
 import { WATERCOLOR_PARAMS } from '../../lib/shading/post/passes/watercolor/params';
+import { DEPTH_OF_FIELD_PARAMS } from '../../lib/shading/post/passes/depthOfField/params';
 import { layoutPage } from '../../lib/sceneObjects';
 import { defineTuning } from '../../lib/tuning';
 import { KIND_SPECS, LAYOUT, LAYOUT_FILE, SPACES } from './placement';
 import saved from './tuning.json';
 
 /** 이 콘텐츠가 넣을 수 있는 스크린 패스 (편집기 순서 목록) */
-export const PLANET_PASS_OPTIONS: readonly PassModuleName[] = ['watercolor', 'filmLook'];
+export const PLANET_PASS_OPTIONS: readonly PassModuleName[] = ['depthOfField', 'watercolor', 'filmLook'];
 
 /** 작은 행성 씬의 튜닝 값 (docs/content/planet.md). 땅 높이는 `terrain.json`(편집기 지형 탭)에 있다. GPU와 DOM에 의존하지 않는다 */
 export const PLANET_TUNING = defineTuning(
@@ -92,7 +93,17 @@ export const PLANET_TUNING = defineTuning(
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {
-        chain: passChainParam(PLANET_PASS_OPTIONS, ['watercolor']),
+        chain: passChainParam(PLANET_PASS_OPTIONS, ['depthOfField', 'watercolor']),
+      },
+    },
+    // 4단계 디오라마 연출: 행성 앞면만 선명하고 뒤쪽·가까운 구름은 흐려 장난감처럼 보인다. 초점은 카메라 거리에서 매 프레임 구한다 (index.ts)
+    depthOfField: {
+      label: '미니어처 흐림 (피사계 심도, 스크린 패스)',
+      files: ['../../lib/shading/post/node/passes/depthOfField.ts'],
+      params: {
+        ...DEPTH_OF_FIELD_PARAMS,
+        focusFront: { type: 'number', default: 0.08, min: 0, max: 1, step: 0.01, label: '앞쪽 선명 여유', help: '행성 앞면보다 이만큼 (바탕 반지름 몫) 카메라 쪽까지 선명하다', group: '초점' },
+        focusDepth: { type: 'number', default: 0.45, min: 0.05, max: 2, step: 0.01, label: '선명한 깊이', help: '행성 앞면에서 이만큼 (바탕 반지름 몫) 안쪽까지 선명하고, 그 뒤 가장자리·뒤쪽은 흐리다', group: '초점' },
       },
     },
     watercolor: {
@@ -129,10 +140,29 @@ export const PLANET_TUNING = defineTuning(
         tint: { type: 'number', default: 0.18, min: 0, max: 0.6, step: 0.01, label: '나무마다 색 흔들림', group: '모양' },
       },
     },
+    // 행성 둘레를 도는 구름 띠 (clouds.ts)
+    clouds: {
+      label: '구름 띠',
+      files: ['clouds.ts', 'graphics/clouds.ts'],
+      params: {
+        enabled: { type: 'bool', default: true, label: '켜기' },
+        seed: { type: 'int', default: 1, min: 0, max: 9999, label: '씨앗', help: '바꾸면 구름 자리와 모양이 바뀐다' },
+        count: { type: 'int', default: 12, min: 0, max: 40, label: '구름 수' },
+        size: { type: 'number', default: 0.07, min: 0.02, max: 0.2, step: 0.005, label: '크기', help: '구름 한 덩이의 크기 (바탕 반지름 1 기준). 구름마다 0.7~1.3배로 흔든다', group: '모양' },
+        color: { type: 'color', default: [0.97, 0.96, 0.94], space: 'linear', label: '색', group: '모양' },
+        height: { type: 'number', default: 0.19, min: 0.05, max: 0.28, step: 0.005, label: '높이', help: '바탕 땅 위 높이. 해 그림자 상자 안에 들도록 바깥 끝은 1.3에서 멈춘다', group: '자리' },
+        heightJitter: { type: 'number', default: 0.03, min: 0, max: 0.1, step: 0.005, label: '높이 흔들림', group: '자리' },
+        band: { type: 'number', default: 50, min: 0, max: 85, step: 1, label: '떠다니는 위도 (± 도)', help: '적도에서 이 위도까지 구름이 흩어진다', group: '자리' },
+        speed: { type: 'number', default: 0.025, min: 0, max: 0.3, step: 0.005, label: '도는 빠르기 (라디안/초)', help: '구름마다 0.8~1.2배로 흔든다. 0이면 멈춘다', group: '움직임' },
+        shadowRate: { type: 'int', default: 6, min: 1, max: 30, label: '구름 그림자 다시 그리기 (초당)', help: '구름이 도는 동안 해 그림자를 이만큼 자주 다시 그린다. 낮출수록 가볍다', group: '움직임' },
+      },
+    },
     camera: {
       label: '구도',
       params: {
         fovDegrees: { type: 'number', default: 30, min: 8, max: 60, step: 0.5, label: '세로 시야각(도)' },
+        spin: { type: 'number', default: 0.06, min: 0, max: 0.5, step: 0.005, label: '가만히 두면 도는 빠르기 (라디안/초)', help: '끌거나 바퀴를 굴리지 않으면 천천히 돈다. 0이면 돌지 않는다', group: '저절로 돌기' },
+        idleDelay: { type: 'number', default: 4, min: 0, max: 30, step: 0.5, label: '돌기 시작까지 (초)', help: '마지막으로 끌거나 굴린 뒤 이만큼 지나면 돌기 시작한다', group: '저절로 돌기' },
       },
     },
   },

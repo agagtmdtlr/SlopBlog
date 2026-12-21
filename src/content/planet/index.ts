@@ -2,6 +2,7 @@ import { OrbitCamera } from '../../lib/camera/orbitCamera';
 import {
   RENDER_MODES,
   defineEditScene,
+  isEditorOpen,
   rayFromScreen,
   type EditSculpt,
   type RenderMode,
@@ -23,7 +24,7 @@ import {
 import { normalize } from '../../lib/math/math';
 import { debugControls } from '../../lib/profiler';
 import { ScreenPassList } from '../../lib/shading/post';
-import { standaloneNodePassFactories, type NodeScreenPass } from '../../lib/shading/post/node';
+import { createDepthOfFieldNode, standaloneNodePassFactories, type DepthOfFieldNodePass, type NodeScreenPass } from '../../lib/shading/post/node';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
 import { PointerControls } from '../../runtime/controls/pointerControls';
 import type { FrameView } from '../../runtime/frame';
@@ -66,11 +67,16 @@ class PlanetContent implements ContentInstance {
   private readonly pointer: PointerControls;
   // 위아래로 거의 다 돌아간다 (행성은 어느 쪽에서 보아도 된다)
   private readonly camera = new OrbitCamera({
-    target: [0, 0, 0], distance: 5.2, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.35, minPitch: -1.45, maxPitch: 1.45,
+    target: [0, 0, 0], distance: 5.2, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.45, minPitch: -1.45, maxPitch: 1.45,
   });
   private readonly layer: PlanetLayer;
   private readonly field: SphereHeightField;
-  private readonly passes = new ScreenPassList<NodeScreenPass>(standaloneNodePassFactories(TUNED), false);
+  private readonly passes = new ScreenPassList<NodeScreenPass>(
+    { ...standaloneNodePassFactories(TUNED), depthOfField: () => createDepthOfFieldNode(TUNED.depthOfField) },
+    false,
+  );
+  /** 마지막으로 끌거나 굴린 뒤 지난 초 (가만히 두면 저절로 돈다) */
+  private idle = 0;
   /** 후처리를 쓰는지 (`?post=off`면 끈다). 렌더 모드가 실제가 아니면 땅 모양을 보도록 끈다 */
   private readonly post = new URLSearchParams(location.search).get('post') !== 'off';
   private renderMode: RenderMode = 'lit';
@@ -183,12 +189,27 @@ class PlanetContent implements ContentInstance {
     const { dragX, dragY, wheel } = this.pointer.read();
     this.camera.drag(dragX, dragY);
     this.camera.zoom(wheel);
+    if (dragX !== 0 || dragY !== 0 || wheel !== 0) this.idle = 0;
   }
 
   update(seconds: number): void {
+    // 가만히 두면 천천히 돈다: 기다린 뒤 2초에 걸쳐 빨라진다. 편집기가 열려 있으면 돌지 않는다
+    this.idle += seconds;
+    const { spin, idleDelay } = TUNED.camera;
+    if (spin > 0 && !isEditorOpen()) this.camera.turn(spin * seconds * Math.min(1, Math.max(0, (this.idle - idleDelay) / 2)));
     this.camera.update(seconds);
+    this.focus();
     // 수채화는 시각을 쓰지 않지만 필름 룩을 넣으면 그레인이 흐른다
     this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: seconds });
+  }
+
+  /** 미니어처 흐림의 초점: 행성 앞면 조금 앞부터 `focusDepth`만큼 안쪽까지 선명하다 (카메라는 행성 가운데를 본다) */
+  private focus(): void {
+    const dof = this.passes.get<DepthOfFieldNodePass>('depthOfField');
+    if (!dof) return;
+    const { focusFront, focusDepth } = TUNED.depthOfField;
+    const front = this.camera.distance - PLANET_RADIUS;
+    dof.setFocus(Math.max(NEAR, front - focusFront * PLANET_RADIUS), front + focusDepth * PLANET_RADIUS);
   }
 
   render(): FrameView {
