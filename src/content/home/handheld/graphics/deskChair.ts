@@ -1,10 +1,9 @@
 import { BufferGeometry, Group, type Material, Matrix4, Mesh } from 'three';
-import type { HomeTexture } from '../look/homeMaterial';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
-import { CHAIR, chairNodes } from '../look/chair';
-import { DESK, finish, knitColorMap, knitNormalMap } from './studentDesk';
+import { CHAIR, GARMENT_MODEL, chairNodes, garmentFinishes } from '../look/chair';
+import { finish } from './studentDesk';
 import { homeThreeFind, homeThreeMaterialOf, homeThreeObject } from './homeThree';
 
 export { CHAIR, chairNodes, type ChairNodes } from '../look/chair';
@@ -27,21 +26,17 @@ export function createDeskChair(): DeskChair {
   const nodes = chairNodes();
   const chair = homeThreeObject(nodes.group) as Group;
   const swivel = homeThreeFind(nodes.swivel) as Group;
-  const lit = { boost: DESK.bodyBoost, fill: DESK.fillBoost };
   const pvc = homeThreeMaterialOf(nodes.pvc);
   const meshes: Mesh[] = [];
   chair.traverse((object) => {
     if (object instanceof Mesh) meshes.push(object);
   });
-  const { sheen, relief, fill } = CHAIR.garment;
-  const ribMaps = { map: knitColorMap('rib'), normalMap: knitNormalMap('rib') };
-  const knit = (maps: { map: HomeTexture; normalMap: HomeTexture }, color?: number) =>
-    finish({ ...maps, color, normalScale: relief, roughness: 0.97, wear: 'fabric', doubleSided: true, sheen, sheenRoughness: 0.6, ...lit, fill: lit.fill * fill });
+  const finishes = garmentFinishes();
   const garment = loadGarment({
-    cardigan: knit({ map: knitColorMap('argyle'), normalMap: knitNormalMap('argyle') }),
-    cardigan_rib: knit(ribMaps, CHAIR.garment.rib),
-    cardigan_neck: knit(ribMaps, CHAIR.garment.neck),
-    cardigan_buttons: pvc,
+    cardigan: finish(finishes.cardigan),
+    cardigan_rib: finish(finishes.cardigan_rib),
+    cardigan_neck: finish(finishes.cardigan_neck),
+    [GARMENT_MODEL.buttons]: pvc,
   })
     .then(({ model, meshes: worn }) => {
       swivel.add(model);
@@ -60,7 +55,7 @@ export function createDeskChair(): DeskChair {
  * 모델은 미터 단위이고 원점·축이 `swivel`과 같다 (glTF라 y 위로 눕혀 있다). 몸판·고무단(밑단과 소맷부리)·목둘레(앞섶까지)·단추 메시 넷이고 재질은 이름으로 여기서 입힌다.
  */
 async function loadGarment(materials: Readonly<Record<string, Material>>): Promise<{ model: Group; meshes: Mesh[] }> {
-  const { scene: model } = await new GLTFLoader().loadAsync(assetUrl('handheld/chair-cardigan'));
+  const { scene: model } = await new GLTFLoader().loadAsync(assetUrl(GARMENT_MODEL.asset));
   model.name = 'chairCardigan';
   model.rotation.x = Math.PI / 2;
   model.scale.setScalar(CHAIR.garment.scale);

@@ -18,13 +18,13 @@ import {
 } from 'three';
 import type { MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { SURFACE_KINDS } from '../../../../lib/shading';
 import { homeNodeShaders } from './pbr';
 import { homeMaterial } from './homeMaterial';
-import { homeMaterialSpec, type HomeMaterialSpec } from '../look/homeMaterial';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import type { HandheldControl } from './handheldModel';
-import { MONITOR, MONITOR_SCREEN_CENTER, MONITOR_TOP } from '../look/monitor';
+import { MONITOR, MONITOR_SCREEN_CENTER, MONITOR_TOP, monitorCaseSpec } from '../look/monitor';
+
+export { monitorCaseSpec } from '../look/monitor';
 import { SCREEN_SAMPLE, averageLinearColor } from './screenLight';
 import { drawPlayButton, playButtonAt } from '../playButton';
 import { TUNED } from '../tuning';
@@ -118,18 +118,6 @@ export interface DeskMonitor {
 
 /** 미리 보기를 바꿀 때 번쩍이며 넘어가는 시간 (초) */
 const SWITCH_SECONDS = 0.35;
-
-/** 모니터 케이스 재질 값 묶음 (광택 플라스틱, 그늘에서 옅게 스스로 밝다) */
-export function monitorCaseSpec(): HomeMaterialSpec {
-  return homeMaterialSpec({
-    color: [...MONITOR.caseColor],
-    emissive: [...MONITOR.caseFill],
-    roughness: MONITOR.roughness,
-    surface: SURFACE_KINDS.glossyPlastic,
-    wear: 'plasticGlossy',
-    roomBoost: MONITOR.roomBoost,
-  });
-}
 
 /** 모니터 소품. 모델은 따로 불러와 다 오면 `loaded`가 풀린다 */
 export function createDeskMonitor(): DeskMonitor {

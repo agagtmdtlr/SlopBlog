@@ -19,7 +19,7 @@
 
 - **굽기 (`tools/blender/chairCardigan.py`):** 옷본(뒤판, 앞판 둘, 소매)을 솔기에서 점을 함께 쓰는 **한 장의 메시**로 짓고, 의자 윗부분(등판·등받이 대·좌판)에 입혀 Blender 천 시뮬레이션 240프레임으로 떨어뜨린 뒤 마지막 모양을 GLB로 낸다. 약 2분, 삼각형 약 9천, 220KB. 메시가 한 덩어리가 아니거나 트인 곳이 셋(앞섶·밑단 둘레, 소맷부리 둘)이 아니면 만들기가 실패한다.
 - **다시 굽기:** `npm run assets:build -- handheld/chair-cardigan` → 화면에서 본 뒤 `assets:promote`. 모양만 볼 때는 스크립트를 직접 부르고 `--preview <폴더>`(여러 방향 그림), `--frames 1,40`(중간 프레임)을 준다. 끝의 `CARDIGAN_INFO`에서 늘어남(`stretch`)이 1 안팎, 의자에 파묻힌 깊이(`insideChairMm`)가 0, 마지막 움직임(`lastMoveMm`)이 2 안쪽인지 본다.
-- **읽기 (`deskChair.ts`의 `loadGarment`):** 모델 원점·축이 `swivel`과 같아 크기만 키워 붙이면 의자와 함께 돈다. 재질은 메시 이름으로 여기서 입힌다 (아래 "니트", 단추는 PVC). 다 오면 `DeskChair.garment`가 풀려 누르기 대상에 들어간다. 못 불러오면 옷 없이 의자만 보인다.
+- **읽기 (`deskChair.ts`의 `loadGarment`):** 모델 원점·축이 `swivel`과 같아 크기만 키워 붙이면 의자와 함께 돈다. 재질은 메시 이름으로 입힌다 (아래 "니트", 단추는 PVC. 값은 `look/chair.ts`의 `garmentFinishes`이고 gpu 길 `graphics/gpu/homeModels.ts`도 같은 값으로 입힌다). 다 오면 `DeskChair.garment`가 풀려 누르기 대상에 들어간다. 못 불러오면 옷 없이 의자만 보인다.
 - **니트 (2026-12-17 사용자 요청: 넥은 다른 색, 아가일 무늬로 질감이 잘 드러나게):** 겨자·베이지 마름모에 버건디 가는 선이 교차하고, 목둘레와 앞섶 고무단은 버건디, 밑단과 소맷부리는 겨자다. `knitPaint.ts`가 코(V자 두 가닥)의 높이 하나로 색 그림과 노멀 맵을 그리고, 무늬는 코 단위로 계단진다. 고무단의 색 그림은 회색이라 색은 `CHAIR.garment`의 `neck`·`rib`가 준다. 그림 한 장이 덮는 크기(`KNIT.tile`)는 스크립트의 `TILE`과 같아야 한다 (`chairCardigan.test.mjs`가 본다).
 - **고무단 나누기:** 시뮬레이션이 끝난 뒤 고무단 경계를 따라 면을 잘라 몸판(`cardigan`)·고무단(`cardigan_rib`)·목둘레(`cardigan_neck`) 메시로 낸다. 옷본은 한 장 그대로라 늘어진 모양은 바뀌지 않는다. 목둘레의 골은 가장자리에 수직이다.
 - **색과 밝기:** 공용 PBR은 바탕 그림을 셰이더에서 선형으로 바꾸므로 sRGB로 표시한 그림은 두 번 바뀌어 겨자색이 붉은 갈색이 된다. 니트 그림만 `NoColorSpace`로 읽는다 (`knitColorMap`). 메인 카메라가 보는 뒤판은 창을 등지므로 방 빛을 `CHAIR.garment.fill`배 더 받는다.

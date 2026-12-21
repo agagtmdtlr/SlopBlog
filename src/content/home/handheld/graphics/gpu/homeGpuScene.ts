@@ -3,6 +3,8 @@ import type { Vec3 } from '../../../../../lib/math';
 import { ShadowFeature, type RenderContext } from '../../../../../lib/render';
 import { Material, Mesh, Scene, SceneLights, type Node } from '../../../../../lib/scene';
 import { installShading } from '../../../../../lib/shading/wgsl';
+import { createRansomCanvas } from '../../../../../lib/ransomText';
+import type { HandheldScene } from '../../../../../lib/handheld/model';
 import { resourceCache } from '../../../../../lib/resourceCache';
 import type { CameraView, FrameView } from '../../../../../runtime/frame';
 import { drawSunsetSky } from '../../../sunsetSky';
@@ -24,6 +26,7 @@ import { enableCurtainMask, type CurtainMaskGpu } from './curtainMask';
 import { enableDuskEnvironment } from './duskEnvironment';
 import { enableScreenShadow, type ScreenShadowGpu } from './screenShadow';
 import { HOME_TYPES } from './homeTypes';
+import { blankLcd, homeHandheld, loadEarphones, loadGarment, loadMonitor } from './homeModels';
 import { WindowMaskFeature } from './windowMaskFeature';
 
 /**
@@ -43,10 +46,16 @@ export class HomeGpuScene {
   private readonly materials: Material[] = [];
   private readonly wear: GpuTexture;
   private readonly deskUp: Vec3;
+  /** 책상 위 휴대용 게임기 (공용 모델의 scene 판) */
+  readonly handheld: HandheldScene;
+  /** 모델을 다 불러와 단 때 (못 불러온 것은 빈 채로 둔다) */
+  readonly ready: Promise<void>;
+  private disposed = false;
 
   constructor(
     private readonly render: RenderContext,
     title: string,
+    onError: (error: unknown) => void = (error) => console.warn(error),
   ) {
     installShading(render);
     for (const type of HOME_TYPES) render.materials.register(type);
@@ -54,6 +63,9 @@ export class HomeGpuScene {
     this.scene.add(this.nodes.root);
     this.nodes.root.updateWorld();
     this.deskUp = normalized(this.nodes.root.worldMatrix.transformDirection([0, 0, 1]));
+    this.handheld = homeHandheld(blankLcd(), createRansomCanvas(title, { letterSize: 72 }));
+    this.nodes.object('handheld')?.node.add(this.handheld.root);
+    this.ready = this.loadModels(onError);
     this.collectMaterials(this.nodes.root);
 
     // 해: 판 좌표의 해 쪽(`SUN_ON_DESK`)을 판 기울기만큼 돌린 월드 방향, 색은 튜닝 `windowSun` (three 길 `DUSK`)
@@ -78,9 +90,38 @@ export class HomeGpuScene {
     this.applyLights();
   }
 
+  /** glTF 모델 소품을 불러 제자리 노드에 단다 (모니터마다 한 벌, 이어폰, 의자에 걸친 가디건). 단 뒤 재질을 다시 모은다 */
+  private async loadModels(onError: (error: unknown) => void): Promise<void> {
+    const jobs: Promise<void>[] = [];
+    const attach = (slot: Node | undefined, load: () => Promise<Node>) => {
+      if (!slot) return;
+      jobs.push(
+        load()
+          .then((model) => {
+            if (this.disposed) return;
+            slot.add(model);
+            this.collectMaterials(model);
+          })
+          .catch(onError),
+      );
+    };
+    for (const { instance } of this.nodes.objects) {
+      if (instance.kind === 'monitor') attach(instance.node, () => loadMonitor().then(({ root }) => root));
+      if (instance.kind === 'earphones') attach(instance.node, loadEarphones);
+      if (instance.kind === 'chair' && instance.chair) {
+        const chair = instance.chair;
+        attach(chair.swivel, () => loadGarment(chair.pvc));
+      }
+    }
+    await Promise.all(jobs);
+    // 모델이 그림자를 드리우므로 깊이 그림을 다시 그린다
+    this.shadow.invalidate();
+    this.screenShadow.feature.invalidate();
+  }
+
   /** 소품 재질을 모은다 (그리는 동안 바뀌는 값을 프레임마다 다시 넣는다) */
   private collectMaterials(root: Node): void {
-    const seen = new Set<Material>();
+    const seen = new Set<Material>(this.materials);
     root.traverse((node) => {
       if (node instanceof Mesh && !seen.has(node.material)) {
         seen.add(node.material);
@@ -145,6 +186,7 @@ export class HomeGpuScene {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.curtainMask.dispose();
     this.wear.destroy();
     this.render.textures.delete(WEAR_REF);

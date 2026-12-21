@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbrSlotted, type PbrMaterial } from './pbr';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
+import { HOME_LIGHTS } from './materials';
+import { EARPHONES } from '../look/earphones';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { wear } from './wear';
 
@@ -15,14 +16,7 @@ import { wear } from './wear';
  * 모델은 미터 단위(가로 14cm), y 위로 책상에 판판하게 놓인 꼴이다. 월드 1 = 9cm(게임기 몸체 너비)로 키우고 z 위로 세운다.
  * 모델에 든 재질(바탕 그림 하나)은 그림만 받아 공용 PBR 재질로 바꾼다 (다른 소품과 같은 해 질 녘 빛·창 틈새 빛줄기를 받게).
  */
-export const EARPHONES = {
-  /** 모델 단위(미터) → 월드 */
-  scale: 1 / 0.09,
-  /** 매끈한 플라스틱 */
-  roughness: 0.3,
-  /** 빛줄기 밖에서 묻히지 않게 방 빛(환경 맵)에 곱하는 몫 (키보드의 `roomBoost`와 같은 꾀) */
-  roomBoost: ROOM_BOOST.earphones,
-} as const;
+export { EARPHONES } from '../look/earphones';
 
 function material(map: Texture | null): PbrMaterial {
   return pbrSlotted({

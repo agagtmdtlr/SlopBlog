@@ -65,6 +65,7 @@ export function fakeCanvas(width = 300, height = 150) {
     getContext: () => ctx,
     addEventListener() {},
     removeEventListener() {},
+    setAttribute() {},
     toDataURL: () => 'data:,',
     transferToImageBitmap: () => ({}),
   };
