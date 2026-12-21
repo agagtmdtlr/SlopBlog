@@ -79,6 +79,7 @@ function createGpuHome(ctx: RuntimeContext, root: HTMLElement): ContentInstance 
   root.append(...createCredits().nodes);
   const scene = new gpuGraphics.HomeGpuScene(render, loadPageTitle(contentsData).replace(/\n/g, ' '));
   ctx.own({ dispose: () => scene.dispose() });
+  ctx.own(scene.followPointer(root));
   ctx.session.start();
   return {
     update: () => scene.update(performance.now() / 1000),

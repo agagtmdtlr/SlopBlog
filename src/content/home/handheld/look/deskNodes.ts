@@ -23,7 +23,7 @@ import { keyboardNodes } from './keyboard';
 import { magazineNodes } from './magazine';
 import { monitorDecalsNode } from './monitorDecalMesh';
 import { mouseNodes } from './mouse';
-import { mugNodes } from './mug';
+import { mugNodes, type MugNodes } from './mug';
 import { phoneNodes } from './phone';
 import { plantNode } from './plant';
 import { posterNode } from './poster';
@@ -41,7 +41,7 @@ import { worldMapNode } from './worldMapPoster';
  * 메인 방 장면을 scene 노드 트리 한 벌로 짓는다 (three 없음, docs/plans/webgpuPort/homePort.md "방 구성"). gpu 길(H5)이 이 트리를 그린다.
  * 트리는 three 길(`graphics/deskScene.ts`)과 같다: 눕힌 판(`root`) 아래 책상·방(천장 등 포함)과 배치 파일 차례의 소품, 자리는 공간 표(`deskSpaces.ts`의 `deskPose`).
  * glTF 모델 소품(게임기·모니터·이어폰)은 자리를 잡은 빈 노드이고 모델은 그리는 길이 불러 단다 (모니터 스티커는 이미 붙어 있다). 의자에 걸친 옷도 그리는 길이 `chair.swivel`에 단다.
- * 움직임(시각·누르기)은 아직 없다: 소품 노드 함수가 돌려준 움직임 함수를 gpu 길 프레임 고리가 부른다 (H5).
+ * 저절로 하는 움직임(시각·날개·김·눈빛 따위)은 소품마다 `animate`로 모았다. gpu 길 프레임 고리가 부른다 (three 길은 소품 짝이 그리기 직전에 부른다). 누르기·끌기는 고르기와 함께 잇는다 (H7).
  */
 
 /** 소품 하나 */
@@ -55,6 +55,22 @@ export interface DeskNodeObject {
   readonly discs?: DiscsNodes;
   /** 의자 (걸친 옷 모델을 돌아가는 윗부분에 단다) */
   readonly chair?: ChairNodes;
+  /** 한 프레임 저절로 움직인다 (노드·재질 값·그림에 적는다). 아직 움직이는 중이거나 그림이 바뀌었으면 true */
+  readonly animate?: (frame: PropFrame) => boolean;
+}
+
+/** 소품 움직임 한 프레임 */
+export interface PropFrame {
+  /** 지난 프레임부터 (초, 길게 멈췄다 돌아와도 0.05초까지) */
+  readonly dt: number;
+  /** 페이지 시계 (초, `performance.now() / 1000`) */
+  readonly seconds: number;
+  /** 지금 시각 (시계·달력·전화 화면) */
+  readonly time: Date;
+  /** 시계 콜론을 깜빡일지 (움직임 줄이기면 false) */
+  readonly blink: boolean;
+  /** 카메라 자리 (월드, 머그 김이 이쪽을 본다) */
+  readonly camera: readonly [number, number, number];
 }
 
 export interface DeskSceneNodes {
@@ -99,32 +115,53 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
       const made = discsNodes(floorZ);
       return of(made.root, { loaded: made.loaded, discs: made });
     }
-    case 'keyboard':
-      return of(keyboardNodes().group);
-    case 'mouse':
-      return of(mouseNodes().group);
-    case 'clock':
-      return of(clockNodes(floorZ).group);
+    case 'keyboard': {
+      const made = keyboardNodes();
+      return of(made.group, { animate: ({ dt }) => made.update(dt) });
+    }
+    case 'mouse': {
+      const made = mouseNodes();
+      return of(made.group, { animate: ({ dt }) => made.update(dt) });
+    }
+    case 'clock': {
+      const made = clockNodes(floorZ);
+      return of(made.group, { animate: ({ time, blink }) => made.update(time, blink) });
+    }
     case 'glass':
       return of(glassNodes().group);
     case 'deskMat':
       return of(deskMatNodes().group);
-    case 'calendar':
-      return of(calendarNodes().group);
-    case 'speaker':
-      return of(speakerNodes().group);
+    case 'calendar': {
+      const made = calendarNodes();
+      return of(made.group, { animate: ({ time }) => made.update(time) });
+    }
+    case 'speaker': {
+      const made = speakerNodes();
+      return of(made.group, { animate: ({ dt }) => made.update(dt) });
+    }
     case 'computer':
       return of(computerNode());
     case 'chair': {
       const chair = chairNodes();
       return of(chair.group, { chair });
     }
-    case 'mug':
-      return of(mugNodes().group);
-    case 'fan':
-      return of(fanNodes().group);
-    case 'phone':
-      return of(phoneNodes().group);
+    case 'mug': {
+      const made = mugNodes();
+      return of(made.group, { animate: (frame) => steamFacing(made, frame) });
+    }
+    case 'fan': {
+      const made = fanNodes();
+      return of(made.group, {
+        animate: ({ seconds }) => {
+          made.motion.pose(seconds * 1000);
+          return made.motion.on;
+        },
+      });
+    }
+    case 'phone': {
+      const made = phoneNodes();
+      return of(made.group, { animate: ({ time }) => made.update(time) });
+    }
     case 'ringsPoster':
       return of(posterNode('rings'));
     case 'heroPoster':
@@ -143,8 +180,10 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
       return of(airconNode());
     case 'gamepad':
       return of(gamepadNode());
-    case 'radio':
-      return of(radioNodes().group);
+    case 'radio': {
+      const made = radioNodes();
+      return of(made.group, { animate: ({ dt }) => made.update(dt) });
+    }
     case 'plant':
       return of(plantNode());
     case 'cassettes':
@@ -157,11 +196,34 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
       return of(stickyPadsNode());
     case 'diary':
       return of(diaryNode());
-    case 'robot':
-      return of(robotNodes().group);
-    case 'webcam':
-      return of(webcamNodes().group);
+    case 'robot': {
+      const made = robotNodes();
+      return of(made.group, {
+        animate: ({ seconds }) => {
+          made.pose(seconds);
+          made.glow(seconds);
+          return true;
+        },
+      });
+    }
+    case 'webcam': {
+      const made = webcamNodes();
+      return of(made.group, {
+        animate: ({ seconds }) => {
+          made.blink(seconds);
+          return true;
+        },
+      });
+    }
   }
+}
+
+/** 머그 김: 시간을 넣고 머그 좌표의 카메라 쪽으로 돌린다 (three 길 `graphics/deskMug.ts`가 그리기 직전에 하는 일) */
+function steamFacing(mug: MugNodes, frame: PropFrame): boolean {
+  const parent = mug.steam.parent ?? mug.group;
+  const [x, y] = parent.worldMatrix.clone().invert().transformPoint([frame.camera[0], frame.camera[1], frame.camera[2]]);
+  mug.steamPose(frame.seconds, x, y);
+  return true;
 }
 
 /** 메인 방 장면 트리. `title`은 잡지 표지에 쓸 블로그 제목, `spots`는 지금 기준 자리 (기본은 튜닝 `objects`) */

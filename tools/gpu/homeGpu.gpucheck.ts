@@ -80,6 +80,33 @@ describe('메인 페이지 gpu 길 장면', () => {
     scene.dispose();
     render.dispose();
   });
+
+  it('프레임마다 소품이 저절로 움직이고 카메라가 손에 든 듯 흔들린다 (선풍기 날개·로봇·머그 김)', async () => {
+    const { HomeGpuScene } = await import('../../src/content/home/handheld/graphics/gpu/homeGpuScene');
+    const fake = fakeGpu({ width: 320, height: 240 });
+    const render = new RenderContext(fake.gpu, { onError: () => {} });
+    const scene = new HomeGpuScene(render, 'GameBlog');
+    const poses = (kind: string): string => {
+      const parts: string[] = [];
+      for (const { instance } of scene.nodes.objects)
+        if (instance.kind === kind) instance.node.traverse((node) => parts.push(Array.from(node.worldMatrix.elements, (v) => v.toFixed(5)).join(',')));
+      return parts.join('|');
+    };
+    scene.update(1);
+    scene.view();
+    scene.nodes.root.updateWorld();
+    const before = { fan: poses('fan'), robot: poses('robot'), mug: poses('mug'), camera: scene.view().camera.target.join(',') };
+    vi.advanceTimersByTime(500);
+    scene.update(1.03);
+    scene.update(1.5);
+    scene.nodes.root.updateWorld();
+    expect(poses('fan')).not.toBe(before.fan);
+    expect(poses('robot')).not.toBe(before.robot);
+    expect(poses('mug')).not.toBe(before.mug);
+    expect(scene.view().camera.target.join(',')).not.toBe(before.camera);
+    scene.dispose();
+    render.dispose();
+  });
 });
 
 /** 노드마다 삼각형 하나인 GLB (자리·법선·uv) */
