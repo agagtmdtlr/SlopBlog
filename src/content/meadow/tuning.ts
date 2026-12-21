@@ -204,6 +204,21 @@ export const MEADOW_TUNING = defineTuning(
     },
   },
   saved,
+  {
+    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 바람 부는 초원의 햇빛·하늘빛·잔디색
+    look: [
+      { ref: 'environment.lightDirection', group: '빛', label: '해 방향' },
+      { ref: 'environment.lightColor', group: '빛', label: '햇빛' },
+      { ref: 'environment.skyColor', group: '둘레 빛', label: '하늘 빛' },
+      { ref: 'environment.groundColor', group: '둘레 빛', label: '땅 빛' },
+      { ref: 'environment.background', group: '색', label: '하늘·안개 색' },
+      { ref: 'environment.fogFar', group: '색', label: '안개 끝' },
+      { ref: 'grass.saturation', group: '색', label: '잔디 채도' },
+      { ref: 'grass.tipColor', group: '색', label: '잔디 끝 색' },
+      { ref: 'filmLook.grain', group: '후처리', label: '필름 그레인' },
+      { ref: 'filmLook.vignette', group: '후처리', label: '비네트' },
+    ],
+  },
 );
 
 /** 페이지별 값 (예전 상수들이 가리킨다) */

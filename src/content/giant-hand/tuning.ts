@@ -38,6 +38,19 @@ export const GIANT_HAND_TUNING = defineTuning(
     },
   },
   saved,
+  {
+    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 원화 블록 색과 빛
+    look: [
+      { ref: 'blockout.lightDirection', group: '빛', label: '빛 방향' },
+      { ref: 'blockout.sky', group: '색', label: '하늘 색' },
+      { ref: 'blockout.grass', group: '색', label: '풀밭' },
+      { ref: 'blockout.mountain', group: '색', label: '산비탈' },
+      { ref: 'blockout.water', group: '색', label: '연못 물' },
+      { ref: 'blockout.skin', group: '색', label: '손' },
+      { ref: 'blockout.coat', group: '색', label: '외투' },
+      { ref: 'blockout.edge', group: '색', label: '모서리 선' },
+    ],
+  },
 );
 
 export const TUNED = GIANT_HAND_TUNING.values;

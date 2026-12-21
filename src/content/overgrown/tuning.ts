@@ -48,6 +48,21 @@ export const OVERGROWN_TUNING = defineTuning(
     bloom: { label: '블룸 (스크린 패스)', files: ['../../lib/shading/post/node/passes/bloom.ts'], params: BLOOM_PARAMS },
   },
   saved,
+  {
+    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 이끼 낀 게임기 섬의 햇빛과 이끼
+    look: [
+      { ref: 'light.sunDirection', group: '빛', label: '해 방향' },
+      { ref: 'light.sunColor', group: '빛', label: '해 색' },
+      { ref: 'light.sunStrength', group: '빛', label: '해 세기' },
+      { ref: 'light.screenGlow', group: '빛', label: '액정 빛' },
+      { ref: 'light.ambient', group: '둘레 빛', label: '둘레 빛 세기' },
+      { ref: 'light.sky', group: '둘레 빛', label: '하늘빛' },
+      { ref: 'light.background', group: '색', label: '배경 색' },
+      { ref: 'weather.moss', group: '색', label: '이끼 덮임' },
+      { ref: 'ssao.intensity', group: '그림자', label: '구석 그늘 (SSAO)' },
+      { ref: 'bloom.intensity', group: '후처리', label: '블룸 세기' },
+    ],
+  },
 );
 
 export const TUNED = OVERGROWN_TUNING.values;

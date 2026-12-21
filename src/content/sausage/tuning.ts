@@ -59,6 +59,19 @@ export const SAUSAGE_TUNING = defineTuning(
     },
   },
   saved,
+  {
+    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 소시지 툰 색과 그늘
+    look: [
+      { ref: 'environment.lightDirection', group: '빛', label: '빛 방향' },
+      { ref: 'look.highlight', group: '빛', label: '하이라이트' },
+      { ref: 'environment.background', group: '색', label: '배경' },
+      { ref: 'look.body', group: '색', label: '몸 색' },
+      { ref: 'look.ink', group: '색', label: '선 색' },
+      { ref: 'look.shade', group: '그림자', label: '몸 그늘' },
+      { ref: 'look.shadeEdge', group: '그림자', label: '그늘 시작' },
+      { ref: 'stage.tableShadow', group: '그림자', label: '식탁 그림자' },
+    ],
+  },
 );
 
 export const TUNED = SAUSAGE_TUNING.values;

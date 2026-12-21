@@ -72,6 +72,19 @@ export const SPHERES_TUNING = defineTuning(
     },
   },
   saved,
+  {
+    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 툰 구체 들판의 빛과 단계
+    look: [
+      { ref: 'environment.lightDirection', group: '빛', label: '빛 방향' },
+      { ref: 'environment.lightColor', group: '빛', label: '빛 색' },
+      { ref: 'sphere.rim', group: '빛', label: '가장자리 빛' },
+      { ref: 'environment.skyColor', group: '둘레 빛', label: '위 둘레 빛' },
+      { ref: 'environment.groundColor', group: '둘레 빛', label: '아래 둘레 빛' },
+      { ref: 'environment.background', group: '색', label: '배경·안개 색' },
+      { ref: 'sphere.toonLevels', group: '색', label: '툰 단계 밝기' },
+      { ref: 'sphere.toonEdges', group: '그림자', label: '툰 경계' },
+    ],
+  },
 );
 
 export const TUNED = SPHERES_TUNING.values;

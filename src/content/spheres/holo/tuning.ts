@@ -76,6 +76,19 @@ export const HOLO_TUNING = defineTuning(
     },
   },
   saved,
+  {
+    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 홀로그램 무지개빛과 번짐
+    look: [
+      { ref: 'environment.lightDirection', group: '빛', label: '빛 방향' },
+      { ref: 'environment.lightColor', group: '빛', label: '빛 색' },
+      { ref: 'holo.envIntensity', group: '둘레 빛', label: '반사 밝기' },
+      { ref: 'environment.background', group: '색', label: '배경 색' },
+      { ref: 'holo.filmSaturation', group: '색', label: '무지개빛 짙기' },
+      { ref: 'bloom.intensity', group: '후처리', label: '블룸 세기' },
+      { ref: 'lensFlare.intensity', group: '후처리', label: '렌즈 플레어 세기' },
+      { ref: 'filmLook.grain', group: '후처리', label: '필름 그레인' },
+    ],
+  },
 );
 
 export const TUNED = HOLO_TUNING.values;
