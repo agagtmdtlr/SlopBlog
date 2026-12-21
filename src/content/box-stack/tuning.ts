@@ -39,6 +39,18 @@ export const BOX_STACK_TUNING = defineTuning(
     },
   },
   saved,
+  {
+    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 상자 쌓기 색과 해
+    look: [
+      { ref: 'environment.sunDirection', group: '빛', label: '해 방향' },
+      { ref: 'environment.sky', group: '색', label: '하늘 색' },
+      { ref: 'look.ground', group: '색', label: '바닥 색' },
+      { ref: 'look.boxA', group: '색', label: '상자 색 1' },
+      { ref: 'look.boxB', group: '색', label: '상자 색 2' },
+      { ref: 'look.boxC', group: '색', label: '상자 색 3' },
+      { ref: 'look.ball', group: '색', label: '공 색' },
+    ],
+  },
 );
 
 export const TUNED = BOX_STACK_TUNING.values;

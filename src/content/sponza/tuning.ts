@@ -96,6 +96,21 @@ export const SPONZA_TUNING = defineTuning(
     },
   },
   saved,
+  {
+    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): Sponza 햇빛과 HDR 카메라
+    look: [
+      { ref: 'environment.sunDirection', group: '빛', label: '해 방향' },
+      { ref: 'environment.sunColor', group: '빛', label: '햇빛 색' },
+      { ref: 'environment.sunIntensity', group: '빛', label: '햇빛 세기' },
+      { ref: 'environment.skyColor', group: '둘레 빛', label: '하늘 빛' },
+      { ref: 'environment.ambientIntensity', group: '둘레 빛', label: '둘레 빛 세기' },
+      { ref: 'environment.exposure', group: '색', label: '장면 밝기' },
+      { ref: 'hdrCamera.compensation', group: '색', label: '노출 보정' },
+      { ref: 'hdrCamera.contrast', group: '색', label: '대비' },
+      { ref: 'material.occlusionStrength', group: '그림자', label: '하늘 가림 세기' },
+      { ref: 'bloom.intensity', group: '후처리', label: '블룸 세기' },
+    ],
+  },
 );
 
 export const TUNED = SPONZA_TUNING.values;
