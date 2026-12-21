@@ -122,3 +122,49 @@ three.js 없이 모양·수학·그림을 만드는 scene 층 데이터를 만�
 **코드 줄 수.** `lib/shading/wgsl` 944줄(WGSL 691줄, TS 253줄), `lib/render` 2,824줄(단계 3 1,712줄 + 조각 모음·보기·그림자·빛 묶음), 시험은 따로 WGSL 검사 207줄·공용 셰이더 시험 117줄과 render·gpu·scene 시험 더함. box-stack 콘텐츠의 툰 재질 타입·WGSL 84줄을 지웠다.
 
 **판단 (N1).** 번들은 여전히 three 길의 3분의 1 남짓이고 확연히 나빠진 숫자가 없다. 프레임 시간은 사용자 기기 측정을 기다린다 (기본 화면의 파이프라인 수는 단계 3과 같다).
+
+## 단계 5 후처리 WGSL
+
+후처리 체인을 render 층 기능(`ScreenPassChain`)으로 만들고, 모듈 열둘을 모두 WGSL로 옮겼다. 그리고 클라우드에서 실제 WebGPU를 돌리는 확인 도구를 처음 갖췄다. 쓰는 법은 [lib/render/post.md](../../lib/render/post.md), 모듈은 [lib/screenPass.md](../../lib/screenPass.md) "gpu판".
+
+**만든 것.**
+
+- 체인: three 길과 같은 규칙(`passPlan.ts`로 옮겨 두 길이 함께 쓴다). 켜진 모듈이 있으면 메인 패스를 `rgba16float` 선형 타깃에 그리고(`FeaturePrepare.setSceneTarget`), 깊이를 남겨 `r32float`로 풀고, 모듈을 그래프에 잇고, 마지막 모듈이 캔버스에 sRGB로 쓴다. 입구 변환·밉맵(`generateMips`, GPU)·내부 해상도와 키우기·display 모듈까지.
+- 셰이더 한 장(`PostProgram`: WGSL 몸통 + uniform 스키마 + 텍스처 자리 + 굽는 값)과 그리기(`PostRunner`: 파이프라인·uniform·바인드 그룹, 준비 전 그리기는 `pending`으로 세어 LOAD 줄 `ready`가 기다린다).
+- 재질 출력 변환: render 층 머리의 `outputFromLinear`·`outputFromSrgb`가 프레임 uniform `outputLinear`를 보고 캔버스면 sRGB, 체인이면 선형을 낸다. 툰·외곽선·PBR·unlit이 이것으로 낸다. 프레임을 읽는 `toneMap`은 조각 `tone`으로 나눴다 (후처리가 `color`를 부를 수 있게).
+- 렌더 그래프: 패스 밖에서 만드는 임시 타깃(`createTexture`), 밉 단계(`mips`, `mipView`), 제자리에서 고치는 패스의 차례.
+- 모듈 열둘 (`lib/shading/post/gpu/`): 렌즈 왜곡·필름 룩·레트로·피사계 심도·수채화·블룸·렌즈 플레어·SSAO·HDR 카메라·젖은 렌즈·부피 빛줄기·제목 카드. `standaloneGpuPassFactories`.
+- 확인 도구 (`tools/gpu/`, `npm run test:gpu`): Dawn의 Node 바인딩(npm `webgpu`, 저장소 의존성에 넣지 않음)과 Mesa lavapipe로 실제 WebGPU를 돌린다. three 길 `WebGPURenderer`도 같은 Dawn 위에서 돌아, 같은 입력을 두 길로 그려 픽셀을 견준다 (결정 N8).
+- 확인 모드: `?content=box-stack&engine=gpu&post=check` (SSAO → 블룸 → 필름 룩).
+
+**WGSL 컴파일 검증 (단계 4에서 막혔던 것).** 클라우드에서 `cargo install naga-cli`(naga 31)와 npm `webgpu`(Dawn의 Tint)를 깔 수 있었다. 단계 4 공용 재질 조합 96벌(이번 출력 변환 뒤 114벌)과 후처리 셰이더 62벌이 naga와 Tint 모두에서 오류 없이 통과했다. Tint 검사는 `tools/gpu/materials.gpucheck.ts`로 남겼다.
+
+**픽셀 비교 (160 × 96, 캔버스 8비트, 2026-12-21).**
+
+| 모듈 | 평균 차이 (/255) | 최대 | 8 넘는 픽셀 |
+|---|---|---|---|
+| 렌즈 왜곡 | 0.028 | 1 | 0% |
+| 필름 룩 (시각 둘) | 0.018 | 1 | 0% |
+| 레트로 | 0.000 | 0 | 0% |
+| 피사계 심도 | 0.023 | 1 | 0% |
+| 수채화 (배경에만·모두) | 0.026 | 1 | 0% |
+| 블룸 | 0.022 | 1 | 0% |
+| 렌즈 플레어 | 0.147 | 6 | 0% (밉맵을 만드는 법이 달라서) |
+| SSAO | 0.017 | 1 | 0% |
+| HDR 카메라 (수동·자동 AgX·ACES, 세 프레임) | 0.021 | 1 | 0% |
+| 젖은 렌즈 | 0.005 | 1 | 0% |
+| 부피 빛줄기 | 0.018 | 1 | 0% |
+
+제목 카드는 그림을 캔버스에서 올려야 해 셰이더만 그려 봤다. 체인 전체(장면·그림자 → 체인 → 캔버스)는 하는 일 없는 모듈을 거친 그림이 체인 없이 그린 것과 평균 0.12/255 안이었다 (8비트 → Half-float → 8비트 반올림).
+
+**계획에서 정한 것을 좁힌 곳.**
+
+- 단계의 PR은 하나로 냈다 (계획은 셋). 틀·모듈·확인 도구가 서로를 시험하기 때문이다.
+- 고친 것: HDR 카메라는 파이프라인이 준비되기 전 프레임에 적응 값이 0으로 지워져 어두운 노출에서 시작했다 (두 길 비교로 찾음). 그린 프레임만 세게 했다 (`PostDraw` 결과 `ran`).
+- 콘텐츠의 체인 배선(`post.chain` 튜닝, 편집기)은 그 콘텐츠를 옮길 때(단계 6) 한다. 모듈과 `ScreenPassList`는 준비돼 있다.
+
+**번들 (클라우드에서 잼, 2026-12-21).** box-stack gpu 길 JS·CSS 원본 549.3KB, gzip 153.7KB (단계 4보다 gzip 6.3KB 늘었다: render 층 체인·셰이더 그리기. 모듈 코드는 확인 모드에서만 받는다). three 길은 418.7KB gzip (0.3KB, 순서 규칙 파일이 따로 갈렸다).
+
+**코드 줄 수.** `lib/render/post` 992줄(시험 179줄 따로), `lib/shading/post/gpu` 1,707줄(TS 1,297줄, WGSL 410줄. TSL판 모듈은 1,520줄), 확인 도구 `tools/gpu` 721줄.
+
+**판단 (N1).** 번들은 여전히 three 길의 3분의 1 남짓이고 확연히 나빠진 숫자가 없다. 프레임 시간은 사용자 기기 측정을 기다린다 (lavapipe는 소프트웨어라 시간이 뜻이 없다).

@@ -31,7 +31,8 @@ chain.end(renderer, camera);
 
 | 자리 | 하는 일 |
 |---|---|
-| `post/screenPass.ts` | 타입(`PassTraits`·`PlanPass`), 순서 검사 `validatePassOrder`, GPU 없이 차례를 정하는 `planChain`, 내부 해상도 계산 |
+| `post/screenPass.ts` | 타입(`PassTraits`·`PlanPass`), 순서 검사 `validatePassOrder`, GPU 없이 차례를 정하는 `planChain`, 내부 해상도 계산. 몸통은 두 길이 함께 쓰는 `lib/render/post/passPlan.ts`(단계 5에 옮김)이고 이 파일은 다시 내보낸다 |
+| `post/gpu/<이름>.ts`(`.wgsl`) | 모듈 하나의 gpu판 (아래 "gpu판") |
 | `post/node.ts` | 노드 후처리 진입점 (`three/webgpu`를 받으므로 `post/index.ts`와 따로) |
 | `post/node/chain.ts` | `NodeScreenPassChain`(메인 타깃, 사이 타깃 두 자리 × 밉맵 여부, 입구 변환, 내부 해상도·키우기), 시험용 `createNodeCopyPass` |
 | `post/node/quad.ts` | `NodePassQuad`(`QuadMesh` + `MeshBasicNodeMaterial`), `vUv`·`fragCoord`·`quad.read(uv)` |
@@ -112,6 +113,16 @@ chain.end(renderer, camera);
 - **깊이:** 깊이를 읽는 모듈(피사계 심도·빛줄기·SSAO)은 `createDepthReader`로 읽는다. NDC 깊이를 카메라 좌표계에 맞추고(WebGPU 0~1, WebGL2 대체 -1~1), 작은 타깃(SSAO)의 픽셀 가운데가 깊이 텍셀 경계에 걸려 이웃 텍셀로 뒤집히지 않게 1/4 텍셀 밀어 읽는다 (안 밀면 먼 바닥에 가로 줄무늬). SSAO는 반지름이 가림 텍셀 둘이 덮는 길이보다 짧아지는 먼 곳에서 서서히 빠진다: 거기서는 깊이 계단 때문에 비스듬한 면이 자기를 가려 통째로 어두워진다 (메인 페이지 창밖).
 - **TSL 함정:** 분기 안에서 읽는 텍스처는 `.level()`로 단계를 정해야 한다. 반복 횟수가 uniform이면 상한으로 `Loop`를 돌리고 안에서 `Break`한다.
 - **확인:** 헤드리스 Chromium(SwiftShader)에서 WebGPU·WebGL2 대체 모두 같은 입력 그림에 돌려 비교했다 (옛 GLSL 체인과 평균 차이 0.5/255 안쪽이었다).
+
+## gpu판
+
+순수 WebGPU 길(`?engine=gpu`, 포팅 단계 5)의 모듈은 `post/gpu/`에 있다: `create<이름>Gpu(values, …)`가 `ScreenPass`([render/post.md](render/post.md) "후처리")를 만든다. 이름·성질·튜닝 조각(`passes/<이름>/params.ts`)·`post.chain`·순서 규칙·콘텐츠가 먹이는 값(`setFocus`·`setClock`·`setTime`·`setStill`)은 TSL판과 같고, `ScreenPassList`에 그대로 넣는다 (`standaloneGpuPassFactories`). three.js를 가져오지 않는다 (`src/layers.test.ts`).
+
+- **식:** TSL판과 같은 식을 WGSL로 옮겼다. 좌표도 같은 말(왼쪽 아래 원점, `postUv`·`postCoord`)이라 한 줄씩 견줄 수 있다. 셰이더 한 장이 짧으면 `.ts` 안에, 길면 같은 이름 `.wgsl`에 둔다.
+- **여러 단:** 블룸 단·렌즈 플레어 밝은 점 그림·SSAO 작은 그림·빛줄기 그림·HDR 측광은 그래프의 임시 타깃(`graph.createTexture`)이다. 렌즈 플레어의 밉맵은 GPU에서 만든다 (`generateMips`). 프레임 사이에 남는 것(HDR 적응 1×1 두 장, 젖은 렌즈 노이즈)은 모듈이 지킨다 (`GpuOwned`).
+- **콘텐츠가 먹이는 것:** 빛줄기 `LightShaftsGpuSource`(상자는 scene `Node`, 가림 그림은 그래프 자원이나 `GpuTexture`, 행렬은 `lib/math` `Matrix4`), 제목 카드 `TitleCardGpuSource`(제목 그림은 `ImageTexture`, `colorSpace: 'linear'`).
+- **확인:** `npm run test:gpu`가 모듈마다 같은 입력을 두 길로 그려 픽셀을 견준다 (결정 N8, [render/post.md](render/post.md) "확인"). 2026-12-21: 열둘 모두 평균 차이 0.15/255 이하, 8/255를 넘는 픽셀 없음 (제목 카드는 셰이더만).
+- **새 모듈:** "새 모듈 추가"의 1~5에 더해 `post/gpu/<이름>.ts`에 gpu판을 두고 `post/gpu/index.ts`·`factories.ts`에 더하고, `tools/gpu/post.gpucheck.ts`에 견주기를 더한다.
 
 ## 함정·한계
 

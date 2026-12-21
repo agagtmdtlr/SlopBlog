@@ -331,7 +331,6 @@ describe('RenderContext: 장면 → 그리기', () => {
     expect(render.scenes).toEqual([]);
     expect(render.feature('x')).toBeUndefined();
     expect(render.materials.names).toEqual(['unlit']);
-    expect(() => render.setScreenPasses([{}])).toThrow(/단계 5/);
   });
 
   it('메인 패스는 MSAA 색에 그려 캔버스로 푼다', async () => {

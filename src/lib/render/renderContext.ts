@@ -6,6 +6,8 @@ import type { RenderFeature } from './renderFeature';
 import { DEFAULT_TONE, NO_TIMER, SceneRenderer, type RenderStats, type RenderTimer, type ToneMapping } from './sceneRenderer';
 import { ShaderLibrary } from './shaderLibrary';
 import { UNLIT_MATERIAL } from './unlitMaterial';
+import type { ScreenPass } from './post/screenPass';
+import { ScreenPassChain } from './post/screenPassChain';
 
 export interface RenderContextOptions {
   /** 구간 시간(`prep`·`scene`)을 잴 곳. 실행 틀이 공용 프로파일러를 넣는다 */
@@ -17,7 +19,7 @@ export interface RenderContextOptions {
 /**
  * 콘텐츠에 여는 render 층 창구 (docs/lib/render.md, 계획 "핵심 객체"의 `RenderContext`). three 길의 `Graphics`(층·후처리 등록) 자리를 gpu 길에서 잇는다.
  * - 재질 타입 등록(`materials`), 셰이더 조각 등록(`shaders`, 템플릿의 `#import`), 장면 더하기(`addScene`, 더한 차례로 같은 메인 패스),
- *   빛 묶음(`lights`)·톤 매핑(`tone`), 기능 켜기(`enable`), 후처리 정하기(단계 5).
+ *   빛 묶음(`lights`)·톤 매핑(`tone`), 기능 켜기(`enable`), 후처리 정하기(`setScreenPasses`, 단계 5).
  * - 장치는 감춘다: 콘텐츠는 scene 데이터만 만들고, 이 창구가 프레임마다 그린다 (`render`).
  * - 장치를 잃었다 다시 얻으면(`attach`) 장치 쪽(`SceneRenderer`)만 새로 만든다. 장면·재질 타입·기능은 그대로라 다음 프레임에 GPU 짝이 다시 올라간다.
  */
@@ -29,6 +31,9 @@ export class RenderContext {
   lights: SceneLights | null = null;
   /** 톤 매핑 (프레임 uniform `tone`, 공용 PBR이 읽는다) */
   tone: ToneMapping = DEFAULT_TONE;
+  /** 후처리 체인 기능 (`setScreenPasses`가 켜고 끈다) */
+  readonly post: ScreenPassChain;
+  private screenPasses: ScreenPass[] = [];
   private readonly sceneList: Scene[] = [];
   private readonly featureList: RenderFeature[] = [];
   private renderer: SceneRenderer;
@@ -46,6 +51,7 @@ export class RenderContext {
     this.materials.register(UNLIT_MATERIAL, true);
     this.context = gpu;
     this.renderer = this.makeRenderer(gpu);
+    this.post = new ScreenPassChain(this.shaders, [], options.onError);
   }
 
   /** 지금 장치의 gpu 층 창구 */
@@ -86,9 +92,17 @@ export class RenderContext {
     return this.featureList.find((f) => f.name === name);
   }
 
-  /** 후처리 모듈 (단계 5에서 `ScreenPass`로 잇는다). 지금은 빈 목록만 받는다 */
-  setScreenPasses(passes: readonly unknown[]): void {
-    if (passes.length > 0) throw new Error('gpu 길에는 아직 후처리가 없습니다 (포팅 단계 5)');
+  /**
+   * 후처리 모듈을 차례대로 정한다 (단계 5, three 길 `Graphics.setScreenPasses`와 같은 쓰임). 비우면 체인 기능을 끈다.
+   * 넘긴 모듈은 이 창구가 맡는다: 다음 `setScreenPasses`로 빠질 때와 콘텐츠를 바꿀 때(`reset`) `dispose`를 부른다.
+   * 순서 규칙을 어기면 예외를 던진다. 내부 해상도는 `post.renderScale`.
+   */
+  setScreenPasses(passes: readonly ScreenPass[]): void {
+    this.post.setPasses(passes);
+    for (const old of this.screenPasses) if (!passes.includes(old)) old.dispose();
+    this.screenPasses = [...passes];
+    if (passes.length === 0) this.disable(this.post.name);
+    else if (!this.feature(this.post.name)) this.enable(this.post);
   }
 
   /** 한 프레임을 그린다 */
@@ -142,6 +156,10 @@ export class RenderContext {
     this.shaders.resetContent();
     this.lights = null;
     this.tone = DEFAULT_TONE;
+    for (const pass of this.screenPasses) pass.dispose();
+    this.screenPasses = [];
+    this.post.setPasses([]);
+    this.post.renderScale = 1;
     this.renderer.dispose();
     this.renderer = this.makeRenderer(this.context);
     this.drawnOnce = false;
@@ -151,6 +169,8 @@ export class RenderContext {
   dispose(): void {
     for (const feature of this.featureList) feature.detach?.();
     this.featureList.length = 0;
+    for (const pass of this.screenPasses) pass.dispose();
+    this.screenPasses = [];
     this.renderer.dispose();
   }
 

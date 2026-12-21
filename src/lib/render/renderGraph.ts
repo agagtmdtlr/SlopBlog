@@ -1,4 +1,13 @@
-import { TextureUsage, type GpuContext, type GpuFrame, type GpuTexture } from '../gpu';
+import { mipCount, TextureUsage, type GpuContext, type GpuFrame, type GpuTexture } from '../gpu';
+
+/** 밉 한 단계 보기. GPU 텍스처마다 단계별로 한 번 만든다 (텍스처를 새로 만들면 새 보기) */
+const mipViews = new WeakMap<GPUTexture, GPUTextureView[]>();
+export function mipView(texture: GpuTexture, mip: number): GPUTextureView {
+  const gpu = texture.gpu;
+  let views = mipViews.get(gpu);
+  if (!views) mipViews.set(gpu, (views = []));
+  return (views[mip] ??= gpu.createView({ baseMipLevel: mip, mipLevelCount: 1, label: `${texture.desc.label ?? 'texture'} mip ${mip}` }));
+}
 
 /** 타깃 크기: 캔버스와 같게, 캔버스의 몇 배, 또는 고정 픽셀 */
 export type TextureSize = 'canvas' | { readonly scale: number } | { readonly width: number; readonly height: number };
@@ -9,6 +18,8 @@ export interface GraphTextureDesc {
   readonly format: GPUTextureFormat | 'canvas';
   readonly size?: TextureSize;
   readonly samples?: number;
+  /** 밉 단계 수. `'full'`이면 1×1까지. 기본 1 (밉맵을 읽는 후처리 모듈 앞의 타깃만, 단계 5) */
+  readonly mips?: number | 'full';
 }
 
 /** 그래프 자원을 가리키는 값. 같은 프레임 안에서만 쓴다 */
@@ -41,8 +52,10 @@ export interface PassContext {
   readonly height: number;
   /** 임시·들여온 타깃의 텍스처 */
   texture(handle: TextureHandle): GpuTexture;
-  /** 보기 (캔버스 포함) */
+  /** 보기 (캔버스 포함). 밉이 여럿인 타깃은 모든 단계를 보는 보기 (읽기용) */
   view(handle: TextureHandle): GPUTextureView;
+  /** 밉 한 단계만 보는 보기 (그리기 대상·밉맵 만들기). 밉이 하나면 `view`와 같다 */
+  mipView(handle: TextureHandle, mip: number): GPUTextureView;
 }
 
 /**
@@ -97,6 +110,7 @@ export const POOL_EVICT_FRAMES = 120;
  * 같으면 풀에서 다시 빌리고, 마지막으로 쓴 패스 뒤에 돌려줘 같은 프레임의 뒤 패스가 다시 쓴다. 크기는 캔버스를 따라가므로 창 크기 바꾸기도 맡는다.
  *
  * 차례 규칙: 한 자원을 쓰는 패스들은 더한 차례대로, 읽는 패스는 그 자원을 쓰는 모든 패스 뒤에 돈다 (같은 프레임의 마지막 내용을 읽는다).
+ * 읽고 쓰는 패스(제자리에서 고치는 패스, 밉맵 만들기)는 저보다 먼저 더한 읽기 뒤에 돈다.
  * 지난 프레임 내용이 필요하면(되먹임) 타깃 둘을 들여와(`importTexture`) 번갈아 쓴다. 고리가 생기면 예외를 던진다.
  */
 export class RenderGraph {
@@ -146,9 +160,31 @@ export class RenderGraph {
     pass.setup(builder);
   }
 
+  /**
+   * 이번 프레임의 임시 타깃을 패스 밖에서 먼저 만든다 (후처리 체인처럼 여러 패스가 이어 쓸 자리를 미리 정할 때).
+   * 처음 쓰는 패스가 `builder.write`로 밝힌다. 아무도 쓰지 않고 읽으면 예외다
+   */
+  createTexture(desc: GraphTextureDesc): TextureHandle {
+    return this.add(desc.label, 'transient', desc);
+  }
+
+  /** 이번 프레임 캔버스 (`PassBuilder.canvas`와 같다) */
+  canvasTexture(): TextureHandle {
+    return this.canvas();
+  }
+
   /** 그래프 밖에서 지키는 타깃(그림자 지도 캐시, 되먹임 타깃 따위)을 이번 프레임에 들여온다 */
   importTexture(texture: GpuTexture, label: string): TextureHandle {
     return this.add(label, 'imported', undefined, texture);
+  }
+
+  /** 자원의 색 형식 (캔버스는 캔버스 형식). 파이프라인을 고를 때 쓴다 */
+  formatOf(handle: TextureHandle): GPUTextureFormat {
+    if (handle.kind === 'canvas') return this.gpu.format;
+    const r = this.resources[handle.id];
+    if (!r || r.handle !== handle) throw new Error(`이번 프레임의 자원이 아닙니다 (${handle.label})`);
+    if (r.imported) return r.imported.format;
+    return r.desc!.format === 'canvas' ? this.gpu.format : (r.desc!.format as GPUTextureFormat);
   }
 
   /** 차례와 건너뛸 패스를 정한다 */
@@ -195,6 +231,12 @@ export class RenderGraph {
       view: (handle) => {
         if (handle.kind === 'canvas') return (canvasView ??= canvasTexture.createView());
         return context.texture(handle).view;
+      },
+      mipView: (handle, mip) => {
+        if (handle.kind === 'canvas') return context.view(handle);
+        const texture = context.texture(handle);
+        if ((texture.desc.mipLevelCount ?? 1) <= 1) return texture.view;
+        return mipView(texture, mip);
       },
     };
     run.forEach((passIndex, step) => {
@@ -255,7 +297,11 @@ export class RenderGraph {
     for (const r of this.resources) {
       if (r.handle.kind === 'transient' && r.readers.length > 0 && r.writers.length === 0) throw new Error(`${r.handle.label}: 쓰는 패스 없이 읽습니다`);
       for (let i = 1; i < r.writers.length; i++) if (r.writers[i - 1] !== r.writers[i]) after[r.writers[i]].add(r.writers[i - 1]);
-      for (const reader of r.readers) for (const writer of r.writers) if (writer !== reader) after[reader].add(writer);
+      // 읽는 패스는 그 자원을 쓰는 패스 모두 뒤에 돈다. 다만 읽고 쓰는 패스(밉맵 만들기처럼 제자리에서 고치는 패스)가 뒤에 더해졌으면
+      // 그 패스는 이 읽기 뒤에 고친다 (더한 차례). 그래야 고치는 패스가 잇달아 있어도 고리가 생기지 않는다
+      const modifies = new Set(r.readers.filter((i) => r.writers.includes(i)));
+      for (const reader of r.readers)
+        for (const writer of r.writers) if (writer !== reader && !(modifies.has(writer) && writer > reader)) after[reader].add(writer);
     }
     const order: number[] = [];
     const placed = new Set<number>();
@@ -297,15 +343,17 @@ export class RenderGraph {
           : [size.width, size.height];
     const format = desc.format === 'canvas' ? this.gpu.format : desc.format;
     const samples = desc.samples ?? 1;
-    const usage = TextureUsage.RENDER_ATTACHMENT | (resource.sampled ? TextureUsage.TEXTURE_BINDING : 0);
-    const key = `${width}x${height}/${format}/${samples}/${usage}`;
+    const mips = desc.mips === 'full' ? mipCount(width, height) : Math.max(1, Math.min(desc.mips ?? 1, mipCount(width, height)));
+    // 밉을 만드는 패스가 아래 단계를 읽으므로 밉이 여럿이면 늘 읽기 쓰임을 둔다
+    const usage = TextureUsage.RENDER_ATTACHMENT | (resource.sampled || mips > 1 ? TextureUsage.TEXTURE_BINDING : 0);
+    const key = `${width}x${height}/${format}/${samples}/${usage}/${mips}`;
     const free = this.pool.find((entry) => entry.key === key && !entry.inUse);
     if (free) {
       free.inUse = true;
       free.lastFrame = this.frameNumber;
       return free;
     }
-    const texture = this.gpu.texture({ width, height, format, sampleCount: samples, usage, label: desc.label });
+    const texture = this.gpu.texture({ width, height, format, sampleCount: samples, usage, mipLevelCount: mips, label: desc.label });
     const entry: PoolTexture = { texture, key, inUse: true, lastFrame: this.frameNumber };
     this.pool.push(entry);
     return entry;

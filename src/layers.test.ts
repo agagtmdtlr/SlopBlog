@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
  *   scene 데이터(`lib/math`·`lib/geometry`·`lib/texture`·`lib/scene`)와 gpu 층은 서로 가져오지 않고, render 층(`lib/render`)만 둘을 잇는다.
  *   scene 데이터는 render 층도 가져오지 않는다. `lib/geometry`(graphics/ 밖)·`lib/scene`은 DOM과 three.js를 쓰지 않고, render 층은 three.js를 쓰지 않는다.
  *   three 길의 `runtime/render/renderer.ts`(WebGPU가 있는지 보기)는 단계 8에 지울 때까지 예외다.
+ *   gpu 길의 공용 셰이더(`lib/shading/wgsl/`)와 후처리 모듈(`lib/shading/post/gpu/`)은 three.js와 three 길 TSL 조각을 가져오지 않는다.
  * - 물리 엔진 Rapier(`@dimforge/rapier3d`)는 `lib/rapier/`에서만 가져온다 (`docs/rules.md` "컨셉"의 런타임 라이브러리 예외).
  * - 편집기의 추상화 보기(`layout/`, 개발 전용)는 `lib/`와 콘텐츠의 등록부 파일(`.../objects.ts`)만 가져오고 (결정 L7), `main.ts`만 추상화 보기를 가져온다.
  */
@@ -115,6 +116,18 @@ describe('계층 규칙', () => {
         expect(imports(source).some((s) => s === 'three' || s.startsWith('three/')), `${file}: three.js`).toBe(false);
         for (const target of targets) expect(target, `${file} → ${target}`).not.toMatch(/^\.\/lib\/(profiler|shading)(\/|$)/);
       }
+    }
+  });
+
+  it('gpu 길의 공용 셰이더(lib/shading/wgsl, lib/shading/post/gpu)는 three.js와 three 길 TSL 조각을 가져오지 않는다', () => {
+    // 포팅 단계 4·5: gpu 길 번들에 three가 들지 않게 한다. 튜닝 조각(passes/*/params.ts)·순서 규칙은 두 길이 함께 쓴다
+    const GPU_SHADING = ['./lib/shading/wgsl/', './lib/shading/post/gpu/'];
+    const files2 = files.filter(([f]) => GPU_SHADING.some((d) => f.startsWith(d)));
+    expect(files2.length).toBeGreaterThan(10);
+    for (const [file, source] of files2) {
+      expect(imports(source).some((s) => s === 'three' || s.startsWith('three/')), `${file}: three.js`).toBe(false);
+      for (const target of imports(source).filter((s) => s.startsWith('.')).map((s) => resolve(file, s)))
+        expect(target, `${file} → ${target}`).not.toMatch(/^\.\/lib\/shading\/(node|post\/node)(\/|$)/);
     }
   });
 

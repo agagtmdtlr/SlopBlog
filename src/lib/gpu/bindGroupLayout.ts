@@ -17,6 +17,7 @@ export type BindingKind =
   | 'texture-cube'
   | 'texture-unfilterable'
   | 'texture-multisampled'
+  | 'texture-depth-multisampled'
   | 'sampler'
   | 'sampler-comparison';
 
@@ -63,6 +64,9 @@ export function bindGroupLayoutEntry(binding: number, desc: BindingDesc): GPUBin
       break;
     case 'texture-multisampled':
       entry.texture = { sampleType: 'unfilterable-float', multisampled: true };
+      break;
+    case 'texture-depth-multisampled':
+      entry.texture = { sampleType: 'depth', multisampled: true };
       break;
     case 'sampler':
       entry.sampler = { type: 'filtering' };

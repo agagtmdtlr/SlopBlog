@@ -67,6 +67,7 @@
 - 화면 전체 후처리는 스크린 패스 모듈(`lib/shading/post/passes/<이름>/`)로 만들어 `NodeScreenPassChain`에 늘어놓는다 (2026-12-02 사용자 요청). 체인 순서와 들어가는 모듈은 콘텐츠 튜닝의 `post.chain`에 두고 편집기에서 바꾼다 (결정 C3).
 - 모듈은 성질(`needsDepth`, `warps`, `needsMipmaps`, `needsHdr`)을 정직하게 밝히고, 모듈 목록 `passes/modules.ts`에도 같게 적는다 (테스트). linear 모듈은 선형 RGB로 계산하고 입력은 `NodePassQuad`로 읽는다. 알파는 가운데 픽셀 것을 그대로 낸다.
 - 모듈의 보이는 값은 모듈 폴더의 `params.ts`에 두고 쓰는 콘텐츠의 튜닝에 페이지로 넣는다.
+- gpu 길(포팅 공존 기간) 모듈은 `lib/shading/post/gpu/`에 TSL판과 같은 식으로 두고, 모듈이나 gpu 길 체인(`lib/render/post/`)을 고치면 `npm run test:gpu`로 두 길의 픽셀을 견준다 ([lib/render/post.md](lib/render/post.md) "확인").
 - 체인 본체(`chain.ts`, `screenPass.ts`, `fullscreen.ts`, `screenPass` 조각)를 고치면 `npm test` 전부를 돌리고, 체인을 쓰는 콘텐츠(초원, 메인 페이지, 홀로그램 들판)를 브라우저에서 본다. 공용 스타일을 바꾸면 그 스타일을 쓰는 곳을 모두 본다.
 - 공용 툰 스타일은 three.js 그림자 맵을 받지 않는다. 그림자가 필요한 곳은 내장 재질을 쓴다.
 

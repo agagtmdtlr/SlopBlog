@@ -1,6 +1,6 @@
 // 공용 툰 재질 템플릿 (재질 타입 `toon`, `materials.ts`). TSL판 `styles/toon/toonNodeMaterial.ts`와 같은 식이다:
 // 빛 양(N·L)을 경계 둘에서 끊은 세 단계 밝기, 빛 쪽 가장자리의 얇은 밝은 띠, 종이색으로 바래기(fade), 흰빛 번쩍임(flash).
-// 색은 sRGB 값으로 계산해 그대로 낸다 (gpu 길 캔버스는 sRGB 형식이 아니다). 인스턴스 색이 있으면 `color` 대신 그 색을 쓴다.
+// 색은 sRGB 값으로 계산해 `outputFromSrgb`로 낸다 (캔버스면 그대로, 후처리 체인의 선형 타깃이면 선형으로). 인스턴스 색이 있으면 `color` 대신 그 색을 쓴다.
 #import toon
 
 struct VertexOut {
@@ -30,5 +30,5 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   shaded = mix(shaded, vec3f(1.0), toonRim(n, toCamera, ndl, 0.72, 0.2) * material.rim);
   shaded = mix(shaded, mix(material.paper, vec3f(dot(shaded, vec3f(0.33))), 0.35), material.fade);
   shaded = mix(shaded, vec3f(1.0), material.flash);
-  return vec4f(shaded, 1.0);
+  return vec4f(outputFromSrgb(shaded), 1.0);
 }

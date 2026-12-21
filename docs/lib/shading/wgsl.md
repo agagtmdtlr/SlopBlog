@@ -22,7 +22,8 @@ const wood = new Material(PBR_MATERIAL.name, { baseColor: [0.4, 0.25, 0.1], roug
 |---|---|---|---|
 | `hash` | `hash.wgsl` | `pcg`·`hash`·`pcg2d`·`pcg3d`·`sinHash`·`sinHash2`·`hash3` | `node/hash.ts` |
 | `noise` | `noise.wgsl` | `valueNoise2`·`fbm2`·`valueNoise3`·`fbm3` (`hash`를 부른다) | `node/noise.ts` |
-| `color` | `color.wgsl` | `srgbToLinear`·`linearToSrgb`·`luminance`·`adjustSaturation`·`acesFilm`·`agxFilm`·`toneMap`(프레임 `tone`)·`toDisplay` | `node/color.ts` |
+| `color` | `color.wgsl` | `srgbToLinear`·`linearToSrgb`·`luminance`·`adjustSaturation`·`acesFilm`·`agxFilm`·`toDisplay` (프레임을 읽지 않아 후처리 셰이더도 부른다) | `node/color.ts` |
+| `tone` | `tone.wgsl` | `toneMap`(프레임 `tone`, `color`를 부른다. 단계 5에 `color`에서 나눔) | `node/color.ts` |
 | `fog` | `fog.wgsl` | `distanceFog`·`applyFog(srgb, world, scale)` (프레임 `fog`·`background`) | `node/fogFrame.ts` |
 | `toon` | `toon.wgsl` | `toonShade`·`toonRim` | `node/toon.ts` |
 | `pbr` | `pbr.wgsl` | `grazing`·`pbrF0`·`pbrDirect`·`pbrAmbientLit`·`pbrAmbient`·`pbrSheen`·`pbrSheenAmbient`, 판 광원 `panelHit`·`pbrPanels` | `node/pbr.ts`, `pbrNodeMaterial.ts`의 화면 빛 |
@@ -40,16 +41,15 @@ const wood = new Material(PBR_MATERIAL.name, { baseColor: [0.4, 0.25, 0.1], roug
 | `pbr` | `baseColor`(선형)·`metallic`·`roughness`·`emissive`·`opacity`·`exposure`·`sheen`·`sheenRoughness`·`translucency`·`surface`·`metersPerUnit`·`mapBump`·`normalScale`·`alphaTest`·`wearWeights`·`wearEdge`·`wearStrength`·`wearTile` | `MAP`·`MAP_BUMP`·`METAL_ROUGH_MAP`·`NORMAL_MAP`·`SURFACE`·`WEAR`·`SHEEN`·`TRANSLUCENCY`·`ALPHA_TEST`·`DOUBLE_SIDED` | `opacity` < 1이면 반투명 통·미리 곱한 알파·그림자 드리우지 않음 |
 
 - `pbr` 텍스처 자리: `map`(바탕색, sRGB)·`metalRough`(초록 거칠기·파랑 금속)·`normalMap`(glTF 꼴)·`wear`(`drawWearMap` 그림). 변형을 켜야 읽는다.
-- `pbr` 빛: 해(`frame.lightDirection`·`lightColor` × `receivedShadow`) + 판 광원 + 하늘·땅 반구 앰비언트 + `emissive`, × `exposure`, 프레임 톤 매핑 뒤 sRGB로 낸다. 톤 매핑 없음(2)은 선형 그대로 (HDR 타깃, 후처리 단계 5).
+- `pbr` 빛: 해(`frame.lightDirection`·`lightColor` × `receivedShadow`) + 판 광원 + 하늘·땅 반구 앰비언트 + `emissive`, × `exposure`, 프레임 톤 매핑 뒤 `outputFromLinear`로 낸다. 톤 매핑 없음(2)은 HDR 카메라 모듈이 노출·톤을 맡는다 (후처리 체인의 선형 타깃).
 - 무늬(`SURFACE`)·해짐(`WEAR`)은 물체 자체 좌표 × 객체 크기에 붙는다 (three 길 `positionGeometry × modelScale.x`).
 
 ## 색
 
 gpu 길 캔버스는 sRGB 형식이 아니라(`bgra8unorm`, [../gpu.md](../gpu.md) "색과 깊이") 셰이더가 낸 값이 그대로 화면에 나온다. 그래서:
 
-- 툰·외곽선은 sRGB로 계산해 그대로 낸다 (three 길은 `srgbToLinear`로 낸 뒤 렌더러가 다시 sRGB로 바꿔 같은 값).
-- PBR은 선형으로 계산해 톤 매핑하고 `linearToSrgb`로 낸다 (three 길은 렌더러가 바꾼다).
-- 반투명 PBR은 sRGB 값끼리 섞인다. three 길은 선형 버퍼에서 섞고 반투명만 sRGB 값을 한 번 더 낸다 ("반사가 또렷하게"). 그래서 유리·렌즈의 밝기가 조금 다를 수 있어 로컬에서 눈으로 본다 (결정 N8).
+- 재질은 render 층 머리의 출력 변환으로 낸다 (단계 5): 툰·외곽선·unlit은 sRGB로 계산해 `outputFromSrgb`, PBR은 선형으로 계산해 톤 매핑하고 `outputFromLinear`. 캔버스에 그리면 화면 값(sRGB)이, 후처리 체인의 선형 타깃에 그리면(`frame.outputLinear`) 선형 값이 나온다. three 길과 같은 값이다.
+- 체인 없이 캔버스에 그리는 반투명 PBR은 sRGB 값끼리 섞인다 (체인이 있으면 선형으로 섞여 three 길과 같다). three 길은 선형 버퍼에서 섞고 반투명만 sRGB 값을 한 번 더 낸다 ("반사가 또렷하게"). 그래서 유리·렌즈의 밝기가 조금 다를 수 있어 로컬에서 눈으로 본다 (결정 N8).
 
 ## TSL판과 다른 곳
 
@@ -60,4 +60,5 @@ gpu 길 캔버스는 sRGB 형식이 아니라(`bgra8unorm`, [../gpu.md](../gpu.m
 ## 확인
 
 - `wgsl.test.ts`: 조각마다, 그리고 공용 재질 타입 셋과 `unlit`을 변형(끔·하나씩·모두)·꼭짓점 흐름(메시·자리만·인스턴스)·맛(색·깊이) 조합마다 조립해 GPU 없는 검사(`lib/render/testing/wgslLint.ts`)를 돈다. 형·uniformity는 보지 않는다.
+- `tools/gpu/materials.gpucheck.ts` (`npm run test:gpu`): 같은 조합 114벌을 실제 컴파일러(Dawn의 Tint)로 컴파일한다 ([../render/post.md](../render/post.md) "확인"). 2026-12-21 naga로도 모두 통과했다.
 - 실제 화면은 배포 버전에서 `?content=box-stack&engine=gpu`(공용 툰, three 길과 같아야 한다)와 `&shading=pbr`(공용 PBR 무늬·판 없는 해·반구 앰비언트·해 그림자)를 로컬에서 본다.

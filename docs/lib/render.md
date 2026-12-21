@@ -1,8 +1,8 @@
 # render 층 (`lib/render/`)
 
-scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리는 층과, 콘텐츠에 여는 창구 `RenderContext`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3에 단계 4(조각 조립·빛 묶음·그림자)를 더한 판이다. 공용 WGSL 조각과 재질 타입은 [shading/wgsl.md](shading/wgsl.md).
+scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리는 층과, 콘텐츠에 여는 창구 `RenderContext`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3에 단계 4(조각 조립·빛 묶음·그림자)와 단계 5(후처리 체인, 나눈 문서 [render/post.md](render/post.md))를 더한 판이다. 공용 WGSL 조각과 재질 타입은 [shading/wgsl.md](shading/wgsl.md).
 
-- **기준:** main `4ac0294` + 단계 4 (2026-12-21)
+- **기준:** main `5070a0b` + 단계 5 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "구조", "three.js"(포팅 공존 기간의 예외)
 
 ## 한눈에
@@ -11,12 +11,13 @@ scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리�
 - 확장은 등록으로 한다: 새 재질 = `MaterialType` 하나, 새 패스 = `RenderPass` 하나, 여러 콘텐츠가 켜는 기능 = `RenderFeature` 하나. 코어(`SceneRenderer`)는 고치지 않는다.
 - 데이터와 GPU 자원이 나뉘어 있다: scene 객체는 `version`만 올리고, render 층이 그 수를 보고 GPU 짝을 만들거나 다시 올린다. 그래서 장치를 잃었다 다시 얻어도 장면은 그대로 이어 그린다 ("장치 손실").
 - 빛은 프레임 묶음 하나(`frame`)로 모든 재질이 같이 읽는다: 해·하늘·땅·판 광원·톤 매핑 ("빛 묶음"). 해 그림자는 기능 하나(`ShadowFeature`)가 깊이 그림을 그려 패스 묶음(그룹 1)으로 넘긴다 ("그림자").
+- 후처리는 기능 하나(`ScreenPassChain`, `setScreenPasses`로 켠다)가 메인 패스를 선형 Half-float 타깃에 그리게 하고 모듈을 그래프에 잇는다 ([render/post.md](render/post.md) "후처리").
 - 지금 이 층으로 그리는 콘텐츠: box-stack (`?content=box-stack&engine=gpu`, 공용 툰. `&shading=pbr`이면 공용 PBR과 그림자).
 
 ## 층과 객체
 
 ```
-RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialRegistry) · shaders(ShaderLibrary) · lights · tone · scenes · features · render(view) · attach(gpu) · reset()
+RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialRegistry) · shaders(ShaderLibrary) · lights · tone · scenes · features · post · setScreenPasses · render(view) · attach(gpu) · reset()
   └ SceneRenderer ─ 장치 하나에 묶인 쪽 (장치를 잃으면 통째로 새로 만든다)
       ├ GeometryBuffers   Geometry·InstanceSet → 꼭짓점·색인·인스턴스 버퍼
       ├ MaterialBindings  Material → uniform·텍스처·바인드 그룹·작은 번호
@@ -43,6 +44,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 | `unlitMaterial.ts` | 기본 재질 타입 `unlit` (색 하나, 빛 없음, `opacity` < 1이면 반투명 통) |
 | `testing/fakeGpu.ts` | GPU 없이 시험하는 가짜 장치 (`render.test.ts`). 이름 붙은 버퍼의 내용을 따라 적어 uniform 값을 읽는다 |
 | `testing/wgslLint.ts` | 조립한 WGSL을 GPU 없이 훑는 검사 (아래 "함정·한계") |
+| `post/` | 후처리 체인·셰이더 한 장·그리기 ([render/post.md](render/post.md)) |
 
 ## 재질 타입
 
@@ -96,7 +98,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 - 차례: 한 자원을 쓰는 패스들은 더한 차례대로, 읽는 패스는 쓰는 패스 모두 뒤. 그래서 더한 순서와 의존이 달라도 된다. 고리와 쓰기 전 읽기는 예외. 지난 프레임 내용이 필요하면 타깃 둘을 들여와 번갈아 쓴다.
 - 건너뛰기: 결과가 캔버스·들여온 타깃·부작용(`builder.sideEffect()`)에 닿지 않는 패스는 돌리지 않는다.
 - 임시 타깃 풀: `(크기, 형식, 표본 수, 쓰임)`이 같으면 다시 빌린다. 마지막으로 쓴 패스 뒤 돌려줘 같은 프레임 뒤 패스도 다시 쓴다. 120프레임 쓰지 않으면 놓는다. 크기가 캔버스를 따르므로 창 크기 바꾸기도 여기서 끝난다.
-- `ScenePass`: 그리기 목록 전체를 MSAA 4 색·`depth24plus` 깊이(임시 타깃)에 그려 `output`(기본 캔버스)으로 푼다. 후처리(단계 5)는 `output`을 임시 타깃으로 바꾸고 뒤에 패스를 잇는다.
+- `ScenePass`: 그리기 목록 전체를 MSAA 4 색·`depth24plus` 깊이(임시 타깃)에 그려 `output`(기본 캔버스)으로 푼다. 기능이 `prepare`에서 `setSceneTarget`을 부르면 그 형식·크기의 임시 타깃(`colorHandle`)에 풀고 깊이를 남긴다(`depthHandle`, 후처리).
 - 메인 페이지가 쓰는 꼴(깊이만 그리는 그림자 지도와 그 캐시, 깊이 없는 화면 텍스처, MSAA 마스크, 후처리 체인)을 담도록 잡았다. 맞춰 보는 것은 단계 4~6이다.
 
 ## 기능
@@ -105,7 +107,8 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 - `prepare`: 그리기 목록을 모으기 전. `FeaturePrepare.addView`로 보기를 부탁한다 (아래 "보기").
 - `beforeScene`·`afterScene`: 메인 패스 앞·뒤. 받는 `FeatureFrame`은 gpu 창구·그래프·장면들·카메라·`FrameView`·빛 묶음·메인 패스·`drawer`(보기 그리기)·`passInputs`(메인 패스 묶음에 넘길 것)다. 앞 패스의 결과를 메인 패스가 읽게 하려면 `scenePass.read(handle)` (그래프가 차례를 맞춘다).
-- GPU 자원은 `attach`에서 만들고 `detach`에서 놓는다. 그림자(단계 4)에 이어 후처리 체인·렌더 모드·고르기가 단계 5~7에서 기능이 된다.
+- GPU 자원은 `attach`에서 만들고 `detach`에서 놓는다. `pending()`이 있으면 그래프를 돌린 뒤 기다린 파이프라인 수를 `RenderStats.pending`에 더한다. 그림자(단계 4)·후처리 체인(단계 5)에 이어 렌더 모드·고르기가 단계 7에서 기능이 된다.
+- `FeaturePrepare.setSceneTarget(target)`: 메인 패스를 캔버스 대신 그릴 타깃 (후처리). 색 형식이 파이프라인 변형을 가르므로 그리기 목록을 모으기 전에 정한다.
 
 ## 보기
 
@@ -157,10 +160,10 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 ## 함정·한계
 
-- 클라우드(헤드리스)에서는 WGSL 컴파일과 실제 화면을 볼 수 없다. 단위 시험은 가짜 장치로 차례·올리기·키만 본다. 실제 화면은 배포 버전에서 `?engine=gpu`로 로컬에서 본다.
-- 조립한 WGSL은 `testing/wgslLint.ts`가 GPU 없이 훑는다: 괄호 짝, 펼치지 않은 `#import`, 겹친 이름, 예약어(`pass`·`filter`·`target`·`set` 따위)를 이름으로 씀, 모르는 함수·이름, 선언한 함수의 인자 수, `let`에 다시 넣기. 형 검사와 uniformity(미분·`textureSample`은 고른 흐름에서) 검사는 하지 않으므로 그런 오류는 브라우저에서만 드러난다. 공용 재질은 변형·흐름·맛 조합마다 이 검사를 돈다 (`lib/shading/wgsl/wgsl.test.ts`).
+- 단위 시험은 가짜 장치로 차례·올리기·키만 본다. 실제 컴파일과 그리기는 Dawn으로 Node에서 돌리는 `npm run test:gpu`가 본다 ([render/post.md](render/post.md) "확인", 단계 5부터). 실화면·성능은 배포 버전에서 `?engine=gpu`로 로컬에서 본다.
+- 조립한 WGSL은 `testing/wgslLint.ts`가 GPU 없이도 훑는다 (`npm test`): 괄호 짝, 펼치지 않은 `#import`, 겹친 이름, 예약어(`pass`·`filter`·`target`·`set` 따위)를 이름으로 씀, 모르는 함수·이름, 선언한 함수의 인자 수, `let`에 다시 넣기. 형 검사와 uniformity(미분·`textureSample`은 고른 흐름에서)는 보지 않아 `npm run test:gpu`(실제 Tint 컴파일)가 본다. 공용 재질은 변형·흐름·맛 조합마다 이 검사를 돈다 (`lib/shading/wgsl/wgsl.test.ts`).
 - 인스턴스 행렬의 법선은 고른 크기로 본다 (위 3×3을 그대로 곱하고 조각에서 정규화). 고르지 않은 크기 인스턴스는 단계 4에서 본다.
 - 지오메트리 재질 칸(`groups`)은 아직 읽지 않는다: 메시 하나 = 재질 하나 (여러 재질은 콘텐츠 이식 때).
-- 후처리·하늘 상자·환경 큐브 맵은 아직 없다 (단계 5·6). `setScreenPasses`는 빈 목록만 받는다.
+- 하늘 상자·환경 큐브 맵은 아직 없다 (단계 6).
 - 깊이 보기는 재질의 알파 자르기를 모른다 (잘라내기 통도 꽉 찬 모양으로 그림자를 드리운다). 잎처럼 구멍 난 그림자가 필요한 콘텐츠를 옮길 때 깊이 맛에 조각 단계를 더한다.
 - `prep` 구간을 디버그 패널에서 끄면 지난 그리기 목록을 그대로 그린다.

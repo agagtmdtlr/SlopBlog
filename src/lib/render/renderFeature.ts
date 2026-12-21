@@ -3,7 +3,7 @@ import type { Camera, Scene, SceneLights } from '../scene';
 import type { FrameView } from '../../runtime/frame';
 import type { DrawView, DrawViewDesc } from './drawView';
 import type { RenderGraph } from './renderGraph';
-import type { ScenePass } from './scenePass';
+import type { ScenePass, SceneTarget } from './scenePass';
 
 /** 기능이 `prepare`에서 받는 것: 그리기 목록을 모으기 전이라 보기를 부탁할 수 있다 */
 export interface FeaturePrepare {
@@ -15,6 +15,8 @@ export interface FeaturePrepare {
   readonly lights: SceneLights;
   /** 따로 그릴 보기를 부탁한다. 메인 그리기 목록과 함께 모으고(고르기·파이프라인·정렬), 객체 칸을 나눠 쓴다 */
   addView(desc: DrawViewDesc): DrawView;
+  /** 이번 프레임 메인 패스를 캔버스 대신 이 타깃에 그린다 (후처리 체인). 색 형식이 파이프라인 변형을 가르므로 그리기 목록을 모으기 전에 정한다 */
+  setSceneTarget(target: SceneTarget): void;
 }
 
 /** 패스가 보기를 그리게 하는 쪽 (`SceneRenderer`) */
@@ -56,4 +58,6 @@ export interface RenderFeature {
   beforeScene?(frame: FeatureFrame): void;
   afterScene?(frame: FeatureFrame): void;
   detach?(): void;
+  /** 이번 프레임에 이 기능이 파이프라인을 기다린 수 (그래프를 돌린 뒤 읽는다, `RenderStats.pending`에 더한다) */
+  pending?(): number;
 }

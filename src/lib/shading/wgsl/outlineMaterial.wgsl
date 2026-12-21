@@ -27,5 +27,5 @@ fn vs(v: VertexIn) -> VertexOut {
 
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-  return vec4f(material.ink, 1.0);
+  return vec4f(outputFromSrgb(material.ink), 1.0);
 }

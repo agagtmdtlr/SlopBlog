@@ -5,6 +5,7 @@ import hashSource from './hash.wgsl?raw';
 import noiseSource from './noise.wgsl?raw';
 import pbrSource from './pbr.wgsl?raw';
 import surfaceSource from './surface.wgsl?raw';
+import toneSource from './tone.wgsl?raw';
 import toonSource from './toon.wgsl?raw';
 import wearSource from './wear.wgsl?raw';
 import { SHARED_MATERIALS } from './materials';
@@ -17,6 +18,7 @@ export const SHARED_CHUNKS: readonly { readonly name: string; readonly source: s
   { name: 'hash', source: hashSource },
   { name: 'noise', source: noiseSource },
   { name: 'color', source: colorSource },
+  { name: 'tone', source: toneSource },
   { name: 'fog', source: fogSource },
   { name: 'toon', source: toonSource },
   { name: 'pbr', source: pbrSource },

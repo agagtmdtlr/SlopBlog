@@ -4,7 +4,7 @@
 // WEAR(해진 느낌, 그림 `wear`), SHEEN(천 광택), TRANSLUCENCY(뒤에서 비침), ALPHA_TEST(바탕색 그림 알파로 버리기), MAP_BUMP(그림 밝기 요철).
 // 환경 큐브 맵(방 빛)·하늘 가림·가림 그림은 그 콘텐츠를 옮길 때 더한다 (단계 6).
 // 화면에는 톤 매핑한 선형 색을 sRGB로 바꿔 낸다 (gpu 길 캔버스는 sRGB 형식이 아니다).
-#import color, pbr, surface, wear
+#import tone, pbr, surface, wear
 
 struct VertexOut {
   @builtin(position) clip: vec4f,
@@ -127,6 +127,6 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     discard;
   }
   let mapped = toneMap(color);
-  // 톤 매핑 없음(2)은 HDR 타깃에 그리고 후처리가 노출·톤을 맡으므로 선형 그대로 낸다
-  return vec4f(select(linearToSrgb(mapped), mapped, frame.tone.x > 1.5), outAlpha);
+  // 후처리 체인의 선형 타깃이면 선형 그대로, 캔버스면 sRGB로 낸다. 톤 매핑 없음(2)은 HDR 카메라 모듈이 노출·톤을 맡는다
+  return vec4f(outputFromLinear(mapped), outAlpha);
 }

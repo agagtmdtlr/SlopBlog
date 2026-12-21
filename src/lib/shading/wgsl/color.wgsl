@@ -1,6 +1,7 @@
 // 공용 색 변환 (WGSL판, TSL `lib/shading/node/color.ts`와 같은 식).
 // gpu 길의 캔버스는 sRGB 형식이 아니라(bgra8unorm) 셰이더가 낸 값이 그대로 화면에 나온다. 그래서 선형으로 계산한 색은
-// 마지막에 `linearToSrgb`로 바꿔 내고(`finishLinear`), sRGB로 계산하는 스타일(툰·외곽선)은 그대로 낸다.
+// 마지막에 render 층 머리의 `outputFromLinear`로 내고, sRGB로 계산하는 스타일(툰·외곽선)은 `outputFromSrgb`로 낸다.
+// 프레임을 읽지 않는 조각이라 후처리 셰이더도 부른다. 프레임 톤 매핑(`toneMap`)은 조각 `tone`에 있다.
 
 fn srgbToLinear(c: vec3f) -> vec3f {
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3f(2.4)), step(vec3f(0.04045), c));
@@ -54,18 +55,6 @@ fn agxFilm(input: vec3f, saturation: f32, contrast: f32) -> vec3f {
   c = (c - luma) * saturation + luma;
   c = pow(max(outset * c, vec3f(0.0)), vec3f(2.2));
   return saturate(rec2020ToSrgb * c);
-}
-
-/// 프레임 톤 매핑(`frame.tone`: x 종류 0 ACES·1 AgX·2 없음, y AgX 노출, z 채도, w 대비)으로 선형 색을 누른다
-fn toneMap(color: vec3f) -> vec3f {
-  let tone = frame.tone;
-  if (tone.x > 1.5) {
-    return color;
-  }
-  if (tone.x > 0.5) {
-    return agxFilm(color * tone.y, tone.z, tone.w);
-  }
-  return acesFilm(color);
 }
 
 /// 선형 색을 ACES 근사식으로 누르고 화면 값(sRGB)으로 (툰·안개를 sRGB로 섞는 층들이 쓴다)
