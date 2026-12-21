@@ -6,6 +6,7 @@ import type { Graphics } from './graphics';
  */
 export class NoGraphics implements Graphics {
   readonly webgpu = null;
+  readonly gpu = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {}
 

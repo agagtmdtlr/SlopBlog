@@ -1,3 +1,4 @@
+import type { Engine } from './engine';
 import type { FrameView } from './frame';
 import type { Input } from './input';
 import type { Owned } from './owned';
@@ -24,6 +25,11 @@ export interface RuntimeContext {
   readonly canvas: HTMLCanvasElement;
   /** 배경·셰이더 층·후처리를 등록한다. 등록한 것은 콘텐츠를 바꿀 때 실행 틀이 지운다 */
   readonly graphics: Graphics;
+  /**
+   * 이번에 그리는 길 (`ContentDefinition.engines`와 주소 `?engine=`으로 실행 틀이 고른다, docs/plans/webgpuPort.md N6).
+   * `gpu`면 `graphics.gpu`에 장치가 있고 층·후처리 등록은 쓰지 않는다: 콘텐츠가 `draw`로 직접 그린다.
+   */
+  readonly engine: Engine;
   /** 원시 입력 (키·포인터·터치). 조작 모듈이 읽는다 */
   readonly input: Input;
   readonly clock: Clock;
@@ -74,5 +80,15 @@ export interface ContentDefinition {
   readonly id: string;
   /** 바라는 렌더러 (없으면 기본값). 실행 틀이 처음 콘텐츠를 열 때 렌더러를 만들며 읽는다 */
   readonly graphics?: GraphicsOptions;
+  /**
+   * 그릴 수 있는 길 (WebGPU 포팅 공존 기간, docs/plans/webgpuPort.md N6). 첫 값이 기본이고 주소 `?engine=`으로 다른 길을 고른다.
+   * 없으면 `['three']`. 실행 틀은 처음 연 콘텐츠의 것으로 렌더러를 만든다.
+   */
+  readonly engines?: readonly Engine[];
+  /**
+   * `create` 전에 한 번 부른다. 고른 길의 그림 코드만 내려받을 때 쓴다 (다른 길의 코드는 받지 않는다).
+   * 실행 틀이 기다린 뒤 `create`를 부른다.
+   */
+  preload?(engine: Engine): Promise<void>;
   create(ctx: RuntimeContext): ContentInstance;
 }

@@ -1,13 +1,14 @@
-import WebGL from 'three/addons/capabilities/WebGL.js';
-import { loadTrace, profiler } from '../lib/profiler';
+import { gpuAvailable } from '../lib/gpu/available';
+import { loadTrace, profiler, READY_MARK } from '../lib/profiler';
 import type { Clock, ContentDefinition, ContentInstance, RuntimeContext } from './content';
+import { chooseEngine, type Engine } from './engine';
 import { createDomInput, type Input } from './input';
 import { ContentLoop } from './loop';
 import { DEFAULT_FIXED_STEP_SECONDS, FixedStepper, MAX_FRAME_SECONDS } from './physics/fixedStepper';
-import type { Graphics } from './render/graphics';
+import type { Graphics, GraphicsOptions } from './render/graphics';
+import type { GpuGraphics } from './render/gpuGraphics';
 import { NoGraphics } from './render/noGraphics';
-import { createWebGPURenderer, Renderer, webgpuBackendAvailable } from './render/renderer';
-import type { WebGPURenderer } from 'three/webgpu';
+import type { Renderer } from './render/renderer';
 import { OwnedList } from './owned';
 import { PlaySession } from './session';
 import { showNotice } from './ui/notice';
@@ -20,8 +21,12 @@ import { showNotice } from './ui/notice';
 export class App {
   private running = true;
   private readonly canvas: HTMLCanvasElement;
-  /** 렌더러. 그래픽 없이 연 콘텐츠(`GraphicsOptions.optional`)에서 만들지 못했으면 `NoGraphics` */
-  private readonly renderer: Renderer | NoGraphics;
+  /** 콘텐츠에 여는 그래픽 창구: three 길의 `Renderer`, 순수 WebGPU 길의 `GpuGraphics`, 렌더러를 만들지 못했으면 `NoGraphics` */
+  private readonly graphics: Graphics;
+  /** three 길의 렌더러. 다른 길이면 `null` */
+  private readonly three: Renderer | null;
+  /** 이번에 그리는 길 (`?engine=`, docs/plans/webgpuPort.md N6). 처음 연 콘텐츠로 정하고 바꾸지 않는다 */
+  readonly engine: Engine;
   private readonly input: Input;
   private readonly session = new PlaySession();
   private readonly loop = new ContentLoop(this.session, new FixedStepper(DEFAULT_FIXED_STEP_SECONDS, MAX_FRAME_SECONDS));
@@ -29,46 +34,104 @@ export class App {
   /** 지금 콘텐츠가 `ctx.own`에 맡긴 것. 콘텐츠를 바꿀 때 끊는다 */
   private readonly owned = new OwnedList();
   private lastTime = performance.now();
+  private firstFrameMarked = false;
 
   /**
-   * 실행 틀을 만들고 첫 콘텐츠를 연다. 렌더러는 콘텐츠가 바라는 대로(`definition.graphics`) 한 번 만든다.
-   * WebGPU도 WebGL2도 쓸 수 없거나 렌더러를 만들지 못하면 안내를 띄우고 `null`을 돌려준다.
-   * 콘텐츠가 그래픽 없이도 열린다고 했으면(`optional`) 안내 없이 `NoGraphics`로 연다.
-   * WebGPU 렌더러는 비동기로 준비되므로 이 함수도 비동기다.
+   * 실행 틀을 만들고 첫 콘텐츠를 연다. 그리는 길은 콘텐츠가 그릴 수 있는 길(`definition.engines`)과 주소 `?engine=`으로 고른다.
+   * three 길은 콘텐츠가 바라는 대로(`definition.graphics`) 렌더러를 한 번 만든다. WebGPU도 WebGL2도 쓸 수 없거나 렌더러를 만들지 못하면
+   * 안내를 띄우고 `null`을 돌려준다. 콘텐츠가 그래픽 없이도 열린다고 했으면(`optional`) 안내 없이 `NoGraphics`로 연다.
+   * gpu 길은 장치를 얻지 못하면 three 길로 간다 (결정 N2 (c)). 렌더러가 비동기로 준비되므로 이 함수도 비동기다.
    */
   static async create(canvas: HTMLCanvasElement, definition: ContentDefinition): Promise<App | null> {
     const options = definition.graphics ?? {};
-    let three: WebGPURenderer | null = null;
     let app: App | null = null;
     const onFailure = () => app?.showGraphicsFailure();
-    const webgl2 = WebGL.isWebGL2Available();
-    if (webgpuBackendAvailable(webgl2)) {
-      try {
-        three = await createWebGPURenderer(canvas, options, profiler.enabled, onFailure);
-      } catch (error) {
-        console.error(error);
-        if (!options.optional) {
+    let engine = chooseEngine(window.location.search, definition.engines, gpuAvailable());
+    let graphics: Graphics | null = null;
+    let three: Renderer | null = null;
+    if (engine === 'gpu') {
+      graphics = await App.createGpuGraphics(canvas, options, onFailure);
+      if (!graphics) {
+        if (!definition.engines?.includes('three')) {
           showNotice('그래픽을 초기화하지 못했습니다', '브라우저를 새로 고쳐 주세요.');
           return null;
         }
+        engine = 'three';
       }
-    } else if (!options.optional) {
-      showNotice('WebGPU나 WebGL2를 사용할 수 없습니다', '최신 브라우저에서 하드웨어 가속을 켠 뒤 다시 접속해 주세요.');
-      return null;
     }
-    app = new App(canvas, three ? await loadTrace.time('renderer:create', () => Renderer.create(three!)) : new NoGraphics(canvas));
+    if (engine === 'three') {
+      const made = await App.createThreeGraphics(canvas, options, onFailure);
+      if (!made) return null;
+      graphics = made;
+      if (!(made instanceof NoGraphics)) three = made;
+    }
+    app = new App(canvas, graphics!, three, engine);
+    if (definition.preload) await loadTrace.time(`content:preload(${definition.id})`, () => definition.preload!(engine));
     app.load(definition);
     return app;
   }
 
-  private constructor(canvas: HTMLCanvasElement, renderer: Renderer | NoGraphics) {
-    this.canvas = canvas;
-    // 컨텍스트 손실과 복구는 three.js 렌더러가 처리하므로 한 번만 만든다.
-    this.renderer = renderer;
-    // 공용 프로파일러가 그리기 호출 수와 GPU 시간을 이 렌더러에서 읽는다 (docs/lib/profiler.md).
-    profiler.attach(renderer instanceof Renderer ? renderer.three : null);
-    this.input = createDomInput(canvas);
+  /** 순수 WebGPU 길의 장치. 얻지 못하면 `null` (부르는 쪽이 three 길로 간다) */
+  private static async createGpuGraphics(canvas: HTMLCanvasElement, options: GraphicsOptions, onFailure: () => void): Promise<GpuGraphics | null> {
+    try {
+      // gpu 층은 이 길을 고를 때만 받는다 (three 길의 번들에 넣지 않는다)
+      const [{ GpuDevice }, { GpuGraphics }] = await Promise.all([import('../lib/gpu'), import('./render/gpuGraphics')]);
+      const device = await loadTrace.time('gpu:device', () =>
+        GpuDevice.create(canvas, {
+          powerPreference: options.powerPreference === 'default' ? undefined : (options.powerPreference ?? 'high-performance'),
+          onLost: (message) => {
+            console.error(`WebGPU 장치를 잃었습니다 (gpu 길): ${message}`);
+            onFailure();
+          },
+        }),
+      );
+      console.info('렌더러: WebGPU (gpu 길)');
+      loadTrace.setInfo('backend', 'WebGPU gpu 길');
+      return new GpuGraphics(device);
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  }
 
+  /**
+   * three 길의 렌더러. three.js는 이때 처음 받는다 (gpu 길은 받지 않는다, `main.ts`가 미리 받기 시작한다).
+   * 만들지 못하면 안내를 띄우고 `null`, `optional`이면 `NoGraphics`.
+   */
+  private static async createThreeGraphics(
+    canvas: HTMLCanvasElement,
+    options: GraphicsOptions,
+    onFailure: () => void,
+  ): Promise<Renderer | NoGraphics | null> {
+    const [{ default: WebGL }, { createWebGPURenderer, Renderer, webgpuBackendAvailable }] = await Promise.all([
+      import('three/addons/capabilities/WebGL.js'),
+      import('./render/renderer'),
+    ]);
+    if (!webgpuBackendAvailable(WebGL.isWebGL2Available())) {
+      if (options.optional) return new NoGraphics(canvas);
+      showNotice('WebGPU나 WebGL2를 사용할 수 없습니다', '최신 브라우저에서 하드웨어 가속을 켠 뒤 다시 접속해 주세요.');
+      return null;
+    }
+    try {
+      const renderer = await createWebGPURenderer(canvas, options, profiler.enabled, onFailure);
+      return await loadTrace.time('renderer:create', () => Renderer.create(renderer));
+    } catch (error) {
+      console.error(error);
+      if (options.optional) return new NoGraphics(canvas);
+      showNotice('그래픽을 초기화하지 못했습니다', '브라우저를 새로 고쳐 주세요.');
+      return null;
+    }
+  }
+
+  private constructor(canvas: HTMLCanvasElement, graphics: Graphics, three: Renderer | null, engine: Engine) {
+    this.canvas = canvas;
+    // 그래픽 창구는 한 번만 만든다 (three 길은 컨텍스트 손실과 복구를 three.js 렌더러가 처리한다).
+    this.graphics = graphics;
+    this.three = three;
+    this.engine = engine;
+    // 공용 프로파일러가 그리기 호출 수와 GPU 시간을 이 렌더러에서 읽는다 (docs/lib/profiler.md). gpu 길은 단계 1에서 붙인다.
+    profiler.attach(three ? three.three : null);
+    this.input = createDomInput(canvas);
     // 시작·멈춤 때 쌓인 입력을 버린다. 실행 틀의 구독이 먼저라 모듈(화면·조작)보다 앞서 돈다.
     this.session.subscribe((phase) => {
       if (phase !== 'playing' && phase !== 'paused') return;
@@ -88,7 +151,7 @@ export class App {
   load(definition: ContentDefinition): void {
     this.content?.dispose?.();
     this.owned.disposeAll();
-    if (this.renderer instanceof Renderer) this.renderer.resetContent();
+    this.three?.resetContent();
     this.session.pause();
     const stepper = this.loop.stepper;
     stepper.setStep(DEFAULT_FIXED_STEP_SECONDS);
@@ -98,10 +161,10 @@ export class App {
       },
       setFixedStep: (seconds) => stepper.setStep(seconds),
     };
-    const graphics: Graphics = this.renderer;
     const ctx: RuntimeContext = {
       canvas: this.canvas,
-      graphics,
+      graphics: this.graphics,
+      engine: this.engine,
       input: this.input,
       clock,
       session: this.session,
@@ -135,6 +198,18 @@ export class App {
     requestAnimationFrame((now) => this.frame(now));
   }
 
+  /**
+   * 층으로 그리는 콘텐츠(`render`)의 첫 프레임이 GPU에서 끝나면 로딩 끝(`ready`)을 찍는다 (`?profile`의 LOAD 줄, 길 비교).
+   * 직접 그리는 콘텐츠(`draw`: 메인 페이지, gpu 길)는 제가 다 그린 때를 알아 스스로 찍는다.
+   */
+  private markFirstFrame(renderer: Renderer): void {
+    if (this.firstFrameMarked) return;
+    this.firstFrameMarked = true;
+    void renderer.idle().then(() => {
+      if (Number.isNaN(loadTrace.readyAt)) loadTrace.mark(READY_MARK);
+    });
+  }
+
   private showGraphicsFailure(): void {
     this.running = false;
     showNotice('그래픽을 초기화하지 못했습니다', '브라우저를 새로 고쳐 주세요.');
@@ -161,8 +236,8 @@ export class App {
         }
         return;
       }
-      const renderer = this.renderer;
-      if (!(renderer instanceof Renderer)) return;
+      const renderer = this.three;
+      if (!renderer) return;
       const aspect = renderer.resizeToDisplay();
       const view = content.render(this.loop.alpha);
       profiler.beginGpu();
@@ -171,6 +246,7 @@ export class App {
       } finally {
         profiler.endGpu();
       }
+      this.markFirstFrame(renderer);
     } finally {
       profiler.endFrame();
     }

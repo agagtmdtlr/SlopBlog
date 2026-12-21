@@ -18,6 +18,8 @@
 
 추상화 보기(`layout/`)는 제 `WebGPURenderer` 둘(작업 화면·비율 띠)을 만든다.
 
+이 문서는 three 길이다. three.js에서 순수 WebGPU로 옮기는 동안(2026-12-21~, [plans/webgpuPort.md](../plans/webgpuPort.md)) 옮긴 콘텐츠는 `?engine=gpu`로 gpu 길(`lib/gpu/`, `Graphics.gpu`, [lib/gpu.md](../lib/gpu.md))에서도 그린다. 실행 틀은 고른 길의 코드만 받는다 (three 길이면 three.js, gpu 길이면 `lib/gpu`).
+
 ## three.js와 우리 코드의 경계
 
 GPU를 다루는 일은 three.js가, 무엇을 어떤 순서로 그릴지는 우리 코드가 정한다 (2026-12-16 사용자 요청: 두 영역을 나눠 적는다). 그래서 three.js 안에서 드는 비용(TSL 변환·파이프라인 컴파일, 장면 훑기)은 우리가 직접 줄이기 어렵고, 줄일 수 있는 것은 그리는 양·횟수·타깃 크기다.

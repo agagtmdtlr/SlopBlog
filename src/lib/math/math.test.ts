@@ -6,6 +6,7 @@ import {
   mat4LookAt,
   mat4Multiply,
   mat4Perspective,
+  mat4PerspectiveZO,
   mat4TransformPoint,
   normalMatrix,
   normalize,
@@ -87,6 +88,17 @@ describe('행렬', () => {
     const p = mat4Perspective(Math.PI / 2, 1, 1, 100);
     expect(mat4TransformPoint(p, [0, 0, -1])[2]).toBeCloseTo(-1, 5);
     expect(mat4TransformPoint(p, [0, 0, -100])[2]).toBeCloseTo(1, 5);
+  });
+
+  it('WebGPU 원근 투영은 near와 far를 깊이 0과 1로 보내고 x·y는 GL판과 같다', () => {
+    const zo = mat4PerspectiveZO(Math.PI / 3, 1.5, 0.1, 400);
+    const gl = mat4Perspective(Math.PI / 3, 1.5, 0.1, 400);
+    expect(mat4TransformPoint(zo, [0, 0, -0.1])[2]).toBeCloseTo(0, 5);
+    expect(mat4TransformPoint(zo, [0, 0, -400])[2]).toBeCloseTo(1, 5);
+    const [x, y] = mat4TransformPoint(zo, [1, 2, -5]);
+    const [glX, glY] = mat4TransformPoint(gl, [1, 2, -5]);
+    expect(x).toBeCloseTo(glX, 5);
+    expect(y).toBeCloseTo(glY, 5);
   });
 
   it('법선 행렬은 불균등 크기에서 법선을 표면에 수직으로 유지한다', () => {

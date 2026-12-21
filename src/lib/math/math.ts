@@ -106,6 +106,18 @@ export function mat4Perspective(fovY: number, aspect: number, near: number, far:
   return out;
 }
 
+/** WebGPU 깊이 범위(0~1)의 원근 투영. `mat4Perspective`(GL, -1~1)와 x·y는 같고 z만 다르다 (gpu 층, docs/lib/gpu.md) */
+export function mat4PerspectiveZO(fovY: number, aspect: number, near: number, far: number): Mat4 {
+  const f = 1 / Math.tan(fovY / 2);
+  const out = new Float32Array(16);
+  out[0] = f / aspect;
+  out[5] = f;
+  out[10] = far / (near - far);
+  out[11] = -1;
+  out[14] = (far * near) / (near - far);
+  return out;
+}
+
 export function mat4Ortho(
   left: number,
   right: number,

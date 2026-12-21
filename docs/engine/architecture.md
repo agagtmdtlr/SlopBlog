@@ -71,8 +71,8 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 
 `runtime/content.ts`.
 
-- `ContentDefinition { id, graphics?, create(ctx) }`: 콘텐츠마다 하나. `id`는 주소 값. `graphics`는 바라는 렌더러(`antialias` 기본 `true`, `powerPreference` 기본 `'high-performance'`, `optional`: WebGL2가 없어도 열기).
-- `RuntimeContext`: `canvas`, `graphics`(아래 "그래픽 등록"), `input`([input.md](input.md)), `clock`, `session`, `onError(error)`(비동기 불러오기 실패: 안내를 띄우고 멈춘다), `own(item)`(정리 목록, `runtime/owned.ts`: `dispose()`가 있는 것이나 끊는 함수를 받아 그대로 돌려준다). 길잡이는 `ctx`에 없고 콘텐츠가 고르는 모듈이다 (`lib/linkMap`, `lib/contentFrame`).
+- `ContentDefinition { id, graphics?, engines?, preload?(engine), create(ctx) }`: 콘텐츠마다 하나. `id`는 주소 값. `graphics`는 바라는 렌더러(`antialias` 기본 `true`, `powerPreference` 기본 `'high-performance'`, `optional`: WebGL2가 없어도 열기). `engines`는 그릴 수 있는 길(기본 `['three']`, 첫 값이 기본, 주소 `?engine=`으로 고른다, `runtime/engine.ts`)이고 `preload`는 `create` 전에 고른 길의 그림 코드만 받는다 (WebGPU 포팅 공존 기간, [plans/webgpuPort.md](../plans/webgpuPort.md) N6).
+- `RuntimeContext`: `canvas`, `graphics`(아래 "그래픽 등록"), `engine`(이번에 그리는 길 `three`·`gpu`), `input`([input.md](input.md)), `clock`, `session`, `onError(error)`(비동기 불러오기 실패: 안내를 띄우고 멈춘다), `own(item)`(정리 목록, `runtime/owned.ts`: `dispose()`가 있는 것이나 끊는 함수를 받아 그대로 돌려준다). 길잡이는 `ctx`에 없고 콘텐츠가 고르는 모듈이다 (`lib/linkMap`, `lib/contentFrame`).
 - `ContentInstance`: 놀이 상태 말고는 콘텐츠가 다 가진다. 실행 틀이 프레임마다 부르는 차례(`runtime/loop.ts`):
   1. 플레이 중이면 `beforeStep?(seconds)`: 고정 걸음 전에 한 번. 조작 모듈을 읽어 시점을 돌리고 이동 방향을 정한다 (그래야 조작이 한 프레임 늦지 않는다).
   2. 플레이 중이면 `fixedStep?(dt)`를 `clock` 간격으로 여러 번.
@@ -121,7 +121,8 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 | `addLayer(layer)` | `RenderLayer { object, update(view), prepare?(renderer), dispose?, overlay? }`를 배경 다음에 더한 순서대로 그린다. `prepare`는 `update` 다음, 메인 패스 전(제 렌더 타깃을 먼저 그릴 때). `overlay`는 후처리 뒤에 화면에 바로 |
 | `setScreenPasses(passes)` | 화면 전체 후처리 모듈(`lib/shading/post`)을 순서대로. 빈 배열이면 끈다. 빠진 모듈과 콘텐츠를 바꿀 때의 모듈은 렌더러가 `dispose`한다 ([lib/screenPass.md](../lib/screenPass.md)) |
 | `canvas`, `viewProjection()` | 편집기 창구: 그리는 캔버스와 지난 프레임의 투영 × 뷰 행렬(열 우선 16개, 그리기 전 `null`) ([tools/editor.md](../tools/editor.md)) |
-| `webgpu` | 직접 그리는 콘텐츠용 `WebGPURenderer`. `NoGraphics`면 `null` |
+| `webgpu` | 직접 그리는 콘텐츠용 `WebGPURenderer`. `NoGraphics`·gpu 길이면 `null` |
+| `gpu` | gpu 길(`?engine=gpu`)의 장치 `GpuDevice` ([lib/gpu.md](../lib/gpu.md)). 이 길은 `GpuGraphics`라 층·후처리 등록이 없고 콘텐츠가 `draw`에서 그린다. three 길이면 `null` |
 
 ### 카메라와 빛
 

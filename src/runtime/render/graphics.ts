@@ -1,4 +1,5 @@
 import type { Object3D } from 'three';
+import type { GpuDevice } from '../../lib/gpu';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { NodeScreenPass } from '../../lib/shading/post/node/types';
 import type { FrameView } from '../frame';
@@ -50,6 +51,11 @@ export interface Graphics {
    * (`GraphicsOptions.optional`)에서는 `null`.
    */
   readonly webgpu: WebGPURenderer | null;
+  /**
+   * 순수 WebGPU 길(`RuntimeContext.engine === 'gpu'`)의 장치 (`lib/gpu`, docs/plans/webgpuPort.md). three 길과 그래픽 없이 연 콘텐츠에서는 `null`.
+   * 이 길에서는 층·후처리를 등록하지 않고 콘텐츠가 `draw`에서 이 장치로 그린다.
+   */
+  readonly gpu: GpuDevice | null;
 }
 
 /** 콘텐츠가 실행 틀에 바라는 렌더러 (`ContentDefinition.graphics`). 렌더러를 만들 때 한 번 읽는다 */
