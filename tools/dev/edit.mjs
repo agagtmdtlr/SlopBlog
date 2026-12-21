@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { findPr, runGh } from '../git/pr.mjs';
 import { TaskError, context, mainServerPort, portInUse, startTask } from '../git/task.mjs';
 import { BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, claimPreview, releasePreview, touchPreview, worktreesHome } from '../git/state.mjs';
 import { askChoice, contentChoices } from './menu.mjs';
@@ -117,6 +118,19 @@ export function isOriginalFolder(ctx) {
   return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
+/**
+ * 원래 폴더가 열린 PR의 브랜치에 있으면 그 PR 번호 (`npm run edit`이 PR 편집기 보기로 넘긴다, 2026-12-21 사용자 요청).
+ * 작업 워크트리, main, `--topic`, PR이 없는 브랜치, PR을 못 읽으면(gh 로그인 없음 등) null: 그때는 하던 대로 연다
+ */
+export function prToDemo(ctx, options, find = (branch) => findPr(runGh, ctx.top, branch)) {
+  if (options.topic || !ctx.branch || ctx.branch === 'main' || !isOriginalFolder(ctx)) return null;
+  try {
+    return find(ctx.branch)?.number ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** 원래 폴더에서 --topic이면 워크트리를 만들거나 찾아 그 경로를 돌려준다 */
 async function worktreeFor(ctx, topic, log) {
   const branch = `feature/${topic}`;
@@ -194,6 +208,14 @@ async function chooseMissing(options, interactive) {
 /** 편집기를 브라우저로 연다 */
 export async function editTask({ argv = [], log = console.log, interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY) } = {}) {
   const options = parseArgs(argv);
+  // 원래 폴더가 PR 브랜치에 있으면 그 PR을 PR 보기 전용 폴더에서 편집기로 연다: main을 합치지 않고 원래 폴더도 건드리지 않는다
+  const prNumber = prToDemo(context(process.cwd()), options);
+  if (prNumber !== null) {
+    log(`원래 폴더가 PR #${prNumber}의 브랜치에 있어 PR 편집기 보기로 엽니다 (npm run demo -- ${prNumber} --edit). 원래 폴더는 그대로 두니, 다 보면 git switch main`);
+    const { demo } = await import('./demo.mjs');
+    await demo({ argv: [String(prNumber), '--edit', ...(options.open ? [] : ['--no-open'])], log });
+    return;
+  }
   await chooseMissing(options, interactive);
   const server = await plan(options, log);
   const url = editUrl(server.port, editQuery(readContents(server.root), options.id, { registered: readRegistered(server.root), mode: options.mode }));

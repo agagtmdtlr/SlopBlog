@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EditError, editQuery, editUrl, isOriginalFolder, parseArgs, registeredContents, sceneContents } from './edit.mjs';
+import { EditError, editQuery, editUrl, isOriginalFolder, parseArgs, prToDemo, registeredContents, sceneContents } from './edit.mjs';
 
 const contents = [
   { open: { content: 'meadow' } },
@@ -10,6 +10,21 @@ const contents = [
 ];
 
 describe('편집기 한 줄 실행기', () => {
+  it('원래 폴더가 열린 PR의 브랜치면 PR 편집기 보기로 넘기고, 그 밖에는 하던 대로 연다', () => {
+    const root = join('D:', 'GameBlog');
+    const original = { top: root, mainRoot: root, branch: 'claude/x' };
+    const options = parseArgs([]);
+    const find = (branch) => (branch === 'claude/x' ? { number: 238 } : null);
+    expect(prToDemo(original, options, find)).toBe(238);
+    expect(prToDemo({ ...original, branch: 'claude/no-pr' }, options, find)).toBeNull();
+    expect(prToDemo({ ...original, branch: 'main' }, options, find)).toBeNull();
+    expect(prToDemo({ ...original, top: join('D:', 'GameBlog-wt', 'x') }, options, find)).toBeNull();
+    expect(prToDemo(original, parseArgs(['--topic', 'x']), find)).toBeNull();
+    expect(prToDemo(original, options, () => {
+      throw new Error('gh 로그인 없음');
+    })).toBeNull();
+  });
+
   it('원래 폴더와 작업 워크트리를 가른다 (PR 브랜치를 받아 둔 원래 폴더는 main을 합치지 않는다)', () => {
     expect(isOriginalFolder({ top: join('D:', 'GameBlog'), mainRoot: join('D:', 'GameBlog') })).toBe(true);
     expect(isOriginalFolder({ top: join('D:', 'GameBlog-wt', 'x'), mainRoot: join('D:', 'GameBlog') })).toBe(false);
