@@ -24,7 +24,7 @@
 | PR | 하는 일 | 상태 |
 |---|---|---|
 | H1 | 재질 값 묶음 한 벌 (정리 C): 소품마다 따로 있던 재질 감싸개를 묶음 하나로, 캔버스·값 그림을 three 없는 텍스처로 | #265 |
-| H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF. 소품이 많아 여러 PR로 나눈다 (H2a 거울과 아틀라스 상자 소품 넷 #266, H2b 책상·의자·팔레트 #267, H2c 정적 소품 다섯 #268, H2d 움직이는 소품 다섯 #269, H2e 시계·달력·전화 #270, H2f 음악 기기·본체·키보드·마우스 #271, H2g 벽 포스터·디스크·멀티탭, H2h~ 나머지) | H2g 이 PR |
+| H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF. 소품이 많아 여러 PR로 나눈다 (H2a 거울과 아틀라스 상자 소품 넷 #266, H2b 책상·의자·팔레트 #267, H2c 정적 소품 다섯 #268, H2d 움직이는 소품 다섯 #269, H2e 시계·달력·전화 #270, H2f 음악 기기·본체·키보드·마우스 #271, H2g 벽 포스터·디스크·멀티탭 #272, H2h 모니터 스티커·천장 등. 방·창·창밖은 H3, 커튼은 H4) | H2h 이 PR |
 | H3 | 방 구성: 책상 장면 트리·배치(`deskScene`·`spawnLayout`)를 scene 데이터로, 공간 표(정리 9) 하나로 | |
 | H4 | 조명·그림자: 해 그림자·창 가림·화면 빛·천장 등·커튼 (그림자 공통 코드, 정리 6) | |
 | H5 | gpu 그리기: 메인 페이지 보기(`handheldView`)의 gpu 짝, 정적 묶기, `?engine=gpu` | |
@@ -45,13 +45,15 @@
 
 scene 짝 `homeSceneMaterial(spec)`(`look/`)은 scene `Material`(공용 PBR 타입 `pbr`)을 짓고, 그림이 있으면 그 변형(`MAP`·`MAP_BUMP`·`METAL_ROUGH_MAP`·`NORMAL_MAP`·`SURFACE`·`WEAR`·`SHEEN`·`ALPHA_TEST`·`DOUBLE_SIDED`)을 켠다. 바뀌는 색은 `syncHomeSceneMaterial`이 다시 넣는다. 방 빛·해 배율과 해진 느낌 그림(이름표 `home.wear`)·세기는 광원 묶음이 gpu 길에 들어올 때(H4·H5) 잇는다.
 
-아직 묶음 밖인 것: 커튼(움직이는 천의 창 가림·비침, H4), 이어폰(glTF 그림, H2), 빛 안 받는 재질(시계·폰·본체 화면, 번짐 판, H2), 직접 짠 TSL 셰이더(창밖·먼지·김·CRT, H4~H6).
+아직 묶음 밖인 것: 커튼(움직이는 천의 창 가림·비침, H4), 직접 짠 TSL 셰이더(창밖·먼지·김·CRT, H4~H6).
 
 ## 소품 모양
 
 옮긴 소품은 `look/<소품>.ts` 한 파일에 치수·그림·모양·재질 값 묶음과 scene 노드 트리 함수(`stickyPadsNode()` 따위)를 둔다. 모양은 `lib/geometry`(`Geometry`, `mergeGeometries`, 아틀라스 면 `atlasFace`·`atlasBox`)로 짓고, 메시 재질은 `homeSceneMaterial(값 묶음)`이다. three 길 파일(`graphics/desk<소품>.ts`)은 이름을 다시 내보내고 `homeThreeObject(노드)`로 three 객체를 받는 몇 줄만 남는다 (`createDeskStickyPads` 따위는 그대로라 장면 짜기는 안 바뀐다).
 
 `homeThree.ts`는 공용 거울(`lib/scene/graphics/three.ts`의 `ThreeMirror`, [../../lib/scene.md](../../lib/scene.md) "three와 짝")에 재질 바꾸기를 끼운 것이다: scene 재질의 `userData.home`(값 묶음)을 `homeMaterial`로 바꾸고, 같은 scene 재질은 three 재질 하나를 함께 쓴다 (카세트 두 더미). 지오메트리는 `toThreeGeometry`로 바꾸며 three 빌더와 꼭짓점 차례가 같다. 움직이는 소품은 노드를 고치고 보기가 그리기 전에 `syncHomeThree()`를 부른다 움직이는 소품은 자세·색을 시각으로 정하는 함수를 scene 노드 쪽(`look/`)에 두고(선풍기 `FanMotion.pose`, 로봇 `pose`·`glow`, 웹캠 `blink`, 물컵 `iceTick`, 머그 `steamPose`), three 길은 지금처럼 그리기 직전(`onBeforeRender`)에 그 함수를 부른 뒤 그 노드만 옮긴다(`syncHomeThreeNode`). gpu 길은 프레임 고리에서 같은 함수를 부른다 (H5). 거울 밖 three 객체가 트리 안 노드나 재질을 쥘 때는 `homeThreeFind`·`homeThreeMaterialOf`를 쓴다 (의자 `swivel`을 three 길 보기가 돌리고, 불러온 가디건 단추가 의자 PVC 재질을 함께 쓴다).
+
+glTF 모델(모니터 몸체, 이어폰, 게임기, 의자에 걸친 가디건)은 길마다 불러온다: three 길은 지금처럼 `GLTFLoader`로, gpu 길은 `lib/gltf`(`parseGlb`·`buildGltfScene`)로 같은 리소스를 읽어 scene 노드로 짓는다 (H5). 재질 값 묶음(`monitorCaseSpec` 따위)은 두 길이 함께 쓴다.
 
 여러 소품이 함께 쓰는 짓기 도구도 `look/`에 scene 판이 있다: 책상 치수·마감 재질(`look/studentDesk.ts`의 `finishMaterial`)과 상자 묶음(`SceneParts`, 둥근 상자 저장본은 `cachedSceneGeometry`), 재질별 합치기(`look/chair.ts`의 `mergeByMaterial`), 팔레트 그림(`look/paletteAtlas.ts`). 아직 옮기지 않은 소품이 쓰는 three 판(`Parts`·`finish`·`paletteAtlas`)은 `graphics/`에 남고 그림(`paletteMaps`)과 값 묶음은 같은 것을 쓴다.
 
@@ -90,3 +92,5 @@ node tools/gpu/homeFingerprintDiff.mjs /tmp/main.json /tmp/pr.json
 **H2f 음악 기기·본체·키보드·마우스.** 라디오·스피커(켜고 끌 때 움직임)·본체·키보드(키 누르기)·마우스(끌기·버튼)를 옮겼다. 모니터 크기·색 값(`look/monitor.ts`)과 케이스 재질(`look/caseMaterial.ts`)도 three 없는 쪽으로. 보기가 쥐는 three 메시(키캡·버튼)는 거울이 지은 것이고, 짝이 scene 노드로 되짚는다. 마우스를 끌 때 광선과 면을 만나게 하는 셈만 three 길에 남고, 선 관은 같은 배열에 정점을 다시 써 거울이 따라간다. 지문은 main과 같다.
 
 **H2g 벽 포스터·디스크·멀티탭.** 포스터·세계 지도 포스터(둘레 소품, 지도 그림 `worldMap.ts`도 `look/`으로)·디스크 무더기(쌓기 `discPile.ts`, 기준 자리 값 `look/placement.ts`)·멀티탭을 옮겼다. 창·방 치수(`WINDOW`·`ROOM`)는 `look/room.ts`로 옮기고 `graphics/windowLight.ts`가 다시 내보낸다. 디스크를 다시 쌓으면 scene 노드 자리를 바꾸고 짝이 그 노드만 맞춘다. 지문은 main과 같다. 지문 도구는 이제 행렬을 1e-9로 반올림해 본다 (사원수를 짓는 셈 차례 차이로 마지막 자리가 다르다).
+
+**H2h 모니터 스티커·천장 등.** 모니터 스티커·포스트잇(자리 `monitorDecals.ts`·그림 `monitorDecalArt.ts`·메시 `monitorDecalMesh.ts`)과 천장 등(`look/ceilingLight.ts`, 갓 빛은 재질이 `glow` 객체를 함께 참조)을 옮겼다. 이것으로 H2를 닫는다: 방 벽·창·창밖 풍경은 방 구성(H3), 커튼은 천과 창 가림이 얽혀 조명(H4)에서 옮긴다. 지문은 main과 같다.

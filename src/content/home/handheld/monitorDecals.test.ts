@@ -18,7 +18,7 @@ import {
   type DecalFace,
   type DecalSet,
   type NoteSpot,
-} from './graphics/monitorDecals';
+} from './look/monitorDecals';
 
 // 소품의 모양과 서로 닿는지는 떠 둔 자리(`layoutSample.json`)로 본다. 실제 자리는 사용자가 편집기로 옮겨 바로 반영하는 값이라
 // 어떻게 놓아도 배포를 막지 않는다 (`layoutFile.test.ts`가 파일 꼴만 본다, docs/lib/sceneObjects.md "테스트와 실제 자리")
@@ -186,14 +186,14 @@ describe('모니터 스티커·포스트잇 모양', () => {
   it('모니터 한 대가 삼각형 몇천 개 안이고, uv는 그림 안이다', () => {
     for (const [id, set] of sets) {
       const geometry = buildDecalGeometry(set);
-      const triangles = geometry.getIndex()!.count / 3;
+      const triangles = geometry.index!.length / 3;
       expect(triangles, id).toBeLessThan(3000);
-      const uv = geometry.getAttribute('uv');
+      const uv = geometry.attribute('uv');
       for (let i = 0; i < uv.count; i++) {
-        expect(uv.getX(i)).toBeGreaterThanOrEqual(0);
-        expect(uv.getX(i)).toBeLessThanOrEqual(1);
-        expect(uv.getY(i)).toBeGreaterThanOrEqual(0);
-        expect(uv.getY(i)).toBeLessThanOrEqual(1);
+        expect(uv.get(i, 0)).toBeGreaterThanOrEqual(0);
+        expect(uv.get(i, 0)).toBeLessThanOrEqual(1);
+        expect(uv.get(i, 1)).toBeGreaterThanOrEqual(0);
+        expect(uv.get(i, 1)).toBeLessThanOrEqual(1);
       }
     }
   });
@@ -201,13 +201,13 @@ describe('모니터 스티커·포스트잇 모양', () => {
   it('들뜬 귀와 말린 포스트잇은 면에서 바깥으로만 뜨고, 붙은 곳은 면에 딱 붙는다', () => {
     for (const [, set] of sets) {
       const geometry = buildDecalGeometry(set);
-      const position = geometry.getAttribute('position');
+      const position = geometry.attribute('position');
       let index = 0;
       const heights = (face: DecalFace, count: number) => {
         const n = new Vector3(...face.normal);
         const o = new Vector3(...face.origin);
         const out: number[] = [];
-        for (let i = 0; i < count; i++, index++) out.push(new Vector3().fromBufferAttribute(position, index).sub(o).dot(n));
+        for (let i = 0; i < count; i++, index++) out.push(new Vector3(position.get(index, 0), position.get(index, 1), position.get(index, 2)).sub(o).dot(n));
         return out;
       };
       for (const spot of set.stickers) {

@@ -7,7 +7,7 @@
 
 경로는 `src/content/home/handheld/graphics/` 기준이다.
 
-## 모양 (`ceilingLight.ts`)
+## 모양 (`look/ceilingLight.ts`)
 
 - 2026-12-13 사용자 요청 ("천장에서 비추는 조명"). 방 바닥 가운데 위 천장(`CEILING_LIGHT.x`·`y`, `ROOM` 가운데)에 붙은 밀착형 등이다: 흰 칠 쇠 받침과 그 아래 납작한 우윳빛 유리 갓 (지름 약 36cm, 깊이 약 9cm).
 - 메시 둘(받침, 갓), 재질 둘, 정점 약 530. 그림자를 드리우지 않고 고르지 않는다. 방 무리(`room.group`) 안에 있어 `deskScene`이 만들고 `ceilingLight`로 내놓는다.
