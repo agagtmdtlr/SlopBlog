@@ -100,9 +100,28 @@ fn receivedShadow(world: vec3f, normal: vec3f) -> f32 {
 }`;
 
 /**
+ * 머리에 늘 드는 출력 변환 (단계 5). 그리는 타깃이 캔버스(sRGB 형식이 아닌 8비트)면 화면 값(sRGB)을, 후처리 체인의 선형 타깃이면 선형 값을 낸다
+ * (`frame.outputLinear`). 재질은 선형으로 계산한 색을 `outputFromLinear`로, sRGB로 계산한 색(툰·외곽선)을 `outputFromSrgb`로 내면
+ * 두 경우 모두 화면에 같은 값이 나온다. 식은 공용 조각 `color`의 `linearToSrgb`·`srgbToLinear`와 같다 (이름이 겹치지 않게 따로 둔다).
+ */
+const OUTPUT_HELPERS = /* wgsl */ `fn outputFromLinear(c: vec3f) -> vec3f {
+  if (frame.outputLinear > 0.5) {
+    return c;
+  }
+  return mix(c * 12.92, pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.4)) * 1.055 - 0.055, step(vec3f(0.0031308), c));
+}
+
+fn outputFromSrgb(c: vec3f) -> vec3f {
+  if (frame.outputLinear < 0.5) {
+    return c;
+  }
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3f(2.4)), step(vec3f(0.04045), c));
+}`;
+
+/**
  * 재질 템플릿 앞에 render 층의 머리를 붙여 WGSL 한 벌을 만든다 (docs/lib/render.md "셰이더 조립", 결정 N3: 글이 그대로 캐시 키).
  * 머리에 드는 것:
- * - `frame`(그룹 0), `object`(그룹 3, 동적 오프셋), `material`(그룹 2 자리 0)과 텍스처 자리마다 `<이름>Texture`·`<이름>Sampler`
+ * - `frame`(그룹 0)과 출력 변환 `outputFromLinear`·`outputFromSrgb`, `object`(그룹 3, 동적 오프셋), `material`(그룹 2 자리 0)과 텍스처 자리마다 `<이름>Texture`·`<이름>Sampler`
  * - 변형 `const`: 타입이 적은 이름마다 하나 (재질이 켜지 않았으면 `false`), 그리고 `INSTANCED`·`INSTANCE_COLOR`(인스턴스 색이 있다)·`DEPTH_PASS`(깊이만 그리는 보기)
  * - 패스 묶음(그룹 1: `passData`·`shadowMap`·`shadowSampler`)과 해 그림자 읽기 `sunShadow(world, normal)`·`receivedShadow(world, normal)`
  * - 템플릿의 `#import` 줄은 조각 모음(`ShaderLibrary`)이 펼친다
@@ -115,7 +134,7 @@ export function assembleShader(variant: ShaderVariant): string {
   const type = entry.type;
   const flavor = variant.flavor ?? 'color';
   const out: string[] = [`// render 층 머리 (lib/render/shaderAssembly.ts) · 재질 타입 ${type.name} · ${flavor}`];
-  out.push(FRAME_LAYOUT.wgsl, `@group(${BIND_GROUP.frame}) @binding(0) var<uniform> frame: Frame;`);
+  out.push(FRAME_LAYOUT.wgsl, `@group(${BIND_GROUP.frame}) @binding(0) var<uniform> frame: Frame;`, OUTPUT_HELPERS);
   out.push(
     PASS_LAYOUT.wgsl,
     `@group(${BIND_GROUP.pass}) @binding(0) var<uniform> passData: PassData;`,

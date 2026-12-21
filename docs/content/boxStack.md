@@ -21,7 +21,7 @@
 | 쌓는 배치 계산, 공 수·크기·빠르기·밀도, 마찰 | `world.ts` |
 | 키, 카메라 시작 자리, 물리 간격 | `index.ts` |
 | 인스턴싱 그리기, 상자 색 고르기 | `graphics/boxStackLayer.ts` (three 길), `graphics/gpu/boxStackGpuScene.ts` (gpu 길: scene 데이터 바닥 메시·상자·공 인스턴스 묶음, [lib/scene.md](../lib/scene.md)) |
-| gpu 길의 툰 식 | 공용 재질 타입 `toon` (`lib/shading/wgsl`, [lib/shading/wgsl.md](../lib/shading/wgsl.md)). `?shading=pbr`이면 공용 `pbr`과 해 그림자(확인 모드, `shadingCheckMode`). 모양은 공용 지오메트리 `lib/geometry`의 상자·구·판 ([lib/geometry.md](../lib/geometry.md)) |
+| gpu 길의 툰 식 | 공용 재질 타입 `toon` (`lib/shading/wgsl`, [lib/shading/wgsl.md](../lib/shading/wgsl.md)). `?shading=pbr`이면 공용 `pbr`과 해 그림자(확인 모드, `shadingCheckMode`). `?post=check`면 gpu 길 후처리 체인에 SSAO → 블룸 → 필름 룩(확인 모드 `postCheckMode`, 모듈은 `graphics/gpu/postCheck.ts`에서 이 모드일 때만 받는다, [lib/render/post.md](../lib/render/post.md)). 모양은 공용 지오메트리 `lib/geometry`의 상자·구·판 ([lib/geometry.md](../lib/geometry.md)) |
 
 ## 함정
 

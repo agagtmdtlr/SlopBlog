@@ -2,7 +2,7 @@ import type { MaterialType } from './materialType';
 
 /**
  * render 층 기본 재질 타입 `unlit`: 빛 없이 색 하나 (× 인스턴스 색 × 꼭짓점 색). 틀 시험과 디버그 그리기에 쓴다.
- * 색은 화면 값(sRGB)으로 받아 그대로 낸다 (캔버스 형식이 sRGB가 아니다, docs/lib/gpu.md "색과 깊이").
+ * 색은 화면 값(sRGB)으로 받아 `outputFromSrgb`로 낸다: 캔버스면 그대로, 후처리 체인의 선형 타깃이면 선형으로 (docs/lib/gpu.md "색과 깊이").
  */
 export const UNLIT_MATERIAL: MaterialType = {
   name: 'unlit',
@@ -32,7 +32,7 @@ fn vs(v: VertexIn) -> VertexOut {
 
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-  return vec4f(input.color, material.opacity);
+  return vec4f(outputFromSrgb(input.color), material.opacity);
 }
 `,
 };

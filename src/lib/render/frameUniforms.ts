@@ -34,6 +34,8 @@ export const FRAME_LAYOUT = new UniformLayout('Frame', [
   { name: 'fog', type: 'vec2f' },
   /** 그리는 타깃의 픽셀 크기 */
   { name: 'resolution', type: 'vec2f' },
+  /** 1이면 재질이 선형 값을 낸다 (후처리 체인의 Half-float 선형 타깃에 그릴 때, 단계 5). 0이면 캔버스에 낼 sRGB 값 */
+  { name: 'outputLinear', type: 'f32' },
   /** 톤 매핑: x 종류(0 ACES 근사식, 1 AgX, 2 없음), y AgX 노출, z AgX 채도, w AgX 대비 (three 길 `PBR_TONE`·`PBR_TONE_CONTRAST`) */
   { name: 'tone', type: 'vec4f', default: [0, 1, 1, 1] },
   /** 판 광원: 자리(xyz), 법선(xyz), 색(rgb). w는 비워 둔다 */

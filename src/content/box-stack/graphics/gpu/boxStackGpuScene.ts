@@ -1,5 +1,6 @@
 import { boxGeometry, planeGeometry, sphereGeometry } from '../../../../lib/geometry';
 import { ShadowFeature, type RenderContext } from '../../../../lib/render';
+import type { FilmLookGpuPass } from '../../../../lib/shading/post/gpu';
 import { InstanceSet, Material, Mesh, Scene } from '../../../../lib/scene';
 import { TOON_DEFAULTS } from '../../../../lib/shading/styles/toon/toonMaterial';
 import { installShading, PBR_MATERIAL, TOON_MATERIAL } from '../../../../lib/shading/wgsl';
@@ -21,6 +22,14 @@ export function shadingCheckMode(search = typeof location === 'undefined' ? '' :
 }
 
 /**
+ * 후처리 확인 모드 (`?post=check`, 포팅 단계 5): gpu 길 후처리 체인에 둘레 빛 가림·블룸·필름 룩을 건다. three 길 상자 쌓기에는 후처리가 없어
+ * 이 모드는 로컬에서 체인(선형 타깃·깊이·키우기·display)과 WGSL 모듈을 눈으로 보는 자리다 (후처리를 쓰는 콘텐츠를 옮기는 단계 6까지).
+ */
+export function postCheckMode(search = typeof location === 'undefined' ? '' : location.search): boolean {
+  return new URLSearchParams(search).get('post') === 'check';
+}
+
+/**
  * 상자 쌓기를 순수 WebGPU 길(`?engine=gpu`, docs/plans/webgpuPort.md)의 scene 데이터로 둔다. three 길의 `BoxStackLayer`와 같은 장면이다:
  * 바닥 메시 하나, 상자·공 인스턴스 묶음 둘, 공용 툰 재질 타입 `toon`(단계 4, `lib/shading/wgsl`). 단계 3부터 파이프라인·버퍼·바인드 그룹은 render 층이 맡고
  * (재질 등록·그리기 목록·렌더 그래프), 이 파일은 장면을 만들고 프레임마다 자세·색만 쓴다. 장치를 잃었다 다시 얻어도 장면은 그대로다.
@@ -32,6 +41,7 @@ export class BoxStackGpuScene {
   private readonly balls: InstanceSet;
 
   private readonly pbr: boolean;
+  private filmLook: FilmLookGpuPass | null = null;
 
   constructor(render: RenderContext, mode: 'pbr' | null = shadingCheckMode()) {
     installShading(render);
@@ -59,10 +69,17 @@ export class BoxStackGpuScene {
       render.enable(new ShadowFeature({ area: { center: [0, 0, 0], radius: GROUND_HALF_SIZE * 1.2 } }));
     }
     render.addScene(this.scene);
+    // 확인 모드에서만 모듈 코드를 받는다 (기본 화면의 번들에 넣지 않는다)
+    if (postCheckMode()) void import('./postCheck').then(({ postCheckPasses }) => {
+      const passes = postCheckPasses();
+      this.filmLook = passes.filmLook;
+      render.setScreenPasses(passes.list);
+    });
   }
 
   /** 이번 프레임의 자세와 색을 쓴다. `alpha`는 지난 고정 걸음과 이번 걸음 사이의 보간 비율 */
   sync(world: BoxStackWorld, alpha: number): void {
+    this.filmLook?.setClock(performance.now() / 1000);
     const look = TUNED.look;
     // 툰은 sRGB 바탕색을, PBR은 선형 바탕색(`baseColor`)을 받는다: 확인 모드는 같은 튜닝 색을 선형으로 바꿔 넣는다
     if (this.pbr) this.ground.material.set('baseColor', toLinear(look.ground));

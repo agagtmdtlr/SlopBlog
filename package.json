@@ -15,6 +15,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:only": "node tools/test/only.mjs",
+    "test:gpu": "vitest run --config tools/gpu/vitest.gpucheck.config.mjs",
     "doc": "node tools/docs/doc.mjs",
     "map": "node tools/docs/map.mjs",
     "version:next": "node tools/version/next.mjs",

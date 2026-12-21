@@ -38,6 +38,7 @@ npm run view                    # 이 폴더를 배포본과 같은 빌드로 �
 npm run demo -- [PR 번호]       # 열린 PR을 빌드해 편집기 없이 보기 (4173, 번호가 없으면 가장 최근 PR)
 npm test                        # 테스트 전부
 npm run test:only <이름…>       # 테스트 프로젝트 몇 개만 (이름 없이 치면 목록)
+npm run test:gpu                # 실제 WebGPU(Dawn)로 셰이더 컴파일·두 길 픽셀 비교 (준비: docs/lib/render/post.md "확인")
 npm run doc -- <문서> ["<절>"]  # 문서 목차나 한 절만 (map은 코드 지도, dev/reading.md)
 npm run build                   # 타입 검사 뒤 dist/ 생성
 npm run preview                 # 빌드 결과 미리 보기 (4173)

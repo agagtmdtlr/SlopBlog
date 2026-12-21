@@ -28,7 +28,7 @@ import type { MaterialRegistry, MaterialType } from './materialType';
 import { RenderGraph } from './renderGraph';
 import type { FeatureFrame, FeaturePrepare, RenderFeature, ScenePassInputs, ViewDrawer } from './renderFeature';
 import { RenderQueue } from './renderQueue';
-import { ScenePass, type SceneDrawer } from './scenePass';
+import { ScenePass, type SceneDrawer, type SceneTarget } from './scenePass';
 import { assembleShader, type ShaderFlavor } from './shaderAssembly';
 import type { ShaderLibrary } from './shaderLibrary';
 
@@ -182,7 +182,6 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
         tone,
         seconds,
       );
-      this.frameBlock.flush(this.frameBuffer);
       this.clearColor = [view.environment.background[0], view.environment.background[1], view.environment.background[2]];
       this.frustum.setFromMatrix(this.matrix, 'webgpu');
       this.queue.clear();
@@ -196,8 +195,17 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
         view,
         lights: frameLights,
         addView: (desc) => this.addView(desc, view, frameLights, tone, seconds),
+        setSceneTarget: (target) => {
+          this.scenePass.target = target;
+        },
       };
+      this.scenePass.target = null;
       for (const feature of features) feature.prepare?.(prepare);
+      // 메인 패스 타깃이 정해진 뒤에 출력 변환과 그리는 크기를 적는다
+      const target = this.scenePass.target as SceneTarget | null;
+      this.frameBlock.set('outputLinear', target?.linear ? 1 : 0);
+      this.frameBlock.set('resolution', sceneSize(target, this.gpu.canvas.width, this.gpu.canvas.height));
+      this.frameBlock.flush(this.frameBuffer);
       for (const [name, v] of this.views) {
         if (v.requested) continue;
         v.buffer.destroy();
@@ -230,12 +238,18 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
       for (const feature of features) feature.afterScene?.(featureFrame);
       this.graph.execute(frame);
       frame.submit();
+      for (const feature of features) this.stats.pending += feature.pending?.() ?? 0;
     });
     if (this.frameNumber % SWEEP_EVERY === 0) {
       this.buffers.sweep();
       this.materials.sweep(EVICT_AFTER_FRAMES);
     }
     return { ...this.stats };
+  }
+
+  /** 캔버스 색 형식 (`SceneDrawer`) */
+  get canvasFormat(): GPUTextureFormat {
+    return this.gpu.format;
   }
 
   /** 기능이 이번 프레임의 해 그림자를 넘긴다 (`ScenePassInputs`) */
@@ -410,7 +424,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
       const geo = this.buffers.geometry(geometry, vertexSemantics(type, geometry));
       const instances = set ? this.buffers.instanceSet(set) : null;
       const depthKey = view ? `${view.desc.depthFormat}/${view.desc.depthBias ?? 0}/${view.desc.slopeBias ?? 0}` : '';
-      const key = `${type.name}|${binding.definesKey}|${geo.streamKey}|${instances?.streamKey ?? '-'}|${binding.stateKey}|${geo.topology}|${flavor}${depthKey}`;
+      const colorFormat = main ? this.scenePass.colorFormat : '';
+      const key = `${type.name}|${binding.definesKey}|${geo.streamKey}|${instances?.streamKey ?? '-'}|${binding.stateKey}|${geo.topology}|${flavor}${depthKey}|${colorFormat}`;
       let variant = this.variants.get(key);
       if (!variant) {
         const streams = instances ? [geo.stream, instances.stream] : [geo.stream];
@@ -419,7 +434,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
         const desc: PipelineDesc = main
           ? {
               ...common,
-              targets: [{ format: this.gpu.format, blend: binding.state.blend }],
+              targets: [{ format: this.scenePass.colorFormat, blend: binding.state.blend }],
               depth: { format: DEPTH_FORMAT, write: binding.state.depthWrite, compare: binding.state.depthCompare },
               samples: this.scenePass.samples,
             }
@@ -577,4 +592,12 @@ export function vertexSemantics(type: MaterialType, geometry: Geometry): VertexS
   const out = [...type.vertex];
   for (const semantic of type.optionalVertex ?? []) if (geometry.hasAttribute(semantic) && !out.includes(semantic)) out.push(semantic);
   return out;
+}
+
+/** 메인 패스를 그리는 픽셀 크기 (프레임 uniform `resolution`). 타깃이 없거나 캔버스 크기면 캔버스 크기 */
+export function sceneSize(target: SceneTarget | null, width: number, height: number): [number, number] {
+  const size = target?.size;
+  if (!size || size === 'canvas') return [width, height];
+  if ('scale' in size) return [Math.max(1, Math.round(width * size.scale)), Math.max(1, Math.round(height * size.scale))];
+  return [size.width, size.height];
 }
