@@ -494,28 +494,26 @@ describe('책상 위 레트로 게임 컨트롤러', () => {
     const { GAMEPAD, gamepadGeometry, gamepadSwatchUv, gamepadTop } = await import('./graphics/deskGamepad');
     const { width, depth } = GAMEPAD.body;
     const geometry = gamepadGeometry();
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
+    const box = geometry.boundingBox;
     expect(box.min.z).toBeCloseTo(0, 3);
     // 가장 높은 곳은 십자 버튼 윗면 (몸체 + 판 + 버튼 높이)
     expect(box.max.z).toBeCloseTo(gamepadTop() + GAMEPAD.panel.thickness + GAMEPAD.dpad.height, 3);
     // 몸체 높이 아래의 점은 줄·플러그가 아니면 몸체 윤곽 안이다: 몸체 너비·깊이를 넘는 점은 모두 줄 높이(플러그 높이) 안이다
-    const position = geometry.attributes.position;
+    const position = geometry.attribute('position');
     const plugTop = GAMEPAD.plug.grip[2] + 1e-6;
     for (let i = 0; i < position.count; i++) {
-      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const [x, y, z] = [position.get(i, 0), position.get(i, 1), position.get(i, 2)];
       const outside = Math.abs(x) > width / 2 + 1e-6 || Math.abs(y) > depth / 2 + 1e-6;
       // 줄 꺾임 막이는 위쪽 끝 몸체 높이에서 나온다
       if (outside && y < depth / 2) expect(z).toBeLessThanOrEqual(plugTop);
     }
-    const uv = geometry.attributes.uv;
+    const uv = geometry.attribute('uv');
     for (let i = 0; i < uv.count; i += 5) {
-      expect(uv.getX(i)).toBeGreaterThan(0);
-      expect(uv.getX(i)).toBeLessThan(1);
+      expect(uv.get(i, 0)).toBeGreaterThan(0);
+      expect(uv.get(i, 0)).toBeLessThan(1);
     }
     // 그리기 호출 하나에 삼각형은 작게 (프로파일러 값 견적)
     expect(position.count / 3).toBeLessThan(6000);
-    geometry.dispose();
     const swatches = ['shellTop', 'shellBottom', 'panel', 'dpad', 'buttonA', 'buttonB', 'rubber', 'cable', 'steel'] as const;
     const uvs = swatches.map((s) => gamepadSwatchUv(s).join());
     expect(new Set(uvs).size).toBe(uvs.length);
@@ -523,7 +521,7 @@ describe('책상 위 레트로 게임 컨트롤러', () => {
 
   it('줄은 위쪽 끝에서 나와 책상에 눕고, 몸체를 뚫지 않고 둘레를 돈다', async () => {
     const { GAMEPAD, cableExit, gamepadCablePoints, gamepadTop } = await import('./graphics/deskGamepad');
-    const { CatmullRomCurve3 } = await import('three');
+    const { CatmullRomCurve3 } = await import('../../../lib/geometry');
     const { width, depth, corner } = GAMEPAD.body;
     const r = GAMEPAD.cable.radius;
     const points = gamepadCablePoints();
@@ -564,9 +562,9 @@ describe('책상 위 레트로 게임 컨트롤러', () => {
     // 이어폰은 외부 모델(가로 14.2 × 세로 11.2cm)이라 그 크기의 네모로 본다
     const [ex, ey, eturn, escale] = spotOf('earphones');
     const geometry = gamepadGeometry();
-    const position = geometry.attributes.position;
+    const position = geometry.attribute('position');
     for (let i = 0; i < position.count; i += 3) {
-      const [x, y] = toDesk(position.getX(i), position.getY(i));
+      const [x, y] = toDesk(position.get(i, 0), position.get(i, 1));
       expect(x).toBeGreaterThan(DESK_EDGES.left);
       expect(x).toBeLessThan(DESK_EDGES.right);
       expect(y).toBeGreaterThan(DESK_EDGES.front);
@@ -579,7 +577,6 @@ describe('책상 위 레트로 게임 컨트롤러', () => {
       }
       expect(inRect(x, y, ex, ey, eturn, (1.58 / 2) * escale, (1.25 / 2) * escale), `이어폰 (${x.toFixed(2)}, ${y.toFixed(2)})`).toBe(false);
     }
-    geometry.dispose();
   });
 });
 
@@ -600,16 +597,15 @@ describe('책상 위 필기도구', () => {
     }
     // 입술 아래에서는 어떤 점도 컵 바깥 벽 밖으로 나오지 않고, 바닥 밑으로 내려가지 않는다
     const geometry = pencilCupGeometry();
-    const position = geometry.attributes.position;
+    const position = geometry.attribute('position');
     let top = 0;
     for (let i = 0; i < position.count; i++) {
-      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const [x, y, z] = [position.get(i, 0), position.get(i, 1), position.get(i, 2)];
       expect(z).toBeGreaterThan(-1e-6);
       if (z < height - 0.02) expect(Math.hypot(x, y)).toBeLessThanOrEqual(cupOuter(z) + 1e-4);
       top = Math.max(top, z);
     }
     expect(top).toBeGreaterThan(height + 0.5);
-    geometry.dispose();
   });
 
   it('막대 길이는 연필·볼펜 치수와 같고 팔레트 칸은 서로 다른 uv다', async () => {
@@ -625,18 +621,14 @@ describe('책상 위 필기도구', () => {
   it('눕힌 연필과 지우개는 책상(z 0)에 닿고, 연필은 육각 면 하나로 눕는다', async () => {
     const { STATIONERY, loosePencilGeometry, eraserGeometry } = await import('./graphics/deskStationery');
     const pencil = loosePencilGeometry();
-    pencil.computeBoundingBox();
-    const box = pencil.boundingBox!;
+    const box = pencil.boundingBox;
     expect(box.min.z).toBeCloseTo(0, 6);
     expect(box.max.x - box.min.x).toBeCloseTo(STATIONERY.loosePencil, 4);
     // 면으로 누우면 높이가 맞변 거리(√3 r)이고, 꼭짓점으로 서면 2r이다
     expect(box.max.z).toBeLessThan(STATIONERY.pencil.radius * 1.85);
-    pencil.dispose();
     const eraser = eraserGeometry();
-    eraser.computeBoundingBox();
-    expect(eraser.boundingBox!.min.z).toBeCloseTo(0, 6);
-    expect(eraser.boundingBox!.max.x).toBeCloseTo(STATIONERY.eraser.width / 2, 4);
-    eraser.dispose();
+    expect(eraser.boundingBox.min.z).toBeCloseTo(0, 6);
+    expect(eraser.boundingBox.max.x).toBeCloseTo(STATIONERY.eraser.width / 2, 4);
   });
 });
 

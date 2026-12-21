@@ -133,14 +133,13 @@ describe('포켓 다이어리', () => {
     }
     // 게임 컨트롤러(줄·플러그까지)의 점은 표지 밖에 있다
     const geometry = gamepadGeometry();
-    const position = geometry.attributes.position;
+    const position = geometry.attribute('position');
     for (let i = 0; i < position.count; i += 3) {
-      const p = toDesk('gamepad', position.getX(i), position.getY(i));
+      const p = toDesk('gamepad', position.get(i, 0), position.get(i, 1));
       const d = toLocal('diary', p.x, p.y);
       const inside = Math.abs(d.x) < DIARY.width / 2 + margin && Math.abs(d.y) < DIARY.length / 2 + margin;
       expect(inside, `게임 컨트롤러 (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`).toBe(false);
     }
-    geometry.dispose();
   });
 
   it('연필·지우개는 표지 위에 있어 표지 윗면 높이로 들리고, 서로·고무줄과 닿지 않는다', () => {
