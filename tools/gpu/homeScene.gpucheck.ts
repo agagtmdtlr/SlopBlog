@@ -204,12 +204,20 @@ interface ThreeLike {
   instanceColor?: { array: ArrayBufferView } | null;
 }
 
+/** 1e-5 단위로 반올림한 해시: `lib/geometry` 빌더가 three판과 float32 끝자리만 다를 때 같게 본다 (`~` 뒤) */
+function quantized(array: ArrayBufferView): string {
+  if (!(array instanceof Float32Array)) return hash(array);
+  const rounded = new Int32Array(array.length);
+  for (let i = 0; i < array.length; i++) rounded[i] = Math.round(array[i] * 1e5);
+  return hash(rounded);
+}
+
 function geometryPrint(g: NonNullable<ThreeLike['geometry']>): string {
   const attrs = Object.keys(g.attributes)
     .sort()
     .map((name) => {
       const a = g.attributes[name];
-      return `${name}/${a.itemSize}${a.normalized ? 'n' : ''}:${hash(a.array)}`;
+      return `${name}/${a.itemSize}${a.normalized ? 'n' : ''}:${hash(a.array)}~${quantized(a.array)}`;
     });
   return `${attrs.join(' ')} idx:${g.index ? hash(g.index.array) : '-'} groups:${JSON.stringify(g.groups)} range:${JSON.stringify(g.drawRange)}`;
 }

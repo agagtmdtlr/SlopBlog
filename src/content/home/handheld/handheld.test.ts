@@ -731,8 +731,7 @@ describe('라디오 위 카세트테이프 더미', () => {
   it('셋이 겹치지 않고 차례로 쌓이며, 바닥은 z 0에 닿고 작다', async () => {
     const { CASSETTES, CASSETTE_STACKS, cassettesGeometry, stackBases, stackHeight } = await import('./graphics/deskCassettes');
     const geometry = cassettesGeometry();
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
+    const box = geometry.boundingBox;
     expect(box.min.z).toBeCloseTo(0, 6);
     expect(box.max.z).toBeCloseTo(stackHeight(), 6);
     // 높이 약 4.6cm (월드 1 = 9cm), 두 손바닥 안
@@ -747,8 +746,7 @@ describe('라디오 위 카세트테이프 더미', () => {
     expect(CASSETTES.tape.length).toBeLessThan(CASSETTES.box.length);
     expect(CASSETTES.tape.width).toBeLessThan(CASSETTES.box.width);
     // 삼각형 100개 안 (상자 셋, 메시 하나)
-    expect(geometry.attributes.position.count / 3).toBeLessThan(100);
-    geometry.dispose();
+    expect(geometry.attribute('position').count / 3).toBeLessThan(100);
   });
 
   it('배치 파일 자리에서 라디오 윗면 평평한 곳 안에 있고, 화분 잎·줄기와 닿지 않는다', async () => {
@@ -894,9 +892,8 @@ describe('명함꽂이와 내 명함', () => {
     expect(BUSINESS_CARD.card.width * 9).toBeCloseTo(9, 1);
     expect(BUSINESS_CARD.card.height * 9).toBeCloseTo(5.5, 1);
     const geometry = businessCardGeometry();
-    expect(geometry.getAttribute('position').count / 3).toBe(48);
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
+    expect(geometry.attribute('position').count / 3).toBe(48);
+    const box = geometry.boundingBox;
     expect(box.min.z).toBeCloseTo(0, 6);
     // 명함 윗끝이 등받이 위로 나와 글이 가리지 않는다
     expect(box.max.z).toBeGreaterThan(BUSINESS_CARD.base.height + BUSINESS_CARD.rest.height * Math.cos(BUSINESS_CARD.rest.lean));
@@ -1790,11 +1787,10 @@ describe('포스트잇 더미', () => {
   it('묶음 셋을 아래부터 쌓은 한 메시(삼각형 36개)이고 바닥이 z 0에 닿으며, 위 묶음은 아래 묶음 윗면 안에 놓인다', async () => {
     const { STICKY_PADS, stickyPadsGeometry, stickyPadLayers } = await import('./graphics/deskStickyPads');
     const geometry = stickyPadsGeometry();
-    expect(geometry.getAttribute('position').count / 3).toBe(36);
-    geometry.computeBoundingBox();
-    expect(geometry.boundingBox!.min.z).toBeCloseTo(0, 6);
+    expect(geometry.attribute('position').count / 3).toBe(36);
+    expect(geometry.boundingBox.min.z).toBeCloseTo(0, 6);
     const layers = stickyPadLayers();
-    expect(geometry.boundingBox!.max.z).toBeCloseTo(layers[layers.length - 1].top, 6);
+    expect(geometry.boundingBox.max.z).toBeCloseTo(layers[layers.length - 1].top, 6);
     // 높이 약 2.9cm
     expect(layers[layers.length - 1].top * 9).toBeCloseTo(2.9, 1);
     // 위 묶음의 가운데가 바로 아래 묶음 윗면 안 (넘어지지 않는다)

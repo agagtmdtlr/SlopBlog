@@ -12,11 +12,10 @@
 
 | 폴더 | 무엇 | three |
 |---|---|---|
-| `handheld/look/` | 소품의 값·모양: 재질 값 묶음(`homeMaterial.ts`), 아틀라스 상자(`atlasBox.ts`), 둥근 네모 | 없음 |
-| `handheld/graphics/` | three 길: 값 묶음을 three 재질·메시로 바꾸는 짝 (`homeMaterial.ts`), 아직 옮기지 않은 소품 | 있음 |
-| `handheld/graphics/gpu/` | gpu 길: 값 묶음을 scene 층 데이터로 바꾸는 짝 (`homeSceneMaterial.ts`) | 없음 |
+| `handheld/look/` | 소품의 값·모양·그림: 재질 값 묶음(`homeMaterial.ts`)과 scene 재질 짝(`homeSceneMaterial.ts`), 아틀라스 상자(`atlasBox.ts`), 캔버스 그림(`canvasImage.ts`), 옮긴 소품의 scene 노드 트리 | 없음 |
+| `handheld/graphics/` | three 길: 값 묶음을 three 재질로 바꾸는 짝(`homeMaterial.ts`), scene 노드 트리를 three 객체로 바꾸는 거울(`homeThree.ts`), 아직 옮기지 않은 소품 | 있음 |
 
-소품 파일은 값 묶음을 내는 함수(`xxxSpec()`)와 three 길 재질을 만드는 함수(`homeMaterial(xxxSpec())`)를 함께 둔다. 모양까지 옮기면(H2) three 길 소품 함수가 사라지고 짝 코드만 남는다.
+아직 옮기지 않은 소품 파일은 값 묶음 함수(`xxxSpec()`)와 three 길 재질(`homeMaterial(xxxSpec())`)을 함께 둔다. 옮긴 소품은 아래 "소품 모양"처럼 `look/`에 한 벌만 있다.
 
 ## PR 나누기
 
@@ -24,8 +23,8 @@
 
 | PR | 하는 일 | 상태 |
 |---|---|---|
-| H1 | 재질 값 묶음 한 벌 (정리 C): 소품마다 따로 있던 재질 감싸개를 묶음 하나로, 캔버스·값 그림을 three 없는 텍스처로 | 이 PR |
-| H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF | 다음 |
+| H1 | 재질 값 묶음 한 벌 (정리 C): 소품마다 따로 있던 재질 감싸개를 묶음 하나로, 캔버스·값 그림을 three 없는 텍스처로 | #265 |
+| H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF. 소품이 많아 여러 PR로 나눈다 (H2a 거울과 아틀라스 상자 소품 넷, H2b~ 나머지) | H2a 이 PR |
 | H3 | 방 구성: 책상 장면 트리·배치(`deskScene`·`spawnLayout`)를 scene 데이터로, 공간 표(정리 9) 하나로 | |
 | H4 | 조명·그림자: 해 그림자·창 가림·화면 빛·천장 등·커튼 (그림자 공통 코드, 정리 6) | |
 | H5 | gpu 그리기: 메인 페이지 보기(`handheldView`)의 gpu 짝, 정적 묶기, `?engine=gpu` | |
@@ -44,9 +43,15 @@
 
 그림은 `ImageTexture`(캔버스, `canvasImage`·`drawnImage`)나 `DataTexture`(니트 노멀 맵·마우스 손때)다. three 짝은 `linkThreeTexture`·`linkThreeDataTexture`로 그림 하나에 three 텍스처 하나를 짓고, 다시 그리면(`needsUpdate()`) 따라간다 ([../../lib/texture.md](../../lib/texture.md) "three와 짝"). 그리는 동안 바뀌는 색(천장 등 갓, 로봇 눈)은 `{ value }` 객체로 넘긴다.
 
-gpu 짝 `homeSceneMaterial(spec)`은 scene `Material`(공용 PBR 타입 `pbr`)을 짓고, 그림이 있으면 그 변형(`MAP`·`MAP_BUMP`·`METAL_ROUGH_MAP`·`NORMAL_MAP`·`SURFACE`·`WEAR`·`SHEEN`·`ALPHA_TEST`·`DOUBLE_SIDED`)을 켠다. 바뀌는 색은 `syncHomeSceneMaterial`이 다시 넣는다. 방 빛·해 배율과 해진 느낌 그림(이름표 `home.wear`)·세기는 광원 묶음이 gpu 길에 들어올 때(H4·H5) 잇는다.
+scene 짝 `homeSceneMaterial(spec)`(`look/`)은 scene `Material`(공용 PBR 타입 `pbr`)을 짓고, 그림이 있으면 그 변형(`MAP`·`MAP_BUMP`·`METAL_ROUGH_MAP`·`NORMAL_MAP`·`SURFACE`·`WEAR`·`SHEEN`·`ALPHA_TEST`·`DOUBLE_SIDED`)을 켠다. 바뀌는 색은 `syncHomeSceneMaterial`이 다시 넣는다. 방 빛·해 배율과 해진 느낌 그림(이름표 `home.wear`)·세기는 광원 묶음이 gpu 길에 들어올 때(H4·H5) 잇는다.
 
 아직 묶음 밖인 것: 커튼(움직이는 천의 창 가림·비침, H4), 이어폰(glTF 그림, H2), 빛 안 받는 재질(시계·폰·본체 화면, 번짐 판, H2), 직접 짠 TSL 셰이더(창밖·먼지·김·CRT, H4~H6).
+
+## 소품 모양
+
+옮긴 소품은 `look/<소품>.ts` 한 파일에 치수·그림·모양·재질 값 묶음과 scene 노드 트리 함수(`stickyPadsNode()` 따위)를 둔다. 모양은 `lib/geometry`(`Geometry`, `mergeGeometries`, 아틀라스 면 `atlasFace`·`atlasBox`)로 짓고, 메시 재질은 `homeSceneMaterial(값 묶음)`이다. three 길 파일(`graphics/desk<소품>.ts`)은 이름을 다시 내보내고 `homeThreeObject(노드)`로 three 객체를 받는 몇 줄만 남는다 (`createDeskStickyPads` 따위는 그대로라 장면 짜기는 안 바뀐다).
+
+`homeThree.ts`는 공용 거울(`lib/scene/graphics/three.ts`의 `ThreeMirror`, [../../lib/scene.md](../../lib/scene.md) "three와 짝")에 재질 바꾸기를 끼운 것이다: scene 재질의 `userData.home`(값 묶음)을 `homeMaterial`로 바꾸고, 같은 scene 재질은 three 재질 하나를 함께 쓴다 (카세트 두 더미). 지오메트리는 `toThreeGeometry`로 바꾸며 three 빌더와 꼭짓점 차례가 같다. 움직이는 소품은 노드를 고치고 보기가 그리기 전에 `syncHomeThree()`를 부른다 (아직 옮긴 움직이는 소품은 없다).
 
 ## 확인
 
@@ -69,3 +74,5 @@ node tools/gpu/homeFingerprintDiff.mjs /tmp/main.json /tmp/pr.json
 ## 결과
 
 **H1 재질 묶음.** PBR 소품 재질 감싸개(케이스·책상 마감·팔레트·게임기 플라스틱과 소품 파일마다의 `material()` 열일곱 곳)를 값 묶음 하나로 모았다. 지문은 두 곳만 다르고 둘 다 표기 차이다: 천장 등 갓과 로봇 눈의 스스로 빛을 three `Vector3` 대신 `{ value }` 객체로 넘긴다 (재질이 같은 객체를 참조해 그리기마다 읽는 것은 같다). 케이스 재질의 16진 색 → 선형 식이 셋에서 하나(`linearHex`, three `Color`와 같은 식)가 되어 바탕색의 끝자리(1e-11쯤)가 달라졌다 (float32 아래라 화면에 닿지 않는다).
+
+**H2a 거울과 상자 소품.** scene 노드 트리 → three 객체 거울(`ThreeMirror`)과 포스트잇·명함·카세트·다이어리 넷을 `look/`으로 옮겼다. 지문은 main과 같다 (지오메트리 비트까지).

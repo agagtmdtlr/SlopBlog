@@ -1,4 +1,4 @@
-import { Matrix4, type Quat, type Vec3 } from '../math';
+import { Matrix4, quatFromEuler, type Quat, type Vec3 } from '../math';
 
 /** 노드 종류. render 층이 그릴 것을 고를 때 본다 (`instanceof` 대신 값으로 견줘 번들 나누기와 무관하게 한다) */
 export type NodeKind = 'node' | 'scene' | 'mesh' | 'instances';
@@ -31,6 +31,8 @@ export class Node {
   readonly worldMatrix = new Matrix4();
   /** 월드 행렬이 바뀔 때마다 오른다 */
   worldVersion = 0;
+  /** 자리·회전·크기·지역 행렬을 고칠 때마다 오른다 (공존 기간의 three 짝 `graphics/three.ts`가 바뀐 노드만 옮긴다) */
+  localVersion = 0;
   private parentNode: Node | null = null;
   private readonly pos: [number, number, number] = [0, 0, 0];
   private readonly rot: [number, number, number, number] = [0, 0, 0, 1];
@@ -67,6 +69,7 @@ export class Node {
     this.pos[1] = y;
     this.pos[2] = z;
     this.localDirty = true;
+    this.localVersion++;
     return this;
   }
 
@@ -78,7 +81,13 @@ export class Node {
     this.rot[2] = q[2];
     this.rot[3] = q[3];
     this.localDirty = true;
+    this.localVersion++;
     return this;
+  }
+
+  /** 오일러 각(라디안, XYZ 차례: three `rotation.set`과 같은 사원수)으로 돌린다 */
+  setRotation(x: number, y: number, z: number): this {
+    return this.setQuaternion(quatFromEuler(x, y, z));
   }
 
   setScale(x: number, y = x, z = x): this {
@@ -87,6 +96,7 @@ export class Node {
     this.scl[1] = y;
     this.scl[2] = z;
     this.localDirty = true;
+    this.localVersion++;
     return this;
   }
 
@@ -95,6 +105,7 @@ export class Node {
    * `null`이면 다시 자리·회전·크기를 쓴다.
    */
   setLocalMatrix(matrix: ArrayLike<number> | null): this {
+    this.localVersion++;
     this.matrixOverride = matrix !== null;
     if (matrix) {
       this.local.fromArray(matrix);
@@ -103,6 +114,11 @@ export class Node {
       this.localDirty = true;
     }
     return this;
+  }
+
+  /** `setLocalMatrix`로 준 지역 행렬 (열 우선 16). 자리·회전·크기를 쓰면 `null` */
+  get localMatrix(): Float64Array | null {
+    return this.matrixOverride ? this.local.elements : null;
   }
 
   /** 자식을 단다. 다른 부모에 달려 있었으면 옮긴다 */

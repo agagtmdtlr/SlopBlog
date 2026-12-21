@@ -53,6 +53,12 @@
 - 월드는 두 벌이다: `worldMatrix`(Float64 `Matrix4`, 자식 곱하기·역행렬)와 `world`(Float32 16개, GPU에 올릴 꼴).
 - 계획은 월드 행렬을 `Float32Array` 풀 하나에 모으기로 했지만, 객체 uniform을 동적 오프셋 칸으로 고르게 되어(render.md "그리기 목록") 노드마다 제 배열을 갖는다. 그리는 노드만 프레임마다 칸에 옮긴다.
 
+## three와 짝
+
+공존 기간(단계 8까지) 콘텐츠가 모양을 scene 데이터로 한 번만 짓고 three 길에서도 그리게 하는 거울이 `lib/scene/graphics/three.ts`의 `ThreeMirror`다 (결정 N5). `object(node)`가 노드 트리를 three 객체 트리로 짓고, `sync()`가 바뀐 것(`localVersion`·`visible`·지오메트리 `version`)만 옮긴다. 지오메트리는 `toThreeGeometry`로 바꿔 한 짝을 함께 쓰고, 재질은 콘텐츠가 넘긴 함수가 바꾼다 (같은 scene 재질은 한 번만 묻는다). 이름·보임·그리는 차례·`userData`·그림자 표시·컬링도 옮긴다. 쓰는 곳: 메인 페이지 소품([../plans/webgpuPort/homePort.md](../plans/webgpuPort/homePort.md) "소품 모양").
+
+`Node`의 `localVersion`은 지역 꼴(`set…`)이 바뀔 때마다 오르고, `setRotation(x, y, z)`는 오일러 각(XYZ)으로 회전을 넣는다.
+
 ## 함정
 
 - `position`·`quaternion`·`scale`은 읽기 전용 꼴이다. 배열을 바로 고치면 더러움 표시가 없어 월드가 다시 계산되지 않는다. 늘 `set…`을 쓴다.
