@@ -287,8 +287,30 @@ describe('메인 페이지 gpu 길 장면', () => {
     expect(scene.nodes.room.window.open).not.toBe(before);
     expect(heard).toContain('windowOpen');
 
+    // 편집기 창구: 편집 대상·고르기·배치 값 따라가기·자유 카메라
+    const { findEditScene } = await import('../../src/lib/editable');
+    const { HOME_TUNING } = await import('../../src/content/home/handheld/tuning');
+    const edit = findEditScene('home')!;
+    expect(edit.objects().length).toBeGreaterThan(20);
+    expect(edit.objects().find((o) => o.id === 'keyboard')?.bounds()).not.toBeNull();
+    const keyCenter = centerOf(cap as unknown as Pickable);
+    const [kx, ky] = client(keyCenter);
+    expect(edit.pick((kx / 320) * 2 - 1, -(ky / 240) * 2 + 1, 3)[0]).toBe('keyboard');
+    const keyboardNode = object('keyboard').node;
+    const spot = [...(HOME_TUNING.values.objects as Record<string, number[]>).keyboard];
+    const placed = [...keyboardNode.position];
+    HOME_TUNING.set('objects', 'keyboard', [spot[0] + 1, spot[1], spot[2], spot[3]] as never);
+    expect([...keyboardNode.position]).not.toEqual(placed);
+    HOME_TUNING.set('objects', 'keyboard', spot as never);
+    expect([...keyboardNode.position]).toEqual(placed);
+    edit.camera!.override({ position: [1, 2, 3], orientation: [0, 0, 0, 1] });
+    expect(scene.view().camera.position).toEqual([1, 2, 3]);
+    edit.camera!.override(null);
+    expect(scene.view().camera.position).not.toEqual([1, 2, 3]);
+
     expect(errors).toEqual([]);
     view.dispose();
+    expect(findEditScene('home')).toBeUndefined();
     expect(surface.listenerCount()).toBe(0);
     render.dispose();
   });

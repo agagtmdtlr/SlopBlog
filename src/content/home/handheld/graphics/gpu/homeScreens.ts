@@ -245,6 +245,8 @@ function monitorGlow(): { mesh: Mesh; material: Material; color: { value: number
   });
   const mesh = new Mesh(planeGeometry({ width, height: depth }), material, 'monitor-glow');
   mesh.castShadow = false;
+  // 편집기에서 고르지 않는다 (three 길 `deskMonitor.ts`와 같다)
+  mesh.userData.pickable = false;
   mesh.setPosition(0, -0.3 - depth / 2, 0.05);
   return { mesh, material, color };
 }
