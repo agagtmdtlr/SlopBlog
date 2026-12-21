@@ -140,7 +140,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 - 둘레 값: `distance`를 주면 그 거리에 카메라를 두고 앞뒤를 둘레 반지름만큼 자른다 (작은 행성, three 길 `PlanetShadow`와 같다). `softness`는 3×3 비교 간격(칸 수)이다. `range: [near, far]`는 앞뒤 자르는 거리를, `fromOrigin`은 원점에서 해 쪽으로 물러난 카메라 자리를 따로 준다 (three 길 콘텐츠의 빛 카메라와 깊이 치우침 단위를 맞출 때, 이끼 낀 게임기).
 - 그림자 캐시 (`redraw: 'changed'`, 단계 6 작은 행성): 빛 행렬이 그대로이고 `invalidate()`가 없으면 깊이 그림을 다시 그리지 않고 지난 그림을 읽는다. 드리우는 것이 움직이거나 바뀌면 쓰는 곳이 `invalidate()`를 부른다. 파이프라인이 덜 준비돼 빠진 그리기가 있으면(`DrawView.pending`) 다음 프레임에 다시 그리고, 그 수를 `pending()`으로 `RenderStats.pending`에 더한다 (첫 프레임 판정·확인 도구가 다 그린 그림을 기다린다).
 - 기능의 `cull` 옵션은 깊이 보기의 면 고르기다 (Sponza는 `none`, three 길의 `DoubleSide` 깊이 재질).
-- 하늘 가림(방향 여럿의 깊이 그림으로 둘레 빛 줄이기)은 [render/sceneReads.md](render/sceneReads.md) "하늘 가림".
+- 하늘 가림(방향 여럿의 깊이 그림으로 둘레 빛 줄이기)은 [render/sceneReads.md](render/sceneReads.md) "하늘 가림", 판 광원 그림자(판마다 원근 깊이 그림)는 같은 문서 "판 광원 그림자".
 - 아직 없는 것: 화면 빛(판 광원) 그림자, 그림자 둘레를 칸에 맞춰 떨림 줄이기. 메인 페이지를 옮길 때(단계 6) 더한다.
 
 ## 그리는 차례

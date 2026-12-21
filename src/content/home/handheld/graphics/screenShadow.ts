@@ -16,6 +16,8 @@ import {
 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { PBR_SCREEN_SHADOWS, type PbrScreenShadow } from '../../../../lib/shading';
+import type { Vec3 } from '../../../../lib/math';
+import { SCREEN_SHADOW_LOOK, screenShadowPose } from '../look/screenShadow';
 import { type CasterSnapshot, ShadowCasterTracker } from './shadowCasters';
 
 /**
@@ -31,25 +33,10 @@ import { type CasterSnapshot, ShadowCasterTracker } from './shadowCasters';
  * - 천장 등은 그림자 없이 둔다 (위에서 넓게 퍼지는 약한 빛이라 그림자가 거의 안 보인다).
  */
 
-/** 모니터 한 칸의 한 변 (픽셀). 화면 빛은 넓은 판 광원이라 그림자가 무르고, 모바일 메모리를 아끼려 작게 둔다 */
-const TILE = 512;
+/** 모니터 한 칸의 한 변 (픽셀). 값은 `look/screenShadow.ts`의 `SCREEN_SHADOW_LOOK` (gpu 길과 같다) */
+const TILE = SCREEN_SHADOW_LOOK.tile;
 /** 그림 한 장: 가로로 칸 `PBR_SCREEN_SHADOWS`개 */
 const ATLAS = { width: TILE * PBR_SCREEN_SHADOWS, height: TILE } as const;
-/**
- * 카메라 시야각 (도). 화면 빛은 화면 앞 반구로 퍼지지만(세기는 앞쪽과 이루는 각의 코사인) 원근 카메라는 180°를 못 본다.
- * 카메라를 `TILT`만큼 아래로 기울여 위로 20°부터 바로 아래를 넘는 곳까지 덮는다. 그 밖(화면 위쪽, 옆으로 비스듬한 곳)은 그림자 없이 비춘다
- */
-const FOV = 130;
-/**
- * 카메라를 책상 쪽으로 기울이는 각 (도, 2026-12-17 사용자 지적: 모니터 빛이 책상 아래까지 닿았다). 앞만 보면 65°보다 가파른 아래쪽이
- * 그림 밖이라 상판에 가린 책상 밑과 창 아래 벽이 그대로 빛을 받는다. 화면 위쪽에는 그림자를 드리울 것이 거의 없어 그쪽을 내준다
- */
-const TILT = 45;
-/** 카메라를 화면 앞으로 띄우는 거리 (월드, 1 = 9cm). 화면 유리와 앞 베젤이 깊이 그림을 덮지 않게 한다 */
-const LIFT = 0.25;
-const NEAR = 0.1;
-/** 방 맞은편 벽까지 (월드). 방 상자는 `windowLight.ts`의 `ROOM` */
-const FAR = 40;
 /** 그림자를 드리우는 메시만 그리는 층 (햇빛 그림자와 같은 31번. 그릴 때만 잠깐 켠다) */
 const CASTER_LAYER = 31;
 
@@ -70,7 +57,7 @@ const TO_TEXTURE_GPU = new Matrix4().set(0.5, 0, 0, 0.5, 0, -0.5, 0, 0.5, 0, 0, 
 const TO_TEXTURE_GPU_GL = new Matrix4().set(0.5, 0, 0, 0.5, 0, -0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
 const cameras = Array.from({ length: PBR_SCREEN_SHADOWS }, () => {
-  const camera = new PerspectiveCamera(FOV, 1, NEAR, FAR);
+  const camera = new PerspectiveCamera(SCREEN_SHADOW_LOOK.fov, 1, SCREEN_SHADOW_LOOK.near, SCREEN_SHADOW_LOOK.far);
   camera.layers.set(CASTER_LAYER);
   return camera;
 });
@@ -95,12 +82,9 @@ const updateMatrix = (i: number) => {
   matrices[i].copy(tile).multiply(toTexture).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
 };
 
-const eye = new Vector3();
-const look = new Vector3();
-
 /**
- * 모니터 `i`의 화면 빛 자리(월드 화면 가운데)와 앞쪽으로 그림자 카메라를 놓는다. `handheldView`가 화면 빛을 놓을 때 부른다.
- * `deskUp`은 책상 면 법선(월드)이고, 카메라는 그 반대쪽으로 `TILT`만큼 기운다. `PBR_SCREEN_SHADOWS`번째부터는 그림자 없이 둔다.
+ * 모니터 `i`의 화면 빛 자리(월드 화면 가운데)와 앞쪽으로 그림자 카메라를 놓는다 (`look/screenShadow.ts`의 `screenShadowPose`). `handheldView`가 화면 빛을 놓을 때 부른다.
+ * `deskUp`은 책상 면 법선(월드)이고, 카메라는 그 반대쪽으로 기운다. `PBR_SCREEN_SHADOWS`번째부터는 그림자 없이 둔다.
  */
 export function placeScreenShadow(i: number, position: Vector3, normal: Vector3, deskUp: Vector3): void {
   if (i >= PBR_SCREEN_SHADOWS) return;
@@ -109,11 +93,10 @@ export function placeScreenShadow(i: number, position: Vector3, normal: Vector3,
   last.position.copy(position);
   last.normal.copy(normal);
   const camera = cameras[i];
-  const forward = look.copy(normal).normalize();
-  camera.up.copy(deskUp);
-  camera.position.copy(eye.copy(position).addScaledVector(forward, LIFT));
-  const tilt = (TILT * Math.PI) / 180;
-  camera.lookAt(eye.addScaledVector(forward, Math.cos(tilt)).addScaledVector(deskUp, -Math.sin(tilt)));
+  const pose = screenShadowPose(position.toArray() as Vec3, normal.toArray() as Vec3, deskUp.toArray() as Vec3);
+  camera.up.fromArray(pose.up);
+  camera.position.fromArray(pose.eye);
+  camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
   refit = true;
   if (coordinateSystem !== null) updateMatrix(i);
 }
@@ -133,9 +116,8 @@ export const SCREEN_SHADOW: PbrScreenShadow = {
   },
   matrices,
   count,
-  // 원근 깊이라 먼 곳의 깊이 칸이 커서 비교 여유는 거의 법선 쪽 밀기(월드)로 준다
-  bias: 0.0002,
-  normalBias: 0.04,
+  bias: SCREEN_SHADOW_LOOK.bias,
+  normalBias: SCREEN_SHADOW_LOOK.normalBias,
   texel: 1 / TILE,
 };
 

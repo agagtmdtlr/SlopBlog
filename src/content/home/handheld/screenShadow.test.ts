@@ -1,7 +1,9 @@
 import { Vector3, Vector4, WebGLCoordinateSystem } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PBR_SCREEN_SHADOWS } from '../../../lib/shading';
+import { Matrix4 } from '../../../lib/math';
 import { drawScreenShadows, placeScreenShadow, SCREEN_SHADOW, setScreenShadowCount } from './graphics/screenShadow';
+import { SCREEN_SHADOW_LOOK, screenShadowPose } from './look/screenShadow';
 
 /** 실제로 그리지 않고 부른 횟수만 세는 가짜 렌더러 */
 let renders = 0;
@@ -78,6 +80,31 @@ describe('모니터 화면 빛 그림자', () => {
   it('모니터 수는 칸 수를 넘지 않는다', () => {
     setScreenShadowCount(PBR_SCREEN_SHADOWS + 3);
     expect(SCREEN_SHADOW.count).toEqual({ value: PBR_SCREEN_SHADOWS });
+    setScreenShadowCount(0);
+  });
+
+  it('gpu 길(판 광원 그림자 층)은 같은 카메라라 같은 점이 같은 그림 자리에 맺힌다', () => {
+    expect(SCREEN_SHADOW_LOOK.monitors).toBe(PBR_SCREEN_SHADOWS);
+    const position = new Vector3(0.3, 1.2, -0.4);
+    const normal = new Vector3(0.1, -0.2, 0.9);
+    const up = new Vector3(0, 0.96, 0.28).normalize();
+    placeScreenShadow(1, position, normal, up);
+    setScreenShadowCount(2);
+    drawScreenShadows(renderer, scene);
+    const pose = screenShadowPose(position.toArray(), normal.toArray(), up.toArray());
+    const look = SCREEN_SHADOW_LOOK;
+    const gpu = new Matrix4().makePerspective((look.fov * Math.PI) / 180, 1, look.near, look.far).multiply(new Matrix4().makeView(pose.eye, pose.target, pose.up));
+    for (const point of [new Vector3(0.3, -2, 2), new Vector3(-1.5, -0.5, 4), new Vector3(2, -3, 1)]) {
+      const three = project(1, point);
+      const e = gpu.elements;
+      const [x, y, z] = point.toArray();
+      const w = e[3] * x + e[7] * y + e[11] * z + e[15];
+      const u = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / w) * 0.5 + 0.5;
+      const v = ((e[1] * x + e[5] * y + e[9] * z + e[13]) / w) * -0.5 + 0.5;
+      // three는 칸 1의 가로 자리 (칸 너비 1 / 칸 수, 1칸 민 자리)
+      expect((three.x - 1 / PBR_SCREEN_SHADOWS) * PBR_SCREEN_SHADOWS).toBeCloseTo(u, 5);
+      expect(three.y).toBeCloseTo(v, 5);
+    }
     setScreenShadowCount(0);
   });
 });

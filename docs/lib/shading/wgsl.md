@@ -26,7 +26,7 @@ const wood = new Material(PBR_MATERIAL.name, { baseColor: [0.4, 0.25, 0.1], roug
 | `tone` | `tone.wgsl` | `toneMap`(프레임 `tone`, `color`를 부른다. 단계 5에 `color`에서 나눔) | `node/color.ts` |
 | `fog` | `fog.wgsl` | `distanceFog`·`applyFog(srgb, world, scale)` (프레임 `fog`·`background`) | `node/fogFrame.ts` |
 | `toon` | `toon.wgsl` | `toonShade`·`toonRim` | `node/toon.ts` |
-| `pbr` | `pbr.wgsl` | `grazing`·`pbrF0`·`pbrDirect`·`pbrAmbientLit`·`pbrAmbient`·`pbrSheen`·`pbrSheenAmbient`, 판 광원 `panelHit`·`pbrPanels` | `node/pbr.ts`, `pbrNodeMaterial.ts`의 화면 빛 |
+| `pbr` | `pbr.wgsl` | `grazing`·`pbrF0`·`pbrDirect`·`pbrAmbientLit`·`pbrAmbient`·`pbrSheen`·`pbrSheenAmbient`, 판 광원 `panelHit`·`pbrPanels`(판마다 머리의 `panelShadow`로 가린다) | `node/pbr.ts`, `pbrNodeMaterial.ts`의 화면 빛 |
 | `surface` | `surface.wgsl` | `surfacePattern(kind, p, n, axis)`(15가지, `SURFACE_KINDS`)·`surfacePlane`·`surfaceBump` | `node/surface.ts` |
 | `wear` | `wear.wgsl` | `wearTriplanar`·`wearEdge`·`wearRoughness` | `pbrNodeMaterial.ts`의 wear 갈래 |
 

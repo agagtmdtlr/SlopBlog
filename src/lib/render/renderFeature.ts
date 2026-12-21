@@ -31,6 +31,8 @@ export interface ScenePassInputs {
   useShadow(shadow: { readonly buffer: GpuBuffer; readonly texture: GpuTexture }): void;
   /** 하늘 가림: `OCCLUSION_LAYOUT` 값을 쓴 버퍼와 방향마다 한 층인 깊이 그림 묶음. 이번 프레임에만 쓴다 (부르지 않으면 다 보임) */
   useSkyOcclusion(occlusion: { readonly buffer: GpuBuffer; readonly texture: GpuTexture }): void;
+  /** 판 광원 그림자: `PANEL_SHADOW_LAYOUT` 값을 쓴 버퍼와 판마다 한 층인 깊이 그림 묶음. 이번 프레임에만 쓴다 (부르지 않으면 그림자 없음) */
+  usePanelShadow(shadow: { readonly buffer: GpuBuffer; readonly texture: GpuTexture }): void;
 }
 
 /** 기능이 프레임마다 받는 것 */

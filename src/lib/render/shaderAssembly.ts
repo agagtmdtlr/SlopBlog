@@ -1,6 +1,6 @@
 import { BIND_GROUP, SEMANTICS, type VertexBufferDesc, type VertexSemantic } from '../gpu';
 import type { MaterialDefine } from '../scene';
-import { FRAME_LAYOUT, OBJECT_LAYOUT, OCCLUSION_LAYOUT, PASS_LAYOUT, SKY_OCCLUSION_VIEWS } from './frameUniforms';
+import { FRAME_LAYOUT, OBJECT_LAYOUT, OCCLUSION_LAYOUT, PANEL_SHADOW_LAYOUT, PANEL_SHADOW_VIEWS, PASS_LAYOUT, SKY_OCCLUSION_VIEWS } from './frameUniforms';
 import type { MaterialTypeEntry } from './materialType';
 import type { ShaderLibrary } from './shaderLibrary';
 
@@ -158,6 +158,35 @@ const SKY_OCCLUSION_HELPERS = /* wgsl */ `fn skyVisibility(world: vec3f, normal:
 }`;
 
 /**
+ * 머리에 늘 드는 판 광원 그림자 읽기 (그룹 1 자리 7·8, docs/lib/render/sceneReads.md "판 광원 그림자", three 길 PBR `screenShadowFactors`와 같은 식):
+ * 판 i(앞 `params.x`개)의 원근 깊이 그림(층 i)으로 받는 몫 (1 = 다 받음). 그림 밖(시야 밖·뒤)과 그림자를 쓰지 않는 판은 1이다.
+ * 판 광원은 넓어 그림자가 무르므로 네 점을 1.5칸 간격으로 읽어 평균한다.
+ */
+const PANEL_SHADOW_HELPERS = /* wgsl */ `fn panelShadow(i: u32, world: vec3f, normal: vec3f) -> f32 {
+  let params = panelShadowData.params;
+  if (f32(i) + 0.5 > params.x || i >= ${PANEL_SHADOW_VIEWS}u) {
+    return 1.0;
+  }
+  let clip = panelShadowData.matrices[i] * vec4f(world + normal * params.z, 1.0);
+  if (clip.w <= 1e-4) {
+    return 1.0;
+  }
+  let ndc = clip.xyz / clip.w;
+  let uv = ndc.xy * vec2f(0.5, -0.5) + vec2f(0.5);
+  let spread = params.w * 1.5;
+  if (any(uv <= vec2f(spread)) || any(uv >= vec2f(1.0 - spread)) || ndc.z >= 1.0) {
+    return 1.0;
+  }
+  let depth = ndc.z - params.y;
+  var lit = 0.0;
+  lit += textureSampleCompareLevel(panelShadowMap, shadowSampler, uv + vec2f(-0.5, -0.5) * spread, i, depth);
+  lit += textureSampleCompareLevel(panelShadowMap, shadowSampler, uv + vec2f(0.5, -0.5) * spread, i, depth);
+  lit += textureSampleCompareLevel(panelShadowMap, shadowSampler, uv + vec2f(-0.5, 0.5) * spread, i, depth);
+  lit += textureSampleCompareLevel(panelShadowMap, shadowSampler, uv + vec2f(0.5, 0.5) * spread, i, depth);
+  return lit / 4.0;
+}`;
+
+/**
  * 머리에 늘 드는 출력 변환 (단계 5). 그리는 타깃이 캔버스(sRGB 형식이 아닌 8비트)면 화면 값(sRGB)을, 후처리 체인의 선형 타깃이면 선형 값을 낸다
  * (`frame.outputLinear`). 재질은 선형으로 계산한 색을 `outputFromLinear`로, sRGB로 계산한 색(툰·외곽선)을 `outputFromSrgb`로 내면
  * 두 경우 모두 화면에 같은 값이 나온다. 식은 공용 조각 `color`의 `linearToSrgb`·`srgbToLinear`와 같다 (이름이 겹치지 않게 따로 둔다).
@@ -221,6 +250,9 @@ export function assembleShader(variant: ShaderVariant): string {
     OCCLUSION_LAYOUT.wgsl,
     `@group(${BIND_GROUP.pass}) @binding(5) var<uniform> occlusionData: OcclusionData;`,
     `@group(${BIND_GROUP.pass}) @binding(6) var skyOcclusionMap: texture_depth_2d_array;`,
+    PANEL_SHADOW_LAYOUT.wgsl,
+    `@group(${BIND_GROUP.pass}) @binding(7) var<uniform> panelShadowData: PanelShadowData;`,
+    `@group(${BIND_GROUP.pass}) @binding(8) var panelShadowMap: texture_depth_2d_array;`,
   );
   out.push(OBJECT_LAYOUT.wgsl, `@group(${BIND_GROUP.object}) @binding(0) var<uniform> object: ObjectData;`);
   out.push(entry.layout.wgsl, `@group(${BIND_GROUP.material}) @binding(0) var<uniform> material: MaterialParams;`);
@@ -272,7 +304,7 @@ export function assembleShader(variant: ShaderVariant): string {
     const body = format ? widen(`v.${reader.semantic}`, WGSL_OF_FORMAT[format], reader.type) : reader.fallback;
     out.push(`fn ${reader.fn}(v: VertexIn) -> ${reader.type} {\n  return ${body};\n}`);
   }
-  out.push(SHADOW_HELPERS, SKY_OCCLUSION_HELPERS);
+  out.push(SHADOW_HELPERS, SKY_OCCLUSION_HELPERS, PANEL_SHADOW_HELPERS);
   const template = variant.library ? variant.library.expand(type.shader) : type.shader;
   if (/^[ \t]*#import\b/m.test(template)) throw new Error(`${type.name}: #import를 펼칠 조각 모음이 없습니다`);
   out.push(`// --- 재질 타입 ${type.name} 템플릿 ---`, template);

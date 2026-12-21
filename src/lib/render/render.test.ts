@@ -8,7 +8,9 @@ import {
   PASS_LAYOUT,
   ShadowFeature,
   SkyOcclusionFeature,
+  PanelShadowFeature,
   OCCLUSION_LAYOUT,
+  PANEL_SHADOW_LAYOUT,
   MaterialRegistry,
   POOL_EVICT_FRAMES,
   RenderContext,
@@ -700,6 +702,75 @@ describe('하늘 가림 기능 (SkyOcclusionFeature)과 깊이 보기 설정', (
 
   it('방향 수는 1~16개다', () => {
     expect(() => new SkyOcclusionFeature({ directions: [] })).toThrow(/1~16/);
+  });
+});
+
+describe('판 광원 그림자 기능 (PanelShadowFeature)', () => {
+  function panelScene() {
+    const scene = new Scene('panel');
+    const wall = new Mesh(boxGeometry(), new Material('test.cutout'), 'wall');
+    wall.castShadow = true;
+    scene.add(wall);
+    return scene;
+  }
+
+  it('카메라를 놓은 앞쪽 판만 층에 그리고, 옮기거나 invalidate할 때만 다시 그린다', async () => {
+    const fake = fakeGpu();
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    render.materials.register(CUTOUT);
+    render.addScene(panelScene());
+    const panels = new PanelShadowFeature({ panels: 2, size: 64 });
+    render.enable(panels);
+    const layers = () => fake.calls.splice(0).filter((c) => c === 'beginRenderPass panel shadow maps [depth]').length;
+    render.render(VIEW);
+    expect(layers()).toBe(0);
+    panels
+      .setCount(2)
+      .setPanel(0, { eye: [0, 0, 3], target: [0, 0, 0], up: [0, 1, 0] })
+      .setReading(0.001, 0.05);
+    // 판 1은 카메라가 없어 그림자를 쓰는 판은 하나다
+    render.render(VIEW);
+    expect(layers()).toBe(1);
+    await flush();
+    render.render(VIEW);
+    expect(layers()).toBe(1);
+    render.render(VIEW);
+    expect(layers()).toBe(0);
+    panels.setPanel(0, { eye: [0, 0, 3], target: [0, 0, 0], up: [0, 1, 0] });
+    render.render(VIEW);
+    expect(layers()).toBe(0);
+    panels.setPanel(1, { eye: [3, 0, 0], target: [0, 0, 0], up: [0, 1, 0] });
+    render.render(VIEW);
+    expect(layers()).toBe(2);
+    panels.invalidate();
+    render.render(VIEW);
+    expect(layers()).toBe(2);
+    expect(errors).toEqual([]);
+    const data = fake.buffer('panel shadow uniforms')!;
+    const params = PANEL_SHADOW_LAYOUT.slot('params').offset / 4;
+    expect(Array.from(data.slice(params, params + 4)).map((v) => +v.toFixed(4))).toEqual([2, 0.001, 0.05, 0.0156]);
+    // 판 0 카메라는 원점을 그림 가운데(자르기 공간 x·y 0)로 본다
+    const m = Array.from(data.slice(0, 16));
+    expect(m[12]).toBeCloseTo(0);
+    expect(m[13]).toBeCloseTo(0);
+    expect(fake.calls).not.toContain('createBindGroup pass (no shadow)');
+  });
+
+  it('기능이 없으면 판 수 0인 빈 묶음을 꽂는다 (재질의 panelShadow가 1)', async () => {
+    const fake = fakeGpu();
+    const render = new RenderContext(fake.gpu);
+    render.materials.register(CUTOUT);
+    render.addScene(panelScene());
+    render.render(VIEW);
+    await flush();
+    render.render(VIEW);
+    expect(fake.buffer('panel shadow uniforms (none)')!.every((v) => v === 0)).toBe(true);
+  });
+
+  it('판 수는 1~4개다', () => {
+    expect(() => new PanelShadowFeature({ panels: 0 })).toThrow(/1~4/);
+    expect(() => new PanelShadowFeature({ panels: 5 })).toThrow(/1~4/);
   });
 });
 

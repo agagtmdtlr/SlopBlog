@@ -22,12 +22,12 @@ export interface SkyOcclusionArea {
   readonly radius: number;
 }
 
-/** 방향마다 한 층에 깊이를 그리는 패스 (층마다 지우고 그린다) */
-class LayeredDepthPass implements RenderPass {
-  readonly name = 'sky occlusion';
+/** 보기마다 깊이 그림 묶음의 한 층에 깊이를 그리는 패스 (층마다 지우고 그린다). 하늘 가림·판 광원 그림자가 같이 쓴다 */
+export class LayeredDepthPass implements RenderPass {
   private target!: TextureHandle;
 
   constructor(
+    readonly name: string,
     private readonly handle: TextureHandle,
     private readonly texture: GpuTexture,
     private readonly views: readonly DrawView[],
@@ -186,7 +186,7 @@ export class SkyOcclusionFeature implements RenderFeature {
       // 파이프라인이 아직 준비되지 않아 빠진 것이 있으면 덜 그린 그림이다: 다음 프레임에 다시 그린다
       if (this.views.some((v) => v.pending > 0)) this.dirty = true;
       const handle = frame.graph.importTexture(this.map, 'sky occlusion maps');
-      frame.graph.addPass(new LayeredDepthPass(handle, this.map, this.views, frame.drawer));
+      frame.graph.addPass(new LayeredDepthPass('sky occlusion', handle, this.map, this.views, frame.drawer));
       frame.scenePass.read(handle);
     }
     frame.passInputs.useSkyOcclusion({ buffer: this.buffer, texture: this.map });

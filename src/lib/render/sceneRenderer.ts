@@ -21,7 +21,7 @@ import { Camera, MAX_PANEL_LIGHTS, SceneLights, SkinnedMesh, type InstanceSet, t
 import type { Vec3 } from '../math/math';
 import type { FrameView } from '../../runtime/frame';
 import { DrawView, type DrawViewDesc } from './drawView';
-import { FRAME_LAYOUT, OBJECT_LAYOUT, OBJECT_STRIDE, OCCLUSION_LAYOUT, PASS_GROUP, PASS_LAYOUT, SHADOW_DEPTH_FORMAT } from './frameUniforms';
+import { FRAME_LAYOUT, OBJECT_LAYOUT, OBJECT_STRIDE, OCCLUSION_LAYOUT, PANEL_SHADOW_LAYOUT, PASS_GROUP, PASS_LAYOUT, SHADOW_DEPTH_FORMAT } from './frameUniforms';
 import { GeometryBuffers, EVICT_AFTER_FRAMES } from './geometryBuffers';
 import { MaterialBindings } from './materialBindings';
 import type { MaterialRegistry, MaterialType } from './materialType';
@@ -40,6 +40,8 @@ interface PassInputs {
   readonly shadowTexture: GpuTexture;
   readonly occlusionBuffer: GpuBuffer;
   readonly occlusionTexture: GpuTexture;
+  readonly panelShadowBuffer: GpuBuffer;
+  readonly panelShadowTexture: GpuTexture;
   readonly sceneColor: GPUTextureView | null;
 }
 
@@ -148,6 +150,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
   private readonly noOcclusionBuffer: GpuBuffer;
   private readonly noOcclusion: GpuTexture;
   private occlusionInput: { readonly buffer: GpuBuffer; readonly texture: GpuTexture } | null = null;
+  private readonly noPanelShadowBuffer: GpuBuffer;
+  private panelShadowInput: { readonly buffer: GpuBuffer; readonly texture: GpuTexture } | null = null;
   private shadowGroup: { group: GPUBindGroup; key: string } | null = null;
   /** 뒷배경이 없을 때 꽂는 검정 한 점, 뒷배경 밉을 채우는 셰이더 그리기 */
   private blackColor: GpuTexture | null = null;
@@ -182,6 +186,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     this.noOcclusionBuffer = gpu.buffer(BufferUsage.UNIFORM, OCCLUSION_LAYOUT.size, 'sky occlusion uniforms (none)');
     new UniformBlock(OCCLUSION_LAYOUT).flush(this.noOcclusionBuffer);
     this.noOcclusion = gpu.texture({ width: 1, height: 1, format: SHADOW_DEPTH_FORMAT, usage: TextureUsage.TEXTURE_BINDING | TextureUsage.RENDER_ATTACHMENT, label: 'no sky occlusion' });
+    this.noPanelShadowBuffer = gpu.buffer(BufferUsage.UNIFORM, PANEL_SHADOW_LAYOUT.size, 'panel shadow uniforms (none)');
+    new UniformBlock(PANEL_SHADOW_LAYOUT).flush(this.noPanelShadowBuffer);
   }
 
   /**
@@ -258,6 +264,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
       const frame = this.gpu.beginFrame();
       this.shadowInput = null;
       this.occlusionInput = null;
+      this.panelShadowInput = null;
       const featureFrame: FeatureFrame = {
         gpu: this.gpu,
         graph: this.graph,
@@ -304,6 +311,11 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
   /** 기능이 이번 프레임의 하늘 가림을 넘긴다 (`ScenePassInputs`) */
   useSkyOcclusion(occlusion: { readonly buffer: GpuBuffer; readonly texture: GpuTexture }): void {
     this.occlusionInput = occlusion;
+  }
+
+  /** 기능이 이번 프레임의 판 광원 그림자를 넘긴다 (`ScenePassInputs`) */
+  usePanelShadow(shadow: { readonly buffer: GpuBuffer; readonly texture: GpuTexture }): void {
+    this.panelShadowInput = shadow;
   }
 
   /** 보기 하나를 그린다 (`ViewDrawer`): 보기의 프레임 묶음과 그림자 없는 패스 묶음으로 */
@@ -383,6 +395,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     this.emptyShadow.destroy();
     this.noOcclusionBuffer.destroy();
     this.noOcclusion.destroy();
+    this.noPanelShadowBuffer.destroy();
     for (const v of this.views.values()) v.buffer.destroy();
     this.views.clear();
     this.variants.clear();
@@ -629,19 +642,22 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     return this.frameGroup;
   }
 
-  /** 메인 패스의 패스 묶음: 기능이 넘긴 해 그림자·하늘 가림(없으면 빈 것)과 뒷배경 그림(없으면 검정 한 점) */
+  /** 메인 패스의 패스 묶음: 기능이 넘긴 해 그림자·하늘 가림·판 광원 그림자(없으면 빈 것)과 뒷배경 그림(없으면 검정 한 점) */
   private passGroupFor(sceneColor: GPUTextureView | null = null): GPUBindGroup {
     const shadow = this.shadowInput;
     const occlusion = this.occlusionInput;
-    if (!shadow && !occlusion && !sceneColor) return this.emptyPassGroupFor();
+    const panel = this.panelShadowInput;
+    if (!shadow && !occlusion && !panel && !sceneColor) return this.emptyPassGroupFor();
     const inputs: PassInputs = {
       shadowBuffer: shadow?.buffer ?? this.passBuffer,
       shadowTexture: shadow?.texture ?? this.emptyShadow,
       occlusionBuffer: occlusion?.buffer ?? this.noOcclusionBuffer,
       occlusionTexture: occlusion?.texture ?? this.noOcclusion,
+      panelShadowBuffer: panel?.buffer ?? this.noPanelShadowBuffer,
+      panelShadowTexture: panel?.texture ?? this.noOcclusion,
       sceneColor,
     };
-    const key = [inputs.shadowBuffer, inputs.shadowTexture, inputs.occlusionBuffer, inputs.occlusionTexture]
+    const key = [inputs.shadowBuffer, inputs.shadowTexture, inputs.occlusionBuffer, inputs.occlusionTexture, inputs.panelShadowBuffer, inputs.panelShadowTexture]
       .map((r) => `${this.resourceId(r)}.${r.version}`)
       .concat(sceneColor ? String(this.resourceId(sceneColor)) : '-')
       .join('/');
@@ -663,7 +679,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
 
   private emptyPassGroupFor(): GPUBindGroup {
     return (this.emptyPassGroup ??= this.passGroup(
-      { shadowBuffer: this.passBuffer, shadowTexture: this.emptyShadow, occlusionBuffer: this.noOcclusionBuffer, occlusionTexture: this.noOcclusion, sceneColor: null },
+      { shadowBuffer: this.passBuffer, shadowTexture: this.emptyShadow, occlusionBuffer: this.noOcclusionBuffer, occlusionTexture: this.noOcclusion, panelShadowBuffer: this.noPanelShadowBuffer, panelShadowTexture: this.noOcclusion, sceneColor: null },
       'pass (no shadow)',
     ));
   }
@@ -683,6 +699,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
         { binding: 4, resource: this.gpu.samplers.get(SAMPLERS.linearClamp) },
         { binding: 5, resource: { buffer: inputs.occlusionBuffer.gpu } },
         { binding: 6, resource: inputs.occlusionTexture.arrayView() },
+        { binding: 7, resource: { buffer: inputs.panelShadowBuffer.gpu } },
+        { binding: 8, resource: inputs.panelShadowTexture.arrayView() },
       ],
       label,
     });

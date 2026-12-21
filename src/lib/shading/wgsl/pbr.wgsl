@@ -91,13 +91,14 @@ fn panelHit(i: u32, world: vec3f) -> PanelHit {
   return hit;
 }
 
-/// 판 광원을 모두 더한 직사광 (frame.panelCount개). base를 검게 주면 반사만 남는다
-fn pbrPanels(n: vec3f, v: vec3f, world: vec3f, base: vec3f, metallic: f32, roughness: f32) -> vec3f {
+/// 판 광원을 모두 더한 직사광 (frame.panelCount개). base를 검게 주면 반사만 남는다.
+/// 판마다 render 층 머리의 `panelShadow`(판 광원 그림자 기능이 없으면 1)로 가린다. `geometryNormal`은 요철을 넣지 않은 면 법선 (그림자 읽기 밀기)
+fn pbrPanels(n: vec3f, v: vec3f, world: vec3f, geometryNormal: vec3f, base: vec3f, metallic: f32, roughness: f32) -> vec3f {
   var sum = vec3f(0.0);
   let count = u32(frame.panelCount + 0.5);
   for (var i = 0u; i < count; i++) {
     let hit = panelHit(i, world);
-    sum += pbrDirect(n, v, hit.l, base, metallic, roughness, hit.color);
+    sum += pbrDirect(n, v, hit.l, base, metallic, roughness, hit.color * panelShadow(i, world, geometryNormal));
   }
   return sum;
 }
