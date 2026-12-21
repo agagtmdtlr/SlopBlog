@@ -17,7 +17,7 @@ describe('소품 재질 → gpu 길 재질', () => {
     expect(material.get('wearWeights')).toEqual(WEAR_PROFILES.plasticMatte.weights);
     expect(material.texture('map')).toBe(map);
     expect((material.texture('wear') as { label: string }).label).toBe(HOME_WEAR_TEXTURE);
-    expect(material.defines().map(([name]) => name)).toEqual(['DOUBLE_SIDED', 'MAP', 'MAP_BUMP', 'SURFACE', 'WEAR']);
+    expect(material.defines().map(([name]) => name)).toEqual(['DOUBLE_SIDED', 'ENV_MAP', 'LIGHT_MASK', 'MAP', 'MAP_BUMP', 'SURFACE', 'WEAR']);
   });
 
   it('무늬 없는 슬롯 재질도 무늬 코드를 넣고, 값 그림은 금속성·거칠기 자리에 꽂는다', () => {
@@ -25,7 +25,7 @@ describe('소품 재질 → gpu 길 재질', () => {
     const material = homeSceneMaterial({ slotted: true, metalRoughMap: rough });
     expect(material.get('surface')).toBe(-1);
     expect(material.texture('metalRough')).toBe(rough);
-    expect(material.defines().map(([name]) => name)).toEqual(['METAL_ROUGH_MAP', 'SURFACE']);
+    expect(material.defines().map(([name]) => name)).toEqual(['ENV_MAP', 'LIGHT_MASK', 'METAL_ROUGH_MAP', 'SURFACE']);
   });
 
   it('그리는 동안 바뀌는 색은 다시 넣을 때 따라간다', () => {

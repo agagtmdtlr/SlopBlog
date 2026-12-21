@@ -113,7 +113,14 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   metallic = coat.metallic;
 
   let l = frame.lightDirection;
-  let lightColor = frame.lightColor * receivedShadow(world, geometryNormal);
+  // 재질마다 해를 받는 배율 (three 길 `lightColor` 덮어쓰기와 같다: 해 색 × 배율)
+  var lightColor = frame.lightColor * material.lightScale * receivedShadow(world, geometryNormal);
+  if (LIGHT_MASK) {
+    // 직사광 가림 그림 (창 구멍·커튼, three 길 `PbrOptions.lightMask`): 행렬이 월드 자리를 그림 uv로 옮기고, 그림 밖은 가린다
+    let maskUv = (material.lightMaskMatrix * vec4f(world, 1.0)).xy;
+    let inside = step(0.0, maskUv.x) * step(maskUv.x, 1.0) * step(0.0, maskUv.y) * step(maskUv.y, 1.0);
+    lightColor *= textureSampleLevel(lightMaskTexture, lightMaskSampler, maskUv, 0.0).r * inside;
+  }
   var direct = pbrDirect(n, v, l, base, metallic, roughness, lightColor);
   if (SHEEN) {
     direct += pbrSheen(n, v, l, material.sheen, material.sheenRoughness, lightColor);
@@ -128,9 +135,28 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   let sky = skyVisibility(world, geometryNormal);
   let skyLight = frame.skyColor * sky;
   let groundLight = frame.groundColor * mix(1.0, sky, 0.5);
-  var ambient = pbrAmbient(n, v, frame.up, base, metallic, roughness, skyLight, groundLight);
-  if (SHEEN) {
-    ambient += pbrSheenAmbient(n, v, material.sheen, mix(groundLight, skyLight, dot(n, frame.up) * 0.5 + 0.5));
+  var ambient = vec3f(0.0);
+  // 환경 맵 둘레 빛 (three 길 `envMap`): 세기가 0이면 하늘·땅 빛으로 돌아간다
+  var diffuseLight = vec3f(0.0);
+  var specularLight = vec3f(0.0);
+  let useEnv = ENV_MAP && material.envIntensity > 0.0;
+  if (ENV_MAP) {
+    let rough = clamp(roughness, 0.04, 1.0);
+    let r = reflect(-v, n);
+    // three가 그린 큐브와 같은 면을 읽는 방향 (`environmentCube.ts`의 `environmentDirection`)
+    specularLight = textureSampleLevel(envTexture, envSampler, vec3f(-r.x, r.y, r.z), sqrt(rough) * material.envMaxLod).rgb * material.envIntensity * sky;
+    diffuseLight = textureSampleLevel(envTexture, envSampler, vec3f(-n.x, n.y, n.z), max(material.envMaxLod - 2.0, 0.0)).rgb * material.envIntensity * sky;
+  }
+  if (useEnv) {
+    ambient = pbrAmbientLit(n, v, base, metallic, roughness, diffuseLight, specularLight);
+    if (SHEEN) {
+      ambient += pbrSheenAmbient(n, v, material.sheen, diffuseLight);
+    }
+  } else {
+    ambient = pbrAmbient(n, v, frame.up, base, metallic, roughness, skyLight, groundLight);
+    if (SHEEN) {
+      ambient += pbrSheenAmbient(n, v, material.sheen, mix(groundLight, skyLight, dot(n, frame.up) * 0.5 + 0.5));
+    }
   }
   var color = (direct + ambient + material.emissive) * material.exposure;
   var outAlpha = 1.0;
@@ -138,7 +164,11 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     // 반사만 따로 구한다: 바탕색이 검으면 유전체는 반사(F0 4%)만 남는다. 퍼지는 빛은 알파만큼, 반사는 그대로 더한다 (미리 곱한 알파)
     let black = vec3f(0.0);
     var reflection = pbrDirect(n, v, l, black, 0.0, roughness, lightColor) + pbrPanels(n, v, world, black, 0.0, roughness);
-    reflection += pbrAmbient(n, v, frame.up, black, 0.0, roughness, frame.skyColor, frame.groundColor);
+    if (useEnv) {
+      reflection += pbrAmbientLit(n, v, black, 0.0, roughness, diffuseLight, specularLight);
+    } else {
+      reflection += pbrAmbient(n, v, frame.up, black, 0.0, roughness, frame.skyColor, frame.groundColor);
+    }
     reflection *= material.exposure;
     outAlpha = mix(material.opacity, 1.0, grazing(max(dot(n, v), 0.0), 5.0));
     color = (color - reflection) * outAlpha + reflection;
