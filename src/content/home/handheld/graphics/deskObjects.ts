@@ -2,10 +2,9 @@ import type { Group, Object3D } from 'three';
 import type { Bounds } from '../../../../lib/editable';
 import type { KindDef, Spot } from '../../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
-import { BODY, MODEL_SCALE } from '../layout';
 import { createDeskAircon, type DeskAircon } from './deskAircon';
 import { createDeskCalendar, type DeskCalendar } from './deskCalendar';
-import { createDeskDiary, DIARY, diaryTop, type DeskDiary } from './deskDiary';
+import { createDeskDiary, type DeskDiary } from './deskDiary';
 import { createDeskChair, type DeskChair } from './deskChair';
 import { createDeskClock, type DeskClock } from './deskClock';
 import { createDeskComputer, type DeskComputer } from './deskComputer';
@@ -14,16 +13,17 @@ import { createDeskEarphones, type DeskEarphones } from './deskEarphones';
 import { createDeskFan, type DeskFan } from './deskFan';
 import { createDeskGamepad, type DeskGamepad } from './deskGamepad';
 import { createDeskGlass } from './deskGlass';
-import { createDeskKeyboard, keyboardSize, type DeskKeyboard } from './deskKeyboard';
+import { createDeskKeyboard, type DeskKeyboard } from './deskKeyboard';
 import { createDeskMagazine, type DeskMagazine } from './deskMagazine';
-import { createDeskMat, DESK_MAT, type DeskMat } from './deskMat';
+import { createDeskMat, type DeskMat } from './deskMat';
 import { createDeskMonitor, type DeskMonitor } from './deskMonitor';
 import { createDeskMouse, type DeskMouse } from './deskMouse';
 import { createDeskMug, type DeskMug } from './deskMug';
 import { createDeskPhone, type DeskPhone } from './deskPhone';
 import { createDeskPoster, type DeskPoster } from './deskPoster';
 import { createDeskPowerStrip, type DeskPowerStrip } from './deskPowerStrip';
-import { placeOnDesk, placeOnWindowWall } from './deskPlacement';
+import { applyPose, placeInSpace } from './deskPlacement';
+import { deskPose } from '../look/deskSpaces';
 import { createDeskWorldMap, type DeskWorldMap } from './deskWorldMap';
 import { createDeskRadio, type DeskRadio } from './deskRadio';
 import { createDeskPlant, type DeskPlant } from './deskPlant';
@@ -34,7 +34,6 @@ import { createDeskRobot, type DeskRobot } from './deskRobot';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
 import { createDeskWebcam, type DeskWebcam } from './deskWebcam';
 import { createEraser, createLoosePencil, createPencilCup, type DeskStationery } from './deskStationery';
-import { ROOM, WINDOW } from './windowLight';
 
 /** 책상 소품 하나 (종류가 만드는 것) */
 /** 그룹 하나뿐인 소품 (게임기를 돌리는 그룹, 물컵) */
@@ -149,11 +148,22 @@ export interface DeskKindsOptions {
 
 /**
  * 책상 소품의 종류 (종류 명세 `deskLayout.ts`에 만들기·옮기기·고르기 상자를 붙인 것, `lib/sceneObjects`).
- * 배치 파일의 자리로 만들고 `placeOnDesk`로 책상 판 위에 놓는다. 디스크 무더기는 자리가 바뀌면 잡지·게임기와 함께 다시 떨어뜨려 쌓는다.
+ * 배치 파일의 자리로 만들고 공간 표(`look/deskSpaces.ts`의 `deskPose`)로 판 좌표에 놓는다. 디스크 무더기는 자리가 바뀌면 잡지·게임기와 함께 다시 떨어뜨려 쌓는다.
  * 게임기는 뒷면이 책상에 닿게(원점이 판 좌표 z = 0) 놓는다.
  */
-export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot, matSpot, diarySpot, bounds }: DeskKindsOptions): Readonly<Record<DeskKind, KindDef<Record<string, never>, DeskObject>>> {
-  const placeGroup = (object: DeskObject, spot: Spot) => placeOnDesk(deskGroup(object), spot, floorZ);
+export function deskKinds({
+  title,
+  floorZ,
+  handheld,
+  handheldSpot,
+  magazineSpot,
+  matSpot,
+  diarySpot,
+  bounds,
+}: DeskKindsOptions): Readonly<Record<DeskKind, KindDef<Record<string, never>, DeskObject>>> {
+  // 놓이는 곳·받침은 공간 표(`look/deskSpaces.ts`의 `DESK_PLACES`)가 종류마다 정한다: 장패드·다이어리 위면 그 윗면에, 게임기는 뒷면이 책상에 닿게, 의자·선풍기는 방 바닥, 포스터·에어컨은 뒤 벽, 세계 지도는 창 벽
+  const supports = { mat: matSpot, diary: diarySpot };
+  const placeGroup = (object: DeskObject, spot: Spot) => applyPose(deskGroup(object), deskPose(object.kind, spot, floorZ, supports));
   const kind = (name: DeskKind, create: () => DeskObject, place: (object: DeskObject, spot: Spot) => void = placeGroup) => ({
     ...DESK_KIND_SPECS[name],
     build: (_: unknown, spot: Spot) => {
@@ -167,44 +177,10 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
   const placeDiscs = (object: DeskObject, spot: Spot) => {
     if (object.kind === 'discs') object.prop.place(spot, magazineSpot(), handheldSpot());
   };
-  // 게임기 모델 원점은 몸체 앞면 쪽이라 뒷면이 책상 윗면(`floorZ`)에 닿는 높이는 크기 1에서 0이다.
-  const placeHandheld = (object: DeskObject, spot: Spot) => {
-    placeOnDesk(deskGroup(object), spot, floorZ);
-    deskGroup(object).position.z = -BODY.depth * MODEL_SCALE * (1 - spot[3]) + spot[4];
-  };
-  // 키보드 가운데(앞 가장자리에서 반 깊이 뒤)가 장패드 안이면 장패드 윗면에 놓는다
-  const placeKeyboard = (object: DeskObject, spot: Spot) => {
-    placeGroup(object, spot);
-    if (object.kind !== 'keyboard') return;
-    const [x, y, turn, scale] = spot;
-    const half = (keyboardSize().depth * scale) / 2;
-    // 장패드 위면 장패드 윗면(들어 올린 높이 + 크기만큼 두께)만큼 올린다
-    const mat = matSpot();
-    if (onMat(x - Math.sin(turn) * half, y + Math.cos(turn) * half, mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
-  };
-  // 머그·스마트폰·필기도구·멀티탭·게임 컨트롤러는 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
-  const placeOnMatTop = (object: DeskObject, spot: Spot) => {
-    placeGroup(object, spot);
-    const mat = matSpot();
-    if (onMat(spot[0], spot[1], mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
-  };
-  // 연필·지우개는 바닥 가운데가 다이어리 표지 안이면 표지 윗면에, 아니면 머그처럼 장패드 위에 놓는다 (2026-12-13 사용자 요청: 다이어리 위에 연필과 지우개)
-  const placeOnDiaryTop = (object: DeskObject, spot: Spot) => {
-    const diary = diarySpot();
-    if (!onDiary(spot[0], spot[1], diary)) return placeOnMatTop(object, spot);
-    placeGroup(object, spot);
-    deskGroup(object).position.z += diarySurface(diary, matSpot());
-  };
-  // 의자·선풍기는 방 바닥(놓이는 곳 room)에 놓는다: 판 좌표 z = 0이 장판 윗면이다
-  const placeOnFloor = (object: DeskObject, spot: Spot) => placeOnDesk(deskGroup(object), spot, floorZ + ROOM.floor);
-  // 포스터와 벽걸이 에어컨은 뒤 벽(놓이는 곳 wall)에 붙인다
-  const placeWall = (object: DeskObject, spot: Spot) => placeOnWall(deskGroup(object), spot, floorZ);
-  // 세계 지도 포스터는 창 벽(놓이는 곳 windowWall)에 세운다
-  const placeWindowWall = (object: DeskObject, spot: Spot) => placeOnWindowWall(deskGroup(object), spot, floorZ, WINDOW.wallX);
   return {
-    handheld: kind('handheld', () => ({ kind: 'handheld', prop: { group: handheld } }), placeHandheld),
+    handheld: kind('handheld', () => ({ kind: 'handheld', prop: { group: handheld } })),
     magazine: kind('magazine', () => ({ kind: 'magazine', prop: createDeskMagazine(title) })),
-    keyboard: kind('keyboard', () => ({ kind: 'keyboard', prop: createDeskKeyboard() }), placeKeyboard),
+    keyboard: kind('keyboard', () => ({ kind: 'keyboard', prop: createDeskKeyboard() })),
     mouse: kind('mouse', () => ({ kind: 'mouse', prop: createDeskMouse() })),
     discs: kind('discs', () => ({ kind: 'discs', prop: createDeskDiscs(floorZ) }), placeDiscs),
     earphones: kind('earphones', () => ({ kind: 'earphones', prop: createDeskEarphones() })),
@@ -215,63 +191,32 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     calendar: kind('calendar', () => ({ kind: 'calendar', prop: createDeskCalendar() })),
     speaker: kind('speaker', () => ({ kind: 'speaker', prop: createDeskSpeaker() })),
     computer: kind('computer', () => ({ kind: 'computer', prop: createDeskComputer() })),
-    chair: kind('chair', () => ({ kind: 'chair', prop: createDeskChair() }), placeOnFloor),
-    mug: kind('mug', () => ({ kind: 'mug', prop: createDeskMug() }), placeOnMatTop),
-    fan: kind('fan', () => ({ kind: 'fan', prop: createDeskFan() }), placeOnFloor),
-    phone: kind('phone', () => ({ kind: 'phone', prop: createDeskPhone() }), placeOnMatTop),
-    ringsPoster: kind('ringsPoster', () => ({ kind: 'ringsPoster', prop: createDeskPoster('rings') }), placeWall),
-    heroPoster: kind('heroPoster', () => ({ kind: 'heroPoster', prop: createDeskPoster('hero') }), placeWall),
-    pencilCup: kind('pencilCup', () => ({ kind: 'pencilCup', prop: createPencilCup() }), placeOnMatTop),
-    pencil: kind('pencil', () => ({ kind: 'pencil', prop: createLoosePencil() }), placeOnDiaryTop),
-    eraser: kind('eraser', () => ({ kind: 'eraser', prop: createEraser() }), placeOnDiaryTop),
-    powerStrip: kind('powerStrip', () => ({ kind: 'powerStrip', prop: createDeskPowerStrip() }), placeOnMatTop),
-    worldMap: kind('worldMap', () => ({ kind: 'worldMap', prop: createDeskWorldMap() }), placeWindowWall),
-    aircon: kind('aircon', () => ({ kind: 'aircon', prop: createDeskAircon() }), placeWall),
-    gamepad: kind('gamepad', () => ({ kind: 'gamepad', prop: createDeskGamepad() }), placeOnMatTop),
+    chair: kind('chair', () => ({ kind: 'chair', prop: createDeskChair() })),
+    mug: kind('mug', () => ({ kind: 'mug', prop: createDeskMug() })),
+    fan: kind('fan', () => ({ kind: 'fan', prop: createDeskFan() })),
+    phone: kind('phone', () => ({ kind: 'phone', prop: createDeskPhone() })),
+    ringsPoster: kind('ringsPoster', () => ({ kind: 'ringsPoster', prop: createDeskPoster('rings') })),
+    heroPoster: kind('heroPoster', () => ({ kind: 'heroPoster', prop: createDeskPoster('hero') })),
+    pencilCup: kind('pencilCup', () => ({ kind: 'pencilCup', prop: createPencilCup() })),
+    pencil: kind('pencil', () => ({ kind: 'pencil', prop: createLoosePencil() })),
+    eraser: kind('eraser', () => ({ kind: 'eraser', prop: createEraser() })),
+    powerStrip: kind('powerStrip', () => ({ kind: 'powerStrip', prop: createDeskPowerStrip() })),
+    worldMap: kind('worldMap', () => ({ kind: 'worldMap', prop: createDeskWorldMap() })),
+    aircon: kind('aircon', () => ({ kind: 'aircon', prop: createDeskAircon() })),
+    gamepad: kind('gamepad', () => ({ kind: 'gamepad', prop: createDeskGamepad() })),
     radio: kind('radio', () => ({ kind: 'radio', prop: createDeskRadio() })),
     plant: kind('plant', () => ({ kind: 'plant', prop: createDeskPlant() })),
     cassettes: kind('cassettes', () => ({ kind: 'cassettes', prop: createDeskCassettes('radio') })),
     cassettesCase: kind('cassettesCase', () => ({ kind: 'cassettesCase', prop: createDeskCassettes('case') })),
-    businessCard: kind('businessCard', () => ({ kind: 'businessCard', prop: createDeskBusinessCard() }), placeOnMatTop),
-    stickyPads: kind('stickyPads', () => ({ kind: 'stickyPads', prop: createDeskStickyPads() }), placeOnMatTop),
-    diary: kind('diary', () => ({ kind: 'diary', prop: createDeskDiary() }), placeOnMatTop),
+    businessCard: kind('businessCard', () => ({ kind: 'businessCard', prop: createDeskBusinessCard() })),
+    stickyPads: kind('stickyPads', () => ({ kind: 'stickyPads', prop: createDeskStickyPads() })),
+    diary: kind('diary', () => ({ kind: 'diary', prop: createDeskDiary() })),
     robot: kind('robot', () => ({ kind: 'robot', prop: createDeskRobot() })),
     webcam: kind('webcam', () => ({ kind: 'webcam', prop: createDeskWebcam() })),
   };
 }
 
-/**
- * 뒤 벽 자리 → 눕힌 판 좌표 (놓이는 곳 wall, `deskLayout.ts`의 `wallSpace`). 벽 x는 판 x, 벽 y는 책상 윗면(`floorZ`)에서 잰 높이,
- * 높이 값은 벽(`ROOM.back`)에서 방 쪽(−y)으로 띄운 거리다. 소품 제 좌표는 x 오른쪽, y 위, z 방 쪽이고 돌림은 벽면 안에서 기운 각이다.
- * 판 행렬(`deskScene.ts`의 벽 `frame`)과 같은 셈이다: 벽 바탕 = (0, `ROOM.back`, `floorZ`)로 옮기고 x축으로 90° 세운 것.
- */
-export function placeOnWall(object: Object3D, [x, y, turn, scale, lift]: Spot, floorZ: number): void {
-  object.position.set(x, ROOM.back - lift, floorZ + y);
-  object.rotation.set(Math.PI / 2, 0, turn);
-  object.scale.setScalar(scale);
-}
+/** 뒤 벽 자리 → 눕힌 판 좌표 (놓이는 곳 wall, 공간 표 `look/deskSpaces.ts`) */
+export const placeOnWall = (object: Object3D, spot: Spot, floorZ: number): void => placeInSpace(object, 'wall', spot, floorZ);
 
-/** 책상 판의 점 (x, y)가 장패드 자리 `mat` 위에 있는지 (장패드 제 좌표로 돌려 잰다) */
-export function onMat(x: number, y: number, [mx, my, turn, scale]: readonly number[]): boolean {
-  const dx = x - mx;
-  const dy = y - my;
-  const u = dx * Math.cos(turn) + dy * Math.sin(turn);
-  const v = -dx * Math.sin(turn) + dy * Math.cos(turn);
-  return Math.abs(u) <= (DESK_MAT.width * scale) / 2 && Math.abs(v) <= (DESK_MAT.depth * scale) / 2;
-}
-
-/** 책상 판의 점 (x, y)가 다이어리 자리 `diary`의 표지 안에 있는지 (다이어리 제 좌표로 돌려 잰다) */
-export function onDiary(x: number, y: number, [dx, dy, turn, scale]: readonly number[]): boolean {
-  const ox = x - dx;
-  const oy = y - dy;
-  const u = ox * Math.cos(turn) + oy * Math.sin(turn);
-  const v = -ox * Math.sin(turn) + oy * Math.cos(turn);
-  return Math.abs(u) <= (DIARY.width * scale) / 2 && Math.abs(v) <= (DIARY.length * scale) / 2;
-}
-
-/** 다이어리 표지 윗면의 높이 (책상 윗면에서): 다이어리 들어 올림, 장패드 위면 장패드 윗면, 크기만큼 다이어리 두께 */
-export function diarySurface(diary: readonly number[], mat: readonly number[]): number {
-  const [x, y, , scale, lift = 0] = diary;
-  const matTop = onMat(x, y, mat) ? (mat[4] ?? 0) + DESK_MAT.thickness * (mat[3] ?? 1) : 0;
-  return lift + matTop + diaryTop() * scale;
-}
+export { diarySurface, onDiary, onMat } from '../look/deskSpaces';
