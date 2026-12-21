@@ -10,6 +10,7 @@ export { gpuAvailable } from './available';
 export { GpuBuffer, alignTo, resourceKindOf, type GpuBufferOwner } from './buffer';
 export { GpuTexture, TEXEL_BYTES, textureBytes, mipCount, type GpuTextureDesc } from './texture';
 export { GpuImageTexture, canvasDownscale, type GpuImageSource, type MipDownscaler } from './imageTexture';
+export { GpuDataTexture, DATA_FORMAT_BYTES, halveRgba8, type GpuDataFormat, type GpuDataSource } from './dataTexture';
 export { GpuMemory, type GpuMemoryTotals, type GpuResourceKind } from './memory';
 export { SamplerCache, SAMPLERS, samplerKey, samplerDescriptor, type SamplerDesc } from './sampler';
 export { ShaderModuleCache, formatShaderMessages } from './shader';

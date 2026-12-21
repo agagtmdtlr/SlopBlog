@@ -15,6 +15,11 @@ export interface ShadowFeatureOptions {
   readonly slopeBias?: number;
   /** 빛 묶음에 해 그림자 둘레(`SceneLights.setShadow`)가 없을 때 쓸 둘레. 없으면 그 프레임은 그리지 않는다 */
   readonly area?: SunShadow;
+  /**
+   * 깊이 그림을 언제 다시 그릴지. `always`(기본)는 매 프레임, `changed`는 빛 행렬이 바뀌었거나 `invalidate()`를 불렀을 때만
+   * (움직이지 않는 큰 장면: 행성처럼 4096²를 매 프레임 그리면 무겁다. 그림자를 드리우는 것이 움직이면 쓰는 곳이 `invalidate`를 부른다)
+   */
+  readonly redraw?: 'always' | 'changed';
 }
 
 /** 해 그림자 기본값 (three 길 `PBR_DEFAULTS.shadowBias`·`shadowNormalBias`와 같다) */
@@ -62,9 +67,20 @@ export class ShadowFeature implements RenderFeature {
   private readonly projection = new Matrix4();
   private readonly lightMatrix = new Matrix4();
   readonly size: number;
+  /** 깊이 그림에 지금 쓸모 있는 내용이 있는지, 다음 프레임에 다시 그릴지 (`redraw: 'changed'`) */
+  private drawn = false;
+  private dirty = true;
+  private readonly lastMatrix = new Float32Array(16);
+  /** 이번 프레임에 그림자를 쓰는지 (그리지 않아도 지난 그림을 읽는다) */
+  private active = false;
 
   constructor(private readonly options: ShadowFeatureOptions = {}) {
     this.size = options.size ?? SHADOW_DEFAULTS.size;
+  }
+
+  /** 다음 프레임에 깊이 그림을 다시 그린다 (`redraw: 'changed'`에서 그림자를 드리우는 것이 움직였을 때) */
+  invalidate(): void {
+    this.dirty = true;
   }
 
   attach(gpu: GpuContext): void {
@@ -76,20 +92,31 @@ export class ShadowFeature implements RenderFeature {
       label: 'sun shadow map',
     });
     this.buffer = gpu.buffer(BufferUsage.UNIFORM, PASS_LAYOUT.size, 'sun shadow uniforms');
+    this.drawn = false;
   }
 
   prepare(frame: FeaturePrepare): void {
     this.view = null;
+    this.active = false;
     const shadow = frame.lights.sun.shadow ?? this.options.area ?? null;
     if (!shadow || !this.buffer) return;
-    const { eye, near, far } = shadowCamera(frame.lights.sun.direction, shadow.center, shadow.radius);
+    this.active = true;
+    const { eye, near, far } = shadowCamera(frame.lights.sun.direction, shadow.center, shadow.radius, shadow.distance);
     this.viewMatrix.makeView(eye, shadow.center, upFor(frame.lights.sun.direction));
     const r = shadow.radius;
     this.projection.makeOrthographic(-r, r, r, -r, near, far, 'webgpu');
     this.lightMatrix.copy(this.projection).multiply(this.viewMatrix);
-    this.block.set('shadowMatrix', this.lightMatrix.toArray(new Float32Array(16)) as Float32Array);
-    this.block.set('shadowParams', [1, shadow.bias ?? SHADOW_DEFAULTS.bias, shadow.normalBias ?? SHADOW_DEFAULTS.normalBias, 1 / this.size]);
+    const matrix = this.lightMatrix.toArray(new Float32Array(16)) as Float32Array;
+    this.block.set('shadowMatrix', matrix);
+    this.block.set('shadowParams', [1, shadow.bias ?? SHADOW_DEFAULTS.bias, shadow.normalBias ?? SHADOW_DEFAULTS.normalBias, (shadow.softness ?? 1) / this.size]);
     this.block.flush(this.buffer);
+    if (this.options.redraw === 'changed') {
+      const same = this.drawn && !this.dirty && matrix.every((v, i) => v === this.lastMatrix[i]);
+      if (same) return;
+      this.lastMatrix.set(matrix);
+      this.dirty = false;
+      this.drawn = true;
+    }
     this.view = frame.addView({
       name: 'sun shadow',
       flavor: 'depth',
@@ -105,11 +132,21 @@ export class ShadowFeature implements RenderFeature {
   }
 
   beforeScene(frame: FeatureFrame): void {
-    if (!this.view || !this.map || !this.buffer) return;
-    const handle = frame.graph.importTexture(this.map, 'sun shadow map');
-    frame.graph.addPass(new DepthViewPass('sun shadow', handle, this.view, frame.drawer));
-    frame.scenePass.read(handle);
+    if (!this.active || !this.map || !this.buffer) return;
+    // 다시 그리지 않는 프레임(`redraw: 'changed'`)은 지난 깊이 그림을 그대로 읽는다
+    if (this.view) {
+      // 파이프라인이 아직 준비되지 않아 빠진 것이 있으면 덜 그린 그림이다: 다음 프레임에 다시 그린다
+      if (this.view.pending > 0) this.dirty = true;
+      const handle = frame.graph.importTexture(this.map, 'sun shadow map');
+      frame.graph.addPass(new DepthViewPass('sun shadow', handle, this.view, frame.drawer));
+      frame.scenePass.read(handle);
+    }
     frame.passInputs.useShadow({ buffer: this.buffer, texture: this.map });
+  }
+
+  /** 이번 프레임 깊이 그림에서 파이프라인이 덜 준비돼 빠진 그리기 수 (첫 프레임 판정·확인 도구가 다 그린 그림을 기다린다) */
+  pending(): number {
+    return this.view?.pending ?? 0;
   }
 
   /** 지난 `prepare`의 빛 행렬 (월드 → 깊이 그림 자르기 공간, 시험·디버그) */
@@ -123,15 +160,19 @@ export class ShadowFeature implements RenderFeature {
     this.map = null;
     this.buffer = null;
     this.view = null;
+    this.drawn = false;
   }
 }
 
-/** 해 쪽으로 둘레 지름만큼 물러난 자리에서 둘레 구를 앞뒤로 덮는 깊이 범위 */
-export function shadowCamera(direction: readonly number[], center: Vec3, radius: number): { eye: Vec3; near: number; far: number } {
+/**
+ * 해 쪽으로 물러난 빛 카메라 자리와 깊이 범위. 거리를 주지 않으면 둘레 지름만큼 물러나 가까이(반지름의 1%)부터 넓게 덮고,
+ * 주면 둘레 구 앞뒤(거리 ± 반지름)만 덮는다 (three 길 콘텐츠가 직접 잡은 빛 카메라와 같은 깊이 범위).
+ */
+export function shadowCamera(direction: readonly number[], center: Vec3, radius: number, distance?: number): { eye: Vec3; near: number; far: number } {
   const len = Math.hypot(direction[0], direction[1], direction[2]) || 1;
-  const d = 2 * radius;
+  const d = distance ?? 2 * radius;
   const eye: Vec3 = [center[0] + (direction[0] / len) * d, center[1] + (direction[1] / len) * d, center[2] + (direction[2] / len) * d];
-  return { eye, near: radius * 0.01, far: d + radius };
+  return distance === undefined ? { eye, near: radius * 0.01, far: d + radius } : { eye, near: Math.max(1e-4, d - radius), far: d + radius };
 }
 
 /** 빛 방향과 겹치지 않는 위쪽 */

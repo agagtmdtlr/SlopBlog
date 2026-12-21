@@ -38,6 +38,8 @@ export class DrawView {
   /** 이번 프레임에 부탁받았나 (안 받은 보기는 프레임 끝에 놓는다) */
   requested = true;
   draws = 0;
+  /** 이번 프레임에 파이프라인이 아직 준비되지 않아 빠진 그리기 수. 0이 아니면 그림이 덜 그려졌다 (`redraw: 'changed'`는 다음 프레임에 다시 그린다) */
+  pending = 0;
 
   constructor(
     public desc: DrawViewDesc,

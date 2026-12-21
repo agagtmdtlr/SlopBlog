@@ -360,6 +360,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     view.requested = true;
     view.queue.clear();
     view.draws = 0;
+    view.pending = 0;
     const vp = this.scratch.fromArray(desc.projection).multiply(Matrix4.from(desc.view)).toArray(new Float32Array(16)) as Float32Array;
     view.frustum.setFromMatrix(vp, 'webgpu');
     this.writeFrame(view.block, { viewProjection: vp, view: desc.view, projection: desc.projection, position: desc.position, near: desc.near, far: desc.far }, frameView, lights, tone, seconds);
@@ -492,6 +493,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
       }
       if (!variant.pipeline) {
         if (main) this.stats.pending++;
+        else view!.pending++;
         return false;
       }
       const item = queue.push();

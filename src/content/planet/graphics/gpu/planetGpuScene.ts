@@ -1,0 +1,355 @@
+import { VORONOI_CHUNK } from '../../../../lib/shading/wgsl/voronoi';
+import { icosahedronGeometry, mergeGeometries, sphereGeometry, type Geometry } from '../../../../lib/geometry';
+import { surfaceAxes, surfaceDirection, surfaceLatLon } from '../../../../lib/editable';
+import { HeightData, SphereTerrainMesh, type SphereHeightField } from '../../../../lib/heightField';
+import type { Vec3 } from '../../../../lib/math/math';
+import { pickIndex, type PropKind } from '../../../../lib/props';
+import { PROP_LINEAR_COLORS, propParts, treeShapes } from '../../../../lib/props/shapes';
+import { ShadowFeature, type RenderContext } from '../../../../lib/render';
+import { InstanceSet, Material, Mesh, Node, Scene, SceneLights } from '../../../../lib/scene';
+import { spawnLayout, type KindDef, type Kinds, type SpawnedObject, type Spot } from '../../../../lib/sceneObjects';
+import { BRUSH_MAP_SIZE, drawBrushStrokeMap } from '../../../../lib/shading/brushStrokeMap';
+import { installShading, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
+import { DataTexture } from '../../../../lib/texture';
+import { cloudBand, type Cloud } from '../../clouds';
+import { MAX_TREES, scatterForest, type Tree, type TreeKind } from '../../forest';
+import { PLANET_RADIUS } from '../../objects/terrain';
+import { KIND_SPECS, LAYOUT, type SizeShape } from '../../placement';
+import { TUNED } from '../../tuning';
+import { PLANET_TYPES } from './planetTypes';
+
+/** 소품 한 칸의 월드 크기와 묻는 깊이 (three 길 `graphics/props.ts`와 같다) */
+const UNIT = 0.012;
+const SINK = 0.25;
+/** 해 그림자: 그림 크기, 상자 반폭, 빛 카메라 거리 (three 길 `PlanetShadow`와 같다) */
+const SHADOW_SIZE = 4096;
+const SHADOW_HALF = 1.32;
+const SHADOW_DISTANCE = 4;
+/** 칠하는 동안 높이 그림을 다시 굽는 가장 짧은 간격, 숲을 다시 뿌리는 가장 짧은 간격 (ms) */
+const HEIGHT_BAKE_MS = 300;
+const FOREST_GROW_MS = 300;
+
+/** 지은 소품 하나: 노드와 크기 */
+interface GpuProp {
+  readonly node: Node;
+  readonly size: number;
+}
+
+/** 열 우선 4 × 4: 축 셋(크기 곱한)과 자리 */
+function basis(x: Vec3, y: Vec3, z: Vec3, p: Vec3): number[] {
+  return [x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, p[0], p[1], p[2], 1];
+}
+
+/** 소품·나무 자리 (three 길 `propMatrix`): 위도·경도의 땅 높이에 앉히고 크기만큼 키운다 */
+export function propMatrix(field: SphereHeightField, [latitude, longitude, heading]: Spot, size: number): number[] {
+  const { up, front, side } = surfaceAxes(latitude, longitude, heading);
+  const r = PLANET_RADIUS + field.heightAt(up) - SINK * UNIT * size;
+  const s = UNIT * size;
+  return basis(
+    [side[0] * s, side[1] * s, side[2] * s],
+    [up[0] * s, up[1] * s, up[2] * s],
+    [-front[0] * s, -front[1] * s, -front[2] * s],
+    [up[0] * r, up[1] * r, up[2] * r],
+  );
+}
+
+/** 바꿀 수 있는 한 색 (three 길 `accentColor`) */
+const accentColor = (kind: PropKind, id: string): Vec3 => {
+  const c = PROP_LINEAR_COLORS;
+  if (kind === 'house') return c.roofs[pickIndex(id, c.roofs.length)];
+  return kind === 'lighthouse' ? c.towerRed : kind === 'pine' ? c.pine : kind === 'roundTree' ? c.leaf : c.rock;
+};
+const ACCENT_ROUGHNESS: Readonly<Record<PropKind, number>> = { house: 0.8, lighthouse: 0.8, pine: 0.8, roundTree: 0.8, rock: 0.9 };
+
+/** 구름 하나의 도형: 아래를 눌러 합친 뭉게들 (three 길 `cloudGeometry`) */
+function cloudGeometry(cloud: Cloud): Geometry {
+  return mergeGeometries(
+    cloud.puffs.map((puff) => icosahedronGeometry({ radius: puff.radius, detail: 1 }).scale(1, 0.72, 1).translate(puff.x, puff.y, puff.z).computeVertexNormals()),
+  );
+}
+
+/**
+ * 작은 행성을 순수 WebGPU 길(`?engine=gpu`, docs/plans/webgpuPort.md 단계 6)의 scene 데이터로 둔다. three 길 `PlanetLayer`와 같은 장면이다:
+ * 높이 마당 땅 메시와 반투명 바다 구(공용 PBR + 콘텐츠 막, `planetTypes.ts`), 손으로 놓은 소품, 저절로 자라는 숲(인스턴싱), 도는 구름 띠, 해 그림자(4096², 바뀔 때만 다시 그린다).
+ * 빛은 장면 광원 묶음 하나(`render.lights`)이고 둘레 빛의 위쪽은 해 쪽이다. 편집기(지형 붓·오브젝트 모드)는 three 길에서만 쓴다.
+ */
+export class PlanetGpuScene {
+  readonly scene = new Scene('planet');
+  private readonly lights = new SceneLights();
+  private readonly shadow = new ShadowFeature({ size: SHADOW_SIZE, depthBias: 0, slopeBias: 0, redraw: 'changed' });
+  private readonly terrain: SphereTerrainMesh;
+  private readonly heights: HeightData;
+  private readonly strokes = new DataTexture(drawBrushStrokeMap(BRUSH_MAP_SIZE), BRUSH_MAP_SIZE, BRUSH_MAP_SIZE, 'rgba8unorm', { mipmaps: true, label: 'brush strokes' });
+  private readonly ground: Material;
+  private readonly sea: Material;
+  private readonly seaMesh: Mesh;
+  readonly props: SpawnedObject<GpuProp>[];
+  private readonly propKinds: Kinds;
+  private readonly materials = new Map<string, Material>();
+  private readonly forest: Record<TreeKind, { trunk: InstanceSet; crown: InstanceSet }>;
+  private trees: readonly Tree[] = [];
+  private readonly cloudNode = new Node('clouds');
+  private clouds: { node: Mesh; cloud: Cloud; base: number[] }[] = [];
+  private cloudShadowAt = 0;
+  private heightsDirty = false;
+  private heightsBaked = performance.now();
+  private forestDirty = false;
+  private forestGrown = 0;
+
+  constructor(
+    render: RenderContext,
+    private readonly field: SphereHeightField,
+  ) {
+    installShading(render);
+    render.shaders.register(VORONOI_CHUNK);
+    for (const type of PLANET_TYPES) render.materials.register(type);
+    render.lights = this.lights;
+    render.enable(this.shadow);
+    this.terrain = new SphereTerrainMesh(field, PLANET_RADIUS);
+    this.heights = new HeightData(field);
+    this.ground = new Material('planet.ground', {}, 'planet ground').setTexture('heights', this.heights.texture).setTexture('strokes', this.strokes);
+    this.sea = new Material('planet.sea', {}, 'planet sea').setTexture('heights', this.heights.texture).setTexture('strokes', this.strokes);
+    const groundMesh = new Mesh(this.terrain.geometry, this.ground, 'planet-ground');
+    groundMesh.castShadow = groundMesh.receiveShadow = true;
+    groundMesh.frustumCulled = false;
+    this.seaMesh = new Mesh(sphereGeometry({ radius: 1, widthSegments: 128, heightSegments: 96 }), this.sea, 'planet-sea');
+    this.seaMesh.receiveShadow = true;
+    this.propKinds = this.makeKinds();
+    this.props = spawnLayout<GpuProp>(LAYOUT, this.propKinds, TUNED.objects);
+    const propRoot = new Node('planet-props');
+    propRoot.add(...this.props.map((p) => p.instance.node));
+    this.forest = { pine: this.treeSets('pine'), roundTree: this.treeSets('roundTree') };
+    const forestRoot = new Node('planet-forest');
+    for (const { trunk, crown } of Object.values(this.forest)) forestRoot.add(trunk, crown);
+    this.rebuildClouds();
+    this.scene.add(groundMesh, this.seaMesh, propRoot, forestRoot, this.cloudNode);
+    this.growForest();
+    render.addScene(this.scene);
+  }
+
+  /** 땅 높이가 바뀌었다 (three 길 `terrainChanged`) */
+  terrainChanged(): void {
+    this.terrain.update();
+    for (const prop of this.props) this.propKinds[prop.kind].place(prop.instance, prop.spot);
+    this.refitForest();
+    this.forestDirty = true;
+    this.heightsDirty = true;
+    this.shadow.invalidate();
+  }
+
+  /** 구름 값을 바꿨다: 새로 짓는다 */
+  rebuildClouds(): void {
+    for (const { node } of this.clouds) this.cloudNode.remove(node);
+    const material = this.fixed(TUNED.clouds.color as unknown as Vec3, 1);
+    this.clouds = cloudBand(TUNED.clouds).map((cloud) => {
+      const { up, front, side } = surfaceAxes(cloud.latitude, cloud.longitude, cloud.heading);
+      const s = cloud.size;
+      const base = basis([side[0] * s, side[1] * s, side[2] * s], [up[0] * s, up[1] * s, up[2] * s], [-front[0] * s, -front[1] * s, -front[2] * s], [up[0] * cloud.orbit, up[1] * cloud.orbit, up[2] * cloud.orbit]);
+      const node = new Mesh(cloudGeometry(cloud), material, 'planet-cloud');
+      node.castShadow = node.receiveShadow = true;
+      this.cloudNode.add(node);
+      return { node, cloud, base };
+    });
+    this.shadow.invalidate();
+  }
+
+  /** 숲 규칙·해수면·소품 자리가 바뀌었다: 조금 뒤 다시 뿌린다 */
+  markForest(): void {
+    this.forestDirty = true;
+  }
+
+  /** 튜닝 값을 빛·재질·그림자에 쓰고, 구름을 돌린다. 그리기 전에 부른다 */
+  sync(sunDirection: Vec3): void {
+    const l = TUNED.light;
+    const shadow = TUNED.shadow;
+    this.lights
+      .setSun(sunDirection, [l.sunColor[0] * l.sunStrength, l.sunColor[1] * l.sunStrength, l.sunColor[2] * l.sunStrength])
+      .setAmbient([l.sky[0] * l.ambient, l.sky[1] * l.ambient, l.sky[2] * l.ambient], [l.ground[0] * l.ambient, l.ground[1] * l.ambient, l.ground[2] * l.ambient], sunDirection);
+    const shadowNow = this.lights.sun.shadow;
+    const want = shadow.enabled
+      ? { center: [0, 0, 0] as Vec3, radius: SHADOW_HALF, distance: SHADOW_DISTANCE, bias: shadow.bias, normalBias: shadow.normalBias, softness: shadow.softness * 1.5 }
+      : null;
+    if (JSON.stringify(shadowNow) !== JSON.stringify(want)) this.lights.setShadow(want);
+
+    const t = TUNED.terrain;
+    this.ground
+      .set('radius', PLANET_RADIUS)
+      .set('seaLevel', TUNED.sea.level)
+      .set('beach', t.beach)
+      .set('forestLine', t.forestLine)
+      .set('rockLine', t.rockLine)
+      .set('snowLine', t.snowLine)
+      .set('blend', t.blend)
+      .set('cliff', t.cliff)
+      .set('groundRoughness', t.roughness)
+      .set('sand', t.sand)
+      .set('grass', t.grass)
+      .set('forest', t.forest)
+      .set('rock', t.rock)
+      .set('snow', t.snow);
+    const brush = TUNED.brush;
+    const now = performance.now();
+    const sea = TUNED.sea;
+    for (const material of [this.ground, this.sea]) {
+      material
+        .set('size', brush.size)
+        .set('stretch', brush.stretch)
+        .set('soft', brush.soft)
+        .set('wobble', brush.wobble)
+        .set('strength', brush.enabled ? brush.strength : 0)
+        .set('hue', brush.hue)
+        .set('paintValue', brush.value)
+        .set('saturation', brush.saturation)
+        .set('grain', brush.grain)
+        .set('grainScale', brush.grainScale)
+        .set('paper', brush.paper);
+    }
+    this.sea
+      .set('seaLevel', sea.level)
+      .set('deep', sea.color)
+      .set('shallow', sea.shallow)
+      .set('shallowDepth', sea.shallowDepth)
+      .set('foam', sea.foam)
+      .set('foamWidth', sea.foamWidth)
+      .set('waves', sea.waves)
+      .set('waveScale', sea.waveScale)
+      .set('seaRoughness', sea.roughness)
+      .set('opacity', sea.opacity)
+      .set('time', (now / 1000) % 1000);
+    this.seaMesh.setScale(PLANET_RADIUS + sea.level);
+    this.seaMesh.visible = sea.visible;
+
+    if (this.heightsDirty && now - this.heightsBaked >= HEIGHT_BAKE_MS) {
+      this.heights.update();
+      this.heightsDirty = false;
+      this.heightsBaked = now;
+    }
+    if (this.forestDirty && now - this.forestGrown >= FOREST_GROW_MS) this.growForest();
+    // 구름은 돌고, 해 그림자는 정한 횟수로만 다시 그린다
+    const clouds = TUNED.clouds;
+    const seconds = now / 1000;
+    for (const { node, cloud, base } of this.clouds) node.setLocalMatrix(rotateY(cloud.speed * seconds, base));
+    this.cloudNode.visible = clouds.enabled;
+    if (clouds.enabled && this.clouds.length > 0 && clouds.speed > 0 && now - this.cloudShadowAt >= 1000 / clouds.shadowRate) {
+      this.cloudShadowAt = now;
+      this.shadow.invalidate();
+    }
+  }
+
+  /** 지금 땅·규칙·소품 자리로 숲을 다시 뿌린다 */
+  private growForest(): void {
+    const keepOut = this.props.map((p) => surfaceDirection(p.spot[0], p.spot[1]));
+    const rules = TUNED.forest;
+    this.trees = scatterForest(this.field, rules, TUNED.sea.level, keepOut, PLANET_RADIUS);
+    this.refitForest();
+    this.paintForest();
+    this.forestDirty = false;
+    this.forestGrown = performance.now();
+    this.shadow.invalidate();
+  }
+
+  private treeSets(kind: TreeKind): { trunk: InstanceSet; crown: InstanceSet } {
+    const { trunk, crown } = treeShapes(kind);
+    const c = PROP_LINEAR_COLORS;
+    const trunkSet = new InstanceSet(trunk, this.fixed(c.trunk, 0.8), ['instanceMatrix'], 64, `forest-${kind}-trunk`);
+    const crownSet = new InstanceSet(crown, this.fixed(c.leaf, 0.8), ['instanceMatrix', 'instanceColor'], 64, `forest-${kind}-crown`);
+    for (const set of [trunkSet, crownSet]) set.castShadow = set.receiveShadow = true;
+    return { trunk: trunkSet, crown: crownSet };
+  }
+
+  /** 나무를 새 땅 높이에 다시 앉힌다 */
+  private refitForest(): void {
+    const counts: Record<TreeKind, number> = { pine: 0, roundTree: 0 };
+    for (const tree of this.trees) counts[tree.kind]++;
+    for (const kind of ['pine', 'roundTree'] as const) {
+      this.forest[kind].trunk.setCount(Math.min(counts[kind], MAX_TREES));
+      this.forest[kind].crown.setCount(Math.min(counts[kind], MAX_TREES));
+      counts[kind] = 0;
+    }
+    for (const tree of this.trees) {
+      const { trunk, crown } = this.forest[tree.kind];
+      const index = counts[tree.kind]++;
+      const [latitude, longitude] = surfaceLatLon(tree.direction);
+      const matrix = propMatrix(this.field, [latitude, longitude, tree.heading, 1, 0], tree.size);
+      trunk.data.set(matrix, index * trunk.stride + trunk.offsetOf('instanceMatrix'));
+      crown.data.set(matrix, index * crown.stride + crown.offsetOf('instanceMatrix'));
+    }
+    for (const { trunk, crown } of Object.values(this.forest)) {
+      trunk.markChanged();
+      crown.markChanged();
+    }
+  }
+
+  /** 잎 색: 튜닝 색을 나무마다 밝기와 노란 쪽으로 흔든다 (three 길 `paint`) */
+  private paintForest(): void {
+    const colors = TUNED.forest;
+    const counts: Record<TreeKind, number> = { pine: 0, roundTree: 0 };
+    for (const tree of this.trees) {
+      const base = tree.kind === 'pine' ? colors.pine : colors.leaf;
+      const k = 1 + tree.tint * colors.tint;
+      const crown = this.forest[tree.kind].crown;
+      const at = counts[tree.kind]++ * crown.stride + crown.offsetOf('instanceColor');
+      crown.data[at] = base[0] * k * (1 + tree.tint * colors.tint * 0.4);
+      crown.data[at + 1] = base[1] * k;
+      crown.data[at + 2] = base[2] * k * (1 - tree.tint * colors.tint * 0.3);
+    }
+    for (const { crown } of Object.values(this.forest)) crown.markChanged();
+  }
+
+  /** 고정 색 재질 (색·거칠기마다 한 벌, 공용 PBR) */
+  private fixed(color: Vec3, roughness: number): Material {
+    const key = `${color.join(',')}:${roughness}`;
+    let material = this.materials.get(key);
+    if (!material) {
+      material = new Material(PBR_MATERIAL.name, { baseColor: color, roughness }, `planet ${key}`);
+      this.materials.set(key, material);
+    }
+    return material;
+  }
+
+  /** 소품 종류 (three 길 `PlanetProps.kinds`의 gpu판): 조각마다 메시, 자리는 `propMatrix` */
+  private makeKinds(): Kinds {
+    const place = (prop: GpuProp, spot: Spot) => {
+      prop.node.setLocalMatrix(propMatrix(this.field, spot, prop.size));
+    };
+    const kind = <P extends SizeShape>(name: PropKind, seedOf: (params: P) => number = () => 1): KindDef<P, GpuProp> => ({
+      ...(KIND_SPECS[name] as never as KindDef<P, GpuProp>),
+      params: KIND_SPECS[name].params as never,
+      build: ({ id, params }, spot) => {
+        const node = new Node(id);
+        const accent = this.fixed(accentColor(name, id), ACCENT_ROUGHNESS[name]);
+        for (const part of propParts(name, seedOf(params))) {
+          const material = part.material === 'accent' ? accent : this.fixed(part.material.color, part.material.roughness);
+          const mesh = new Mesh(part.geometry, material, `${id} part`).setPosition(...part.position);
+          mesh.castShadow = mesh.receiveShadow = true;
+          node.add(mesh);
+        }
+        const prop = { node, size: params.size };
+        place(prop, spot);
+        return prop;
+      },
+      place,
+    });
+    return {
+      house: kind('house'),
+      lighthouse: kind('lighthouse'),
+      pine: kind('pine'),
+      roundTree: kind('roundTree'),
+      rock: kind<SizeShape & { seed: number }>('rock', (params) => params.seed),
+    };
+  }
+}
+
+/** Y축 둘레로 `angle`만큼 돌린 행렬 × `base` (열 우선) */
+function rotateY(angle: number, base: readonly number[]): number[] {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const out = base.slice();
+  for (let col = 0; col < 4; col++) {
+    const x = base[col * 4];
+    const z = base[col * 4 + 2];
+    out[col * 4] = c * x + s * z;
+    out[col * 4 + 2] = -s * x + c * z;
+  }
+  return out;
+}

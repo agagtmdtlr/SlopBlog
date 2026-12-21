@@ -19,11 +19,13 @@ export function voronoi3(p: Node<'vec3'>, flow: Node<'vec3'>, stretch: Node<'flo
   const second = vec3(0).toVar();
   const d1 = float(1e9).toVar();
   const d2 = float(1e9).toVar();
-  // 겹친 반복의 변수 이름을 따로 준다 (타입 선언에는 아직 `name`이 없다)
+  // 겹친 반복의 변수 이름을 따로 준다 (타입 선언에는 아직 `name`이 없다). 반복 변수는 그 이름으로 넘어온다:
+  // `{ i }`로 받으면 비어 0이 되어 제 칸 하나만 보게 된다 (2026-12-21 포팅 단계 6에서 찾아 고침)
   const range = (name: string) => ({ start: -1, end: 2, name, type: 'int' }) as { start: number; end: number; type: 'int' };
-  Loop(range('vz'), ({ i: z }) => {
-    Loop(range('vy'), ({ i: y }) => {
-      Loop(range('vx'), ({ i: x }) => {
+  type Index = Record<string, Node<'int'>>;
+  Loop(range('vz'), (({ vz: z }: Index) => {
+    Loop(range('vy'), (({ vy: y }: Index) => {
+      Loop(range('vx'), (({ vx: x }: Index) => {
         const c = cell.add(vec3(float(x), float(y), float(z))).toVar();
         const jit = vec3(hash3(c), hash3(c.add(vec3(17.1, 3.7, 9.3))), hash3(c.add(vec3(5.3, 21.9, 13.7))));
         const point = c.add(jit.sub(0.5).mul(jitter).add(0.5)).toVar();
@@ -37,8 +39,8 @@ export function voronoi3(p: Node<'vec3'>, flow: Node<'vec3'>, stretch: Node<'flo
         d2.assign(select(isFirst, d1, select(isSecond, d, d2)));
         nearest.assign(select(isFirst, point, nearest));
         d1.assign(select(isFirst, d, d1));
-      });
-    });
-  });
+      }) as never);
+    }) as never);
+  }) as never);
   return { nearest, second, gap: sqrt(d2).sub(sqrt(d1)) };
 }

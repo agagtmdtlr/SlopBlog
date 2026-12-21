@@ -2,7 +2,7 @@
 // 금속성·거칠기 직사광(해, 그림자 받기) + 판 광원 + 하늘·땅 반구 앰비언트 + 스스로 내는 빛, 노출, 프레임 톤 매핑.
 // 변형: MAP(바탕색 그림, sRGB), NORMAL_MAP, METAL_ROUGH_MAP(초록 거칠기·파랑 금속), SURFACE(절차 무늬, `material.surface` 번호),
 // WEAR(해진 느낌, 그림 `wear`), SHEEN(천 광택), TRANSLUCENCY(뒤에서 비침), ALPHA_TEST(바탕색 그림 알파로 버리기), MAP_BUMP(그림 밝기 요철).
-// 환경 큐브 맵(방 빛)·하늘 가림·가림 그림은 그 콘텐츠를 옮길 때 더한다 (단계 6).
+// 콘텐츠 막(`pbrCoatMaterial`)이 바탕색·거칠기·금속성을 고칠 수 있다. 하늘 가림·가림 그림은 그 콘텐츠를 옮길 때 더한다 (단계 6).
 // 화면에는 톤 매핑한 선형 색을 sRGB로 바꿔 낸다 (gpu 길 캔버스는 sRGB 형식이 아니다).
 #import tone, pbr, surface, wear
 
@@ -45,6 +45,15 @@ fn perturbNormal(n: vec3f, pos: vec3f, uv: vec2f, mapN: vec3f) -> vec3f {
   let scale = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
   return normalize(mat3x3f(t * scale, b * scale, n) * mapN);
 }
+
+/// 콘텐츠 막에 넘기는 표면 값 (`pbrCoatMaterial`, TSL판 `PbrOptions.coat`와 같다)
+struct CoatSurface {
+  base: vec3f,
+  roughness: f32,
+  metallic: f32,
+}
+
+//#coat
 
 @fragment
 fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
@@ -95,6 +104,11 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     let edge = wearEdge(geometryNormal, world, material.metersPerUnit, wearSample);
     roughness = wearRoughness(roughness, wearSample, material.wearWeights, material.wearEdge, edge, material.wearStrength);
   }
+  // 콘텐츠 막: 바탕색·거칠기·금속성을 월드 자리와 면 법선으로 고친다 (막 없는 공용 PBR은 그대로 돌려준다)
+  let coat = pbrCoat(CoatSurface(base, roughness, metallic), input, world, geometryNormal);
+  base = coat.base;
+  roughness = coat.roughness;
+  metallic = coat.metallic;
 
   let l = frame.lightDirection;
   let lightColor = frame.lightColor * receivedShadow(world, geometryNormal);
@@ -127,6 +141,9 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     discard;
   }
   let mapped = toneMap(color);
+  // 반투명은 three 길처럼 sRGB로 바꾼 값을 선형 값처럼 내고, three 노드 재질의 미리 곱한 알파 출력처럼 알파를 한 번 더 곱한다
+  // (반사·테두리가 또렷하고 조금 어둡다, docs/lib/shading/wgsl.md "색")
+  let shown = select(mapped, linearToSrgb(mapped) * outAlpha, material.opacity < 1.0);
   // 후처리 체인의 선형 타깃이면 선형 그대로, 캔버스면 sRGB로 낸다. 톤 매핑 없음(2)은 HDR 카메라 모듈이 노출·톤을 맡는다
-  return vec4f(outputFromLinear(mapped), outAlpha);
+  return vec4f(outputFromLinear(shown), outAlpha);
 }

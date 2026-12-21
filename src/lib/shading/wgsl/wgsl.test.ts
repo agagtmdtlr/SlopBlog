@@ -103,6 +103,26 @@ describe('공용 재질 타입 (툰·외곽선·PBR)', () => {
   });
 });
 
+describe('콘텐츠 막 PBR (pbrCoatMaterial)', () => {
+  it('PBR 값·자리 뒤에 막 값·자리를 붙이고, 막 함수를 넣은 셰이더가 변형마다 검사를 통과한다. 막 없는 PBR은 그대로 돌려주는 막을 쓴다', async () => {
+    const { pbrCoatMaterial, PBR_MATERIAL } = await import('./materials');
+    const coat = pbrCoatMaterial({
+      name: 'test.coat',
+      params: [{ name: 'tint', type: 'vec3f', default: [1, 0, 0] }],
+      textures: [{ name: 'pattern' }],
+      coat: 'fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface {\n  return CoatSurface(surface.base * material.tint, surface.roughness, surface.metallic);\n}',
+    });
+    expect(coat.params.map((p) => p.name).slice(-1)).toEqual(['tint']);
+    expect(coat.params.length).toBe(PBR_MATERIAL.params.length + 1);
+    expect(coat.textures!.map((t) => t.name).slice(-1)).toEqual(['pattern']);
+    expect(coat.shader).toContain('material.tint');
+    expect(coat.shader).not.toContain('//#coat');
+    expect(PBR_MATERIAL.shader).toContain('return surface;');
+    expect(coat.state).toBe(PBR_MATERIAL.state);
+    for (const { label, code } of variants(coat)) expect(lintWgsl(code), label).toEqual([]);
+  });
+});
+
 describe('WGSL 검사', () => {
   it('흔한 오타를 잡는다', () => {
     const messages = (code: string) => lintWgsl(code).map((p) => p.message);

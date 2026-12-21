@@ -18,6 +18,7 @@
 |---|---|
 | `texture.ts` | `ImageTexture`, 설정 `TextureOptions`, 읽는 방법 `TextureSampling` |
 | `canvas.ts` | `CanvasTexture(width, height, draw, options)`, `createCanvas` (문서가 없으면 `OffscreenCanvas`) |
+| `dataTexture.ts` | 값 그림 `DataTexture`, 반정밀도 바꾸기 `toHalf` (아래 "값 그림") |
 | `graphics/three.ts` | three 텍스처로 옮기기 |
 | `texture.test.ts` | 설정 → 읽는 방법, gpu 올리기(가짜 장치), three 짝 |
 
@@ -38,7 +39,16 @@
 
 공존 기간에만 쓴다 (단계 8에서 지운다). `toThreeTexture(texture)`가 설정을 three 텍스처 값(색 공간·되풀이·필터·밉·뒤집기·이방성)으로 옮기고, `syncThreeTexture(threeTexture, texture)`가 다시 그린 것(`version`이 바뀐 것)만 `needsUpdate`로 알린다.
 
+## 값 그림
+
+`DataTexture(data, width, height, format, { mipmaps, label })`는 코드로 채운 배열 한 장이다 (그림 파일·캔버스 없이, 워커·Node에서도 만든다). 색 공간이 없는 값이라 셰이더가 그대로 읽는다.
+
+- 형식: `r16float`(높이 그림, `Uint16Array` 반정밀도 비트), `r32float`(`Float32Array`), `rgba8unorm`(붓결 그림, `Uint8Array`). 배열 길이가 크기와 다르면 만들 때 막는다.
+- 반정밀도는 `toHalf(수)`로 바꾼다. three `DataUtils.toHalfFloat`과 같은 비트다 (가수를 잘라 버린다, 두 길의 높이가 같다).
+- 밉은 `rgba8unorm`만, 2 × 2 평균이다 (gpu 층 `GpuDataTexture`, [gpu.md](gpu.md) "그림 텍스처"). 거르기·되풀이는 재질 타입의 텍스처 자리가 정한다.
+- 배열을 고치면 `needsUpdate()`로 `version`을 올린다. 재질에는 `ImageTexture`처럼 `setTexture`로 꽂는다.
+
 ## 함정·한계
 
-- 압축 텍스처·HDR(부동소수) 그림은 아직 없다 (쓰는 콘텐츠를 옮길 때 더한다).
+- 압축 텍스처는 아직 없다. 부동소수 그림은 값 그림(`r16float`·`r32float`)만 된다.
 - 밉은 gpu 층이 CPU에서 캔버스로 줄여 만든다. 아주 큰 그림을 자주 다시 그리면 비싸니 `mipmaps: false`.

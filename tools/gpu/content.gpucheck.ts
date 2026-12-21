@@ -11,6 +11,10 @@ import { fieldSpec, splitField } from '../../src/content/spheres/field';
 import { buildSphereField } from '../../src/content/spheres/objects/sphereField';
 import { TUNED as SPHERES } from '../../src/content/spheres/tuning';
 import { FlyCamera } from '../../src/lib/camera/flyCamera';
+import { OrbitCamera } from '../../src/lib/camera/orbitCamera';
+import { normalize } from '../../src/lib/math/math';
+import { savedTerrain } from '../../src/content/planet/objects/terrain';
+import { TUNED as PLANET } from '../../src/content/planet/tuning';
 
 
 /** 기차의 카메라·빛 (`TrainContent.render`와 같다) */
@@ -98,7 +102,32 @@ const CASES: ContentCase[] = [
       return { sync: () => scene.sync(spheresView(SPHERES_CLOSE_Z).camera, 0) };
     },
   },
+  {
+    // 시작 구도(마을 쪽). 시계를 멈춰 구름·물결을 맞추고, 후처리(미니어처 흐림·수채화)는 빼고 장면만 견준다
+    name: 'planet',
+    view: () => planetView(),
+    frozenClock: true,
+    async three(graphics) {
+      const { PlanetLayer } = await import('../../src/content/planet/graphics/planetLayer');
+      graphics.addLayer(new PlanetLayer(savedTerrain()));
+    },
+    async gpu(render) {
+      const { PlanetGpuScene } = await import('../../src/content/planet/graphics/gpu/planetGpuScene');
+      const scene = new PlanetGpuScene(render, savedTerrain());
+      return { sync: () => scene.sync(normalize(PLANET.light.sunDirection) as [number, number, number]) };
+    },
+  },
 ];
+
+/** 작은 행성의 시작 카메라·빛 (`PlanetContent`와 같다) */
+function planetView(): FrameView {
+  const l = PLANET.light;
+  const camera = new OrbitCamera({ target: [0, 0, 0], distance: 5.2, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.45, minPitch: -1.45, maxPitch: 1.45 });
+  return {
+    camera: camera.view(PLANET.camera.fovDegrees, 0.05, 40),
+    environment: { lightDirection: normalize(l.sunDirection), lightColor: l.sunColor, skyColor: l.sky, groundColor: l.ground, background: l.background },
+  };
+}
 
 /** 들판 안쪽 카메라의 z */
 const SPHERES_CLOSE_Z = 150;

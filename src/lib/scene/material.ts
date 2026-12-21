@@ -1,8 +1,8 @@
-import type { ImageTexture } from '../texture';
+import type { DataTexture, ImageTexture } from '../texture';
 import type { TextureRef } from './textureRef';
 
-/** 재질 텍스처 자리에 꽂는 것: 그림 데이터, 또는 render 층 기능이 만드는 텍스처의 이름표 */
-export type MaterialTexture = ImageTexture | TextureRef;
+/** 재질 텍스처 자리에 꽂는 것: 그림, 값 그림(코드로 채운 배열), 또는 render 층 기능이 만드는 텍스처의 이름표 */
+export type MaterialTexture = ImageTexture | DataTexture | TextureRef;
 
 /** 재질 값 하나: 수 또는 수 목록 (벡터·행렬). 재질 타입의 스키마(`UniformField`)가 이름과 꼴을 정한다 */
 export type MaterialValue = number | readonly number[];

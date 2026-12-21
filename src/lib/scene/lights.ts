@@ -23,6 +23,10 @@ export interface SunShadow {
   readonly bias?: number;
   /** 법선 쪽으로 밀어 읽는 거리 (월드). 기본 0.02 */
   readonly normalBias?: number;
+  /** 빛 카메라가 둘레 가운데에서 해 쪽으로 물러난 거리 (월드). 주면 깊이 범위가 둘레 구 앞뒤(거리 ± 반지름)다. 기본: 지름만큼, 범위 넓게 */
+  readonly distance?: number;
+  /** 가장자리를 무르게 읽는 3 × 3 표본의 간격 (깊이 그림 텍셀). 기본 1 */
+  readonly softness?: number;
 }
 
 const copy = (v: readonly number[]): Vec3 => [v[0], v[1], v[2]];

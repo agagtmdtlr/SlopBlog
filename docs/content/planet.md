@@ -42,10 +42,24 @@
 - 표면 월드 자리를 3D 보로노이 칸(`lib/shading/node/voronoi.ts`의 `voronoi3`, 둘레 27칸)으로 나누고, 칸마다 칸 점 방향의 땅 높이(높이 그림)로 정한 색 하나로 칠한다. 땅은 높이 띠 색, 바다는 깊이 색이다.
 - 칸은 등고선(`위 × 법선`) 쪽으로 `stretch`배 길쭉해 붓이 산허리를 따라간다. 평지·바다에서는 동서로 눕는다. 자리를 노이즈로 흔들어 칸 가장자리가 구불구불하다.
 - 경계는 첫째·둘째 점 거리 차이(`gap`)가 `soft`보다 작은 곳에서 둘째 칸 색과 반까지 섞는다. 칸 색과 픽셀 높이 색을 `strength`로 섞는다.
-- 칸마다 난수 셋으로 색조(회색 축 둘레로 돌리기)·밝기·채도를 조금씩 흔든다. 같은 바다도 붓칠마다 푸른 기가 다르다 (2026-12-21 사용자 요청: "나눈 붓칠 영역에 색 디테일의 차이가 조금씩 나는거지").
+- 칸마다 난수 셋(칸 번호의 정수 해시 `pcg3d`, 두 그리기 길이 같은 값을 낸다)으로 색조(회색 축 둘레로 돌리기)·밝기·채도를 조금씩 흔든다. 같은 바다도 붓칠마다 푸른 기가 다르다 (2026-12-21 사용자 요청: "나눈 붓칠 영역에 색 디테일의 차이가 조금씩 나는거지").
 - 칸마다 털 결 붓결 그림(`createBrushStrokeTexture`, 코드로 그린다, [lib/shading/modules.md](../lib/shading/modules.md) "붓결 그림")을 칸이 늘어난 방향에 가로를 맞춰 한 장씩, 칸마다 다른 곳을 씌운다. 짙은 곳은 색을 진하게, 옅은 곳은 종이 색이 비친다 (2026-12-21 사용자 요청: "붓칠한 느낌(선 느낌이 나는) 텍스처 마스크", 보내 준 그림 대신 코드로 그리기로 고름). 칸 경계에서 좌표가 끊겨도 밉맵 단계는 끊기지 않는 좌표의 미분으로 고른다.
 - 표면에 붙어 있어 행성을 돌려도 붓 자국이 땅과 함께 돈다. 그림자·거품·물결은 픽셀 그대로라 붓 조각이 없다.
 - 땅·바다 재질이 픽셀마다 27칸을 보고 높이 그림과 붓결 그림을 두 번씩 더 읽는다 (PC 품질). 무거우면 `brush.enabled`를 끄고 견준다.
+
+## 두 그리기 길
+
+WebGPU 포팅 단계 6 ([plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md) "planet"). 기본은 three 길이고 `?engine=gpu`가 새 길을 연다 (`engines: ['three', 'gpu']`, 고른 길의 그림 코드만 받는다).
+
+| 길 | 그림 | 재질 |
+|---|---|---|
+| three | `graphics/planetLayer.ts` 외 (`planetShadow`·`props`·`forest`·`clouds`) | TSL `shaders/terrainColor.ts`·`seaColor.ts`·`paintCells.ts` |
+| gpu | `graphics/gpu/planetGpuScene.ts` (`PlanetGpuScene`, scene 데이터) | WGSL `graphics/gpu/planetTypes.ts` (`planet.ground`·`planet.sea`, 공용 PBR에 콘텐츠 막) |
+
+- 두 길이 함께 쓰는 것: 튜닝, 지형·높이 그림 굽기([lib/heightField.md](../lib/heightField.md) "두 그리기 길"), 소품 모양([lib/props.md](../lib/props.md) "두 그리기 길"), 숲 뿌리기(`forest.ts`), 구름 규칙(`clouds.ts`), 소품 자리(`spawnLayout`).
+- 그림자: gpu 길은 공용 `ShadowFeature`를 행성 둘레(반지름 1.32, 거리 4)와 `redraw: 'changed'`로 쓴다. 숲·구름·지형이 바뀌면 다시 그린다.
+- 편집기(지형 붓·무작위 지형·렌더 모드·오브젝트 모드)는 아직 three 길뿐이다. gpu 길은 튜닝·`layout.json`·`terrain.json` 반영을 따른다.
+- 두 길 비교: `tools/gpu/content.gpucheck.ts`의 `planet` (평균 0.064/255, 8 넘는 픽셀 0.02%).
 
 ## 소품
 

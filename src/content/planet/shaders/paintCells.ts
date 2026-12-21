@@ -1,9 +1,9 @@
 import { Vector3 } from 'three';
-import { cross, dFdx, dFdy, dot, float, mix, normalize, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { cross, dFdx, dFdy, dot, float, floor, ivec3, mix, normalize, smoothstep, texture, uniform, uvec3, vec2, vec3 } from 'three/tsl';
 import type { Node, Texture } from 'three/webgpu';
 import { equirectUvNode } from '../../../lib/heightField/graphics/heightTexture';
 import { luminance } from '../../../lib/shading/node/color';
-import { hash3 } from '../../../lib/shading/node/hash';
+import { pcg3d } from '../../../lib/shading/node/hash';
 import { fbm3 } from '../../../lib/shading/node/noise';
 import { voronoi3 } from '../../../lib/shading/node/voronoi';
 
@@ -72,7 +72,9 @@ export function paintCells(u: PaintCellUniforms, heights: Texture, strokes: Text
   const gx = dFdx(smooth);
   const gy = dFdy(smooth);
   const cell = (point: V3): PaintCell => {
-    const random = vec3(hash3(point.mul(1.37).add(0.1)), hash3(point.mul(2.11).add(3.3)), hash3(point.mul(0.73).add(7.7))).toVar();
+    // 칸 난수는 칸 번호(정수)로 낸다. 점 자리를 실수 해시에 넣으면 한 ulp 차이에 값이 통째로 바뀌어 두 그리기 길이 칸마다 어긋난다
+    // (점은 제 칸 안에 있어 내림이 칸 번호다)
+    const random = vec3(pcg3d(uvec3(ivec3(floor(point)).add(ivec3(65536, 65536, 65536))))).div(4294967296).toVar();
     // 칸마다 붓결 그림의 다른 곳을 쓴다
     const uv = local(point).add(random.xy.mul(7.31));
     return {

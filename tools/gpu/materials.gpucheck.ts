@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { VertexBufferDesc } from '../../src/lib/gpu';
 import { assembleShader, MaterialRegistry, ShaderLibrary, UNLIT_MATERIAL, type ShaderFlavor } from '../../src/lib/render';
 import { SHARED_CHUNKS } from '../../src/lib/shading/wgsl/install';
+import { VORONOI_CHUNK } from '../../src/lib/shading/wgsl/voronoi';
 import { SHARED_MATERIALS } from '../../src/lib/shading/wgsl/materials';
 import { MATERIALS_TYPES } from '../../src/content/materials/graphics/gpu/materialTypes';
 import { FIELD_TYPES } from '../../src/content/spheres/graphics/gpu/fieldTypes';
+import { PLANET_TYPES } from '../../src/content/planet/graphics/gpu/planetTypes';
 import { headlessGpu, loadDawn } from './headless';
 
 const GEOMETRY: VertexBufferDesc = {
@@ -48,12 +50,12 @@ describe.skipIf(!dawn)('공용 재질 WGSL을 실제로 컴파일한다', () => 
   it('변형·흐름·맛 조합마다 오류가 없다', async () => {
     const gpu = await headlessGpu(4, 4);
     const library = new ShaderLibrary();
-    for (const chunk of SHARED_CHUNKS) library.register(chunk, true);
+    for (const chunk of [...SHARED_CHUNKS, VORONOI_CHUNK]) library.register(chunk, true);
     const registry = new MaterialRegistry();
     const failures: string[] = [];
     let count = 0;
     // 옮긴 콘텐츠의 제 재질 타입은 메시 흐름만 (법선·uv를 늘 읽는다)
-    const contentTypes = [...MATERIALS_TYPES, ...FIELD_TYPES];
+    const contentTypes = [...MATERIALS_TYPES, ...FIELD_TYPES, ...PLANET_TYPES];
     const content = new Set<string>(contentTypes.map((t) => t.name));
     for (const type of [...SHARED_MATERIALS, UNLIT_MATERIAL, ...contentTypes]) {
       const entry = registry.register(type);

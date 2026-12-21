@@ -518,6 +518,33 @@ describe('그림자 기능 (ShadowFeature)', () => {
     expect(countOf(earlier, 'createBindGroup pass (no shadow)')).toBe(1);
   });
 
+  it('바뀔 때만 다시 그리는 그림자(redraw changed)는 파이프라인이 덜 준비돼 빠진 그림을 다음 프레임에 다시 그리고, 바뀐 게 없으면 지난 그림을 읽는다', async () => {
+    const fake = fakeGpu();
+    const render = new RenderContext(fake.gpu);
+    render.shaders.register({ name: 'test.light', source: 'fn lightAmount() -> f32 { return receivedShadow(vec3f(0.0), vec3f(0.0, 1.0, 0.0)); }' });
+    render.materials.register(LIT);
+    render.addScene(shadowScene().scene);
+    render.lights = SceneLights.fromEnvironment(VIEW.environment).setShadow({ center: [0, 0, 0], radius: 6 });
+    const shadow = new ShadowFeature({ size: 512, redraw: 'changed' });
+    render.enable(shadow);
+    const shadowPasses = () => fake.calls.splice(0).filter((c) => c === 'beginRenderPass sun shadow map [depth]').length;
+    // 첫 프레임은 깊이 파이프라인이 아직 없어 상자가 빠진다: 덜 그린 그림이니 다음 프레임에 다시 그린다
+    expect(render.render(VIEW).pending).toBeGreaterThan(0);
+    expect(shadowPasses()).toBe(1);
+    await flush();
+    expect(render.render(VIEW).pending).toBe(0);
+    expect(shadowPasses()).toBe(1);
+    // 다 그렸고 해·둘레가 그대로면 다시 그리지 않는다 (메인 패스는 지난 그림을 읽는다)
+    render.render(VIEW);
+    expect(shadowPasses()).toBe(0);
+    shadow.invalidate();
+    render.render(VIEW);
+    expect(shadowPasses()).toBe(1);
+    render.lights.setShadow({ center: [1, 0, 0], radius: 6 });
+    render.render(VIEW);
+    expect(shadowPasses()).toBe(1);
+  });
+
   it('기능을 끄면 깊이 그림과 버퍼를 놓는다', async () => {
     const { fake, render } = await setup(true);
     const before = fake.textures().destroyed;

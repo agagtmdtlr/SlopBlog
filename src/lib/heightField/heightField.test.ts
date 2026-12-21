@@ -297,3 +297,21 @@ describe('높이 그림 (등장방형)', () => {
     }
   });
 });
+
+describe('두 그리기 길 (three 없는 메시·높이 그림)', () => {
+  it('SphereTerrainMesh·HeightData는 three 길 SphereTerrainGeometry·HeightTexture와 같은 자리·법선·반정밀도 높이를 굽는다', async () => {
+    const { SphereTerrainMesh, HeightData } = await import('./terrainData');
+    const { SphereTerrainGeometry } = await import('./graphics/sphereTerrain');
+    const { HeightTexture } = await import('./graphics/heightTexture');
+    const field = new SphereHeightField(16, 0.2);
+    new BrushStroke(field).apply({ tool: 'raise', angle: 0.4, strength: 1, hardness: 0 }, faceDirection(0, 1, 0) as unknown as Vec3, 0.5);
+    const ours = new SphereTerrainMesh(field, 1);
+    const theirs = new SphereTerrainGeometry(field, 1);
+    expect([...ours.geometry.attribute('position').array]).toEqual([...theirs.geometry.getAttribute('position').array]);
+    expect([...ours.geometry.attribute('normal').array]).toEqual([...theirs.geometry.getAttribute('normal').array]);
+    expect(Array.from(ours.geometry.index as ArrayLike<number>)).toEqual(Array.from(theirs.geometry.getIndex()!.array));
+    const heights = new HeightData(field);
+    const texture = new HeightTexture(field);
+    expect(heights.texture.data).toEqual(texture.texture.image.data);
+  });
+});
