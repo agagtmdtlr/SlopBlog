@@ -455,6 +455,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     let castShadow: boolean;
     if (node.kind === 'mesh') {
       const mesh = node as Mesh;
+      if (mesh.instanceCount <= 0) return;
       geometry = mesh.geometry;
       material = mesh.material;
       bounds = mesh.frustumCulled ? mesh.geometry.boundingSphere : null;
@@ -542,7 +543,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
       item.geometry = geo;
       item.material = binding;
       item.instances = instances?.buffer ?? null;
-      item.instanceCount = set ? set.count : 1;
+      item.instanceCount = set ? set.count : node.kind === 'mesh' ? (node as Mesh).instanceCount : 1;
       item.objectOffset = this.objectSlot(node);
       item.bucket = main ? binding.state.bucket : 'opaque';
       item.pass = main ? Math.min(15, Math.max(0, Math.round(node.renderOrder) + 8)) : 0;

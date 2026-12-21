@@ -6,33 +6,13 @@ import { MeadowTerrain } from '../shaders/terrain';
 import type { Vec3 } from '../../../lib/math/math';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
-import { GRASS_BLADE } from './grassLayer';
+import { GRASS_BLADE, GROUND_GRID, groundGridArrays } from './look';
 
-/**
- * 땅 격자: 칸 크기와 한 변의 칸 수. 카메라 둘레 ±150을 덮어 안개 끝(125) 너머까지 간다.
- * 그 밖은 하늘색(안개 색)이라 땅이 끝나는 곳이 보이지 않는다.
- */
-export const GROUND_GRID = { spacing: 1.25, size: 240 };
+export { GROUND_GRID } from './look';
 
-/** 칸 번호 격자 지오메트리. 정점 셰이더가 칸 번호를 월드 좌표와 너울 높이로 옮긴다. */
+/** 칸 번호 격자 지오메트리 (`groundGridArrays`). 정점 셰이더가 칸 번호를 월드 좌표와 너울 높이로 옮긴다. */
 function gridGeometry(): BufferGeometry {
-  const { size } = GROUND_GRID;
-  const row = size + 1;
-  const half = size / 2;
-  const positions = new Float32Array(row * row * 2);
-  for (let j = 0; j <= size; j++) {
-    for (let i = 0; i <= size; i++) positions.set([i - half, j - half], (j * row + i) * 2);
-  }
-  const indices = new Uint32Array(size * size * 6);
-  let k = 0;
-  for (let j = 0; j < size; j++) {
-    for (let i = 0; i < size; i++) {
-      const a = j * row + i;
-      // 위에서 보아 반시계 방향이 앞면이다 (+Z가 아래쪽 줄).
-      indices.set([a, a + row, a + 1, a + 1, a + row, a + row + 1], k);
-      k += 6;
-    }
-  }
+  const { positions, indices } = groundGridArrays();
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 2));
   geometry.setIndex(new BufferAttribute(indices, 1));

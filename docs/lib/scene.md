@@ -17,7 +17,7 @@
 |---|---|
 | `Node` | 자리·회전(사원수)·크기, 자식, `visible`, `name`, `userData`. `setPosition`·`setQuaternion`·`setScale`로 바꾼다 (같은 값이면 더럽히지 않는다). `setLocalMatrix(열 우선 16개)`는 지역 행렬을 통째로 정한다 (`null`이면 자리·회전·크기로 돌아간다, three `matrixAutoUpdate = false`). `renderOrder`(정수, 기본 0)는 같은 통 안에서 작은 값을 먼저 그린다 ([render/sceneReads.md](render/sceneReads.md) "그리는 순서 값"). `add`는 다른 부모에서 옮기고 고리를 막는다 |
 | `Scene` | 장면 뿌리. `RenderContext.addScene`으로 더한 차례대로 같은 메인 패스에 그린다 |
-| `Mesh` | 지오메트리 하나 + 재질 하나. `frustumCulled`(기본 켬), 그림자 표시(`castShadow`·`receiveShadow`, 기본 끔, render.md "그림자") |
+| `Mesh` | 지오메트리 하나 + 재질 하나. `frustumCulled`(기본 켬), 그림자 표시(`castShadow`·`receiveShadow`, 기본 끔, render.md "그림자"). `instanceCount`(기본 1, 0이면 안 그림)는 인스턴스 버퍼 없이 그만큼 그린다: 셰이더가 `v.instanceIndex`로 갈라 해시로 자리를 짓는다 (초원 잔디·비) |
 | `SkinnedMesh`·`Skeleton` | 뼈로 움직이는 메시 (아래 "뼈와 셰이프 키") |
 | `InstanceSet` | 같은 모양 여러 번. 속성은 의미 목록(`instanceMatrix` 16·`instanceColor` 3·자유 값 `instanceData` 4·`instanceData1` 4·`instanceTag` 2)으로 정하고 `Float32Array` 하나에 칸마다 끼운다. 자유 값은 재질 템플릿이 뜻을 정한다 (구체 들판: 자리·자세·묶은 색과 재질 번호, f32라 2^24까지 정수가 정확하다). 많은 인스턴스는 `data`에 `index * stride + offsetOf(의미)`로 바로 쓰고 `markChanged()`. `setCount`(모자라면 두 배로, 앞 값 지킴)·`setMatrix`·`setColor`·`setData`가 `version`을 올린다. `bounds`(노드 좌표 구)가 있으면 통째로 고른다. 그림자 표시는 `Mesh`와 같다 |
 | `Material` | 타입 이름(render 층에 등록한 `MaterialType`) + 값 + 텍스처(그림 `ImageTexture` 또는 텍스처 이름표 `TextureRef`) + 변형. 값이 바뀌면 `version`, 텍스처·변형이 바뀌면 `layoutVersion` |

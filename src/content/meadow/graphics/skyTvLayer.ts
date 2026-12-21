@@ -23,9 +23,9 @@ import type { Vec3 } from '../../../lib/math/math';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { createTvPartGeometries } from '../../../lib/tv/tvGraphics';
-import { TV_SHAPE } from '../../../lib/tv/tvShape';
 import { growScale, type SkyTv } from '../objects/skyTvs';
 import { TUNED } from '../tuning';
+import { GLOW_CORNERS, skyTvPartColors, stringCorners } from './look';
 
 /**
  * 하늘 텔레비전은 검은 플라스틱 브라운관이다 (2026-11-28 사용자 요청, 사진을 보여 줌). 선형 RGB.
@@ -35,29 +35,21 @@ import { TUNED } from '../tuning';
  * 부품 색은 정점 색에 칠해 두고, 튜닝 값이 바뀌면 정점 색을 다시 칠한다 (`repaint`).
  */
 const tuned = TUNED.skyTv;
-/** 부품 번호(`aPart`)마다의 색. 3(화면)은 공용 모양의 화면 색이다. */
-const partColors = (): Vec3[] => [tuned.bodyColor as Vec3, tuned.trimColor as Vec3, tuned.darkColor as Vec3, TV_SHAPE.screenColor];
+/** 부품 번호(`aPart`)마다의 색 */
+const partColors = skyTvPartColors;
 const INITIAL_CAPACITY = 512;
 /**
  * 텔레비전을 매단 줄 (2026-11-29 사용자 요청). 몸통 윗면 가운데에서 하늘로 `length`만큼 곧게 올라간다.
  * 가장 높은 텔레비전(땅 위 58)도 줄 끝이 안개 너머 하늘로 사라지도록 길다. `width`는 월드 굵기이고,
  * 멀어서 화면에서 `minPixels`보다 가늘어지면 그 폭으로 넓히고 조금 옅게 한다. 젖은 렌즈 흐림(밉맵 2.5단계)에
- * 묻히지 않도록 굵게 두었다. 길이·굵기·최소 픽셀·색은 튜닝(`tuning.ts`의 skyTvString)이다. `segments`는 줄을 나누는 마디 수다.
+ * 묻히지 않도록 굵게 두었다. 길이·굵기·최소 픽셀·색은 튜닝(`tuning.ts`의 skyTvString)이다. 줄을 나누는 마디 수는 `look.ts`의 `STRING_SEGMENTS`다.
  */
-const STRING = { segments: 24 };
 const stringTuned = TUNED.skyTvString;
-/** 줄 띠 지오메트리. x는 폭 방향 -1~1, y는 묶인 곳 0 ~ 하늘 끝 1. 가까운 아래쪽을 촘촘히 나눈다. */
+/** 줄 띠 지오메트리 (`stringCorners`) */
 function stringGeometry(): InstancedBufferGeometry {
-  const { segments } = STRING;
-  const corners: number[] = [];
-  for (let i = 0; i < segments; i++) {
-    const y0 = (i / segments) ** 2;
-    const y1 = ((i + 1) / segments) ** 2;
-    corners.push(-1, y0, 1, y0, 1, y1, -1, y0, 1, y1, -1, y1);
-  }
   const geometry = new InstancedBufferGeometry();
   // three.js는 `position` 속성의 개수로 그릴 정점 수를 정한다. 2성분이라 경계 구를 미리 둔다.
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(corners), 2));
+  geometry.setAttribute('position', new BufferAttribute(stringCorners(), 2));
   geometry.boundingSphere = new Sphere();
   geometry.instanceCount = 0;
   return geometry;
@@ -125,7 +117,7 @@ export class SkyTvLayer implements RenderLayer {
 
     const glowGeometry = new InstancedBufferGeometry();
     // three.js는 `position` 속성의 개수로 그릴 정점 수를 정한다.
-    glowGeometry.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), 2));
+    glowGeometry.setAttribute('position', new BufferAttribute(GLOW_CORNERS, 2));
     glowGeometry.instanceCount = 0;
     // 2성분 `position`으로는 경계 구를 계산할 수 없으므로(NaN) 미리 둔다. 컬링은 끄므로 값은 쓰이지 않는다.
     glowGeometry.boundingSphere = new Sphere();

@@ -2,11 +2,11 @@ import { BufferAttribute, BufferGeometry, Group, Mesh, Sphere } from 'three';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import { MeadowFrame } from '../shaders/frame';
 import { createBoltMaterial, createCloudGlowMaterial, createLightningUniforms } from '../shaders/lightning';
-import type { Vec3 } from '../../../lib/math/math';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { LIGHTNING, type LightningStrike } from '../objects/lightning';
 import { TUNED } from '../tuning';
+import { boltArrays, CLOUD_CORNERS, toSrgb } from './look';
 
 /**
  * 줄기 심과 번짐의 폭(boltWidth), 구름 속 번쩍임의 반지름(cloudGlowSize)과 세기(cloudGlow),
@@ -14,50 +14,15 @@ import { TUNED } from '../tuning';
  */
 const tuned = TUNED.lightning;
 
-/** 선형 RGB를 화면 출력값(sRGB)으로 */
-const srgb = (v: number): number => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
-const toSrgb = ([r, g, b]: Vec3): Vec3 => [srgb(r), srgb(g), srgb(b)];
-
-/** 사각형 하나의 여섯 모서리 (폭 방향, 시작→끝) */
-const QUAD: [number, number][] = [
-  [-1, 0],
-  [1, 0],
-  [1, 1],
-  [-1, 0],
-  [1, 1],
-  [-1, 1],
-];
-
-/** 번개 하나의 줄기·곁가지 마디를 심과 번짐 두 벌의 사각형으로 만든다. */
+/** 번개 하나의 줄기·곁가지 마디를 심과 번짐 두 벌의 사각형으로 만든다 (`boltArrays`). */
 function boltGeometry(strike: LightningStrike): BufferGeometry {
-  const lines = [
-    { points: strike.bolt, weight: 1 },
-    ...strike.branches.map((points) => ({ points, weight: 0 })),
-  ];
-  const start: number[] = [];
-  const end: number[] = [];
-  const corner: number[] = [];
-  const weight: number[] = [];
-  const glow: number[] = [];
-  for (const g of [1, 0]) {
-    for (const line of lines) {
-      for (let i = 0; i + 1 < line.points.length; i++) {
-        for (const [x, y] of QUAD) {
-          start.push(...line.points[i]);
-          end.push(...line.points[i + 1]);
-          corner.push(x, y);
-          weight.push(line.weight);
-          glow.push(g);
-        }
-      }
-    }
-  }
+  const { start, end, corner, weight, glow } = boltArrays(strike);
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(start), 3));
-  geometry.setAttribute('aEnd', new BufferAttribute(new Float32Array(end), 3));
-  geometry.setAttribute('aCorner', new BufferAttribute(new Float32Array(corner), 2));
-  geometry.setAttribute('aWeight', new BufferAttribute(new Float32Array(weight), 1));
-  geometry.setAttribute('aGlow', new BufferAttribute(new Float32Array(glow), 1));
+  geometry.setAttribute('position', new BufferAttribute(start, 3));
+  geometry.setAttribute('aEnd', new BufferAttribute(end, 3));
+  geometry.setAttribute('aCorner', new BufferAttribute(corner, 2));
+  geometry.setAttribute('aWeight', new BufferAttribute(weight, 1));
+  geometry.setAttribute('aGlow', new BufferAttribute(glow, 1));
   return geometry;
 }
 
@@ -81,7 +46,7 @@ export class LightningLayer implements RenderLayer {
     this.bolt.frustumCulled = false;
 
     const glowGeometry = new BufferGeometry();
-    glowGeometry.setAttribute('position', new BufferAttribute(new Float32Array(QUAD.flatMap(([x, y]) => [x, y * 2 - 1])), 2));
+    glowGeometry.setAttribute('position', new BufferAttribute(CLOUD_CORNERS, 2));
     // 2성분 `position`으로는 경계 구를 계산할 수 없으므로(NaN) 미리 둔다. 컬링은 끄므로 값은 쓰이지 않는다.
     glowGeometry.boundingSphere = new Sphere();
     this.cloudGlow = new Mesh(glowGeometry, createCloudGlowMaterial(this.frame, this.u));

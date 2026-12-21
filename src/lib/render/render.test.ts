@@ -243,6 +243,24 @@ describe('RenderContext: 장면 → 그리기', () => {
     expect(render.viewProjection()).toHaveLength(16);
   });
 
+  it('메시의 instanceCount만큼 인스턴스 버퍼 없이 그리고, 0이면 건너뛴다', async () => {
+    const fake = fakeGpu();
+    const render = new RenderContext(fake.gpu, { onError: (e) => { throw e; } });
+    render.materials.register(TOON);
+    const { scene, ground } = testScene();
+    ground.instanceCount = 5;
+    render.addScene(scene);
+    render.render(VIEW);
+    await flush();
+    fake.calls.length = 0;
+    render.render(VIEW);
+    expect(fake.calls).toContain('drawIndexed 6x5');
+    ground.instanceCount = 0;
+    fake.calls.length = 0;
+    expect(render.render(VIEW).draws).toBe(1);
+    expect(fake.calls.some((c) => c.startsWith('drawIndexed 6x'))).toBe(false);
+  });
+
   it('바뀐 것만 다시 올린다: 지오메트리 version, 재질 값, 인스턴스', async () => {
     const fake = fakeGpu();
     const render = new RenderContext(fake.gpu);

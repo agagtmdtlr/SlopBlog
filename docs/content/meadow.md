@@ -18,7 +18,7 @@
 
 | 자리 | 하는 일 · 상수 |
 |---|---|
-| `index.ts` | 층 등록(땅 → 거인 → 텔레비전 → 잔디 → 번개 → 비 → 캠코더 HUD), 스크린 패스, 걷기. 하늘은 배경색뿐 |
+| `index.ts`, `graphics/meadowLayers.ts` | 두 길 고르기, 프레임 값 `meadowFrameInput`, 스크린 패스, 걷기 / three 길 층 등록(땅 → 거인 → 텔레비전 → 잔디 → 번개 → 비 → 캠코더 HUD). 하늘은 배경색뿐 |
 | `world.ts` | `MeadowWorld`: 플레이어 물리, 바람, 분지 막기, 너울 시각, 번개, 거인, 텔레비전 스폰, 번개를 섞은 조명(`MEADOW_ENVIRONMENT`) |
 | `objects/meadowTerrain.ts` | `MEADOW`: 언덕(`waves`), 너울(`swells`), 분지 가장자리(`rim`), 갈 수 있는 반지름(`bound`) |
 | `shaders/terrain.ts` | `MeadowTerrain`: `MEADOW`로 TSL 높이·너울·점 함수를 만든다 (CPU와 같은 식). 너울 시각·세기는 uniform |
@@ -50,8 +50,25 @@
 |---|---|
 | `tvShape.ts` | 한 변 1인 상자 안의 아날로그 텔레비전 값: 다리, 나무 몸통·뚜껑, 둥근 모서리 화면과 은색 테, 손잡이 달린 조작판, 가로 살 스피커, 색 (three.js 없음, 테스트 있음) |
 | `tvGraphics.ts` | `createTvPartGeometries({ legs })`: 색마다 합친 지오메트리(나무, 은색, 검은 판, 화면 유리) |
+| `tvParts.ts` | `createTvParts({ legs })`: 같은 부품의 three 없는 판 (`lib/geometry`, gpu 길). 시험이 three판과 꼭짓점·법선을 견준다 |
 
 초원(`graphics/skyTvLayer.ts`)이 `legs: false`로 다리 뺀 몸통만 쓴다. 쓰는 곳은 초원뿐이다.
+
+## 두 그리기 길
+
+WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 three 길(`graphics/meadowLayers.ts`의 층 모음), `?engine=gpu`면 순수 WebGPU 길(`graphics/gpu/meadowGpuScene.ts`)이다. `preload`가 고른 길의 그림 코드만 받는다. 편집기(튜닝 편집)는 three 길뿐이고, gpu 길도 튜닝 값을 프레임마다 읽는다.
+
+| 자리 | 하는 일 |
+|---|---|
+| `graphics/look.ts` | 두 길이 함께 쓰는 값·모양 (three 없음): 땅 격자·잎·빗줄기·번개 마디·줄 띠의 꼭짓점 배열, 잔디 격자 `GRASS_RINGS`, 먼 잎이 녹는 색, 비가 흐른 거리 `RainMotion`, 텔레비전 화면 자리 |
+| `graphics/hudAtlas.ts` | 캠코더 HUD 글자 아틀라스 (캔버스 2D, 두 길이 같다) |
+| `graphics/gpu/meadowTypes.ts` | 재질 타입 아홉: `meadow.ground`·`grass`·`giant`·`skyTv`·`skyTvGlow`·`skyTvString`·`rain`·`bolt`·`cloudGlow`. 식은 `shaders/*.ts` TSL판과 같고, 땅 높이·너울은 `MEADOW` 값으로 WGSL을 짓는다 |
+| `graphics/gpu/meadowGpuScene.ts` | 조각마다 three 층 하나 (`MeadowPart`: 땅·잔디·거인·텔레비전·비·번개). `sync(input, view, drawHeight)`가 프레임 값(`MeadowFrameInput`, 두 길이 같은 `meadowFrameInput`)을 재질·인스턴스로 옮긴다 |
+| `graphics/gpu/camcorderHud.ts` | 캠코더 HUD: 후처리 체인 맨 끝의 덧입히기 모듈(`display`). 앞 결과를 읽어 선형으로 덮는다 (three 길은 화면을 덮는 `overlay` 층) |
+
+- 잔디·비는 인스턴스 버퍼 없이 `Mesh.instanceCount`만큼 그리고 셰이더가 `v.instanceIndex`로 칸·줄기를 짓는다. 텔레비전·거인은 `InstanceSet`의 자유 값(`instanceData`·`instanceData1`·`instanceTag`)을 쓴다. 텔레비전 부품 색은 꼭짓점 색 대신 부품 번호(`uv1.x`)로 재질 값에서 고른다.
+- 반투명 차례는 `renderOrder`로 three 길 층 차례를 따른다 (빛 번짐 → 줄 → 번개 → 비).
+- 확인: `npm run test:gpu`의 `meadow`(위를 본 자리: 텔레비전·줄·번짐·번개·비·거인)·`meadow-grass`(발치)가 번개가 친 프레임을 두 길로 견준다 (후처리·HUD 없이). HUD는 `post.gpucheck`가 검은 화면 위 도형·REC 점을 본다 (글자는 브라우저에서). 결과는 [plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md).
 
 ## 함정
 
