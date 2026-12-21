@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MeshBasicMaterial } from 'three';
+import { Material } from '../../../lib/scene';
 import { CURTAIN, type CurtainPanel, curtainPanel, gust, windAt } from './graphics/deskCurtain';
 import { WINDOW, setWindowOpenAmount, windowOpenAmount } from './graphics/windowLight';
-import { drawWeaveNormals, repeatTile, weaveField } from './graphics/curtainWeave';
+import { drawWeaveNormals, repeatTile, weaveField } from './look/curtainWeave';
 import { DESK } from './graphics/studentDesk';
 import { HOME_TUNING } from './tuning';
 
-const make = () => WINDOW.curtain.panels.map((p, i) => curtainPanel(p.y[0], p.y[1], p.fold, p.depth, i * 7 + 3, i ? CURTAIN.gatheredSway : 1, new MeshBasicMaterial()));
+const make = () => WINDOW.curtain.panels.map((p, i) => curtainPanel(p.y[0], p.y[1], p.fold, p.depth, i * 7 + 3, i ? CURTAIN.gatheredSway : 1, new Material('pbr')));
 const panels = make();
 /** 천 시뮬레이션은 앞 모양을 이어 가므로 화면처럼 초당 60번씩 시각을 넘긴다 */
 const clock = new Map<CurtainPanel, number>();
@@ -15,11 +15,11 @@ function run(panel: CurtainPanel, until: number): void {
   for (; t <= until; t += 1 / 60) panel.update(t);
   clock.set(panel, t);
 }
-const normals = (i: number) => panels[i].mesh.geometry.attributes.normal.array as Float32Array;
+const normals = (i: number) => panels[i].mesh.geometry.attribute('normal').array as Float32Array;
 
 /** 판 좌표로 옮긴 자리 (자락은 `WINDOW.curtain.x`에 걸린다) */
 function points(i: number, panel: CurtainPanel = panels[i]): [number, number, number][] {
-  const p = panel.mesh.geometry.attributes.position.array as Float32Array;
+  const p = panel.mesh.geometry.attribute('position').array as Float32Array;
   const out: [number, number, number][] = [];
   for (let k = 0; k < p.length; k += 3) out.push([p[k] + WINDOW.curtain.x, p[k + 1], p[k + 2]]);
   return out;
@@ -71,7 +71,7 @@ describe('창가 커튼', () => {
 
   it('바람은 아랫단을 방 쪽으로 밀었다 놓고, 봉에 걸린 줄은 그대로다', () => {
     const [panel] = make();
-    const rest = Float32Array.from(panel.mesh.geometry.attributes.position.array);
+    const rest = Float32Array.from(panel.mesh.geometry.attribute('position').array);
     const { cloth } = panel;
     const columns = cloth.columns + 1;
     let most = 0;
@@ -88,7 +88,7 @@ describe('창가 커튼', () => {
     expect(most).toBeGreaterThan(0.6);
     expect(least).toBeLessThan(0.4);
     // 봉 줄은 움직이지 않는다
-    const moved = panel.mesh.geometry.attributes.position.array;
+    const moved = panel.mesh.geometry.attribute('position').array;
     const fine = Math.round((6.2 / 1.4) * CURTAIN.foldSegments) + 1;
     const top = CURTAIN.rows * fine;
     for (let i = 0; i < fine; i++) expect(Math.abs(moved[(top + i) * 3] - rest[(top + i) * 3])).toBeLessThan(0.02);
@@ -190,9 +190,9 @@ describe('닫힌 창 앞 커튼', () => {
       expect(out[1]).toBe(0);
     }
     const [panel] = make();
-    const rest = Float32Array.from(panel.mesh.geometry.attributes.position.array);
+    const rest = Float32Array.from(panel.mesh.geometry.attribute('position').array);
     for (let t = 0; t < 6; t += 1 / 60) panel.update(t);
-    const moved = panel.mesh.geometry.attributes.position.array;
+    const moved = panel.mesh.geometry.attribute('position').array;
     let most = 0;
     for (let k = 0; k < rest.length; k++) most = Math.max(most, Math.abs(moved[k] - rest[k]));
     expect(most).toBeLessThan(0.02);

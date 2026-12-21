@@ -24,21 +24,17 @@ export interface DeskRoom {
 }
 
 /**
- * 책상을 둘러싼 방 (three 길). 벽·창·커튼 봉·하늘 판은 `look/deskRoom.ts`의 scene 노드 한 벌이고,
- * 커튼 자락(`deskCurtain.ts`, 조명 단계 H4에서 옮긴다)과 창밖 풍경(`outsideView.ts`, 직접 짠 셰이더)은 three 길이 붙인다.
+ * 책상을 둘러싼 방 (three 길). 벽·창·커튼 봉과 자락·하늘 판은 `look/deskRoom.ts`의 scene 노드 한 벌이고,
+ * 창밖 풍경(`outsideView.ts`, 직접 짠 셰이더)은 three 길이 붙인다.
  */
 export function createDeskRoom(): DeskRoom {
   const nodes = roomNodes();
   const group = homeThreeObject(nodes.root) as Group;
   const deskWindow = createDeskWindow(nodes.window);
 
-  // 커튼 자락
-  // 커튼 자락: 그리는 차례(묶기·반투명 차례)가 전과 같게 하늘 판 앞에 끼운다
-  const curtain = createDeskCurtain();
+  // 커튼 자락은 방 노드에 들었다 (하늘 판 앞). three 길은 천이 움직일 때 책상에 비친 그늘을 다시 그린다
+  const curtain = createDeskCurtain(nodes.curtain);
   const skyPanel = homeThreeFind(nodes.sky) as Mesh;
-  group.add(curtain.group);
-  group.children.pop();
-  group.children.splice(group.children.indexOf(skyPanel), 0, curtain.group);
 
   // 창밖 이웃 지붕·전깃줄·나뭇가지 (하늘 판 앞)
   const texture = (homeThreeMaterialOf(nodes.skyMaterial) as MeshBasicMaterial).map!;

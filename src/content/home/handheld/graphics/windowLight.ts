@@ -2,7 +2,7 @@ import { CanvasTexture, Matrix4, NoColorSpace, type Texture, Vector3 } from 'thr
 import type { WebGPURenderer } from 'three/webgpu';
 import type { LightMask } from '../../../../lib/shading';
 import { homeNodeShaders, } from './pbr';
-import { WINDOW_MASK_SIZE, drawWindowHole, shadowTriangles, type CurtainShadow, type LeafShadow, type ShadowTriangles } from '../look/windowMask';
+import { CURTAIN_MASK, WINDOW_MASK_SIZE, drawWindowHole, shadowTriangles, type CurtainShadow, type LeafShadow, type ShadowTriangles } from '../look/windowMask';
 import { canvasTexture } from './canvasTexture';
 
 import { WINDOW } from '../look/room';
@@ -35,8 +35,6 @@ let behindCurtain: LightMask | null = null;
 /** 커튼 뒤쪽 빛 그림을 그린 열린 몫과 시각 (창을 여닫으면 다시 그린다) */
 let behindOpen = windowOpenAmount();
 let behindAt = Number.NEGATIVE_INFINITY;
-/** 커튼 뒤쪽 빛 그림을 다시 그리는 가장 짧은 간격 (초): 작은 캔버스지만 흐림 필터·올리기가 있어 여닫는 동안 드물게 */
-const BEHIND_INTERVAL = 1 / 4;
 /** 마지막으로 받은 커튼 자락과 창밖 잎 (그늘 그림은 둘을 함께 다시 그린다), 그림을 다시 그려야 하는지, 마지막으로 그린 시각 */
 let curtainPanels: readonly CurtainShadow[] | null = null;
 let leafShadow: LeafShadow | null = null;
@@ -102,11 +100,11 @@ export function windowMaskPending(): boolean {
 
 /** 창을 여닫았으면 커튼 뒤쪽 빛 그림(창짝 막대가 커튼에 비친다)을 초당 4번까지 다시 그린다 */
 function redrawBehindCurtain(seconds: number): void {
-  if (!behindCurtain || behindOpen === windowOpenAmount() || Math.abs(seconds - behindAt) < BEHIND_INTERVAL) return;
+  if (!behindCurtain || behindOpen === windowOpenAmount() || Math.abs(seconds - behindAt) < CURTAIN_MASK.interval) return;
   behindOpen = windowOpenAmount();
   behindAt = seconds;
   const texture = behindCurtain.texture as CanvasTexture;
-  const size = BEHIND_SIZE;
+  const size = CURTAIN_MASK.size;
   drawWindowHole(size, size * WINDOW.curtain.behindBlur, true, texture.image as HTMLCanvasElement);
   texture.needsUpdate = true;
 }
@@ -121,14 +119,11 @@ const maskTexture = (canvas: HTMLCanvasElement): CanvasTexture => {
  */
 export function curtainLightMask(): LightMask {
   if (behindCurtain) return behindCurtain;
-  const size = BEHIND_SIZE;
+  const size = CURTAIN_MASK.size;
   behindOpen = windowOpenAmount();
   behindCurtain = { texture: maskTexture(drawWindowHole(size, size * WINDOW.curtain.behindBlur, true)), matrix: windowLightMask().matrix };
   return behindCurtain;
 }
-
-/** 커튼 뒤쪽 빛 그림 크기 */
-const BEHIND_SIZE = 256;
 
 /** 월드 자리 → 창빛 그림 자리 (xy 0~1) */
 function maskMatrix(): Matrix4 {

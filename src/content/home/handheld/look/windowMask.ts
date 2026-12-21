@@ -50,6 +50,12 @@ const pixelU = (y: number, size: number) => ((y - AREA.y[0]) / (AREA.y[1] - AREA
 const pixelV = (z: number, size: number) => (1 - (z - AREA.z[0]) / (AREA.z[1] - AREA.z[0])) * size;
 
 /**
+ * 커튼 뒤 창 구멍 그림 (커튼 비침의 직사광 가림, 이름표 `HOME_CURTAIN_MASK`): 그림 한 변 (가장자리만 보면 되어 작다)과
+ * 창을 여닫을 때 다시 그리는 가장 짧은 간격 (초, 초당 4번). 그림은 `drawWindowHole(size, size × WINDOW.curtain.behindBlur, true)`다
+ */
+export const CURTAIN_MASK = { size: 256, interval: 1 / 4 } as const;
+
+/**
  * 창 구멍과 창짝 (해 원판만큼 가장자리가 번진다). 커튼·잎 그늘은 GPU에서 따로 그려 흐린 뒤 곱한다 (`windowMaskGpu.ts`).
  * 창틀 안쪽 트인 자리를 밝게 칠한 뒤 창짝마다 막대 테(바깥 끝 − 유리 자리)를 검게 덮는다. 열린 창은 트인 자리에 막대가 없고,
  * 포개진 두 짝은 막대가 각자 그늘을 진다. `moving`이 거짓이면 움직이는 오른쪽 짝 막대는 빼고 그린다 (GPU 그늘 층이 그린다, `sashTriangles`).

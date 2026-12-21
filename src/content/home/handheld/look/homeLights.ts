@@ -48,6 +48,11 @@ export function windowMaskMatrix(sun: Vec3 = SUN_ON_DESK): Matrix4 {
 /** gpu 길 재질이 꽂는 그림 이름표: 방 환경 큐브 맵과 창빛 가림 그림. 그리는 쪽이 실제 그림을 단다 */
 export const HOME_ENVIRONMENT = new TextureRef('home room environment', 'cube');
 export const HOME_LIGHT_MASK = new TextureRef('home window light mask');
+/**
+ * 커튼 뒤 창 구멍 그림 (커튼 비침이 직사광 가림으로 읽는다: 창이면 노을이 배어 나오고 벽이면 어둡다, three 길 `curtainLightMask`).
+ * 자리는 창빛 가림 그림과 같은 행렬(`windowMaskMatrix`)이다. gpu 길 보기가 이 이름표에 그림을 단다
+ */
+export const HOME_CURTAIN_MASK = new TextureRef('home curtain light mask');
 
 /** 방 빛(환경 맵) 세기와 가장 흐린 밉 단계. gpu 길 보기가 튜닝(`windowSun.room`)과 구운 큐브로 고친다 */
 export const HOME_ROOM = {

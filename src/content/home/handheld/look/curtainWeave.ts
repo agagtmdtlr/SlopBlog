@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three';
+import { DataTexture } from '../../../../lib/texture';
 import { resourceCache, resourceKey } from '../../../../lib/resourceCache';
 import { smooth, tileNoise } from '../deskPaint';
 import { textureOf } from './studentDesk';
@@ -237,14 +237,6 @@ export function weaveNormalMap(tileMeters: number, source: WeaveSource = weaveFi
   const one = typeof source === 'function' ? WEAVE.normalSize : source.size;
   const tile = cached(source, { id: 'home/curtain-weave-normal', key: resourceKey(WEAVE, tileMeters, one) }, () => drawWeaveNormals(tileMeters, fieldOf(source)));
   const size = one * repeat;
-  const texture = new DataTexture(repeatTile(tile, one, repeat), size, size, RGBAFormat, UnsignedByteType);
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 8;
-  texture.colorSpace = NoColorSpace;
-  texture.name = 'curtainWeave';
-  texture.needsUpdate = true;
-  return texture;
+  // 선형, 되풀이, 밉맵 (three 길 짝은 `linkThreeDataTexture`가 같은 설정으로 짓는다)
+  return new DataTexture(repeatTile(tile, one, repeat), size, size, 'rgba8unorm', { repeat: true, mipmaps: true, anisotropy: 8, colorSpace: 'linear', label: 'curtainWeave' });
 }
