@@ -1,4 +1,8 @@
 import type { ImageTexture } from '../texture';
+import type { TextureRef } from './textureRef';
+
+/** 재질 텍스처 자리에 꽂는 것: 그림 데이터, 또는 render 층 기능이 만드는 텍스처의 이름표 */
+export type MaterialTexture = ImageTexture | TextureRef;
 
 /** 재질 값 하나: 수 또는 수 목록 (벡터·행렬). 재질 타입의 스키마(`UniformField`)가 이름과 꼴을 정한다 */
 export type MaterialValue = number | readonly number[];
@@ -24,7 +28,7 @@ export class Material {
   layoutVersion = 0;
   readonly userData: Record<string, unknown> = {};
   private readonly values = new Map<string, MaterialValue>();
-  private readonly textureSlots = new Map<string, ImageTexture>();
+  private readonly textureSlots = new Map<string, MaterialTexture>();
   private readonly defineValues = new Map<string, MaterialDefine>();
 
   constructor(
@@ -58,7 +62,7 @@ export class Material {
   }
 
   /** 텍스처 자리를 채우거나(`null`이면) 비운다 */
-  setTexture(name: string, texture: ImageTexture | null): this {
+  setTexture(name: string, texture: MaterialTexture | null): this {
     if ((this.textureSlots.get(name) ?? null) === texture) return this;
     if (texture) this.textureSlots.set(name, texture);
     else this.textureSlots.delete(name);
@@ -66,7 +70,7 @@ export class Material {
     return this;
   }
 
-  texture(name: string): ImageTexture | null {
+  texture(name: string): MaterialTexture | null {
     return this.textureSlots.get(name) ?? null;
   }
 

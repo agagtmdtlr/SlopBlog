@@ -1,0 +1,26 @@
+# render 층 그리는 순서 값·뒷배경 읽기·환경 큐브 맵
+
+[render.md](../render.md)에서 나눈 문서. 콘텐츠를 옮기며(포팅 단계 6, [plans/webgpuPort.md](../../plans/webgpuPort.md)) 재질 격자([content/materials.md](../../content/materials.md))가 처음 쓴 세 기능이다. three 길의 `renderOrder`, `viewportMipTexture`, `CubeCamera` + 밉에 해당한다.
+
+- **기준:** main `0565ce7` + 재질 격자 옮기기 (2026-12-21)
+
+## 그리는 순서 값
+
+노드의 `renderOrder`(정수, 기본 0)는 정렬 키의 `pass` 칸(0~15)에 `renderOrder + 8`로 들어간다 (−8~7 밖은 끝으로 자른다). 키 차례는 통(불투명 → 반투명) → `pass` → 파이프라인 → 재질 → 깊이라서, three 길처럼 같은 통 안에서 작은 값을 먼저 그린다. 반투명 통 안의 뒤→앞 정렬은 같은 `pass` 안에서만 한다.
+
+## 뒷배경 읽기
+
+재질 상태 `readsScene: true`인 재질(반투명 유리 따위)은 자기보다 먼저 그린 화면을 읽는다. 셰이더는 패스 묶음(그룹 0)의 `sceneColorTexture`·`sceneColorSampler`를 읽는 도우미 둘을 쓴다:
+
+- `screenUv(position)`: 조각 자리(`@builtin(position)`)를 0~1 화면 좌표로.
+- `sceneColorAt(uv, mip)`: 그 자리의 뒷배경 색(선형). 밉 수가 클수록 흐리다 (밉마다 2 × 2 평균, three `viewportMipTexture`와 같다). 캔버스에 바로 그릴 때(`outputLinear` 0)는 sRGB를 풀어 돌려준다.
+
+차례: 그리기 목록에서 처음 나오는 읽는 재질 앞에서 메인 패스를 둘로 나눈다 (`ScenePass.splitAt`). 앞 패스(`scene (before backdrop)`)가 그 앞까지 그리고 MSAA를 풀어 뒷배경 텍스처(그래프 텍스처 `scene backdrop`, 메인 색 형식, 밉 전부)의 밉 0에 쓰고, 밉을 만든 뒤(`generateMips`), 뒤 패스가 색·깊이를 이어 받아(load) 나머지를 그린다. 읽는 재질이 없으면 나누지 않는다 (패스 하나). 읽는 재질이 여럿이어도 뒷배경은 첫 읽는 재질 앞의 한 장이라서, 읽는 재질끼리는 서로 비치지 않는다 (three 길과 같다: 프레임마다 한 번 복사).
+
+## 환경 큐브 맵
+
+`EnvironmentCubeFeature`(기능)가 큐브 텍스처 하나를 한 번 굽는다: 방향마다 빛(`radiance(dir) -> vec3f` WGSL)을 받아 여섯 면(three `CubeCamera`의 면 차례·방향)에 쓰고 면마다 밉을 만든다 (형식 `rgba16float`, `maxLod = log2(size)`). 구운 텍스처는 `RenderContext.textures`(텍스처 이름표 → GPU 텍스처, [scene.md](../scene.md) "텍스처 이름표")에 걸려 다음 프레임부터 재질의 큐브 자리(`TextureSlot.dimension: 'cube'`, WGSL `texture_cube<f32>`)가 읽는다. 굽기 전에는 검은 큐브를 대신 묶고, 파이프라인을 기다리는 동안 `pending`을 센다.
+
+- 읽는 쪽 방향: three는 면을 가로세로 모두 뒤집어 담는다. 같은 값을 읽으려면 `vec3f(-d.x, d.y, d.z)`로 찾는다 (`ENVIRONMENT_DIRECTION_WGSL`).
+- 가져오기는 `lib/render/features/environmentCube`·`lib/shading/wgsl/environment`에서 바로 한다. 색인(`lib/render`·`lib/shading/wgsl`)에 걸면 쓰지 않는 콘텐츠의 공유 덩이에도 들어가 번들이 커진다 (기차 gpu 길 +5KB gzip).
+- 방 환경(three `RoomEnvironment`)의 빛은 [shading/wgsl.md](../shading/wgsl.md) "환경 큐브 맵"의 `enableRoomEnvironment`가 넘긴다. 두 길 견주기는 `tools/gpu/environment.gpucheck.ts`(면·밉마다 평균 상대 차이 0.005 아래).

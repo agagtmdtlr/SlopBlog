@@ -1,5 +1,5 @@
-import type { GpuContext } from '../gpu';
-import type { Scene, SceneLights } from '../scene';
+import type { GpuContext, GpuTexture } from '../gpu';
+import type { Scene, SceneLights, TextureRef } from '../scene';
 import type { FrameView } from '../../runtime/frame';
 import { MaterialRegistry } from './materialType';
 import type { RenderFeature } from './renderFeature';
@@ -31,6 +31,8 @@ export class RenderContext {
   lights: SceneLights | null = null;
   /** 톤 매핑 (프레임 uniform `tone`, 공용 PBR이 읽는다) */
   tone: ToneMapping = DEFAULT_TONE;
+  /** 기능이 만든 텍스처 (scene 층 이름표 `TextureRef` → GPU 텍스처). 재질 텍스처 자리에 이름표를 꽂으면 이것으로 묶는다 */
+  readonly textures = new Map<TextureRef, GpuTexture>();
   /** 후처리 체인 기능 (`setScreenPasses`가 켜고 끈다) */
   readonly post: ScreenPassChain;
   private screenPasses: ScreenPass[] = [];
@@ -156,6 +158,7 @@ export class RenderContext {
     this.shaders.resetContent();
     this.lights = null;
     this.tone = DEFAULT_TONE;
+    this.textures.clear();
     for (const pass of this.screenPasses) pass.dispose();
     this.screenPasses = [];
     this.post.setPasses([]);
@@ -175,7 +178,9 @@ export class RenderContext {
   }
 
   private makeRenderer(gpu: GpuContext): SceneRenderer {
-    return new SceneRenderer(gpu, this.materials, this.shaders, this.options.timer ?? NO_TIMER, this.options.onError);
+    const renderer = new SceneRenderer(gpu, this.materials, this.shaders, this.options.timer ?? NO_TIMER, this.options.onError);
+    renderer.materials.useProvided(this.textures);
+    return renderer;
   }
 }
 

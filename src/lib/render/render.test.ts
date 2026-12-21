@@ -517,3 +517,76 @@ describe('그림자 기능 (ShadowFeature)', () => {
     expect(fake.calls).toContain('destroyBuffer sun shadow uniforms');
   });
 });
+
+const BACKDROP_READER: MaterialType = {
+  name: 'test.backdrop',
+  params: [{ name: 'mip', type: 'f32', default: 2 }],
+  vertex: ['position'],
+  state: { bucket: 'transparent', blend: 'alpha', depthWrite: false, readsScene: true },
+  shader:
+    'struct Out { @builtin(position) clip: vec4f }\n@vertex fn vs(v: VertexIn) -> Out { var o: Out; o.clip = frame.viewProjection * modelMatrix(v) * vec4f(v.position, 1.0); return o; }\n@fragment fn fs(i: Out) -> @location(0) vec4f { return vec4f(sceneColorAt(screenUv(i.clip), material.mip), 1.0); }',
+};
+
+describe('그리는 차례와 뒷배경 읽기', () => {
+  it('renderOrder가 같은 통 안에서 거리보다 앞선다 (반투명도 작은 차례 먼저)', async () => {
+    const fake = fakeGpu();
+    const render = new RenderContext(fake.gpu);
+    const near = new Mesh(boxGeometry(), new Material('unlit', { opacity: 0.5 }), 'near');
+    const far = new Mesh(planeGeometry(), new Material('unlit', { opacity: 0.5 }), 'far');
+    far.setPosition(0, 0, -20);
+    render.addScene(new Scene().add(near, far));
+    render.render(VIEW);
+    await flush();
+    const draws = () => fake.calls.filter((c) => c.startsWith('drawIndexed'));
+    fake.calls.length = 0;
+    render.render(VIEW);
+    expect(draws()).toEqual(['drawIndexed 6x1', 'drawIndexed 36x1']);
+    far.renderOrder = 1;
+    fake.calls.length = 0;
+    render.render(VIEW);
+    expect(draws()).toEqual(['drawIndexed 36x1', 'drawIndexed 6x1']);
+  });
+
+  it('뒷배경을 읽는 재질이 있으면 메인 패스를 그 앞에서 나눠 밉맵 그림에 풀고, 뒷부분이 이어 그린다', async () => {
+    const fake = fakeGpu();
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    render.materials.register(BACKDROP_READER);
+    const scene = new Scene().add(new Mesh(boxGeometry(), new Material('unlit')), new Mesh(planeGeometry(), new Material('test.backdrop')));
+    render.addScene(scene);
+    for (let i = 0; i < 3; i++) {
+      render.render(VIEW);
+      await flush();
+    }
+    fake.calls.length = 0;
+    fake.resolves.length = 0;
+    const stats = render.render(VIEW);
+    expect(errors).toEqual([]);
+    expect(stats).toMatchObject({ draws: 2, pending: 0 });
+    const passes = fake.calls.filter((c) => c.startsWith('beginRenderPass') || c.startsWith('draw'));
+    // 앞부분(상자) → 밉 채우기 → 뒷부분(읽는 판)
+    expect(passes[0]).toBe('beginRenderPass scene msaa color');
+    expect(passes[1]).toBe('drawIndexed 36x1');
+    expect(passes.at(-2)).toBe('beginRenderPass scene msaa color');
+    expect(passes.at(-1)).toBe('drawIndexed 6x1');
+    expect(passes.filter((c) => c.startsWith('beginRenderPass scene backdrop')).length).toBeGreaterThan(3);
+    expect(fake.resolves[0]).toBe('scene backdrop');
+    expect(fake.resolves.at(-1)).toBe('canvas');
+    // 읽는 재질이 없으면 나누지 않는다
+    scene.remove(scene.children[1]);
+    fake.calls.length = 0;
+    render.render(VIEW);
+    expect(fake.calls.filter((c) => c.startsWith('beginRenderPass'))).toEqual(['beginRenderPass scene msaa color']);
+  });
+
+  it('지역 행렬을 직접 주면 자리·회전·크기 대신 쓴다 (나눌 수 없는 누르기)', () => {
+    const node = new Mesh(boxGeometry(), new Material('unlit'));
+    node.setPosition(5, 0, 0);
+    const squash = [1.2, 0, 0, 0, 0, 0.6, 0, 0, 0, 0, 1.2, 0, 1, 2, 3, 1];
+    new Scene().add(node.setLocalMatrix(squash)).updateWorld();
+    expect(Array.from(node.world)).toEqual(squash.map((v) => Math.fround(v)));
+    node.setLocalMatrix(null);
+    node.parent!.updateWorld();
+    expect(node.world[12]).toBe(5);
+  });
+});

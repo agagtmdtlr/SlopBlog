@@ -87,10 +87,8 @@ export function createSunsetMaterial(): MeshBasicNodeMaterial {
   return material;
 }
 
-/** Cathode 화소 한 칸의 크기 (CSS 픽셀). 화면 배율을 곱해 실제 픽셀로 쓴다 */
-export const CATHODE_PIXEL = 4;
-/** 계단 윤곽을 담으려고 몸보다 크게 그리는 겉면 배율 */
-export const CATHODE_SHELL = 1.15;
+import { CATHODE_PIXEL, CATHODE_SHELL } from './constants';
+export { CATHODE_PIXEL, CATHODE_SHELL };
 /** 칸 가운데 광선이 몸에 닿는지 볼 때 거리장을 따라가는 횟수와, 닿았다고 보는 거리 */
 const MARCH_STEPS = 24;
 const HIT_DISTANCE = 0.01;

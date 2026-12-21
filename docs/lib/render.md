@@ -1,6 +1,6 @@
 # render 층 (`lib/render/`)
 
-scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리는 층과, 콘텐츠에 여는 창구 `RenderContext`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3에 단계 4(조각 조립·빛 묶음·그림자)와 단계 5(후처리 체인, 나눈 문서 [render/post.md](render/post.md))를 더한 판이다. 공용 WGSL 조각과 재질 타입은 [shading/wgsl.md](shading/wgsl.md).
+scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리는 층과, 콘텐츠에 여는 창구 `RenderContext`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3에 단계 4(조각 조립·빛 묶음·그림자)와 단계 5(후처리 체인, 나눈 문서 [render/post.md](render/post.md))와 단계 6(그리는 순서 값·뒷배경 읽기·환경 큐브 맵, 나눈 문서 [render/sceneReads.md](render/sceneReads.md))을 더한 판이다. 공용 WGSL 조각과 재질 타입은 [shading/wgsl.md](shading/wgsl.md).
 
 - **기준:** main `5070a0b` + 단계 5 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "구조", "three.js"(포팅 공존 기간의 예외)
@@ -164,6 +164,6 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 - 조립한 WGSL은 `testing/wgslLint.ts`가 GPU 없이도 훑는다 (`npm test`): 괄호 짝, 펼치지 않은 `#import`, 겹친 이름, 예약어(`pass`·`filter`·`target`·`set` 따위)를 이름으로 씀, 모르는 함수·이름, 선언한 함수의 인자 수, `let`에 다시 넣기. 형 검사와 uniformity(미분·`textureSample`은 고른 흐름에서)는 보지 않아 `npm run test:gpu`(실제 Tint 컴파일)가 본다. 공용 재질은 변형·흐름·맛 조합마다 이 검사를 돈다 (`lib/shading/wgsl/wgsl.test.ts`).
 - 인스턴스 행렬의 법선은 고른 크기로 본다 (위 3×3을 그대로 곱하고 조각에서 정규화). 고르지 않은 크기 인스턴스는 단계 4에서 본다.
 - 지오메트리 재질 칸(`groups`)은 아직 읽지 않는다: 메시 하나 = 재질 하나 (여러 재질은 콘텐츠 이식 때).
-- 하늘 상자·환경 큐브 맵은 아직 없다 (단계 6).
+- 하늘 상자는 아직 없다 (단계 6). 환경 큐브 맵은 [render/sceneReads.md](render/sceneReads.md) "환경 큐브 맵".
 - 깊이 보기는 재질의 알파 자르기를 모른다 (잘라내기 통도 꽉 찬 모양으로 그림자를 드리운다). 잎처럼 구멍 난 그림자가 필요한 콘텐츠를 옮길 때 깊이 맛에 조각 단계를 더한다.
 - `prep` 구간을 디버그 패널에서 끄면 지난 그리기 목록을 그대로 그린다.

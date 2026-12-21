@@ -17,6 +17,11 @@ export class Node {
   name: string;
   /** 꺼진 노드는 그 아래까지 그리지 않는다 */
   visible = true;
+  /**
+   * 같은 통(불투명·반투명…) 안에서 그리는 차례: 작은 것 먼저 (three `renderOrder`). -8~7, 기본 0.
+   * 반투명끼리는 이 차례가 거리(뒤→앞)보다 앞선다.
+   */
+  renderOrder = 0;
   /** 편집기·고르기·콘텐츠가 붙이는 값. render 층은 읽지 않는다 */
   readonly userData: Record<string, unknown> = {};
   readonly children: Node[] = [];
@@ -33,6 +38,8 @@ export class Node {
   private readonly local = new Matrix4();
   private localDirty = false;
   private worldDirty = true;
+  /** 자리·회전·크기 대신 쓰는 지역 행렬 (`setLocalMatrix`) */
+  private matrixOverride = false;
 
   constructor(name = '') {
     this.name = name;
@@ -83,6 +90,21 @@ export class Node {
     return this;
   }
 
+  /**
+   * 지역 행렬을 직접 준다 (열 우선 16): 자리·회전·크기로 나눌 수 없는 변형(한 축으로 누르기 따위, three `matrixAutoUpdate = false`).
+   * `null`이면 다시 자리·회전·크기를 쓴다.
+   */
+  setLocalMatrix(matrix: ArrayLike<number> | null): this {
+    this.matrixOverride = matrix !== null;
+    if (matrix) {
+      this.local.fromArray(matrix);
+      this.worldDirty = true;
+    } else {
+      this.localDirty = true;
+    }
+    return this;
+  }
+
   /** 자식을 단다. 다른 부모에 달려 있었으면 옮긴다 */
   add(...children: Node[]): this {
     for (const child of children) {
@@ -124,7 +146,7 @@ export class Node {
    * `parentChanged`는 부모의 월드 행렬이 이번에 바뀌었다는 뜻이다.
    */
   updateWorld(parentChanged = false): void {
-    if (this.localDirty) {
+    if (this.localDirty && !this.matrixOverride) {
       this.local.compose(this.pos, this.rot, this.scl);
       this.localDirty = false;
       this.worldDirty = true;

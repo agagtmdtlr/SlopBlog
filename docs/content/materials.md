@@ -4,7 +4,7 @@
 
 - **기준:** main `8eeaa6d` 이후 (2026-12-16)
 - **규칙:** [rules.md](../rules.md)의 "공용 셰이더", "three.js"
-- **관련:** [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md) (블룸)
+- **관련:** [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md) (블룸), gpu 길은 [lib/render/sceneReads.md](../lib/render/sceneReads.md)·[lib/shading/wgsl.md](../lib/shading/wgsl.md)
 
 ## 고칠 곳
 
@@ -19,6 +19,17 @@
 | 프레넬 림·둘레 빛 껍데기 | `shaders/common.ts` |
 | 이름표(그림·판) | `graphics/labels.ts`, 자리·크기는 `styles.ts`(`labelCenter`, `LABEL_SIZE`) |
 | 빛 방향·배경·블룸 | `tuning.ts`·`tuning.json` |
+| 두 길이 같이 읽는 값: 껍데기 색·눈 색 / Cathode·티타늄 값 / 이름표 그림 | `graphics/look.ts` / `shaders/constants.ts` / `graphics/labelArt.ts` (three 없음) |
+| gpu 길(`?engine=gpu`): 칸 조립·젤리·이름표 / 재질 WGSL | `graphics/gpu/materialsGpuScene.ts` / `graphics/gpu/materialTypes.ts` |
+
+## 두 그리기 길
+
+WebGPU 포팅 단계 6 ([plans/webgpuPort.md](../plans/webgpuPort.md))로 두 길이 있다. 기본은 three 길(`MaterialsLayer`, TSL), `?engine=gpu`면 순수 WebGPU 길(`MaterialsGpuScene`, WGSL). 콘텐츠는 고른 길의 그림 코드만 `preload`로 받는다. 식은 같고(TSL 한 줄 = WGSL 한 줄), 두 길의 화면은 `tools/gpu/content.gpucheck.ts`가 견준다 (시계를 멈추고 이름표는 빼고).
+
+- 재질 타입은 `materials.<이름>`(껍데기·Frosted·Jelly·Quicksand·Aurora·Sunset·Cathode·티타늄·이름표). 젤리 눌림은 정점 단계 변형 `JELLY`(몸·껍데기)와 속 물체 노드의 지역 행렬(`setLocalMatrix`)로 같다. Cathode 겉면 배율은 재질 값 `shellScale`.
+- 반투명 몸(Frosted·Jelly)은 재질 상태 `readsScene`으로 뒷배경을 밉으로 흐려 읽는다 (three `viewportMipTexture`). 티타늄 반사는 `enableRoomEnvironment`가 구운 방 환경 큐브 맵을 큐브 자리 `env`로 읽는다.
+- 진흙(공용 PBR)의 빛(세기 1.7·하늘·땅)은 three 길에서 재질이 따로 받고, gpu 길은 프레임 빛으로 넘긴다 (`CLAY_LIGHT`, 다른 재질은 빛 방향만 읽는다). 툰 윤곽은 공용 `outline`.
+- 블룸은 gpu판 모듈(`standaloneGpuPassFactories`)로 같은 튜닝 값을 읽는다.
 
 ## 스타일별 구현
 
@@ -73,5 +84,6 @@
 - Cathode는 깊이를 조각에서 써서 이른 깊이 검사가 꺼지고, 칸 가장자리 조각마다 광선 24걸음을 걷는다. 몸 하나라 작지만 큰 몸이 늘면 비용이다. 둥근 큐브(`CUBE_SIZE`, `CUBE_RADIUS`)를 바꾸면 거리장도 같이 따라간다.
 - 티타늄 톤 매핑은 공용 PBR 출력부를 따라 쓴 것이라, 공용 톤 매핑이 바뀌면 `shaders/metal.ts`도 같이 고친다.
 - 별 모양 몸은 없다. 이름표는 몸 위에 떠 있고, 그림처럼 젤리 몸 속에서 번지지는 않는다. 기기 글꼴이라 기기마다 글자 모양이 조금 다르다.
+- 2026-12-21 포팅 중에 three 길 방 환경 맵이 반쯤 검게 구워지던 것을 고쳤다: 실행 틀이 `autoClear`를 끄고 그려 `CubeCamera`가 면 사이 깊이를 지우지 않았다 (캔버스 크기에 따라 여섯 면 중 두세 면이 비었다). 이제 굽는 동안만 켠다 (`createNodeSceneEnvironment`). 티타늄 반사가 고르게 밝아졌다.
 - 화면은 클라우드 헤드리스 Chromium(WebGL2 대체)으로 확인했다. 실제 WebGPU 화면은 로컬에서 확인이 필요하다.
 - 메인 페이지 목록(`contents.json`)에는 아직 없다.

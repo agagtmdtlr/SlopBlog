@@ -61,7 +61,8 @@ GPU_DUMP=/tmp/post npm run test:gpu           # 조립한 후처리 WGSL을 폴�
 |---|---|
 | `post.gpucheck.ts` | 모듈마다 같은 입력(HDR 그림·깊이)을 두 길로 그려 캔버스 픽셀을 견준다 (결정 N8). 기준: 평균 차이 1/255 아래, 8/255를 넘는 픽셀 1% 아래 |
 | `chain.gpucheck.ts` | 렌더 창구 전체(장면·그림자 → 체인 → 캔버스): 하는 일 없는 모듈을 거친 그림이 체인 없이 그린 것과 같다, 긴 체인·내부 해상도에서 오류가 없다 |
-| `materials.gpucheck.ts` | 공용 재질 114벌을 실제 컴파일러(Tint)로 (형 검사·uniformity까지) |
+| `materials.gpucheck.ts` | 공용 재질과 옮긴 콘텐츠 재질 172벌을 실제 컴파일러(Tint)로 (형 검사·uniformity까지) |
+| `environment.gpucheck.ts` | 방 환경 큐브 맵: gpu 길 `enableRoomEnvironment`과 three 길 `createNodeRoomEnvironment`을 면·밉마다 견준다 (평균 상대 차이 0.005 아래) |
 | `content.gpucheck.ts` | 옮긴 콘텐츠(단계 6)마다 실행 틀의 three `Renderer` + 콘텐츠 층과 `RenderContext` + 콘텐츠 scene 데이터를 같은 카메라·빛, MSAA 4로 그려 캔버스 픽셀을 견준다 (`contentCompare.ts`). 기준은 `post.gpucheck.ts`와 같다. 콘텐츠를 옮기면 한 줄을 더한다 |
 
 `npm test`에는 들지 않는다 (CI에는 Dawn을 깔지 않는다). 셰이더나 체인을 바꾸면 이것을 돌리고 결과를 PR에 적는다. 2026-12-21 결과는 [plans/webgpuPort/results.md](../../plans/webgpuPort/results.md) 단계 5.
