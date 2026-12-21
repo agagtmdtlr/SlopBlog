@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Tuning } from './tuning';
-import type { PoseParam } from './schema';
+import { assertParam, coerce, type PoseParam, type TextParam } from './schema';
 
 const pose = (x = 0): PoseParam => ({ type: 'pose', default: [x, 0, 0, 0, 0, 0, 1, 1, 1], extent: 10, scale: [0.1, 10], label: 'p' });
 
@@ -61,5 +61,16 @@ describe('값 칸 더하기·빼기 (편집기에서 만든 씬의 오브젝트)
     tuning.addParam('objects', 'c', pose());
     expect(() => tuning.resetToSaved()).not.toThrow();
     expect(tuning.page('objects').params.c).toBeDefined();
+  });
+});
+
+describe('글 칸', () => {
+  it('글만 받고 길이를 넘으면 잘라 문제로 적는다', () => {
+    const param: TextParam = { type: 'text', default: '', maxLength: 4 };
+    expect(() => assertParam('t', param)).not.toThrow();
+    expect(() => assertParam('t', { ...param, default: '다섯 글자' })).toThrow(/maxLength/);
+    expect(coerce(param, '공 ')).toEqual({ value: '공 ' });
+    expect(coerce(param, '긴 이름이다')).toEqual({ value: '긴 이름', problem: '4자를 넘어 잘랐다' });
+    expect(coerce(param, 3).value).toBeUndefined();
   });
 });

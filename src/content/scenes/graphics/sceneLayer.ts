@@ -27,27 +27,42 @@ export function srgbToLinear([r, g, b]: readonly number[]): [number, number, num
   return [c.r, c.g, c.b];
 }
 
-/** 기본 도형의 한 칸 모양 (가운데가 원점). 판은 바닥에 눕힌 얇은 판이다 */
-function shapeGeometry(kind: SceneShape): BufferGeometry {
+/** 기본 도형의 한 칸 모양 (가운데가 원점, 모양 값은 `SCENE_SHAPES[kind].params`). 판은 바닥에 눕힌 얇은 판이다 */
+function shapeGeometry(kind: SceneShape, shape: Readonly<Record<string, number>>): BufferGeometry {
+  const sides = Math.round(shape.sides ?? 32);
   switch (kind) {
     case 'box':
       return new BoxGeometry(1, 1, 1);
-    case 'sphere':
-      return new SphereGeometry(0.5, 32, 16);
-    case 'cylinder':
-      return new CylinderGeometry(0.5, 0.5, 1, 32);
+    case 'sphere': {
+      const detail = Math.round(shape.detail ?? 32);
+      return new SphereGeometry(0.5, detail, Math.max(2, Math.round(detail / 2)));
+    }
+    case 'cylinder': {
+      // 위아래 중 굵은 쪽이 한 칸(반지름 0.5)이다
+      const top = shape.top ?? 1;
+      const widest = Math.max(1, top);
+      return new CylinderGeometry((0.5 * top) / widest, 0.5 / widest, 1, sides);
+    }
     case 'cone':
-      return new ConeGeometry(0.5, 1, 32);
+      return new ConeGeometry(0.5, 1, sides);
     case 'plane':
       return new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    case 'torus':
-      return new TorusGeometry(0.35, 0.15, 16, 48).rotateX(-Math.PI / 2);
+    case 'torus': {
+      const thickness = shape.thickness ?? 0.15;
+      return new TorusGeometry(0.5 - thickness, thickness, 16, sides).rotateX(-Math.PI / 2);
+    }
   }
 }
+
+/** 같은 모양을 함께 쓰는 열쇠 (도형과 모양 값) */
+const shapeKey = (kind: SceneShape, shape: Readonly<Record<string, number>>): string =>
+  [kind, ...Object.keys(shape).sort().map((name) => `${name}=${shape[name]}`)].join(' ');
 
 /** 놓인 오브젝트 하나의 그림 */
 interface ObjectMesh {
   readonly mesh: Mesh;
+  /** 쓰는 모양의 열쇠 (`shapes`) */
+  shape: string;
   readonly color: Vector3;
   readonly roughness: { value: number };
   readonly metalness: { value: number };
@@ -75,7 +90,8 @@ export class SceneLayer implements RenderLayer {
   private readonly ground = new Mesh(this.plane, this.groundMaterial);
   private readonly objects = new Group();
   private readonly meshes = new Map<string, ObjectMesh>();
-  private readonly shapes = new Map<SceneShape, BufferGeometry>();
+  /** 모양 열쇠 → 모양과 그 모양을 쓰는 오브젝트 수 (아무도 안 쓰면 버린다) */
+  private readonly shapes = new Map<string, { geometry: BufferGeometry; users: number }>();
   private readonly picker = new RayPicker();
   private readonly pickCamera = new PerspectiveCamera();
   private aspect = 1;
@@ -89,21 +105,48 @@ export class SceneLayer implements RenderLayer {
   /** 오브젝트를 더한다 (같은 id가 있으면 바꾼다) */
   addObject(object: SceneObject): void {
     this.removeObject(object.id);
-    let geometry = this.shapes.get(object.kind);
-    if (!geometry) {
-      geometry = shapeGeometry(object.kind);
-      this.shapes.set(object.kind, geometry);
-    }
+    const key = shapeKey(object.kind, object.shape);
     const color = new Vector3(...srgbToLinear(object.color));
     const roughness = { value: object.roughness };
     const metalness = { value: object.metalness };
     const material = createPbrNodeMaterial({ lights: this.lights, baseColor: color, roughness, metallic: metalness });
-    const mesh = new Mesh(geometry, material);
+    const mesh = new Mesh(this.takeShape(key, object), material);
     mesh.name = `scene-object-${object.id}`;
     mesh.matrixAutoUpdate = false;
-    this.meshes.set(object.id, { mesh, color, roughness, metalness });
+    this.meshes.set(object.id, { mesh, shape: key, color, roughness, metalness });
     this.objects.add(mesh);
     this.setPose(object.id, object.pose);
+  }
+
+  /** 색·거칠기·금속성은 값만 바꾸고, 모양 값이 바뀌었으면 모양을 바꿔 낀다 */
+  setLook(object: SceneObject): void {
+    const found = this.meshes.get(object.id);
+    if (!found) return;
+    found.color.set(...srgbToLinear(object.color));
+    found.roughness.value = object.roughness;
+    found.metalness.value = object.metalness;
+    const key = shapeKey(object.kind, object.shape);
+    if (key === found.shape) return;
+    found.mesh.geometry = this.takeShape(key, object);
+    this.dropShape(found.shape);
+    found.shape = key;
+  }
+
+  private takeShape(key: string, object: SceneObject): BufferGeometry {
+    let entry = this.shapes.get(key);
+    if (!entry) {
+      entry = { geometry: shapeGeometry(object.kind, object.shape), users: 0 };
+      this.shapes.set(key, entry);
+    }
+    entry.users++;
+    return entry.geometry;
+  }
+
+  private dropShape(key: string): void {
+    const entry = this.shapes.get(key);
+    if (!entry || --entry.users > 0) return;
+    entry.geometry.dispose();
+    this.shapes.delete(key);
   }
 
   removeObject(id: string): void {
@@ -111,6 +154,7 @@ export class SceneLayer implements RenderLayer {
     if (!found) return;
     this.objects.remove(found.mesh);
     (found.mesh.material as { dispose(): void }).dispose();
+    this.dropShape(found.shape);
     this.meshes.delete(id);
   }
 
@@ -168,7 +212,7 @@ export class SceneLayer implements RenderLayer {
 
   dispose(): void {
     for (const id of [...this.meshes.keys()]) this.removeObject(id);
-    for (const geometry of this.shapes.values()) geometry.dispose();
+    for (const { geometry } of this.shapes.values()) geometry.dispose();
     this.plane.dispose();
     this.groundMaterial.dispose();
     this.picker.dispose();

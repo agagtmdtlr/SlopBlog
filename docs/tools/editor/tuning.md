@@ -32,6 +32,7 @@ TUNING.values.grass.saturation; // 0.7
 | `bool` | 참거짓 | |
 | `vec2`·`vec3`·`vec4` | 수 튜플 | 성분마다 같은 `min`·`max` (없으면 자르지 않음) |
 | `color` | `[r, g, b]` 0~ | `space: 'linear' \| 'srgb'`. 패널은 sRGB로 보이고 이 공간으로 넣는다 |
+| `text` | 글자 | 짧은 글 한 줄, `maxLength`자를 넘으면 자른다 (편집기에서 만든 씬의 오브젝트 이름). 룩 목록에 넣지 않는다 |
 | `select` | 글자 | `options` 중 하나 |
 | `list` | 글자 배열 | `options` 중 몇 개를 겹침 없이 차례로, 목록 전체 검사 `check` (후처리 체인 순서) |
 | `transform` | `[a, b, turn, scale]` | 오브젝트 기준 자리. `space: 'plane'`(판 x·y, `extent` 필수) 또는 `'sphere'`(위도·경도 °). 각 ±2π, 크기 `scale` 범위(기본 0.25~4). `axes`에서 뺀 축은 늘 기본값 |

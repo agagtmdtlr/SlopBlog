@@ -56,6 +56,8 @@
 
 편집 대상이 `pose`(튜닝 값 종류 `pose`)를 밝혔으면 판 위 자리 칸 대신 3D 자세 칸 아홉(자리·돌린 각·크기)과 3D 손잡이로 바꾼다. 지금 쓰는 곳은 편집기에서 만든 씬이고, 장면이 `objectList`를 밝혔으면 목록 위에 **＋ 추가**·**복제**(Ctrl+D)·**지우기**(Delete) 줄이 생긴다 ([content/scenes.md](../../content/scenes.md) "오브젝트").
 
+편집 대상이 `properties`(`EditableProperty`: 튜닝 페이지·키·이름)를 밝혔으면 그 아래 **속성** 칸이 나온다. 칸의 꼴은 튜닝 칸을 따른다 (`text` 글 칸은 Enter나 다른 칸을 누를 때, `color`는 색 고르기, `number`·`int`는 끌개와 숫자 칸, `bool`·`select`). **⌂ 처음 속성**은 모두 기본값으로 돌린다. 장면 카메라가 `saveStart`를 밝혔으면 카메라 줄에 **지금 시점을 카메라로**가 생긴다 ([content/scenes.md](../../content/scenes.md) "속성", "카메라").
+
 ## 카메라 개체 바꾸기
 
 편집 대상이 `rig`(`EditableRig`)를 밝혔으면, 판 위 자리 칸 대신 3D 손잡이로 카메라 값(자리·겨누는 곳·세로 시야각)을 바꾼다. 지금 쓰는 곳은 추상화 보기의 메인 카메라다 ([abstractView.md](../abstractView.md) "카메라 개체"). 계산은 `lib/editable/rig.ts`.

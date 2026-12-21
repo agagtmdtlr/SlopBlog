@@ -887,6 +887,32 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 속성 칸 (편집기에서 만든 씬의 오브젝트): 이름 줄 아래 칸 하나, 수는 끌개와 숫자 칸 */
+.te-property {
+  grid-template-columns: 1fr 72px;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.te-property > span,
+.te-property > .te-place-field:not(.te-property-number) {
+  grid-column: 1 / -1;
+}
+
+.te .te-property-color {
+  padding: 2px;
+}
+
+.te-property-range {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--te-accent);
+}
+
+.te-property-range.te-dirty {
+  outline: 1px solid var(--te-accent);
+}
+
 .te .te-place-field.te-dirty {
   border-color: var(--te-accent);
 }

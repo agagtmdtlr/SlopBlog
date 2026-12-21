@@ -1,4 +1,4 @@
-import type { PageStore, Param, PoseParam, ShaderPage } from '../tuning';
+import type { IntParam, NumberParam, PageStore, Param, PoseParam, ShaderPage, Value } from '../tuning';
 
 /**
  * 편집기에서 만드는 씬의 파일 (docs/content/scenes.md, 2026-12-21 사용자 결정: 씬은 데이터 파일 하나).
@@ -69,20 +69,72 @@ export type SceneGround = SectionValues<'ground'>;
 /** 씬 튜닝 페이지 (묶음마다 하나, 칸의 꼴이 값의 타입이 된다)와 오브젝트 페이지(오브젝트 id마다 자세 값 하나) */
 export type ScenePages = { [S in SceneSectionId]: Omit<ShaderPage, 'params'> & { params: (typeof SECTIONS)[S]['params'] } } & {
   objects: Omit<ShaderPage, 'params'> & { params: Record<string, PoseParam> };
+  properties: Omit<ShaderPage, 'params'> & { params: Record<string, Param> };
 };
 
-/** 기본 도형 (2단계, 2026-12-21 사용자 결정: 처음 넣을 오브젝트는 기본 도형). 한 칸 크기이고 가운데가 자리다 */
+/** 도형마다의 모양 값 칸: 둘레 면 수 (적으면 각진 모양) */
+const sides = (fallback: number): IntParam => ({ type: 'int', default: fallback, min: 3, max: 64, label: '둘레 면 수', help: '적으면 각진 모양이 된다', apply: 'rebuild' });
+
+/**
+ * 기본 도형 (2단계, 2026-12-21 사용자 결정: 처음 넣을 오브젝트는 기본 도형). 한 칸 크기이고 가운데가 자리다.
+ * `params`는 도형마다의 모양 값(3단계 속성 칸, 예: 원기둥 면 수)이고 씬 파일 오브젝트의 `shape`에 둔다.
+ */
 export const SCENE_SHAPES = {
-  box: { label: '상자', color: [0.86, 0.62, 0.5], lift: 0.5 },
-  sphere: { label: '구', color: [0.56, 0.7, 0.88], lift: 0.5 },
-  cylinder: { label: '원기둥', color: [0.62, 0.8, 0.6], lift: 0.5 },
-  cone: { label: '원뿔', color: [0.92, 0.8, 0.5], lift: 0.5 },
-  plane: { label: '판', color: [0.82, 0.8, 0.76], lift: 0.01 },
-  torus: { label: '도넛', color: [0.86, 0.6, 0.72], lift: 0.15 },
-} as const satisfies Record<string, { label: string; color: readonly [number, number, number]; lift: number }>;
+  box: { label: '상자', color: [0.86, 0.62, 0.5], lift: 0.5, params: {} },
+  sphere: {
+    label: '구',
+    color: [0.56, 0.7, 0.88],
+    lift: 0.5,
+    params: { detail: { type: 'int', default: 32, min: 4, max: 64, label: '둘레 면 수', help: '적으면 각진 공이 된다 (세로는 그 반)', apply: 'rebuild' } },
+  },
+  cylinder: {
+    label: '원기둥',
+    color: [0.62, 0.8, 0.6],
+    lift: 0.5,
+    params: {
+      sides: sides(32),
+      top: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '위 굵기', help: '아래 반지름에 대한 위 반지름의 비. 0이면 원뿔', apply: 'rebuild' },
+    },
+  },
+  cone: { label: '원뿔', color: [0.92, 0.8, 0.5], lift: 0.5, params: { sides: sides(32) } },
+  plane: { label: '판', color: [0.82, 0.8, 0.76], lift: 0.01, params: {} },
+  torus: {
+    label: '도넛',
+    color: [0.86, 0.6, 0.72],
+    lift: 0.15,
+    params: {
+      thickness: { type: 'number', default: 0.15, min: 0.02, max: 0.25, step: 0.01, label: '굵기', help: '관의 반지름. 바깥 지름은 그대로 1이다', apply: 'rebuild' },
+      sides: sides(48),
+    },
+  },
+} as const satisfies Record<string, { label: string; color: readonly [number, number, number]; lift: number; params: Record<string, NumberParam | IntParam> }>;
 
 export type SceneShape = keyof typeof SCENE_SHAPES;
 export const isSceneShape = (kind: unknown): kind is SceneShape => typeof kind === 'string' && Object.hasOwn(SCENE_SHAPES, kind);
+
+/** 도형의 모양 값 칸 (이름 → 칸) */
+export const shapeParams = (kind: SceneShape): Readonly<Record<string, NumberParam | IntParam>> => SCENE_SHAPES[kind].params;
+
+/** 도형의 모양 값 기본값 */
+export const shapeDefaults = (kind: SceneShape): Record<string, number> =>
+  Object.fromEntries(Object.entries(shapeParams(kind)).map(([name, param]) => [name, param.default]));
+
+/** 모양 값을 읽는다 (빠진 것은 기본값). 틀리면 `where`를 적어 예외 */
+function readShape(kind: SceneShape, raw: unknown, where: string): Record<string, number> {
+  const params = shapeParams(kind);
+  if (raw === undefined) return shapeDefaults(kind);
+  if (!isObject(raw)) throw new Error(`${where}: 객체여야 한다`);
+  const extra = Object.keys(raw).filter((name) => !Object.hasOwn(params, name));
+  if (extra.length > 0) throw new Error(`${where}: ${SCENE_SHAPES[kind].label}에 없는 값 (${extra.join(', ')})`);
+  const out: Record<string, number> = {};
+  for (const [name, param] of Object.entries(params)) {
+    const value = raw[name] ?? param.default;
+    const ok = typeof value === 'number' && value >= param.min && value <= param.max && (param.type !== 'int' || Number.isInteger(value));
+    if (!ok) throw new Error(`${where}.${name}: ${param.min}~${param.max}의 ${param.type === 'int' ? '정수' : '수'}여야 한다`);
+    out[name] = value;
+  }
+  return out;
+}
 
 /** 오브젝트 id 꼴 (영문 소문자로 시작, 소문자·숫자·하이픈, 40자 안) */
 const OBJECT_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
@@ -105,12 +157,14 @@ export interface SceneObject {
   color: [number, number, number];
   roughness: number;
   metalness: number;
+  /** 도형마다의 모양 값 (`SCENE_SHAPES[kind].params`, 빠진 것은 기본값). 모양 값이 없는 도형이면 빈 객체 */
+  shape: Record<string, number>;
 }
 
 /** 오브젝트 하나를 읽는다 (빠진 색·거칠기·금속성은 종류의 기본값). 틀리면 `where`를 적어 예외 */
 export function readSceneObject(raw: unknown, where: string): SceneObject {
   if (!isObject(raw)) throw new Error(`${where}: 객체여야 한다`);
-  const extra = Object.keys(raw).filter((key) => !['id', 'label', 'kind', 'pose', 'color', 'roughness', 'metalness'].includes(key));
+  const extra = Object.keys(raw).filter((key) => !['id', 'label', 'kind', 'pose', 'color', 'roughness', 'metalness', 'shape'].includes(key));
   if (extra.length > 0) throw new Error(`${where}: 모르는 값 (${extra.join(', ')})`);
   const { id, label, kind } = raw;
   if (typeof id !== 'string' || id.length > 40 || !OBJECT_ID.test(id)) throw new Error(`${where}.id: 영문 소문자로 시작하는 40자 안의 이름이어야 한다`);
@@ -139,6 +193,7 @@ export function readSceneObject(raw: unknown, where: string): SceneObject {
     color: [...color] as [number, number, number],
     roughness: unit('roughness', 0.6),
     metalness: unit('metalness', 0),
+    shape: readShape(kind, raw.shape, `${where}.shape`),
   };
 }
 
@@ -161,7 +216,7 @@ export const objectLabel = (object: Pick<SceneObject, 'id' | 'label' | 'kind'>):
 /** 새 오브젝트: 종류의 기본 색, 바닥 위 `at`(없으면 가운데)에 한 칸 크기로 */
 export function newSceneObject(kind: SceneShape, id: string, at: readonly [number, number, number] = [0, 0, 0]): SceneObject {
   const shape = SCENE_SHAPES[kind];
-  return { id, kind, pose: [at[0], at[1] + shape.lift, at[2], 0, 0, 0, 1, 1, 1], color: [...shape.color], roughness: 0.6, metalness: 0 };
+  return { id, kind, pose: [at[0], at[1] + shape.lift, at[2], 0, 0, 0, 1, 1, 1], color: [...shape.color], roughness: 0.6, metalness: 0, shape: shapeDefaults(kind) };
 }
 
 /** 종류에서 겹치지 않는 새 id (예: `box-3`) */
@@ -171,37 +226,101 @@ export function nextObjectId(kind: SceneShape, taken: Iterable<string>): string 
 }
 
 /**
- * 오브젝트의 자세 말고 나머지(종류·이름·색 등). 오브젝트 페이지가 씬 파일을 쓸 때 자세와 합친다.
+ * 오브젝트 id마다 종류. 자세는 `objects` 페이지, 이름·색·모양 값은 `properties` 페이지(튜닝 칸)에 두고, 종류만 여기 둔다 (칸이 없는 값).
  * 뺀 오브젝트도 지우지 않고 둔다: 저장 전에 저장된 값(뺀 오브젝트가 있는 파일)을 다시 만들 때 쓴다.
  */
 export class SceneObjectBook {
-  private readonly items = new Map<string, Omit<SceneObject, 'pose'>>();
+  private readonly kinds = new Map<string, SceneShape>();
 
-  constructor(objects: readonly SceneObject[] = []) {
+  constructor(objects: readonly Pick<SceneObject, 'id' | 'kind'>[] = []) {
     for (const object of objects) this.put(object);
   }
 
-  put({ pose: _pose, ...rest }: SceneObject): void {
-    this.items.set(rest.id, { ...rest, color: [...rest.color] as [number, number, number] });
+  put({ id, kind }: Pick<SceneObject, 'id' | 'kind'>): void {
+    this.kinds.set(id, kind);
   }
 
-  get(id: string): Omit<SceneObject, 'pose'> | undefined {
-    return this.items.get(id);
+  kind(id: string): SceneShape | undefined {
+    return this.kinds.get(id);
   }
 
   /** 아는 id 전부 (뺀 것도) */
   ids(): string[] {
-    return [...this.items.keys()];
-  }
-
-  /** 자세와 합친 오브젝트 */
-  object(id: string, pose: readonly number[]): SceneObject {
-    const meta = this.items.get(id);
-    if (!meta) throw new Error(`모르는 오브젝트 ${id}`);
-    const { label, ...rest } = meta;
-    return { id, ...(label !== undefined ? { label } : {}), kind: rest.kind, pose: [...pose], color: [...rest.color] as [number, number, number], roughness: rest.roughness, metalness: rest.metalness };
+    return [...this.kinds.keys()];
   }
 }
+
+/** 속성 칸의 키 (`<오브젝트 id>:<속성>`). 속성은 이름·색·거칠기·금속성과 도형의 모양 값이다 */
+export const propertyKey = (id: string, name: string): string => `${id}:${name}`;
+
+/** 속성 칸 키를 나눈다. 꼴이 아니면 `null` */
+export function splitPropertyKey(key: string): { id: string; name: string } | null {
+  const at = key.lastIndexOf(':');
+  return at > 0 ? { id: key.slice(0, at), name: key.slice(at + 1) } : null;
+}
+
+/** 모든 도형에 있는 속성 (모양 값 앞) */
+const BASE_PROPERTIES = ['label', 'color', 'roughness', 'metalness'] as const;
+
+/**
+ * 오브젝트 하나의 속성 칸 (3단계, docs/content/scenes.md "속성"): 이름, 색, 거칠기, 금속성, 도형의 모양 값.
+ * 기본값은 그 오브젝트의 지금 값이다 (편집기의 ⌂ 처음 값이 더한 때나 연 때로 돌아간다)
+ */
+export function propertyParams(object: SceneObject): Record<string, Param> {
+  const params: Record<string, Param> = {
+    [propertyKey(object.id, 'label')]: { type: 'text', default: object.label ?? '', maxLength: SCENE_TITLE_MAX, label: '이름', help: '편집기 목록에 보일 이름. 비우면 종류 이름과 번호' },
+    [propertyKey(object.id, 'color')]: { type: 'color', default: [...object.color], space: 'srgb', label: '색' },
+    [propertyKey(object.id, 'roughness')]: { type: 'number', default: object.roughness, min: 0, max: 1, step: 0.01, label: '거칠기', help: '0이면 매끈하게 비치고 1이면 고르게 흩어진다' },
+    [propertyKey(object.id, 'metalness')]: { type: 'number', default: object.metalness, min: 0, max: 1, step: 0.01, label: '금속성', help: '1이면 쇠처럼 색이 비침에 실린다' },
+  };
+  for (const [name, param] of Object.entries(shapeParams(object.kind))) params[propertyKey(object.id, name)] = { ...param, default: object.shape[name] };
+  return params;
+}
+
+/** 속성 칸의 값 (키 → 값) */
+export function propertyValues(object: SceneObject): Record<string, Value> {
+  return Object.fromEntries(
+    Object.keys(propertyParams(object)).map((key) => {
+      const { name } = splitPropertyKey(key)!;
+      return [key, propertyOf(object, name)];
+    }),
+  );
+}
+
+function propertyOf(object: SceneObject, name: string): Value {
+  if (name === 'label') return object.label ?? '';
+  if (name === 'color') return [...object.color];
+  if (name === 'roughness' || name === 'metalness') return object[name];
+  return object.shape[name];
+}
+
+/** 오브젝트에 속성 하나를 넣은 것 (모르는 속성이나 꼴이 틀린 값은 그대로 둔다). 이름은 앞뒤 빈칸을 빼고, 비면 지운다 */
+export function withProperty(object: SceneObject, name: string, value: unknown): SceneObject {
+  if (name === 'label') {
+    if (typeof value !== 'string') return object;
+    const { label: _label, ...rest } = object;
+    const text = value.trim();
+    return text ? { ...rest, label: text } : rest;
+  }
+  if (name === 'color') return Array.isArray(value) && value.length === 3 ? { ...object, color: [...value] as [number, number, number] } : object;
+  if (typeof value !== 'number') return object;
+  if (name === 'roughness' || name === 'metalness') return { ...object, [name]: value };
+  if (!Object.hasOwn(shapeParams(object.kind), name)) return object;
+  return { ...object, shape: { ...object.shape, [name]: value } };
+}
+
+/** 속성 칸 값으로 오브젝트를 고친다 (그 오브젝트의 키만 본다) */
+export function withProperties(object: SceneObject, values: Readonly<Record<string, unknown>>): SceneObject {
+  let out = object;
+  for (const name of [...BASE_PROPERTIES, ...Object.keys(shapeParams(object.kind))]) {
+    const key = propertyKey(object.id, name);
+    if (Object.hasOwn(values, key)) out = withProperty(out, name, values[key]);
+  }
+  return out;
+}
+
+/** 파일에 쓸 꼴: 모양 값이 없는 도형은 `shape`를 뺀다 */
+const fileObject = ({ shape, ...rest }: SceneObject): SceneObject | Omit<SceneObject, 'shape'> => (Object.keys(shape).length > 0 ? { ...rest, shape: { ...shape } } : rest);
 
 /** 오브젝트 하나의 자세 칸 */
 export const poseParam = (object: Pick<SceneObject, 'id' | 'label' | 'kind' | 'pose'>): PoseParam => ({ ...POSE_PARAM, default: [...object.pose], label: objectLabel(object) });
@@ -214,7 +333,7 @@ export interface SceneFile {
   camera: SceneCamera;
   light: SceneLight;
   ground: SceneGround;
-  /** 놓인 오브젝트 (2단계에서 채운다). 지금은 배열인지만 보고 그대로 둔다 */
+  /** 놓인 오브젝트 (목록 차례) */
   objects: SceneObject[];
 }
 
@@ -297,7 +416,9 @@ export function scenePages(scene: SceneFile, file: string, book: SceneObjectBook
     };
     return { label: SECTIONS[id].label, store, params: SECTIONS[id].params } as unknown as ScenePages[S];
   };
-  // 오브젝트: id마다 자세 값 하나. 차례는 목록 차례(더한 것은 뒤에)이고, 나머지(종류·색)는 `book`에서 합친다
+  // 오브젝트: id마다 자세 값 하나. 차례는 목록 차례(더한 것은 뒤에)이고, 앞 내용에 같은 id가 있으면 그 속성을 둔 채 자세만 바꾼다.
+  // 새 id는 `book`의 종류로 기본 속성을 넣는다 (뒤따르는 속성 페이지가 제 값을 얹는다)
+  const listOf = (data: Record<string, unknown>): SceneObject[] => (Array.isArray(data.objects) ? (data.objects as SceneObject[]) : []);
   const objects = {
     label: '오브젝트',
     kind: 'objects',
@@ -306,14 +427,38 @@ export function scenePages(scene: SceneFile, file: string, book: SceneObjectBook
       saved: Object.fromEntries(scene.objects.map((o) => [o.id, [...o.pose]])),
       write: (values, base) => {
         const data = (isObject(base) ? base : scene) as Record<string, unknown>;
-        const out = { ...data, objects: Object.keys(values).map((id) => book.object(id, values[id] as number[])) };
+        const before = new Map(listOf(data).map((o) => [o.id, o]));
+        const list = Object.keys(values).map((id): SceneObject => {
+          const pose = [...(values[id] as number[])];
+          const old = before.get(id);
+          const kind = book.kind(id);
+          if (!kind) throw new Error(`모르는 오브젝트 ${id}`);
+          return old && old.kind === kind ? { ...readSceneObject(old, `오브젝트 ${id}`), pose } : { ...newSceneObject(kind, id), pose };
+        });
+        const out = { ...data, objects: list.map(fileObject) };
         readSceneFile(out);
         return out;
       },
     } satisfies PageStore,
     params: Object.fromEntries(scene.objects.map((o) => [o.id, poseParam(o)])),
   } as ScenePages['objects'];
-  return { camera: page('camera'), light: page('light'), ground: page('ground'), objects };
+  // 속성: 오브젝트마다 이름·색·거칠기·금속성·모양 값 칸 (`<id>:<속성>`). 오브젝트 페이지 뒤에 써서 놓인 오브젝트에 값을 얹는다
+  const properties = {
+    label: '오브젝트 속성',
+    kind: 'objects',
+    store: {
+      file,
+      saved: Object.fromEntries(scene.objects.flatMap((o) => Object.entries(propertyValues(o)))),
+      write: (values, base) => {
+        const data = (isObject(base) ? base : scene) as Record<string, unknown>;
+        const out = { ...data, objects: listOf(data).map((o) => fileObject(withProperties(readSceneObject(o, `오브젝트 ${o.id}`), values))) };
+        readSceneFile(out);
+        return out;
+      },
+    } satisfies PageStore,
+    params: Object.fromEntries(scene.objects.flatMap((o) => Object.entries(propertyParams(o)))),
+  } as ScenePages['properties'];
+  return { camera: page('camera'), light: page('light'), ground: page('ground'), objects, properties };
 }
 
 /** 씬의 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md) */
