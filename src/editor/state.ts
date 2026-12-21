@@ -9,8 +9,8 @@ import { isRenderMode, type RenderMode } from '../lib/editable';
 export interface EditorUrlState {
   open: boolean;
   shader: string | null;
-  /** 룩 탭이면 `look`, 오브젝트 모드면 `objects` (`&mode=objects`), 지형 탭이면 `sculpt` (`&mode=sculpt`). 없으면 셰이더 모드 (바란 페이지가 없고 룩 목록이 있으면 룩 탭) */
-  mode?: 'look' | 'objects' | 'sculpt';
+  /** 오브젝트 모드면 `objects` (`&mode=objects`), 지형 탭이면 `sculpt` (`&mode=sculpt`). 없으면 셰이더 모드 */
+  mode?: 'objects' | 'sculpt';
   /** 고른 오브젝트 id (`&object=`) */
   object?: string;
   /** 그리는 방식 (`&view=graphics|abstract`, docs/tools/abstractView.md). 없으면 마지막에 쓴 것 */
@@ -25,7 +25,7 @@ export function readEditorState(search: string): EditorUrlState {
   const edit = params.get('edit');
   const state: EditorUrlState = { open: edit !== null && edit !== '0' && edit !== 'false', shader: params.get('shader') };
   const mode = params.get('mode');
-  if (mode === 'look' || mode === 'objects' || mode === 'sculpt') state.mode = mode;
+  if (mode === 'objects' || mode === 'sculpt') state.mode = mode;
   const object = params.get('object');
   if (object) state.object = object;
   const view = params.get('view');

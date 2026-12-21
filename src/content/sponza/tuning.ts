@@ -97,7 +97,7 @@ export const SPONZA_TUNING = defineTuning(
   },
   saved,
   {
-    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): Sponza 햇빛과 HDR 카메라
+    // 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md): Sponza 햇빛과 HDR 카메라
     look: [
       { ref: 'environment.sunDirection', group: '빛', label: '해 방향' },
       { ref: 'environment.sunColor', group: '빛', label: '햇빛 색' },

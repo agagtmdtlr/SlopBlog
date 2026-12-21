@@ -12,7 +12,7 @@ describe('콘텐츠 등록부', () => {
     for (const id of CONTENT_IDS) expect((await CONTENT_LOADERS[id]()).id).toBe(id);
   });
 
-  it('모든 콘텐츠가 핵심 룩 목록을 둔다 (docs/tools/editor/look.md, 2026-12-21 사용자 요청 "모든 씬에")', async () => {
+  it('모든 콘텐츠가 핵심 룩 목록을 둔다 (docs/tools/lookPanel.md, 2026-12-21 사용자 요청 "모든 씬에")', async () => {
     for (const id of CONTENT_IDS) {
       await CONTENT_LOADERS[id]();
       const look = findTuning(id)?.look ?? [];

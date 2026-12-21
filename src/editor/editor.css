@@ -559,14 +559,15 @@
   display: none;
 }
 
-/* 룩 탭은 페이지를 넘기지 않는다 (docs/tools/editor/look.md) */
-.te.te-mode-look .te-head .te-step,
-.te.te-mode-look .te-jump {
-  display: none;
+/* 룩 값 붙여넣기 (배포 사이트 룩 패널에서 복사한 글, docs/tools/lookPanel.md) */
+.te .te-look-text {
+  width: 100%;
+  box-sizing: border-box;
+  font: 11px ui-monospace, Consolas, monospace;
 }
 
-.te.te-mode-look .te-off {
-  opacity: 0.45;
+.te-look-paste[hidden] {
+  display: none;
 }
 
 .te:not(.te-mode-objects) .te-objects,

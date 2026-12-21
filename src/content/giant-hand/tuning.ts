@@ -39,7 +39,7 @@ export const GIANT_HAND_TUNING = defineTuning(
   },
   saved,
   {
-    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 원화 블록 색과 빛
+    // 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md): 원화 블록 색과 빛
     look: [
       { ref: 'blockout.lightDirection', group: '빛', label: '빛 방향' },
       { ref: 'blockout.sky', group: '색', label: '하늘 색' },

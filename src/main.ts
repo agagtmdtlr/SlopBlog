@@ -33,6 +33,7 @@ const installEditor = (contentId: string): void => {
  * 메인 페이지에서 연 콘텐츠는 메인 페이지 위의 콘텐츠 틀(iframe, `lib/contentFrame/overlay.ts`)에서 이 함수가 다시 돈다.
  * 틀 안에서는 "메인으로" 링크가 페이지를 옮기지 않고 부모에게 알려, 메모리에 남은 메인 페이지로 바로 돌아간다.
  * 배포 사이트에는 편집기를 붙이지 않는다 (2026-12-04 사용자 결정: 편집 환경은 개발 서버 전용). 편집기 패널은 처음 열 때 내려받는다.
+ * 대신 배포 사이트에는 룩 값만 바꿔 보는 룩 패널(`lib/lookPanel`, 디버그 패널의 `look` 단추)을 붙인다 (2026-12-21 사용자 요청).
  */
 async function main(): Promise<void> {
   // 메인 페이지·씬 모두 왼쪽 위에 지금 프레임 수를 띄운다 (2026-12-06 사용자 요청, 배포 사이트에도).
@@ -52,7 +53,12 @@ async function main(): Promise<void> {
     void prefetchHome();
   }
   const [{ loadContent }, { App }] = await loadTrace.time('boot:modules', () => Promise.all([import('./content'), import('./runtime/app')]));
+  // 배포 사이트: 룩 패널(lib/lookPanel)을 콘텐츠와 함께 받고, 이 브라우저에 기억한 룩 값을 콘텐츠가 값을 읽기 전에 넣는다.
+  // 개발 서버는 편집기가 값을 다룬다
+  const lookModule = import.meta.env.DEV ? null : import('./lib/lookPanel').catch(() => null);
   const definition = await loadTrace.time('boot:loadContent', () => loadContent(contentId));
+  const look = await lookModule;
+  look?.restoreLook(definition.id);
   // 메인 페이지는 게임기 무대 안에 제 캔버스를 둔다 (`handheld-canvas`). 씬은 페이지 전체를 덮는 `#game`에 그린다.
   const canvas = isHome ? document.createElement('canvas') : (document.getElementById('game') as HTMLCanvasElement);
   const app = await loadTrace.time('boot:App.create', () => App.create(canvas, definition));
@@ -60,6 +66,7 @@ async function main(): Promise<void> {
   app.start();
   loadTrace.mark('app:start');
   installEditor(definition.id);
+  look?.installLookPanel(definition.id);
 }
 
 void main();

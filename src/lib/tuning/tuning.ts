@@ -51,7 +51,7 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
     readonly file: string,
     readonly pages: P,
     savedFile: unknown,
-    /** 핵심 룩 목록 (docs/tools/editor/look.md). 편집기의 룩 탭이 보인다 */
+    /** 핵심 룩 목록 (docs/tools/lookPanel.md). 배포 사이트 룩 패널이 보인다 */
     readonly look: readonly LookEntry[] = [],
   ) {
     const values: Record<string, Record<string, Value>> = {};
