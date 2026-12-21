@@ -10,7 +10,7 @@
 - **자리:** 배치 파일 `handheld/layout.json`의 `objects`. 편집기 오브젝트 모드([objects.md](../../tools/editor/objects.md))에서 옮긴다. 종류 명세(이름, 옮길 축, 재질 슬롯)는 `handheld/deskLayout.ts`, 만들기·옮기기는 `graphics/deskObjects.ts`. 책상(`studentDesk.ts`)은 고르기만 된다. 소품은 책상 끝(`DESK_EDGES`) 안에, 의자·선풍기는 방 벽(`ROOM`) 안 바닥에 둔다 (`handheld.test.ts`가 본다). 벽 포스터는 [posters.md](posters.md).
 - **재질:** 튜닝 `materials`의 슬롯(`<id><슬롯>`, 예 `keyboardKeys`). 그림은 두고 마감만 바꾼다. `original`이 코드의 재질이다.
 - **재질 값 묶음:** 소품 재질은 three 없는 값 묶음(`handheld/look/homeMaterial.ts`의 `HomeMaterialSpec`, `homeMaterialSpec`)으로 짓고 그리는 길의 짝이 재질로 바꾼다 (three 길 `graphics/homeMaterial.ts`의 `homeMaterial`, scene 짝 `look/homeSceneMaterial.ts`, [../../plans/webgpuPort/homePort.md](../../plans/webgpuPort/homePort.md) "재질 묶음"). 소품 파일은 값 묶음 함수(`businessCardSpec` 따위)와 `homeMaterial(값 묶음)`을 함께 둔다. 케이스(`caseMaterial.ts`)·책상 마감(`studentDesk.ts`의 `finish`)·팔레트(`paletteMaterial`)·게임기 플라스틱(`materials.ts`의 `plastic`)도 값 묶음 함수(`caseMaterialSpec`·`finishSpec`·`paletteSpec`·`plasticSpec`)를 거친다. 그리는 동안 바뀌는 색(천장 등 갓, 로봇 눈)은 `{ value }` 객체로 넘긴다.
-- **옮긴 소품:** 포스트잇·명함·카세트·다이어리·책상·의자·화분·필기도구·게임 컨트롤러·에어컨·장패드·잡지·선풍기·웹캠·로봇·머그·물컵·시계·달력·전화·라디오·스피커·본체·키보드·마우스는 모양까지 `handheld/look/`의 scene 노드 트리 한 벌이고, three 길은 거울(`graphics/homeThree.ts`)로 짓는다 ([../../plans/webgpuPort/homePort.md](../../plans/webgpuPort/homePort.md) "소품 모양").
+- **옮긴 소품:** 포스트잇·명함·카세트·다이어리·책상·의자·화분·필기도구·게임 컨트롤러·에어컨·장패드·잡지·선풍기·웹캠·로봇·머그·물컵·시계·달력·전화·라디오·스피커·본체·키보드·마우스·포스터·세계 지도·디스크·멀티탭은 모양까지 `handheld/look/`의 scene 노드 트리 한 벌이고, three 길은 거울(`graphics/homeThree.ts`)로 짓는다 ([../../plans/webgpuPort/homePort.md](../../plans/webgpuPort/homePort.md) "소품 모양").
 - **해진 느낌:** `look/homeMaterial.ts`의 재질 묶음(`WEAR_PROFILES`: 무광·유광 플라스틱, 도자기, 금속, 칠, 무늬목, 천, 종이, 유리, 고무, 필기구)마다 공용 PBR `wear`의 채널 무게를 준다 ([shading.md](../../lib/shading.md) "해진 느낌"). 재질 함수가 묶음을 고르지 않으면 표면 무늬로 고르고(`wearKindFor`), 무늬도 없으면 넣지 않는다 (방 벽·바닥·천장). 그림 한 장(`graphics/wear.ts`)을 모든 소품이 함께 쓰고, 전체 세기는 튜닝 `wear.strength`(편집기 "해진 느낌")다.
 - **공용 조각:** 캔버스 그림 텍스처는 `graphics/canvasTexture.ts`(색 공간, 선명도, 도트처럼 읽기, 되풀이를 옵션으로. 재질 값 묶음에 넣는 그림은 three 없는 `canvasImage`·`drawnImage`, 빛 안 받는 three 재질만 아직 `canvasTexture`·`drawnTexture`), 팔레트 그림(칸마다 색·거칠기·금속성, uv는 칸 가운데)과 그 재질은 `paletteAtlas.ts`, 장면 빛 묶음 `HOME_LIGHTS`와 소품마다 방 빛을 더 받는 배율 표 `ROOM_BOOST`는 `materials.ts`. 새 소품도 값 묶음에 `roomBoost: ROOM_BOOST.<이름>`을 준다 (빛은 짝이 `HOME_LIGHTS`로 채운다) ([lib/sceneLights.md](../../lib/sceneLights.md)). three 없는 그림 도우미는 `content/home/canvasArt.ts`(빈 캔버스 `newCanvas`, 글꼴 묶음 `FONT_STACKS`, `prefersReducedMotion`)이고, 씨앗 난수는 `lib/math/random`의 `createRandom`, 16진 색의 선형 값은 `lib/math/color`의 `linearHex`(three `Color`와 비트까지 같다)를 쓴다. 소품마다 따로 짓지 않는다 (2026-12-21 정리, 두 그리기 길이 같은 그림을 그리게). 그림 칸을 면마다 붙인 판·상자(명함꽂이·카세트·다이어리·메모지)는 three 없는 `handheld/look/atlasBox.ts`(`atlasFace`·`atlasBox`, three 길은 `toThreeGeometry`), 둥근 네모 윤곽은 `look/roundedRect.ts`, 팔레트 uv 찍기는 `paletteAtlas`의 `paint`·`paintFlat`, 한 번 그리는 아틀라스 그림은 `canvasTexture.ts`의 `drawnImage`다.
 - **모양:** 각 파일의 대문자 상수(`KEYBOARD`, `MOUSE`, `DESK_MAT`, `CALENDAR`, `SPEAKER`, `COMPUTER`, `CLOCK`, `DISCS` …). 월드 1 = 9cm(게임기 몸체 너비).
@@ -25,7 +25,7 @@
 | 옛 키보드 | `deskKeyboard.ts` | 101키, 키캡이 눌린다. 윗 케이스 테두리(`topCase`)에 키가 한 단 내려앉고, 키캡은 `capRest`만큼 떠 끝까지 눌러도 밑판에 닿지 않는다 |
 | 볼 마우스 | `deskMouse.ts` | [mouse.md](mouse.md). 키보드 오른쪽, 버튼 둘이 눌린다 |
 | 장패드 | `deskMat.ts` | 아래 |
-| 디스크 무더기 | `deskDiscs.ts`, `discPile.ts` | 물리 없이 하나씩 떨어뜨려 쌓는다(`dropPile`). 잡지·게임기 위에 걸치므로 셋 중 하나를 옮기면 다시 쌓는다. 디스크 둘·케이스 넷에 실제 Wii 라벨·표지 사진(`handheld/disc-*`, `case-*`) |
+| 디스크 무더기 | `deskDiscs.ts` (모양·쌓기 `look/discs.ts`, `look/discPile.ts`) | 물리 없이 하나씩 떨어뜨려 쌓는다(`dropPile`). 잡지·게임기 위에 걸치므로 셋 중 하나를 옮기면 다시 쌓는다. 디스크 둘·케이스 넷에 실제 Wii 라벨·표지 사진(`handheld/disc-*`, `case-*`) |
 | 잡지 | `deskMagazine.ts` | 실제 잡지 표지 사진 `handheld/magazine-cover`. 마스트헤드는 블로그 제목 |
 | 탁상 시계 | `deskClock.ts`, `../clockFace.ts` | 80년대 LED 시계, 기기 시각 `HH:MM`. 번트 오렌지 몸체·아이보리 버튼. 0.5초마다 읽어 바뀔 때만 다시 그린다 |
 | 물컵 | `deskGlass.ts` | 투명 물컵. 시계와 따로, 마우스와 달력 사이에 놓인다. 물낯에 얼음 세 조각이 뜬다. [cups.md](cups.md) |
@@ -50,7 +50,7 @@
 | 학생 회전의자 | `deskChair.ts` (모양 `look/chair.ts`) | [chair.md](chair.md). 방 바닥(놓이는 곳 `room`)에 놓이고, 끌어서 돌린다 |
 | 바닥 선풍기 | `deskFan.ts` | [fan.md](fan.md). 책상 밑 바닥, 누르면 켜고 끈다 |
 | 영화 포스터 두 장 | `deskPoster.ts` | [posters.md](posters.md). 뒤 벽(놓이는 곳 `wall`)에 붙인 팬아트 |
-| 세계 지도 포스터 | `deskWorldMap.ts`, `worldMap.ts`, `deskWorldMapDecor.ts` | [posters.md](posters.md). 창문 아래 벽(놓이는 곳 `windowWall`) |
+| 세계 지도 포스터 | `deskWorldMap.ts`, `deskWorldMapDecor.ts` (모양 `look/worldMapPoster.ts`, `look/worldMap.ts`, `look/worldMapDecor.ts`) | [posters.md](posters.md). 창문 아래 벽(놓이는 곳 `windowWall`) |
 | 벽걸이 에어컨 | `deskAircon.ts` | [posters.md](posters.md). 모니터 뒤 벽 위(놓이는 곳 `wall`) |
 
 외부 사진·그림·모델은 모두 `credits.ts`의 `CREDITS`에 권리 표시가 있다.
