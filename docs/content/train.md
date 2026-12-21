@@ -18,11 +18,13 @@
 |---|---|
 | 카메라 자리·각, 기차 크기·방향·색, 언덕, 하늘·해 | `tuning.json` (편집기 페이지 "구도", "기차", "지형", "하늘과 빛") |
 | 칸 배치 계산, 지형 높이 식 | `world.ts` |
-| 지형 판, 공용 툰 재질의 음영 경계 | `graphics/trainLayer.ts` |
+| 지형 판 크기, 공용 툰 재질의 음영 경계 (두 길이 같이 쓴다) | `graphics/shape.ts` |
+| three 길 층 / gpu 길 장면 | `graphics/trainLayer.ts` / `graphics/gpu/trainGpuScene.ts` |
 
 ## 함정
 
 - 기차 자리는 배치 파일(`layout.json`)이 아니라 튜닝에 있다. 오브젝트가 늘면 [lib/sceneObjects.md](../lib/sceneObjects.md)로 옮긴다.
 - 공용 툰 스타일은 그림자를 받지 않는다. 기차 그림자는 없다.
-- 실행 틀의 three.js 렌더러와 툰 TSL판(`createToonNodeMaterial`)으로 그린다 ([engine/rendering.md](../engine/rendering.md)).
+- 두 길로 그린다 (WebGPU 포팅 단계 6, [plans/webgpuPort.md](../plans/webgpuPort.md)): 기본은 실행 틀의 three.js 렌더러와 툰 TSL판(`createToonNodeMaterial`), `?content=train&engine=gpu`면 공용 툰 WGSL판(`lib/shading/wgsl` `toon`). 해 방향은 three 길은 층이, gpu 길은 프레임 빛이 읽는다. 툰 값을 고치면 `shape.ts` 한곳만 고친다.
+- 두 길의 화면은 `tools/gpu/content.gpucheck.ts`가 견준다 ([lib/render/post.md](../lib/render/post.md) "확인").
 - 지형을 고치면 `world.ts`의 평지가 기차를 덮는지 본다 (`train.test.ts`).

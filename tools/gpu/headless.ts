@@ -150,7 +150,7 @@ export function compareImages(a: Uint8Array, b: Uint8Array, tolerance = 8): { me
 }
 
 /** three 길 렌더러를 화면 없는 장치로 (캔버스 컨텍스트 자리를 흉내 낸다). `canvasTexture()`가 마지막으로 그린 캔버스 */
-export async function headlessThree(width: number, height: number) {
+export async function headlessThree(width: number, height: number, options: { antialias?: boolean } = {}) {
   await loadDawn();
   const THREE = await import('three/webgpu');
   let texture: GPUTexture | null = null;
@@ -163,7 +163,7 @@ export async function headlessThree(width: number, height: number) {
     unconfigure() {},
   };
   const canvas = { width, height, style: {}, getContext: () => context, addEventListener() {}, removeEventListener() {} };
-  const renderer = new THREE.WebGPURenderer({ canvas: canvas as unknown as HTMLCanvasElement, antialias: false });
+  const renderer = new THREE.WebGPURenderer({ canvas: canvas as unknown as HTMLCanvasElement, antialias: options.antialias ?? false });
   await renderer.init();
   renderer.setSize(width, height, false);
   const backend = renderer.backend as unknown as { device: GPUDevice };

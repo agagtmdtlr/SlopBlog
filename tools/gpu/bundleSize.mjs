@@ -24,6 +24,17 @@ export const PATHS = {
     ],
     gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/box-stack/index.ts', 'src/content/box-stack/graphics/gpu/boxStackGpuScene.ts'],
   },
+  train: {
+    three: [
+      'src/content/train/index.ts',
+      'node_modules/three/examples/jsm/capabilities/WebGL.js',
+      'src/runtime/render/renderer.ts',
+      'node_modules/three/build/three.webgpu.js',
+      'src/lib/shading/post/node/chain.ts',
+      'src/content/train/graphics/trainLayer.ts',
+    ],
+    gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/train/index.ts', 'src/content/train/graphics/gpu/trainGpuScene.ts'],
+  },
 };
 
 /** manifest에서 `roots`가 정적으로 가져오는 파일을 모두 모은다 (JS, CSS, 딸린 WASM 같은 자산) */
