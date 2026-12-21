@@ -47,7 +47,7 @@ GPU를 다루는 일은 three.js가, 무엇을 어떤 순서로 그릴지는 우
 
 **렌더러 설정**
 
-- `createWebGPURenderer`가 `three/webgpu`를 그때 동적으로 받아 `WebGPURenderer({ canvas, alpha: true, antialias, powerPreference, trackTimestamp })`를 만들고 `await init()`한다. 콘솔에 `렌더러: WebGPU` / `렌더러: WebGL2 대체`가 찍힌다. `antialias`는 첫 콘텐츠의 `GraphicsOptions`(기본 `true`, 메인 페이지는 `false`). `powerPreference: 'default'`는 WebGPU에 없어 힌트를 주지 않는다. `trackTimestamp`는 프로파일러가 켜져 있으면(`?profile`) 켠다.
+- `createWebGPURenderer`가 `three/webgpu`를 그때 동적으로 받아 `WebGPURenderer({ canvas, alpha: true, antialias, powerPreference, trackTimestamp })`를 만들고 `await init()`한다. 콘솔에 `렌더러: WebGPU` / `렌더러: WebGL2 대체`가 찍힌다. `antialias`는 첫 콘텐츠의 `GraphicsOptions`(기본 `true`, 메인 페이지는 `false`). `powerPreference: 'default'`는 WebGPU에 없어 힌트를 주지 않는다. `trackTimestamp`는 프로파일러 자세히 재기가 켜져 있으면(디버그 패널, 기본. `?profile=0`이면 끔) 켠다.
 - `alpha: true`는 지운 영상 화면(캔버스 구멍) 때문에 켰다. 배경은 알파 1로 지운다. 메인 페이지는 투명한 바탕에 페이지 색이 비친다.
 - `resizeToDisplay()`: 캔버스 CSS 크기에 그리기 버퍼를 맞추고 픽셀 비율은 `devicePixelRatio`를 최대 2로 자른다.
 - 카메라: `CameraView`로 프레임마다 `fov`·`aspect`·`near`·`far`를 정하고, `lookAt` 전에 `camera.up`을 갱신한다.

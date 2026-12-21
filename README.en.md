@@ -40,7 +40,7 @@ flowchart LR
     main --> post["Post chain<br/>SSAO · DoF · light shafts · bloom · lens<br/>retro · film look · title card"]
     post --> out["Screen<br/>sRGB · pixel ratio ≤ 2"]
     layers -.->|no post| out
-    prof["?profile<br/>CPU · GPU · memory · sections"] -.-> out
+    prof["Debug panel (default)<br/>CPU · GPU · memory · sections"] -.-> out
 ```
 
 three.js handles the GPU APIs, pipelines and shader translation; our code decides the scene, the TSL shader contents, render targets, the post-processing order and when things are redrawn. The full split is in [rendering](docs/engine/rendering.md), section "three.js와 우리 코드의 경계" (in Korean).
@@ -50,7 +50,7 @@ More (in Korean): [rendering](docs/engine/rendering.md) · [shading](docs/lib/sh
 | Address option | What it does |
 |---|---|
 | `?content=<id>` | Open content directly |
-| `?profile` / `=0` | Profiler on / off |
+| `?profile=0` / `?profile` | Debug panel (on by default) off / back on |
 | `?retro=off` | Drop main page retro post |
 | `?post=off` | Drop main page post (title card only) |
 | `?batch=off` | Static batching off |

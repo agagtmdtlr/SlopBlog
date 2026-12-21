@@ -1,4 +1,4 @@
-import { loadTrace } from '../profiler';
+import { debugControls, loadTrace } from '../profiler';
 import { openIndexedDbBackend } from './backend';
 import { browserCodec } from './browserCodec';
 import { ResourceCache } from './resourceCache';
@@ -29,6 +29,8 @@ export function resourceCache(): ResourceCache {
 /** 캐시를 열고 범위의 저장본을 올린다. 장면 만들기 전에 기다린다. 실패하면 캐시 없이 이어진다 */
 export async function initResourceCache(scope: string, search: string = globalThis.location?.search ?? ''): Promise<ResourceCache> {
   const mode = cacheModeOf(search, import.meta.env.DEV);
+  // 디버그 패널 `url` 줄: `?cache=off`·`?cache=on`으로 바꿔 다시 불러온다 (`clear`도 켬으로 보인다)
+  debugControls.flag({ param: 'cache', on: mode !== 'off', onValue: 'on', offValue: 'off' });
   const end = loadTrace.begin(`cache:init ${scope} (${mode})`);
   try {
     if (mode === 'off') return current;

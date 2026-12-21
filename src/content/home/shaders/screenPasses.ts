@@ -1,6 +1,6 @@
 import { type Object3D, type PerspectiveCamera, type RenderTarget, type Scene, type Texture, Vector2, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
-import { profiler } from '../../../lib/profiler';
+import { debugControls, profiler } from '../../../lib/profiler';
 import { ScreenPassList, titleCardRect } from '../../../lib/shading/post';
 import { createDepthOfFieldNode, createLightShaftsNode, createTitleCardNode, NodeScreenPassChain, standaloneNodePassFactories, type DepthOfFieldNodePass } from '../../../lib/shading/post/node';
 import type { NodeScreenPass } from '../../../lib/shading/post/node';
@@ -54,6 +54,10 @@ export function createHandheldNodeScreenPasses(
     true,
   );
   const search = typeof location === 'undefined' ? '' : location.search;
+  // 디버그 패널 `url` 줄: 누르면 `?post=off`·`?retro=off`를 바꿔 다시 불러온다 (docs/lib/profiler/debugPanel.md "디버그 패널")
+  const query = new URLSearchParams(search);
+  debugControls.flag({ param: 'post', on: query.get('post') !== 'off' });
+  debugControls.flag({ param: 'retro', on: query.get('retro') !== 'off' });
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const passes = () => {
     const order = withoutPost(withoutRetro(TUNED.post.chain, search), search);

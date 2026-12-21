@@ -66,6 +66,11 @@ export interface CpuSplit {
   readonly send: WorkStats;
   /** 프레임 동안 WebGL 호출 안에서 보낸 시간 모두 (대기 포함) */
   readonly gl: WorkStats;
+  /**
+   * WebGL 호출을 감싸 쟀나 (`GlWaitMeter`, WebGL 렌더러일 때만). false면 `wait`·`gl`은 늘 0이라 표시에서 뺀다.
+   * 지금 실행 틀의 `WebGPURenderer`(WebGL2 대체 백엔드 포함)는 감싸지 않는다. 없으면 true로 읽는다.
+   */
+  readonly metered?: boolean;
 }
 
 /** 콘텐츠가 `profiler.time(이름, 일)`로 잰 구간 하나의 한 프레임 시간 (docs/lib/profiler.md "구간 시간") */
@@ -161,6 +166,9 @@ export class Profiler {
   private readonly notes = new Map<string, string>();
   private stopPressure: (() => void) | null = null;
   private readonly trace = new FrameTrace();
+  /** 마지막 튄 프레임 보고와 그 시각. 보고는 최근 10초를 정렬하므로 `HITCH_REPORT_MS`마다만 새로 낸다 */
+  private hitchReport: HitchReport | null = null;
+  private hitchReportAt = Number.NEGATIVE_INFINITY;
 
   constructor(
     private readonly clock: () => number = () => performance.now(),
@@ -426,7 +434,7 @@ export class Profiler {
     return {
       frame,
       cpu,
-      cpuSplit: this.detailed && wait && update && send && glTime ? { wait, update, send, gl: glTime } : null,
+      cpuSplit: this.detailed && wait && update && send && glTime ? { wait, update, send, gl: glTime, metered: this.uninstallWaits !== null } : null,
       sections,
       cpuBusy: cpu && elapsed > 0 ? Math.min(1, cpu.totalMs / elapsed) : null,
       cpuPressure: this.detailed ? this.pressure : null,
@@ -436,8 +444,17 @@ export class Profiler {
       jsHeap: this.detailed ? this.readHeap() : null,
       renderer: rendererStats,
       notes: this.detailed ? [...this.notes] : [],
-      hitches: this.detailed ? this.trace.report(now) : null,
+      hitches: this.detailed ? this.hitches(now) : null,
     };
+  }
+
+  /** 튄 프레임 보고. 0.25초마다 모을 때 다 새로 내면 휴대폰에서 정렬이 겹치므로 `HITCH_REPORT_MS`마다만 새로 낸다 */
+  private hitches(now: number): HitchReport | null {
+    if (now - this.hitchReportAt >= HITCH_REPORT_MS || now < this.hitchReportAt) {
+      this.hitchReport = this.trace.report(now);
+      this.hitchReportAt = now;
+    }
+    return this.hitchReport;
   }
 
   /** 최근 프레임 간격을 `out`에 오래된 차례로 채운다 (`FrameTrace.recentIntervals`, 자세히 재기를 켰을 때만 찬다) */
@@ -480,6 +497,9 @@ export class Profiler {
   }
 }
 
+/** 튄 프레임 보고(`HITCH` 줄)를 새로 내는 가장 짧은 간격 (ms). 디버그 패널이 기본이라 모든 방문자에게 돈다 (docs/lib/profiler/debugPanel.md "비용") */
+export const HITCH_REPORT_MS = 1000;
+
 const count = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(0)}k` : `${Math.round(n)}`);
 
 /**
@@ -510,13 +530,17 @@ export function formatProfileLines(stats: ProfileStats): string[] {
   const geomParts = r ? [`vtx ${count(r.vertices)}`, `tri ${count(r.triangles)}`] : [missing];
   if (r && r.lines >= 0.5) geomParts.push(`line ${count(r.lines)}`);
   if (r && r.points >= 0.5) geomParts.push(`pt ${count(r.points)}`);
-  const notes = (stats.notes ?? []).map(([label, text]) => `${label.padEnd(4)} ${text}`);
+  // 여러 줄 글은 둘째 줄부터 이름 폭만큼 들여 적는다 (예: 구체 들판의 그린 수 표)
+  const notes = (stats.notes ?? []).flatMap(([label, text]) => text.split('\n').map((line, i) => `${(i === 0 ? label : '').padEnd(4)} ${line}`));
   const split = stats.cpuSplit;
-  const waitLine = split
-    ? [`WAIT ${work(split.wait)}  upd ${split.update.averageMs.toFixed(1)}  send ${split.send.averageMs.toFixed(1)}  gl ${split.gl.averageMs.toFixed(1)}`]
-    : [];
+  const metered = split?.metered ?? true;
+  const waitLine = !split
+    ? []
+    : metered
+      ? [`WAIT ${work(split.wait)}  upd ${split.update.averageMs.toFixed(1)}  send ${split.send.averageMs.toFixed(1)}  gl ${split.gl.averageMs.toFixed(1)}`]
+      : [`SPLIT upd ${work(split.update)}  send ${work(split.send)}`];
   const sectionLines = (stats.sections ?? []).map(
-    (s) => `  ${s.name.padEnd(8)} ${work(s.total)}  gl ${s.gl.averageMs.toFixed(1)}  wait ${s.wait.averageMs.toFixed(1)}${s.on ? '' : '  off'}`,
+    (s) => `  ${s.name.padEnd(8)} ${work(s.total)}${metered ? `  gl ${s.gl.averageMs.toFixed(1)}  wait ${s.wait.averageMs.toFixed(1)}` : ''}${s.on ? '' : '  off'}`,
   );
   return [`CPU  ${cpuParts.join('  ')}`, ...waitLine, ...sectionLines, ...formatHitchLines(stats.hitches), `GPU  ${gpu}`, `MEM  ${mem}`, `DRAW ${draw}`, `GEOM ${geomParts.join('  ')}`, ...notes];
 }

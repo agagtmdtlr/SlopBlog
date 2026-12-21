@@ -40,7 +40,7 @@ flowchart LR
     main --> post["후처리 체인<br/>SSAO · DoF · 빛줄기 · 블룸 · 렌즈<br/>레트로 · 필름 룩 · 제목 카드"]
     post --> out["화면<br/>sRGB · 픽셀 비율 ≤ 2"]
     layers -.->|후처리 없으면| out
-    prof["?profile<br/>CPU · GPU · 메모리 · 구간"] -.-> out
+    prof["디버그 패널 (기본)<br/>CPU · GPU · 메모리 · 구간"] -.-> out
 ```
 
 GPU API·파이프라인·셰이더 변환은 three.js가 맡고, 우리 코드는 장면·TSL 셰이더 내용·렌더 타깃·후처리 순서·다시 그리는 때를 정합니다. 경계 표는 [rendering](docs/engine/rendering.md) "three.js와 우리 코드의 경계"에 있습니다.
@@ -50,7 +50,7 @@ GPU API·파이프라인·셰이더 변환은 three.js가 맡고, 우리 코드�
 | 주소 옵션 | 하는 일 |
 |---|---|
 | `?content=<id>` | 콘텐츠 바로 열기 |
-| `?profile` / `=0` | 프로파일러 켜기 / 끄기 |
+| `?profile=0` / `?profile` | 디버그 패널(기본 켬) 끄기 / 다시 켜기 |
 | `?retro=off` | 메인 페이지 레트로 후처리 빼기 |
 | `?post=off` | 메인 페이지 후처리 빼기 (제목 카드만) |
 | `?batch=off` | 정적 묶음 끄기 |

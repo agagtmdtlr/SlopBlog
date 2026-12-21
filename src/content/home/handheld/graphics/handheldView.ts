@@ -24,7 +24,7 @@ import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from 
 import { defineEditScene, isContentCovered, onEditScenesChanged, RENDER_MODES, type CameraPose, type RenderMode } from '../../../../lib/editable';
 import type { DebugLight, DebugView } from '../../../../lib/editable/graphics/debugView';
 import { StaticBatcher, batchRequested } from '../../../../lib/shading/batching/staticBatcher';
-import { loadTrace, profiler } from '../../../../lib/profiler';
+import { debugControls, loadTrace, profiler } from '../../../../lib/profiler';
 import { createTitleMask } from './titleMask';
 import { homeNodeShaders, pbrNodeModule } from './pbr';
 import { RayPicker } from '../../../../lib/editable/graphics/rayPicker';
@@ -134,7 +134,9 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   scene.add(table);
   // 점진 공개 (docs/plans/progressiveLoad.md): 1단이 아닌 소품은 숨겨 두어 `warmUp`·첫 그리기·묶음이 건너뛰게 하고, `revealRest`가 하나씩 컴파일해 나타낸다.
   // 숨긴 동안 묶음(`StaticBatcher`)은 이 그룹 아래를 보지 않고, 그림자·그리기도 `visible`로 건너뛴다.
-  const laterGroups = progressiveRequested(typeof location === 'undefined' ? '' : location.search)
+  const progressive = progressiveRequested(typeof location === 'undefined' ? '' : location.search);
+  debugControls.flag({ param: 'progressive', on: progressive });
+  const laterGroups = progressive
     ? deskScene.deskObjects.filter((o) => !FIRST_TIER_KINDS.has(o.instance.kind)).map((o) => deskGroup(o.instance))
     : [];
   for (const group of laterGroups) group.visible = false;
@@ -389,6 +391,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   robot?.group.traverse((object) => robotParts.add(object));
   for (const mesh of robot?.meshes ?? []) robotParts.add(mesh);
   const batchWanted = batchRequested(typeof location === 'undefined' ? '' : location.search);
+  debugControls.flag({ param: 'batch', on: batchWanted });
   const batcher = new StaticBatcher(table, { exclude: (mesh) => robotParts.has(mesh) });
   batcher.setEnabled(batchWanted);
   let batchNote = '';

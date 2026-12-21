@@ -183,8 +183,12 @@ export class FrameTrace {
     if (n === 0) return 0;
     const values = this.scratch.subarray(0, n);
     for (let i = 0; i < n; i++) values[i] = read(slots[i]);
-    values.sort();
-    return n % 2 ? values[(n - 1) / 2] : (values[n / 2 - 1] + values[n / 2]) / 2;
+    // 다 정렬하지 않고 가운데 값만 고른다 (구간마다 부르므로)
+    const hi = selectNth(values, n >> 1);
+    if (n % 2) return hi;
+    let lo = values[0];
+    for (let i = 1; i < n >> 1; i++) if (values[i] > lo) lo = values[i];
+    return (lo + hi) / 2;
   }
 
   /** 최근 `windowMs`의 간격 분포와 튄 프레임을 낸다. 간격이 닫힌 프레임이 없으면 null. 간격마다(초당 몇 번) 부른다. */
@@ -200,15 +204,22 @@ export class FrameTrace {
       if (v > FRAME_BUDGET_MS) over++;
       span += v;
     }
-    const baseInterval = this.median(slots, (slot) => this.interval[slot]);
+    // 간격 중앙값은 이미 정렬한 값에서 꺼낸다 (`median`과 같은 값). 디버그 패널이 기본이라 0.25초마다 모든 방문자에게 돈다
+    const baseInterval = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
     this.hitchLine = Math.max(baseInterval * HITCH_RATIO, baseInterval + HITCH_MIN_EXCESS_MS);
-    const baseWork = this.median(slots, (slot) => this.work[slot]);
-    const baseSections = this.names.map((_, i) => this.median(slots, (slot) => this.sectionDur[slot * MAX_TRACE_SECTIONS + i]));
+    const isHitch = (slot: number) => {
+      const interval = this.interval[slot];
+      return interval >= baseInterval * HITCH_RATIO && interval - baseInterval >= HITCH_MIN_EXCESS_MS;
+    };
+    // 일·구간의 중앙값(구간 수만큼 정렬)은 튄 프레임이 있을 때만 구한다. 대개 없어서 정렬 한 번으로 끝난다.
+    const any = slots.some(isHitch);
+    const baseWork = any ? this.median(slots, (slot) => this.work[slot]) : 0;
+    const baseSections = any ? this.names.map((_, i) => this.median(slots, (slot) => this.sectionDur[slot * MAX_TRACE_SECTIONS + i])) : [];
     const hitches: Hitch[] = [];
     for (const slot of slots) {
+      if (!isHitch(slot)) continue;
       const interval = this.interval[slot];
       const excess = interval - baseInterval;
-      if (interval < baseInterval * HITCH_RATIO || excess < HITCH_MIN_EXCESS_MS) continue;
       const causes: HitchCause[] = [];
       let sectionExcess = 0;
       for (let i = 0; i < this.names.length; i++) {
@@ -317,4 +328,33 @@ export function formatHitchLines(report: HitchReport | null | undefined): string
     lines.push(`  last ${f(last.intervalMs)} ms: ${causes || '?'}`);
   }
   return lines;
+}
+
+/**
+ * `values`를 제자리에서 바꿔 `k`번째(0부터) 작은 값을 돌려준다. 그 앞 칸은 모두 그 값 이하가 된다 (퀵셀렉트, 평균 O(n)).
+ * NaN은 넣지 않는다.
+ */
+export function selectNth(values: Float64Array, k: number): number {
+  let left = 0;
+  let right = values.length - 1;
+  while (right > left) {
+    const pivot = values[(left + right) >> 1];
+    let i = left;
+    let j = right;
+    while (i <= j) {
+      while (values[i] < pivot) i++;
+      while (values[j] > pivot) j--;
+      if (i <= j) {
+        const t = values[i];
+        values[i] = values[j];
+        values[j] = t;
+        i++;
+        j--;
+      }
+    }
+    if (k <= j) right = j;
+    else if (k >= i) left = i;
+    else return values[k];
+  }
+  return values[k];
 }

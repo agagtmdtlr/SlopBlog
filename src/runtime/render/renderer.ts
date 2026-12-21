@@ -1,6 +1,6 @@
 import { Color, CubeTexture, Matrix4, PerspectiveCamera, SRGBColorSpace, Scene, Vector2 } from 'three';
 import type { RenderTarget, WebGPURenderer } from 'three/webgpu';
-import { loadTrace, nodeBuilderTracer } from '../../lib/profiler';
+import { loadTrace, nodeBuilderTracer, profiler } from '../../lib/profiler';
 import type { FrameView } from '../frame';
 import type { Graphics, GraphicsOptions, RenderLayer } from './graphics';
 import type { NodeScreenPassChain } from '../../lib/shading/post/node/chain';
@@ -164,31 +164,43 @@ export class Renderer implements Graphics {
     return width / height;
   }
 
+  /**
+   * 한 프레임을 그린다. 디버그 패널의 구간(docs/lib/profiler.md "구간 시간")으로 셋을 잰다: `prep`(층 갱신·준비),
+   * `scene`(지우기·하늘·층 그리기), `post`(스크린 패스와 덧그리는 층). 패널에서 끈 구간은 건너뛴다:
+   * `scene`을 끄면 화면이 앞 장에 멈추고(체인이 있으면 체인이 앞 장면을 다시 옮긴다), `post`를 끄면 화면 출력이 앞 장에 멈춘다.
+   * 콘텐츠가 직접 그리는 메인 페이지(`content.draw`)는 이 길을 타지 않고 제 구간을 잰다.
+   */
   render(frame: FrameView, aspect: number): void {
     const r = this.renderer;
     // 지우기와 그리기 순서를 직접 제어한다 (배경 → 콘텐츠 층 → 스크린 패스 → 덧그리는 층).
     // 직접 그리는 콘텐츠(`webgpu`)는 three.js 기본값(자동 지우기)으로 그리므로 여기서만 끈다.
     r.autoClear = false;
     this.updateCamera(frame, aspect);
-    for (const { layer } of this.layers) layer.update(frame);
-    for (const { layer } of this.layers) layer.prepare?.(r);
+    profiler.time('prep', () => {
+      for (const { layer } of this.layers) layer.update(frame);
+      for (const { layer } of this.layers) layer.prepare?.(r);
+    });
 
     // 메인 패스. 켜진 스크린 패스가 있으면 체인의 렌더 타깃에 그린다.
     const chained = this.screenPasses.length > 0;
     const target: RenderTarget | null = chained ? this.nodeChain.begin(r) : null;
-    r.setRenderTarget(target);
-    const bg = frame.environment.background;
-    // 메인 타깃도 선형이고 지우기 색도 렌더러 출력(sRGB)을 거치므로 늘 sRGB 값을 넘긴다 (docs/engine/rendering.md "함정·한계").
-    r.setClearColor(this.clearColor.setRGB(bg[0], bg[1], bg[2], SRGBColorSpace), 1);
-    r.clear();
-    // 내장 배경 셰이더는 깊이를 쓰지 않으므로 그 위에 무엇이든 그려진다.
-    if (this.skyScene.background) r.render(this.skyScene, this.camera);
-    for (const { layer, scene } of this.layers) if (!chained || !layer.overlay) r.render(scene, this.camera);
+    profiler.time('scene', () => {
+      r.setRenderTarget(target);
+      const bg = frame.environment.background;
+      // 메인 타깃도 선형이고 지우기 색도 렌더러 출력(sRGB)을 거치므로 늘 sRGB 값을 넘긴다 (docs/engine/rendering.md "함정·한계").
+      r.setClearColor(this.clearColor.setRGB(bg[0], bg[1], bg[2], SRGBColorSpace), 1);
+      r.clear();
+      // 내장 배경 셰이더는 깊이를 쓰지 않으므로 그 위에 무엇이든 그려진다.
+      if (this.skyScene.background) r.render(this.skyScene, this.camera);
+      for (const { layer, scene } of this.layers) if (!chained || !layer.overlay) r.render(scene, this.camera);
+    });
     if (chained) {
-      // 스크린 패스로 화면에 옮기고(덧입히기 모듈까지), 덧그리는 층을 그 위에 그린다.
-      this.nodeChain.end(r, this.camera);
-      r.clearDepth();
-      for (const { layer, scene } of this.layers) if (layer.overlay) r.render(scene, this.camera);
+      profiler.time('post', () => {
+        // 스크린 패스로 화면에 옮기고(덧입히기 모듈까지), 덧그리는 층을 그 위에 그린다.
+        this.nodeChain.end(r, this.camera);
+        r.clearDepth();
+        for (const { layer, scene } of this.layers) if (layer.overlay) r.render(scene, this.camera);
+      });
     }
   }
 

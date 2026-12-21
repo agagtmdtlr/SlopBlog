@@ -1,3 +1,5 @@
+import { debugControls } from '../../../profiler';
+
 /**
  * 불투명 PBR 우버 셰이더 켜짐 여부 (docs/lib/shading.md "노드 빌드 공유", docs/plans/progressiveLoad.md 결정 P7).
  * 켜면 표면 무늬 코드를 모든 재질에 넣어 구조 가짓수를 줄인다 (35 → 20종). 기본은 꺼짐이다: 폰 트레이스 한 쌍에서 이득이 확인되지 않았고
@@ -6,7 +8,11 @@
 let enabled: boolean | null = null;
 
 export function pbrUber(): boolean {
-  enabled ??= typeof location !== 'undefined' && new URLSearchParams(location.search).get('uber') === '1';
+  if (enabled === null) {
+    enabled = typeof location !== 'undefined' && new URLSearchParams(location.search).get('uber') === '1';
+    // 디버그 패널 `url` 줄: 누르면 `?uber=1`을 붙이고 떼어 다시 불러온다
+    if (typeof location !== 'undefined') debugControls.flag({ param: 'uber', on: enabled, onValue: '1', offValue: null });
+  }
   return enabled;
 }
 
