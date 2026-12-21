@@ -1,8 +1,9 @@
-import { type BufferGeometry, type CanvasTexture, NoColorSpace, SRGBColorSpace } from 'three';
-import type { PbrOptions } from '../../../../lib/shading';
-import { canvasTexture } from './canvasTexture';
-import { HOME_LIGHTS } from './materials';
-import { pbr, type PbrMaterial } from './pbr';
+import type { BufferGeometry } from 'three';
+import type { ImageTexture, TextureColorSpace } from '../../../../lib/texture';
+import { canvasImage } from './canvasTexture';
+import { homeMaterial } from './homeMaterial';
+import type { PbrMaterial } from './pbr';
+import type { HomeMaterialSpec, WearKind } from '../look/homeMaterial';
 import { newCanvas } from '../../canvasArt';
 
 /** 팔레트 칸 하나: sRGB 색(16진), 거칠기, 금속성 */
@@ -14,8 +15,8 @@ export interface Swatch {
 
 /** 팔레트의 색 그림과 거칠기·금속성 그림 (glTF 규약: 초록 거칠기, 파랑 금속성) */
 export interface PaletteMaps {
-  readonly map: CanvasTexture;
-  readonly metalRoughMap: CanvasTexture;
+  readonly map: ImageTexture;
+  readonly metalRoughMap: ImageTexture;
 }
 
 export interface PaletteAtlas<K extends string> {
@@ -35,7 +36,7 @@ export interface PaletteAtlas<K extends string> {
  */
 export function paletteAtlas<K extends string>(palette: Readonly<Record<K, Swatch>>, grid: number): PaletteAtlas<K> {
   const swatches = Object.keys(palette) as K[];
-  const draw = (pixel: (swatch: Swatch) => string, colorSpace: typeof SRGBColorSpace | typeof NoColorSpace): CanvasTexture => {
+  const draw = (pixel: (swatch: Swatch) => string, colorSpace: TextureColorSpace): ImageTexture => {
     const canvas = newCanvas(grid);
     const ctx = canvas.getContext('2d');
     if (ctx) {
@@ -44,7 +45,7 @@ export function paletteAtlas<K extends string>(palette: Readonly<Record<K, Swatc
         ctx.fillRect(i % grid, Math.floor(i / grid), 1, 1);
       });
     }
-    return canvasTexture(canvas, { colorSpace, pixelated: true });
+    return canvasImage(canvas, { colorSpace, pixelated: true });
   };
   const uv = (swatch: K): [number, number] => {
     const i = swatches.indexOf(swatch);
@@ -65,23 +66,18 @@ export function paletteAtlas<K extends string>(palette: Readonly<Record<K, Swatc
       return paint(flat, swatch);
     },
     maps: () => ({
-      map: draw((s) => `#${s.color.toString(16).padStart(6, '0')}`, SRGBColorSpace),
-      metalRoughMap: draw((s) => `rgb(0, ${Math.round(s.roughness * 255)}, ${Math.round(s.metal * 255)})`, NoColorSpace),
+      map: draw((s) => `#${s.color.toString(16).padStart(6, '0')}`, 'srgb'),
+      metalRoughMap: draw((s) => `rgb(0, ${Math.round(s.roughness * 255)}, ${Math.round(s.metal * 255)})`, 'linear'),
     }),
   };
 }
 
-/** 팔레트 그림을 쓰는 공용 PBR 재질: 색·거칠기·금속성은 그림이 정하고, 해진 느낌과 방 빛 세기만 소품마다 다르다 */
-export function paletteMaterial(maps: PaletteMaps, wear: PbrOptions['wear'], roomBoost?: number): PbrMaterial {
-  return pbr({
-    baseColor: [1, 1, 1],
-    roughness: 1,
-    metallic: 1,
-    lights: HOME_LIGHTS,
-    metersPerUnit: 0.09,
-    map: maps.map,
-    metalRoughMap: maps.metalRoughMap,
-    wear,
-    roomBoost,
-  });
+/** 팔레트 그림을 쓰는 재질 값 묶음: 색·거칠기·금속성은 그림이 정하고, 해진 느낌과 방 빛 세기만 소품마다 다르다 */
+export function paletteSpec(maps: PaletteMaps, wear: WearKind | undefined, roomBoost?: number): HomeMaterialSpec {
+  return { baseColor: [1, 1, 1], roughness: 1, metallic: 1, metersPerUnit: 0.09, map: maps.map, metalRoughMap: maps.metalRoughMap, wear, roomBoost };
+}
+
+/** 팔레트 재질 (three 길) */
+export function paletteMaterial(maps: PaletteMaps, wear: WearKind | undefined, roomBoost?: number): PbrMaterial {
+  return homeMaterial(paletteSpec(maps, wear, roomBoost));
 }

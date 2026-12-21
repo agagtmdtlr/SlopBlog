@@ -1,9 +1,11 @@
-import { BufferGeometry, CanvasTexture, Group, Mesh, NoColorSpace, SRGBColorSpace } from 'three';
+import { BufferGeometry, Group, Mesh } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { pbr, type PbrMaterial } from './pbr';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
-import { wear } from './wear';
-import { drawnTexture } from './canvasTexture';
+import type { PbrMaterial } from './pbr';
+import { homeMaterial } from './homeMaterial';
+import type { HomeMaterialSpec } from '../look/homeMaterial';
+import type { ImageTexture, TextureColorSpace } from '../../../../lib/texture';
+import { ROOM_BOOST } from './materials';
+import { drawnImage } from './canvasTexture';
 import { createRandom as seeded } from '../../../../lib/math/random';
 import { atlasBoxFaces, type AtlasRect, type BoxFaces } from '../look/atlasBox';
 import { toThreeGeometry } from '../../../../lib/geometry/graphics/three';
@@ -229,26 +231,21 @@ export function diaryGeometry(): BufferGeometry {
 
 // ---- 재질 ----
 
-function atlasTexture(draw: (ctx: CanvasRenderingContext2D) => void, colorSpace: typeof SRGBColorSpace | typeof NoColorSpace): CanvasTexture {
-  return drawnTexture(ATLAS.width, ATLAS.height, draw, { colorSpace, anisotropy: 8 });
+function atlasTexture(draw: (ctx: CanvasRenderingContext2D) => void, colorSpace: TextureColorSpace): ImageTexture {
+  return drawnImage(ATLAS.width, ATLAS.height, draw, { colorSpace, anisotropy: 8 });
 }
 
-let atlas: { map: CanvasTexture; metalRoughMap: CanvasTexture } | null = null;
+let atlas: { map: ImageTexture; metalRoughMap: ImageTexture } | null = null;
+
+/** 다이어리 재질 값 묶음: 색·거칠기·금속성은 그림이 정한다 (그림은 함께 쓴다) */
+export function diarySpec(): HomeMaterialSpec {
+  atlas ??= { map: atlasTexture(drawDiaryAtlas, 'srgb'), metalRoughMap: atlasTexture(drawDiaryRoughness, 'linear') };
+  return { baseColor: [1, 1, 1], roughness: 1, metallic: 1, metersPerUnit: 0.09, map: atlas.map, metalRoughMap: atlas.metalRoughMap, wear: 'fabric', roomBoost: DIARY.roomBoost };
+}
 
 /** 그림은 함께 쓰고 재질은 소품마다 만든다 (추상화 보기가 재질을 갈아 끼우고 버린다) */
 function diaryMaterial(): PbrMaterial {
-  atlas ??= { map: atlasTexture(drawDiaryAtlas, SRGBColorSpace), metalRoughMap: atlasTexture(drawDiaryRoughness, NoColorSpace) };
-  return pbr({
-    baseColor: [1, 1, 1],
-    roughness: 1,
-    metallic: 1,
-    lights: HOME_LIGHTS,
-    metersPerUnit: 0.09,
-    map: atlas.map,
-    metalRoughMap: atlas.metalRoughMap,
-    wear: wear('fabric'),
-    roomBoost: DIARY.roomBoost,
-  });
+  return homeMaterial(diarySpec());
 }
 
 export interface DeskDiary {

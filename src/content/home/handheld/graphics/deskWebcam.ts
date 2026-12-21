@@ -2,7 +2,6 @@ import { type BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Group, 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PbrMaterial } from './pbr';
 import { ROOM_BOOST } from './materials';
-import { wear } from './wear';
 import { paletteAtlas, paletteMaterial } from './paletteAtlas';
 import { prefersReducedMotion } from '../../canvasArt';
 
@@ -186,7 +185,7 @@ export function ledLevel(t: number): number {
 // ---- 재질 ----
 
 function webcamMaterial(): PbrMaterial {
-  return paletteMaterial(ATLAS.maps(), wear('plasticGlossy'), WEBCAM.roomBoost);
+  return paletteMaterial(ATLAS.maps(), 'plasticGlossy', WEBCAM.roomBoost);
 }
 
 const reduceMotion = prefersReducedMotion;

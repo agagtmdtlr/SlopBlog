@@ -2,7 +2,6 @@ import { type BufferGeometry, CircleGeometry, CylinderGeometry, Group, LatheGeom
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PbrMaterial } from './pbr';
 import { ROOM_BOOST } from './materials';
-import { wear } from './wear';
 import { paletteAtlas, paletteMaterial } from './paletteAtlas';
 
 /**
@@ -197,7 +196,7 @@ export function plantGeometry(): BufferGeometry {
 // ---- 재질 ----
 
 function plantMaterial(): PbrMaterial {
-  return paletteMaterial(ATLAS.maps(), wear('ceramic'), PLANT.roomBoost);
+  return paletteMaterial(ATLAS.maps(), 'ceramic', PLANT.roomBoost);
 }
 
 export interface DeskPlant {

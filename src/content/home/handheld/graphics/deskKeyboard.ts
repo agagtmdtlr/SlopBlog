@@ -1,10 +1,13 @@
-import { BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, Path, Shape, TubeGeometry, Vector3, type Texture } from 'three';
+import { BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, Path, Shape, TubeGeometry, Vector3 } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbrSlotted, type PbrMaterial } from './pbr';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
+import type { PbrMaterial } from './pbr';
+import { ROOM_BOOST } from './materials';
+import { homeMaterial } from './homeMaterial';
+import { homeMaterialSpec, type WearKind } from '../look/homeMaterial';
+import type { ImageTexture } from '../../../../lib/texture';
+import { linearHex } from '../../../../lib/math/color';
 import { deskSlot, type DeskSlots } from './deskMaterials';
-import { wearFor, type WearKind } from './wear';
-import { canvasTexture } from './canvasTexture';
+import { canvasImage } from './canvasTexture';
 import { newCanvas, FONT_STACKS } from '../../canvasArt';
 
 /**
@@ -363,20 +366,20 @@ export function keycapGeometry(key: Key, cell: Cell, canvasSize: { width: number
   return geometry;
 }
 
-function material(options: { color: number; map?: Texture; surface?: number; roughness?: number; glow?: number; wear?: WearKind }): PbrMaterial {
-  const c = new Color(options.color);
-  const glow = options.glow ? new Color(KEYBOARD.colors.led).multiplyScalar(options.glow) : new Color(0, 0, 0);
-  return pbrSlotted({
-    baseColor: [c.r, c.g, c.b],
-    roughness: options.roughness ?? KEYBOARD.roughness,
-    emissive: [glow.r, glow.g, glow.b],
-    lights: HOME_LIGHTS,
-    surface: options.surface,
-    wear: wearFor(options.surface, options.wear),
-    metersPerUnit: 0.09,
-    map: options.map,
-    roomBoost: KEYBOARD.roomBoost,
-  });
+function material(options: { color: number; map?: ImageTexture; surface?: number; roughness?: number; glow?: number; wear?: WearKind }): PbrMaterial {
+  const glow = options.glow ? linearHex(KEYBOARD.colors.led).map((v) => v * options.glow!) : [0, 0, 0];
+  return homeMaterial(
+    homeMaterialSpec({
+      srgb: options.color,
+      roughness: options.roughness ?? KEYBOARD.roughness,
+      emissive: glow as [number, number, number],
+      surface: options.surface,
+      wear: options.wear,
+      map: options.map,
+      roomBoost: KEYBOARD.roomBoost,
+      slotted: true,
+    }),
+  );
 }
 
 /**
@@ -468,8 +471,7 @@ export function createDeskKeyboard(): DeskKeyboard {
 
   const keys = keyboardLayout();
   const { canvas, cells } = drawKeycaps(keys);
-  const texture = canvasTexture(canvas, { anisotropy: 8 });
-  const capMaterial = material({ color: 0xffffff, map: texture, surface: SURFACE_KINDS.glossyPlastic });
+  const capMaterial = material({ color: 0xffffff, map: canvasImage(canvas, { anisotropy: 8 }), surface: SURFACE_KINDS.glossyPlastic });
   const CAP_REST = KEYBOARD.capRest;
   const caps = keys.map((key, i) => {
     const cap = new Mesh(keycapGeometry(key, cells[i], canvas), capMaterial);

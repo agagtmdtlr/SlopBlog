@@ -1,11 +1,12 @@
-import { type BufferGeometry, BoxGeometry, CylinderGeometry, Group, Mesh, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import { type BufferGeometry, BoxGeometry, CylinderGeometry, Group, Mesh, SphereGeometry, TorusGeometry } from 'three';
 import { robotSeconds, type RobotValues } from '../../clickSounds';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { pbr, type PbrMaterial } from './pbr';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
+import type { PbrMaterial } from './pbr';
+import { ROOM_BOOST } from './materials';
+import { homeMaterial } from './homeMaterial';
+import type { LiveRgb } from '../look/homeMaterial';
 import { TUNED } from '../tuning';
-import { wear } from './wear';
 import { paletteAtlas, paletteMaterial } from './paletteAtlas';
 import { prefersReducedMotion } from '../../canvasArt';
 
@@ -266,20 +267,12 @@ export function robotBlink(t: number, voice: RobotValues = TUNED.soundRobot): 0 
 // ---- 재질 ----
 
 function robotMaterial(): PbrMaterial {
-  return paletteMaterial(ATLAS.maps(), wear('painted'), ROBOT.roomBoost);
+  return paletteMaterial(ATLAS.maps(), 'painted', ROBOT.roomBoost);
 }
 
 /** 눈동자 재질: 짙은 유리알에 스스로 내는 빛(`glow`, 선형 RGB)을 더한다. `glow`는 재질의 `emissive`가 함께 참조한다 */
-function eyeMaterial(glow: Vector3): PbrMaterial {
-  return pbr({
-    baseColor: [0.02, 0.02, 0.025],
-    emissive: glow,
-    roughness: 0.15,
-    metallic: 0,
-    lights: HOME_LIGHTS,
-    metersPerUnit: 0.09,
-    roomBoost: ROBOT.roomBoost,
-  });
+function eyeMaterial(glow: LiveRgb): PbrMaterial {
+  return homeMaterial({ baseColor: [0.02, 0.02, 0.025], emissive: glow, roughness: 0.15, metallic: 0, metersPerUnit: 0.09, roomBoost: ROBOT.roomBoost });
 }
 
 const reduceMotion = prefersReducedMotion;
@@ -317,7 +310,7 @@ export function createDeskRobot(): DeskRobot {
     inner.add(mesh);
   }
   // 빛나는 눈동자: 세기·색은 튜닝 `robotEyes`이고 그리기 직전에 읽는다 (편집기에서 고치면 바로 따른다)
-  const glow = new Vector3();
+  const glow = { value: [0, 0, 0] };
   const eyes = new Mesh(robotEyesGeometry(), eyeMaterial(glow));
   eyes.castShadow = false;
   inner.add(eyes);
@@ -343,7 +336,10 @@ export function createDeskRobot(): DeskRobot {
   };
   eyes.onBeforeRender = () => {
     const { glow: strength, color } = TUNED.robotEyes;
-    glow.set(color[0], color[1], color[2]).multiplyScalar(strength * robotBlink(performance.now() / 1000 - blinkStart));
+    const k = strength * robotBlink(performance.now() / 1000 - blinkStart);
+    glow.value[0] = color[0] * k;
+    glow.value[1] = color[1] * k;
+    glow.value[2] = color[2] * k;
     pose();
   };
   pose();

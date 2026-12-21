@@ -1,11 +1,14 @@
-import { BoxGeometry, CanvasTexture, Color, Group, Mesh, PlaneGeometry, TorusGeometry } from 'three';
+import { BoxGeometry, Group, Mesh, PlaneGeometry, TorusGeometry } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbrSlotted, type PbrMaterial } from './pbr';
+import type { PbrMaterial } from './pbr';
+import { homeMaterial } from './homeMaterial';
+import { homeMaterialSpec } from '../look/homeMaterial';
+import type { ImageTexture } from '../../../../lib/texture';
+import { linearHex } from '../../../../lib/math/color';
 import { type CalendarSheet, MONTH_NAMES, calendarSheet, sameSheet } from '../calendarPage';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
+import { ROOM_BOOST } from './materials';
 import { deskSlot, type DeskSlots } from './deskMaterials';
-import { wearFor } from './wear';
-import { canvasTexture } from './canvasTexture';
+import { canvasImage } from './canvasTexture';
 import { newCanvas, FONT_STACKS } from '../../canvasArt';
 
 /**
@@ -47,19 +50,12 @@ const SHEET = { width: CALENDAR.width * 0.96, height: SLANT * 0.86 };
 /** 달력 장 그림 크기 (px) */
 const CANVAS = { width: 1024, height: Math.round((1024 * SHEET.height) / SHEET.width) };
 
-function material(options: { color?: number; gain?: number; map?: CanvasTexture; roughness: number; surface: number; metallic?: number }): PbrMaterial {
-  const c = new Color(options.color ?? 0xffffff).multiplyScalar(options.gain ?? 1);
-  return pbrSlotted({
-    baseColor: [c.r, c.g, c.b],
-    roughness: options.roughness,
-    metallic: options.metallic,
-    lights: HOME_LIGHTS,
-    surface: options.surface,
-    wear: wearFor(options.surface),
-    metersPerUnit: 0.09,
-    map: options.map,
-    roomBoost: CALENDAR.roomBoost,
-  });
+function material(options: { color?: number; gain?: number; map?: ImageTexture; roughness: number; surface: number; metallic?: number }): PbrMaterial {
+  const gain = options.gain ?? 1;
+  const [r, g, b] = linearHex(options.color ?? 0xffffff);
+  return homeMaterial(
+    homeMaterialSpec({ color: [r * gain, g * gain, b * gain], roughness: options.roughness, metallic: options.metallic, surface: options.surface, map: options.map, roomBoost: CALENDAR.roomBoost, slotted: true }),
+  );
 }
 
 const FONT = FONT_STACKS.helvetica;
@@ -190,7 +186,7 @@ export function createDeskCalendar(): DeskCalendar {
 
   // 맨 앞 장: 이번 달 그림
   const canvas = newCanvas(CANVAS.width, CANVAS.height);
-  const texture = canvasTexture(canvas, { anisotropy: 8 });
+  const texture = canvasImage(canvas, { anisotropy: 8 });
   const paper = material({ map: texture, gain: CALENDAR.paperGain, roughness: 0.85, surface: SURFACE_KINDS.paper });
   const page = new Mesh(new PlaneGeometry(SHEET.width, SHEET.height), paper);
   page.name = 'calendarPage';
@@ -215,7 +211,7 @@ export function createDeskCalendar(): DeskCalendar {
     if (sameSheet(shown, sheet)) return false;
     shown = sheet;
     drawCalendarSheet(canvas, sheet);
-    texture.needsUpdate = true;
+    texture.needsUpdate();
     return true;
   };
   update(new Date());

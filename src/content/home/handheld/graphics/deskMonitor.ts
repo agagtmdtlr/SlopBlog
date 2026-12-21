@@ -19,13 +19,14 @@ import {
 import type { MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { homeNodeShaders, pbr } from './pbr';
+import { homeNodeShaders } from './pbr';
+import { homeMaterial } from './homeMaterial';
+import { homeMaterialSpec, type HomeMaterialSpec } from '../look/homeMaterial';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import type { HandheldControl } from './handheldModel';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
+import { ROOM_BOOST } from './materials';
 import { SCREEN_SAMPLE, averageLinearColor } from './screenLight';
 import { drawPlayButton, playButtonAt } from '../playButton';
-import { wear } from './wear';
 import { TUNED } from '../tuning';
 import { canvasTexture } from './canvasTexture';
 import { newCanvas } from '../../canvasArt';
@@ -147,6 +148,18 @@ export interface DeskMonitor {
 /** 미리 보기를 바꿀 때 번쩍이며 넘어가는 시간 (초) */
 const SWITCH_SECONDS = 0.35;
 
+/** 모니터 케이스 재질 값 묶음 (광택 플라스틱, 그늘에서 옅게 스스로 밝다) */
+export function monitorCaseSpec(): HomeMaterialSpec {
+  return homeMaterialSpec({
+    color: [...MONITOR.caseColor],
+    emissive: [...MONITOR.caseFill],
+    roughness: MONITOR.roughness,
+    surface: SURFACE_KINDS.glossyPlastic,
+    wear: 'plasticGlossy',
+    roomBoost: MONITOR.roomBoost,
+  });
+}
+
 /** 모니터 소품. 모델은 따로 불러와 다 오면 `loaded`가 풀린다 */
 export function createDeskMonitor(): DeskMonitor {
   const group = new Group();
@@ -162,16 +175,7 @@ export function createDeskMonitor(): DeskMonitor {
     glow.setColor(screen.average);
   };
   tintGlow();
-  const caseMaterial = pbr({
-    baseColor: [...MONITOR.caseColor],
-    emissive: [...MONITOR.caseFill],
-    roughness: MONITOR.roughness,
-    lights: HOME_LIGHTS,
-    surface: SURFACE_KINDS.glossyPlastic,
-    wear: wear('plasticGlossy'),
-    metersPerUnit: 0.09,
-    roomBoost: MONITOR.roomBoost,
-  });
+  const caseMaterial = homeMaterial(monitorCaseSpec());
 
   const pickables: Mesh[] = [];
   let screenMesh: Mesh | null = null;

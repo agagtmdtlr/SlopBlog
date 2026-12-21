@@ -1,11 +1,12 @@
-import { CanvasTexture, Color, Group, Mesh, PlaneGeometry, BoxGeometry } from 'three';
+import { Group, Mesh, PlaneGeometry, BoxGeometry } from 'three';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbrSlotted as createPbr, type PbrMaterial } from './pbr';
-import { HOME_LIGHTS } from './materials';
+import type { PbrMaterial } from './pbr';
+import { homeMaterial } from './homeMaterial';
+import { homeMaterialSpec, type WearKind } from '../look/homeMaterial';
+import type { ImageTexture } from '../../../../lib/texture';
 import { deskSlot, type DeskSlots } from './deskMaterials';
-import { wearFor, type WearKind } from './wear';
-import { canvasTexture } from './canvasTexture';
+import { canvasImage } from './canvasTexture';
 import { newCanvas } from '../../canvasArt';
 
 /**
@@ -302,7 +303,7 @@ export function drawMagazineCover(title: string): HTMLCanvasElement {
  * 표지 캔버스를 사진으로 다시 칠한다 (텍스처는 그대로 두고 `needsUpdate`만 켠다). 비율이 다르면 가운데를 기준으로 꽉 채워 자른다.
  * R2는 다른 출처라 `crossOrigin`이 있어야 캔버스에 그릴 수 있다 (docs/rules.md "리소스").
  */
-function paintCoverPhoto(texture: CanvasTexture): Promise<void> {
+function paintCoverPhoto(texture: ImageTexture): Promise<void> {
   const image = new Image();
   image.crossOrigin = 'anonymous';
   image.src = assetUrl('handheld/magazine-cover');
@@ -315,7 +316,7 @@ function paintCoverPhoto(texture: CanvasTexture): Promise<void> {
       const w = image.naturalWidth * scale;
       const h = image.naturalHeight * scale;
       g.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-      texture.needsUpdate = true;
+      texture.needsUpdate();
     })
     .catch((error: unknown) => {
       console.warn('잡지 표지 사진을 불러오지 못했다', error);
@@ -335,19 +336,10 @@ export function createDeskMagazine(title: string): DeskMagazine {
   const group = new Group();
   group.name = 'magazine';
 
-  const pbr = (options: { color?: number; map?: CanvasTexture; roughness?: number; surface?: number; bump?: number; wear?: WearKind }): PbrMaterial => {
-    const c = new Color(options.color ?? 0xffffff);
-    return createPbr({
-      baseColor: [c.r, c.g, c.b],
-      roughness: options.roughness ?? 0.5,
-      lights: HOME_LIGHTS,
-      surface: options.surface,
-      wear: wearFor(options.surface, options.wear),
-      metersPerUnit: 0.09,
-      map: options.map,
-      mapBump: options.bump,
-    });
-  };
+  const pbr = (options: { color?: number; map?: ImageTexture; roughness?: number; surface?: number; bump?: number; wear?: WearKind }): PbrMaterial =>
+    homeMaterial(
+      homeMaterialSpec({ srgb: options.color ?? 0xffffff, roughness: options.roughness ?? 0.5, surface: options.surface, wear: options.wear, map: options.map, mapBump: options.bump, slotted: true }),
+    );
 
   const pages = new Mesh(
     new BoxGeometry(MAGAZINE.width, MAGAZINE.height, MAGAZINE.thickness),
@@ -356,7 +348,7 @@ export function createDeskMagazine(title: string): DeskMagazine {
   pages.position.z = MAGAZINE.thickness / 2;
   group.add(pages);
 
-  const texture = canvasTexture(drawMagazineCover(title), { anisotropy: 8 });
+  const texture = canvasImage(drawMagazineCover(title), { anisotropy: 8 });
   const loaded = paintCoverPhoto(texture);
   const cover = new Mesh(
     new PlaneGeometry(MAGAZINE.width, MAGAZINE.height),

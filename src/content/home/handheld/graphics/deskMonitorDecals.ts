@@ -3,7 +3,7 @@ import { MONITOR } from './deskMonitor';
 import { drawMonitorDecalAtlas } from './monitorDecalArt';
 import { MONITOR_DECALS, buildDecalGeometry } from './monitorDecals';
 import { finish } from './studentDesk';
-import { canvasTexture } from './canvasTexture';
+import { canvasImage } from './canvasTexture';
 
 /**
  * 모니터 겉면 스티커·포스트잇 (docs/content/home/crtMonitor.md "스티커·포스트잇").
@@ -18,12 +18,8 @@ function decalMaterial(): Material | null {
   if (shared) return shared;
   const canvas = drawMonitorDecalAtlas();
   if (!canvas) return null;
-  const texture = canvasTexture(canvas, { anisotropy: 4 });
-  const material = finish({ ...DECAL_MATERIAL, map: texture, wear: 'paper' });
-  // 모니터 겉면 바로 위에 붙어 있어 깊이 싸움이 나지 않게 앞으로 조금 당긴다
-  material.polygonOffset = true;
-  material.polygonOffsetFactor = -2;
-  material.polygonOffsetUnits = -2;
+  // 모니터 겉면 바로 위에 붙어 있어 깊이 싸움이 나지 않게 앞으로 조금 당긴다 (`depthOffset`)
+  const material = finish({ ...DECAL_MATERIAL, map: canvasImage(canvas, { anisotropy: 4 }), wear: 'paper', depthOffset: -2 });
   shared = material;
   return material;
 }

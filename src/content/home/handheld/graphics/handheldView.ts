@@ -201,7 +201,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
     setScreenShadowCount(lit.length);
     const lamp = TUNED.ceilingLight;
     const [r, g, b] = lamp.color;
-    ceiling.glow.set(r, g, b).multiplyScalar(lamp.intensity / CEILING_LIGHT_AREA);
+    const glow = lamp.intensity / CEILING_LIGHT_AREA;
+    ceiling.glow.value[0] = r * glow;
+    ceiling.glow.value[1] = g * glow;
+    ceiling.glow.value[2] = b * glow;
     if (lamp.intensity <= 0) {
       SCREEN_LIGHTS.count.value = lit.length;
       return;

@@ -39,14 +39,19 @@
 
 공존 기간에만 쓴다 (단계 8에서 지운다). `toThreeTexture(texture)`가 설정을 three 텍스처 값(색 공간·되풀이·필터·밉·뒤집기·이방성)으로 옮기고, `syncThreeTexture(threeTexture, texture)`가 다시 그린 것(`version`이 바뀐 것)만 `needsUpdate`로 알린다.
 
+- `linkThreeTexture(texture)`: 한 그림에 three 텍스처 하나를 짝짓는다 (같은 그림은 늘 같은 three 텍스처). 그림의 `onUpdate`에 걸어 `needsUpdate()`·`setImage`를 바로 따라간다. 메인 페이지 소품 재질 값 묶음이 쓴다 ([../plans/webgpuPort/homePort.md](../plans/webgpuPort/homePort.md) "재질 묶음").
+- `toThreeDataTexture(data)`·`linkThreeDataTexture(data)`: 값 그림 → three `DataTexture` (위아래 그대로, 선형 거르기, 밉·되풀이·이방성·색 공간은 값 그림 설정).
+- `ImageTexture.onUpdate(함수)`는 다시 그릴 때 부를 함수를 단다 (떼는 함수를 돌려준다). gpu 길은 `version`을 견주므로 쓰지 않는다.
+
 ## 값 그림
 
-`DataTexture(data, width, height, format, { mipmaps, label })`는 코드로 채운 배열 한 장이다 (그림 파일·캔버스 없이, 워커·Node에서도 만든다). 색 공간이 없는 값이라 셰이더가 그대로 읽는다.
+`DataTexture(data, width, height, format, { mipmaps, label, repeat, anisotropy, colorSpace })`는 코드로 채운 배열 한 장이다 (그림 파일·캔버스 없이, 워커·Node에서도 만든다). 색 공간이 없는 값이라 셰이더가 그대로 읽는다.
 
 - 형식: `r16float`(높이 그림, `Uint16Array` 반정밀도 비트), `r32float`(`Float32Array`), `rgba8unorm`(붓결 그림, `Uint8Array`). 배열 길이가 크기와 다르면 만들 때 막는다.
 - 반정밀도는 `toHalf(수)`로 바꾼다. three `DataUtils.toHalfFloat`과 같은 비트다 (가수를 잘라 버린다, 두 길의 높이가 같다).
 - 밉은 `rgba8unorm`만, 2 × 2 평균이다 (gpu 층 `GpuDataTexture`, [gpu.md](gpu.md) "그림 텍스처"). 거르기·되풀이는 재질 타입의 텍스처 자리가 정한다.
 - 배열을 고치면 `needsUpdate()`로 `version`을 올린다. 재질에는 `ImageTexture`처럼 `setTexture`로 꽂는다.
+- `repeat`·`anisotropy`·`colorSpace`(`rgba8unorm`만 `srgb`, 기본 `linear`)는 three 길 짝이 읽는다 (메인 페이지 니트 노멀 맵·마우스 손때). gpu 길은 아직 재질 타입의 텍스처 자리 설정을 쓴다.
 
 ## 함정·한계
 

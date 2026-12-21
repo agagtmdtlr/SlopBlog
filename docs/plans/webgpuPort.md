@@ -172,4 +172,4 @@ gpu         GpuDevice · GpuBuffer · GpuTexture · PipelineCache   (navigator.g
 
 ## 단계 결과
 
-단계마다 잰 숫자와 판단은 [webgpuPort/results.md](webgpuPort/results.md)에 둔다 (단계 0 시험·측정, 단계 1 `gpu` 층, 단계 2 수학·지오메트리, 단계 3 `render`·`scene` 틀, 단계 4 공용 셰이더 WGSL, 단계 5 후처리 WGSL). 단계 6 콘텐츠 이식은 [webgpuPort/contentPort.md](webgpuPort/contentPort.md).
+단계마다 잰 숫자와 판단은 [webgpuPort/results.md](webgpuPort/results.md)에 둔다 (단계 0 시험·측정, 단계 1 `gpu` 층, 단계 2 수학·지오메트리, 단계 3 `render`·`scene` 틀, 단계 4 공용 셰이더 WGSL, 단계 5 후처리 WGSL). 단계 6 콘텐츠 이식은 [webgpuPort/contentPort.md](webgpuPort/contentPort.md), 그중 메인 페이지는 [webgpuPort/homePort.md](webgpuPort/homePort.md).

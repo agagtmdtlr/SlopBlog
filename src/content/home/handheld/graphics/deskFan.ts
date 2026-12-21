@@ -2,7 +2,6 @@ import {
   BufferGeometry,
   CatmullRomCurve3,
   CylinderGeometry,
-  DoubleSide,
   Group,
   Mesh,
   Quaternion,
@@ -81,7 +80,7 @@ export function createDeskFan(): DeskFan {
   const lit = { boost: DESK.bodyBoost, fill: DESK.fillBoost };
   const frame = finish({ color: FAN.frame, roughness: 0.45, surface: SURFACE_KINDS.metal, ...lit });
   const chrome = finish({ color: FAN.chrome, roughness: 0.25, metallic: 1, surface: SURFACE_KINDS.metal, ...lit });
-  const blade = finish({ color: FAN.blade, roughness: 0.32, metallic: 1, surface: SURFACE_KINDS.metal, side: DoubleSide, ...lit });
+  const blade = finish({ color: FAN.blade, roughness: 0.32, metallic: 1, surface: SURFACE_KINDS.metal, doubleSided: true, ...lit });
 
   const group = new Group();
   group.name = 'fan';

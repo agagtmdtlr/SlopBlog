@@ -1,9 +1,11 @@
-import { BufferGeometry, CanvasTexture, Group, Mesh } from 'three';
+import { BufferGeometry, Group, Mesh } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { pbr, type PbrMaterial } from './pbr';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
-import { wear } from './wear';
-import { drawnTexture } from './canvasTexture';
+import type { PbrMaterial } from './pbr';
+import { homeMaterial } from './homeMaterial';
+import type { HomeMaterialSpec } from '../look/homeMaterial';
+import type { ImageTexture } from '../../../../lib/texture';
+import { ROOM_BOOST } from './materials';
+import { drawnImage } from './canvasTexture';
 import { createRandom as seeded } from '../../../../lib/math/random';
 import { FONT_STACKS } from '../../canvasArt';
 import { atlasBox, type AtlasRect } from '../look/atlasBox';
@@ -248,21 +250,17 @@ export function businessCardFootprint(): { x: number; y: number }[] {
 
 // ---- 재질 ----
 
-function atlasTexture(): CanvasTexture {
-  return drawnTexture(ATLAS.width, ATLAS.height, drawBusinessCardAtlas, { anisotropy: 8 });
+function atlasTexture(): ImageTexture {
+  return drawnImage(ATLAS.width, ATLAS.height, drawBusinessCardAtlas, { anisotropy: 8 });
+}
+
+/** 명함·꽂이 재질 값 묶음 (그림 한 장) */
+export function businessCardSpec(): HomeMaterialSpec {
+  return { baseColor: [1, 1, 1], roughness: BUSINESS_CARD.roughness, metallic: 0, metersPerUnit: 0.09, map: atlasTexture(), wear: 'paper', roomBoost: BUSINESS_CARD.roomBoost };
 }
 
 function businessCardMaterial(): PbrMaterial {
-  return pbr({
-    baseColor: [1, 1, 1],
-    roughness: BUSINESS_CARD.roughness,
-    metallic: 0,
-    lights: HOME_LIGHTS,
-    metersPerUnit: 0.09,
-    map: atlasTexture(),
-    wear: wear('paper'),
-    roomBoost: BUSINESS_CARD.roomBoost,
-  });
+  return homeMaterial(businessCardSpec());
 }
 
 export interface DeskBusinessCard {

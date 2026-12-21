@@ -1,9 +1,11 @@
-import { BufferGeometry, CatmullRomCurve3, Color, DataTexture, Float32BufferAttribute, Group, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoColorSpace, Plane, RGBAFormat, Ray, SRGBColorSpace, TubeGeometry, Vector2, Vector3, type Texture } from 'three';
+import { BufferGeometry, CatmullRomCurve3, Float32BufferAttribute, Group, LatheGeometry, Matrix4, Mesh, Plane, Ray, TubeGeometry, Vector2, Vector3 } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbrSlotted, type PbrMaterial } from './pbr';
-import { HOME_LIGHTS, ROOM_BOOST } from './materials';
+import type { PbrMaterial } from './pbr';
+import { ROOM_BOOST } from './materials';
+import { homeMaterial } from './homeMaterial';
+import { homeMaterialSpec } from '../look/homeMaterial';
+import { DataTexture } from '../../../../lib/texture';
 import { deskSlot, type DeskSlots } from './deskMaterials';
-import { wearFor } from './wear';
 
 /**
  * 옛 키보드 오른쪽 곁에 놓인 80년대 볼 마우스 (2026-12-10 사용자 요청: 코드로 모델링, 볼 마우스, 키보드 곁, 클릭하면 버튼 눌림).
@@ -452,33 +454,14 @@ export function bootProfile(): [number, number][] {
 }
 
 /** 손때 그림 둘 (색, 거칠기). 마우스 하나라 만들 때마다 새로 그린다 */
-function grimeTextures(): { map: Texture; metalRoughMap: Texture } {
+function grimeTextures(): { map: DataTexture; metalRoughMap: DataTexture } {
   const { width, height, color, roughness } = grimePixels();
-  const make = (data: Uint8Array, srgb: boolean) => {
-    const texture = new DataTexture(data, width, height, RGBAFormat);
-    texture.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
-    texture.magFilter = LinearFilter;
-    texture.minFilter = LinearMipmapLinearFilter;
-    texture.generateMipmaps = true;
-    texture.needsUpdate = true;
-    return texture;
-  };
-  return { map: make(color, true), metalRoughMap: make(roughness, false) };
+  const make = (data: Uint8Array, colorSpace: 'srgb' | 'linear') => new DataTexture(data, width, height, 'rgba8unorm', { mipmaps: true, colorSpace });
+  return { map: make(color, 'srgb'), metalRoughMap: make(roughness, 'linear') };
 }
 
-function material(color: number, roughness: number = MOUSE.roughness, surface?: number, maps?: { map: Texture; metalRoughMap: Texture }): PbrMaterial {
-  const c = new Color(color);
-  return pbrSlotted({
-    baseColor: [c.r, c.g, c.b],
-    roughness,
-    lights: HOME_LIGHTS,
-    surface,
-    wear: wearFor(surface),
-    metersPerUnit: 0.09,
-    roomBoost: MOUSE.roomBoost,
-    map: maps?.map,
-    metalRoughMap: maps?.metalRoughMap,
-  });
+function material(color: number, roughness: number = MOUSE.roughness, surface?: number, maps?: { map: DataTexture; metalRoughMap: DataTexture }): PbrMaterial {
+  return homeMaterial(homeMaterialSpec({ srgb: color, roughness, surface, roomBoost: MOUSE.roomBoost, map: maps?.map, metalRoughMap: maps?.metalRoughMap, slotted: true }));
 }
 
 /**

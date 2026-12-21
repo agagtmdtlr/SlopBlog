@@ -1,14 +1,15 @@
-import { BoxGeometry, CanvasTexture, Color, CylinderGeometry, Group, Mesh, PlaneGeometry, Quaternion, RingGeometry, Vector3 } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, Mesh, PlaneGeometry, Quaternion, RingGeometry, Vector3 } from 'three';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbr as createPbr, type PbrMaterial } from './pbr';
+import type { PbrMaterial } from './pbr';
+import { homeMaterial } from './homeMaterial';
+import { homeMaterialSpec, type WearKind } from '../look/homeMaterial';
+import type { ImageTexture } from '../../../../lib/texture';
 import { MAGAZINE } from './deskMagazine';
-import { HOME_LIGHTS } from './materials';
 import { dropPile, type PileItem, type PileShape, type PileSupport } from './discPile';
 import { BODY, MODEL_SCALE, POSE } from '../layout';
 import { deskPlacement, type DeskPlacement } from './deskPlacement';
-import { wearFor, type WearKind } from './wear';
-import { canvasTexture } from './canvasTexture';
+import { canvasImage } from './canvasTexture';
 import { newCanvas } from '../../canvasArt';
 
 /**
@@ -364,7 +365,7 @@ function drawDataSide(size: number): HTMLCanvasElement {
  * 캔버스는 정사각이고 면 비율대로 늘어나 입혀지므로, 면 비율로 잘라 둔 사진을 캔버스에 꽉 채워 그린다.
  * R2는 다른 출처라 픽셀을 캔버스에 그리려면 `crossOrigin`이 있어야 한다 (docs/rules.md "리소스").
  */
-function paintPhoto(texture: CanvasTexture, photo: DiscPhoto | CasePhoto): Promise<void> {
+function paintPhoto(texture: ImageTexture, photo: DiscPhoto | CasePhoto): Promise<void> {
   const image = new Image();
   image.crossOrigin = 'anonymous';
   image.src = assetUrl(photo);
@@ -375,7 +376,7 @@ function paintPhoto(texture: CanvasTexture, photo: DiscPhoto | CasePhoto): Promi
       const g = canvas.getContext('2d')!;
       const size = canvas.width;
       g.drawImage(image, 0, 0, size, size);
-      texture.needsUpdate = true;
+      texture.needsUpdate();
     })
     .catch((error: unknown) => {
       console.warn('디스크 사진을 불러오지 못했다', photo, error);
@@ -386,30 +387,28 @@ function paintPhoto(texture: CanvasTexture, photo: DiscPhoto | CasePhoto): Promi
 
 function pbr(options: {
   color?: number;
-  map?: CanvasTexture;
+  map?: ImageTexture;
   roughness?: number;
   metallic?: number;
   surface?: number;
   opacity?: number;
   wear?: WearKind;
 }): PbrMaterial {
-  const c = new Color(options.color ?? 0xffffff);
-  return createPbr({
-    baseColor: [c.r, c.g, c.b],
-    roughness: options.roughness ?? 0.5,
-    metallic: options.metallic ?? 0,
-    lights: HOME_LIGHTS,
-    surface: options.surface,
-    wear: wearFor(options.surface, options.wear),
-    metersPerUnit: 0.09,
-    map: options.map,
-    opacity: options.opacity,
-  });
+  return homeMaterial(
+    homeMaterialSpec({
+      srgb: options.color ?? 0xffffff,
+      roughness: options.roughness ?? 0.5,
+      metallic: options.metallic ?? 0,
+      surface: options.surface,
+      wear: options.wear,
+      map: options.map,
+      opacity: options.opacity,
+    }),
+  );
 }
 
-function texture(canvas: HTMLCanvasElement): CanvasTexture {
-  const t = canvasTexture(canvas, { anisotropy: 8 });
-  return t;
+function texture(canvas: HTMLCanvasElement): ImageTexture {
+  return canvasImage(canvas, { anisotropy: 8 });
 }
 
 /** 주얼 케이스 하나 (바닥 가운데가 원점, 위 +z). 사진을 다 칠하면 `loaded`가 풀린다 */
