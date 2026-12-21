@@ -5,7 +5,7 @@ import type { RenderMode } from '../../../lib/editable';
 import type { SphereHeightField } from '../../../lib/heightField';
 import { HeightTexture } from '../../../lib/heightField/graphics/heightTexture';
 import { SphereTerrainGeometry } from '../../../lib/heightField/graphics/sphereTerrain';
-import { PBR_CLAY, type SceneLights } from '../../../lib/shading';
+import { createBrushStrokeTexture, PBR_CLAY, type SceneLights } from '../../../lib/shading';
 import { srgbToLinear } from '../../../lib/shading/node/color';
 import { createPbrNodeMaterial } from '../../../lib/shading/node';
 import type { FrameView } from '../../../runtime/frame';
@@ -43,6 +43,8 @@ export class PlanetLayer implements RenderLayer {
   private readonly colors = terrainColorUniforms();
   private readonly seaColors = seaColorUniforms();
   private readonly paint = paintCellUniforms();
+  /** 붓결 그림 (코드로 그린다, 2026-12-21 사용자 결정) */
+  private readonly strokes = createBrushStrokeTexture();
   private readonly heights: HeightTexture;
   private readonly shadowUniforms = { texel: { value: 1 / SHADOW_SIZE }, bias: { value: 0.0008 }, normalBias: { value: 0.006 } };
   private readonly shadow = new PlanetShadow(this.shadowUniforms);
@@ -61,7 +63,7 @@ export class PlanetLayer implements RenderLayer {
     this.terrain = new SphereTerrainGeometry(field, PLANET_RADIUS);
     this.heights = new HeightTexture(field);
     this.heightsBaked = performance.now();
-    this.groundMaterial = createPbrNodeMaterial({ lights: this.lights, coat: terrainCoat(this.colors, this.paint, this.heights.texture) });
+    this.groundMaterial = createPbrNodeMaterial({ lights: this.lights, coat: terrainCoat(this.colors, this.paint, this.heights.texture, this.strokes) });
     this.ground = new Mesh(this.terrain.geometry, this.groundMaterial);
     this.ground.name = 'planet-ground';
     this.seaMaterial = this.createSeaMaterial();
@@ -78,7 +80,7 @@ export class PlanetLayer implements RenderLayer {
   }
 
   private createSeaMaterial(): Material {
-    return createPbrNodeMaterial({ lights: this.lights, coat: seaCoat(this.seaColors, this.paint, this.heights.texture), opacity: TUNED.sea.opacity });
+    return createPbrNodeMaterial({ lights: this.lights, coat: seaCoat(this.seaColors, this.paint, this.heights.texture, this.strokes), opacity: TUNED.sea.opacity });
   }
 
   /** 땅 높이가 바뀌었다: 메시를 다시 굽고, 그림자와 높이 그림(바다 깊이)을 다시 그리게 한다 */
@@ -153,6 +155,12 @@ export class PlanetLayer implements RenderLayer {
     p.soft.value = brush.soft;
     p.wobble.value = brush.wobble;
     p.strength.value = brush.enabled ? brush.strength : 0;
+    p.hue.value = brush.hue;
+    p.value.value = brush.value;
+    p.saturation.value = brush.saturation;
+    p.grain.value = brush.grain;
+    p.grainScale.value = brush.grainScale;
+    p.paper.value.set(...brush.paper);
 
     const shadow = TUNED.shadow;
     this.shadowUniforms.texel.value = shadow.softness / SHADOW_SIZE;
@@ -187,6 +195,7 @@ export class PlanetLayer implements RenderLayer {
     if (this.mode === 'lighting') PBR_CLAY.value = 0;
     this.terrain.dispose();
     this.heights.dispose();
+    this.strokes.dispose();
     this.shadow.dispose();
     this.seaGeometry.dispose();
     this.groundMaterial.dispose();

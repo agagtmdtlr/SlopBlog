@@ -70,6 +70,12 @@ export const PLANET_TUNING = defineTuning(
         stretch: { type: 'number', default: 2.4, min: 1, max: 6, step: 0.1, label: '붓 길이', help: '칸을 등고선 쪽으로 늘이는 배수. 1이면 둥근 점' },
         soft: { type: 'number', default: 0.35, min: 0.01, max: 1.5, step: 0.01, label: '경계 흐림', help: '이웃 칸과 섞이는 폭 (칸 단위)' },
         wobble: { type: 'number', default: 0.45, min: 0, max: 2, step: 0.01, label: '가장자리 흔들림', help: '칸 경계를 구불구불하게 미는 양 (칸 단위)' },
+        hue: { type: 'number', default: 0.06, min: 0, max: 0.5, step: 0.005, label: '색조 흔들림', help: '칸마다 색조를 돌리는 최대 몫 (1이 반 바퀴)', group: '칸마다 색 차이' },
+        value: { type: 'number', default: 0.08, min: 0, max: 0.5, step: 0.005, label: '밝기 흔들림', help: '칸마다 밝기를 바꾸는 최대 몫', group: '칸마다 색 차이' },
+        saturation: { type: 'number', default: 0.12, min: 0, max: 0.6, step: 0.005, label: '채도 흔들림', help: '칸마다 채도를 바꾸는 최대 몫', group: '칸마다 색 차이' },
+        grain: { type: 'number', default: 0.5, min: 0, max: 1.5, step: 0.01, label: '붓결 세기', help: '털 결 붓자국 그림이 짙은 곳은 진하게, 옅은 곳은 종이가 비치게 하는 몫', group: '붓결' },
+        grainScale: { type: 'number', default: 2, min: 0.3, max: 8, step: 0.05, label: '붓결 크기', help: '붓결 그림 한 장이 덮는 칸 수. 클수록 붓자국이 굵다', group: '붓결' },
+        paper: { type: 'color', default: [0.85, 0.82, 0.76], space: 'linear', label: '비치는 종이 색', group: '붓결' },
       },
     },
     shadow: {
