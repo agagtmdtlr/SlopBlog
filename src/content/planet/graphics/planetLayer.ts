@@ -1,4 +1,5 @@
-import { Group, Mesh, SphereGeometry, Vector3, type Material } from 'three';
+import { Group, Mesh, PerspectiveCamera, SphereGeometry, Vector3, type Material } from 'three';
+import { RayPicker } from '../../../lib/editable/graphics/rayPicker';
 import { abs, float, frontFacing, mix, normalView, normalWorldGeometry, select, vec3 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import type { RenderMode } from '../../../lib/editable';
@@ -15,6 +16,9 @@ import { paintCellUniforms } from '../shaders/paintCells';
 import { seaCoat, seaColorUniforms } from '../shaders/seaColor';
 import { terrainCoat, terrainColorUniforms } from '../shaders/terrainColor';
 import { PlanetShadow, SHADOW_SIZE } from './planetShadow';
+import { PlanetProps, type Prop } from './props';
+import { followTuning, placeSpawned, spawnLayout, type SpawnedObject } from '../../../lib/sceneObjects';
+import { LAYOUT } from '../placement';
 import { PLANET_TUNING, TUNED } from '../tuning';
 
 /** 바다 구의 나눔 (가로·세로) */
@@ -48,6 +52,14 @@ export class PlanetLayer implements RenderLayer {
   private readonly heights: HeightTexture;
   private readonly shadowUniforms = { texel: { value: 1 / SHADOW_SIZE }, bias: { value: 0.0008 }, normalBias: { value: 0.006 } };
   private readonly shadow = new PlanetShadow(this.shadowUniforms);
+  /** 손으로 놓은 소품 (배치 파일, 편집기 오브젝트 모드) */
+  readonly props: SpawnedObject<Prop>[];
+  readonly propKinds: PlanetProps;
+  private readonly propGroup = new Group();
+  /** 편집기 고르기용: 지난 프레임 카메라를 따라 둔다 (WebGPU는 픽셀을 동기로 읽을 수 없어 광선을 쏜다) */
+  private readonly pickCamera = new PerspectiveCamera();
+  private readonly picker = new RayPicker();
+  private canvasAspect = 1;
   private heightsDirty = false;
   private heightsBaked = 0;
   private readonly debugMaterials = new Map<'wireframe' | 'normals', Material>();
@@ -69,7 +81,13 @@ export class PlanetLayer implements RenderLayer {
     this.seaMaterial = this.createSeaMaterial();
     this.sea = new Mesh(this.seaGeometry, this.seaMaterial);
     this.sea.name = 'planet-sea';
-    this.object.add(this.ground, this.sea);
+    this.propKinds = new PlanetProps(field, this.lights);
+    this.props = spawnLayout<Prop>(LAYOUT, this.propKinds.kinds, TUNED.objects);
+    for (const prop of this.props) this.propGroup.add(prop.instance.group);
+    this.propGroup.name = 'planet-props';
+    this.object.add(this.ground, this.sea, this.propGroup);
+    // 편집기에서 소품을 옮기면 그림자를 다시 그린다
+    this.stops.push(followTuning(PLANET_TUNING, 'objects', this.props, this.propKinds.kinds, () => this.shadow.markDirty()));
     this.stops.push(
       PLANET_TUNING.onChange(() => {
         this.seaMaterial.dispose();
@@ -86,13 +104,15 @@ export class PlanetLayer implements RenderLayer {
   /** 땅 높이가 바뀌었다: 메시를 다시 굽고, 그림자와 높이 그림(바다 깊이)을 다시 그리게 한다 */
   terrainChanged(): void {
     this.terrain.update();
+    // 소품은 새 땅 높이에 다시 앉는다
+    for (const prop of this.props) placeSpawned(prop, this.propKinds.kinds, prop.spot);
     this.shadow.markDirty();
     this.heightsDirty = true;
   }
 
   /** 해 그림자 깊이 그림 (해나 땅이 바뀔 때만 그린다) */
   prepare(renderer: WebGPURenderer): void {
-    this.shadow.draw(renderer, this.ground, this.sunDirection, TUNED.shadow.enabled);
+    this.shadow.draw(renderer, this.object, this.sunDirection, TUNED.shadow.enabled);
   }
 
   /** 편집기 렌더 모드 (개발 서버에서만 부른다). 광원 보기는 공용 PBR의 회색 흙, 와이어·노멀은 땅만 그린다 */
@@ -124,7 +144,27 @@ export class PlanetLayer implements RenderLayer {
     return material;
   }
 
-  update({ environment }: FrameView): void {
+  /** 화면 한 점(NDC)에 보이는 소품 id를 앞에서 뒤로 (편집기 오브젝트 모드). 땅이 앞을 가리면 거기서 멈춘다 */
+  pick(ndcX: number, ndcY: number, limit: number, aspect: number): string[] {
+    this.canvasAspect = aspect;
+    this.pickCamera.aspect = aspect;
+    this.pickCamera.updateProjectionMatrix();
+    const targets = this.props.map((p) => ({ id: p.id, object: p.instance.group }));
+    return this.picker.pick(this.object, this.pickCamera, targets, ndcX, ndcY, limit);
+  }
+
+  update({ environment, camera }: FrameView): void {
+    const pick = this.pickCamera;
+    pick.fov = (camera.fovY * 180) / Math.PI;
+    pick.aspect = this.canvasAspect;
+    pick.near = camera.near;
+    pick.far = camera.far;
+    pick.up.set(...camera.up);
+    pick.position.set(...camera.position);
+    pick.lookAt(...camera.target);
+    pick.updateProjectionMatrix();
+    pick.updateMatrixWorld();
+
     const l = TUNED.light;
     this.sunDirection.set(...environment.lightDirection);
     this.sunColor.set(...l.sunColor).multiplyScalar(l.sunStrength);
@@ -197,6 +237,7 @@ export class PlanetLayer implements RenderLayer {
     this.heights.dispose();
     this.strokes.dispose();
     this.shadow.dispose();
+    this.propKinds.dispose();
     this.seaGeometry.dispose();
     this.groundMaterial.dispose();
     this.seaMaterial.dispose();

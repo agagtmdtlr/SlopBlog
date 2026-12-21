@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { packTerrain } from '../../lib/heightField';
 import { loadTerrain, savedTerrain } from './objects/terrain';
+import { surfaceDirection } from '../../lib/editable';
 import { passOrderProblem } from '../../lib/shading/post/passes/modules';
+import { LAYOUT } from './placement';
+import { propMatrix, UNIT } from './graphics/props';
+import { Vector3 } from 'three';
 import { PLANET_TUNING, TUNED } from './tuning';
 
 describe('작은 행성', () => {
@@ -29,6 +33,26 @@ describe('작은 행성', () => {
     const { field, problem } = await loadTerrain({ format: 9 });
     expect(problem).toBeTruthy();
     expect(field.heights.every((h) => h === 0)).toBe(true);
+  });
+
+  it('손으로 놓은 소품은 모두 바다 위 땅에 있다', () => {
+    const field = savedTerrain();
+    expect(LAYOUT.objects.length).toBeGreaterThan(0);
+    for (const o of LAYOUT.objects) {
+      const [latitude, longitude] = o.spot;
+      expect(field.heightAt(surfaceDirection(latitude, longitude)), o.id).toBeGreaterThan(TUNED.sea.level + 0.002);
+    }
+  });
+
+  it('소품 행렬은 모양의 위를 표면 바깥으로, 크기를 칸 단위로 놓는다', () => {
+    const field = savedTerrain();
+    const m = propMatrix(field, [20, 40, 0.5, 1, 0], 2);
+    const up = surfaceDirection(20, 40);
+    const origin = new Vector3().setFromMatrixPosition(m);
+    expect(origin.length()).toBeCloseTo(1 + field.heightAt(up) - 0.25 * UNIT * 2, 6);
+    const y = new Vector3(0, 1, 0).transformDirection(m);
+    expect(y.dot(new Vector3(...up))).toBeCloseTo(1, 6);
+    expect(new Vector3().setFromMatrixColumn(m, 1).length()).toBeCloseTo(UNIT * 2, 8);
   });
 
   it('후처리 순서는 규칙에 맞는다', () => {
