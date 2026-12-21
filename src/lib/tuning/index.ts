@@ -30,7 +30,7 @@ const registryListeners = new Set<() => void>();
  * TUNING.values.grass.saturation; // 0.7
  * ```
  *
- * `options.look`는 룩을 좌우하는 값 몇 개를 가리키는 목록이다 (docs/tools/editor/look.md). 틀린 참조는 만들 때 멈춘다.
+ * `options.look`는 룩을 좌우하는 값 몇 개를 가리키는 목록이다 (docs/tools/lookPanel.md). 틀린 참조는 만들 때 멈춘다.
  */
 export function defineTuning<const P extends ShaderPages>(
   content: string,

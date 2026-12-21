@@ -419,7 +419,7 @@ export const HOME_TUNING = defineTuning(
   },
   saved,
   {
-    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 노을 방의 밝기·색을 정하는 값만
+    // 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md): 노을 방의 밝기·색을 정하는 값만
     look: [
       { ref: 'windowSun.intensity', group: '빛', label: '노을 창빛 세기' },
       { ref: 'windowSun.color', group: '빛', label: '노을 창빛 색' },

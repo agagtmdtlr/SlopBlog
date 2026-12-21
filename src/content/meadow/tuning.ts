@@ -205,7 +205,7 @@ export const MEADOW_TUNING = defineTuning(
   },
   saved,
   {
-    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 바람 부는 초원의 햇빛·하늘빛·잔디색
+    // 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md): 바람 부는 초원의 햇빛·하늘빛·잔디색
     look: [
       { ref: 'environment.lightDirection', group: '빛', label: '해 방향' },
       { ref: 'environment.lightColor', group: '빛', label: '햇빛' },

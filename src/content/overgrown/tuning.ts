@@ -49,7 +49,7 @@ export const OVERGROWN_TUNING = defineTuning(
   },
   saved,
   {
-    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 이끼 낀 게임기 섬의 햇빛과 이끼
+    // 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md): 이끼 낀 게임기 섬의 햇빛과 이끼
     look: [
       { ref: 'light.sunDirection', group: '빛', label: '해 방향' },
       { ref: 'light.sunColor', group: '빛', label: '해 색' },

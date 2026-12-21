@@ -51,7 +51,7 @@ export const TRAIN_TUNING = defineTuning(
   },
   saved,
   {
-    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 초원의 기차 색과 해
+    // 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md): 초원의 기차 색과 해
     look: [
       { ref: 'environment.sunDirection', group: '빛', label: '해 방향' },
       { ref: 'environment.sky', group: '색', label: '하늘 색' },

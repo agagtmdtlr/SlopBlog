@@ -56,7 +56,6 @@ describe('편집기 주소 상태', () => {
     expect(readEditorState('?edit&mode=objects&object=magazine')).toEqual({ open: true, shader: null, mode: 'objects', object: 'magazine' });
     expect(readEditorState('?edit&mode=other')).toEqual({ open: true, shader: null });
     expect(readEditorState('?content=planet&edit&mode=sculpt')).toEqual({ open: true, shader: null, mode: 'sculpt' });
-    expect(readEditorState('?edit&mode=look')).toEqual({ open: true, shader: null, mode: 'look' });
     const base = 'http://localhost:5173/';
     const url = writeEditorState(base, { open: true, shader: 'post', mode: 'objects', object: 'magazine' });
     expect(url).toBe('http://localhost:5173/?edit&shader=post&mode=objects&object=magazine');

@@ -60,7 +60,7 @@ export const SAUSAGE_TUNING = defineTuning(
   },
   saved,
   {
-    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 소시지 툰 색과 그늘
+    // 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md): 소시지 툰 색과 그늘
     look: [
       { ref: 'environment.lightDirection', group: '빛', label: '빛 방향' },
       { ref: 'look.highlight', group: '빛', label: '하이라이트' },

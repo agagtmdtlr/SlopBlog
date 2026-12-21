@@ -1,11 +1,11 @@
 /**
- * 핵심 룩 목록: 콘텐츠의 튜닝 값 중 룩을 좌우하는 몇 개만 가리키는 목록 (docs/tools/editor/look.md).
- * 새 값을 만들지 않고 이미 있는 셰이더 페이지의 값(`<페이지>.<키>`)을 가리킨다. 편집기의 룩 탭이 무리별로 모아 보인다.
+ * 핵심 룩 목록: 콘텐츠의 튜닝 값 중 룩을 좌우하는 몇 개만 가리키는 목록 (docs/tools/lookPanel.md).
+ * 새 값을 만들지 않고 이미 있는 셰이더 페이지의 값(`<페이지>.<키>`)을 가리킨다. 배포 사이트 룩 패널(`lib/lookPanel`)이 무리별로 모아 보인다.
  * 값은 원래 페이지의 값 그대로라 저장·반영·되돌리기가 같다.
  */
 import type { Param, ShaderPages } from './schema';
 
-/** 룩 탭의 무리. 모든 콘텐츠가 같은 이름과 차례를 쓴다 */
+/** 룩 패널의 무리. 모든 콘텐츠가 같은 이름과 차례를 쓴다 */
 export const LOOK_GROUPS = ['빛', '둘레 빛', '색', '그림자', '후처리'] as const;
 export type LookGroup = (typeof LOOK_GROUPS)[number];
 
@@ -16,7 +16,7 @@ export interface LookEntry {
   /** 가리키는 값 `<페이지>.<키>` (예: `toneMapping.exposure`) */
   readonly ref: string;
   readonly group: LookGroup;
-  /** 룩 탭에 보일 이름. 없으면 값의 `label` */
+  /** 룩 패널에 보일 이름. 없으면 값의 `label` */
   readonly label?: string;
 }
 

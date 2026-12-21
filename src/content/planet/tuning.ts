@@ -168,7 +168,7 @@ export const PLANET_TUNING = defineTuning(
   },
   saved,
   {
-    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 코지한 수채화 디오라마를 정하는 값만
+    // 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md): 코지한 수채화 디오라마를 정하는 값만
     look: [
       { ref: 'light.sunDirection', group: '빛', label: '해 방향' },
       { ref: 'light.sunColor', group: '빛', label: '해 색' },

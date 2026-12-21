@@ -73,7 +73,7 @@ export const SPHERES_TUNING = defineTuning(
   },
   saved,
   {
-    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 툰 구체 들판의 빛과 단계
+    // 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md): 툰 구체 들판의 빛과 단계
     look: [
       { ref: 'environment.lightDirection', group: '빛', label: '빛 방향' },
       { ref: 'environment.lightColor', group: '빛', label: '빛 색' },

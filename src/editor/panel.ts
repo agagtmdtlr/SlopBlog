@@ -3,10 +3,8 @@ import { assetEntryOf, findAssetUrl } from '../lib/assets/assetUrl';
 import {
   applyOf,
   listProblem,
-  lookByGroup,
   onSoundPreviewsChanged,
   soundPreviewsOf,
-  splitLookRef,
   type ListParam,
   type Param,
   type SoundPreview,
@@ -15,6 +13,7 @@ import {
   type Value,
 } from '../lib/tuning';
 import { RENDER_MODE_LABELS, RENDER_MODES, renderModePages, type EditRenderModes, type EditScene, type PlaceTool, type RenderMode } from '../lib/editable';
+import { applyLookValues, parseLookCopy } from '../lib/lookPanel/overrides';
 import { storageKey } from '../lib/storage/namespace';
 import { AssetSection, putLocalAsset } from './assetsSection';
 import { ObjectsView } from './objectsView';
@@ -108,8 +107,7 @@ const button = (className: string, text: string, title: string, onClick: () => v
 };
 
 /** 편집기 모드: 셰이더 값(지금까지의 패널), 오브젝트 고르기, 소리, 지형 붓 (docs/tools/editor.md) */
-/** `look`: 핵심 룩 값만 모은 탭 (docs/tools/editor/look.md) */
-export type EditorMode = 'look' | 'shader' | 'objects' | 'sound' | 'sculpt';
+export type EditorMode = 'shader' | 'objects' | 'sound' | 'sculpt';
 /** 셰이더 페이지를 넘기지 않는 모드 (오브젝트·지형) */
 const isPageless = (mode: EditorMode) => mode === 'objects' || mode === 'sculpt';
 
@@ -123,7 +121,7 @@ const copyValue = (value: Value): Value => (Array.isArray(value) ? ([...value] a
 
 /** 화면에 그린 값 하나: 패널 값(sRGB 색 등)과 튜닝 값 사이를 옮긴다. */
 interface Row {
-  /** 값이 든 페이지 (룩 탭은 여러 페이지의 값을 한데 보인다) */
+  /** 값이 든 페이지 (행마다 자기 페이지를 안다) */
   page: string;
   key: string;
   param: Param;
@@ -198,6 +196,9 @@ export class EditorPanel {
   private applying = false;
   private unsubscribeAll: (() => void) | null = null;
   private deleteArmed = 0;
+  /** 배포 사이트 룩 패널에서 복사한 값을 넣는 칸 (docs/tools/lookPanel.md) */
+  private readonly lookPaste = el('details', 'te-presets te-look-paste');
+  private readonly lookPasteText = el('textarea', 'te-look-text');
   /** 리소스 칸 (개발 서버에서만) */
   private readonly assets: AssetSection | null;
 
@@ -220,7 +221,6 @@ export class EditorPanel {
   private renderScene: EditRenderModes | null = null;
   private readonly shotButtons: HTMLButtonElement[] = [];
   private readonly modes = el('nav', 'te-modes');
-  private readonly lookTab: HTMLButtonElement;
   private readonly shaderTab: HTMLButtonElement;
   private readonly objectTab: HTMLButtonElement;
   private readonly soundTab: HTMLButtonElement;
@@ -268,14 +268,12 @@ export class EditorPanel {
   ) {
     this.root.setAttribute('aria-label', '편집기');
     this.buildScenes(scenes);
-    this.lookTab = button('te-mode', '룩', '룩을 좌우하는 핵심 값만 모아 본다', () => this.setMode('look'));
-    this.lookTab.disabled = true;
     this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.setMode('shader'));
     this.objectTab = button('te-mode', '오브젝트', '화면이나 목록에서 오브젝트를 고른다', () => this.setMode('objects'));
     this.soundTab = button('te-mode', '소리', '소리 값 페이지', () => this.setMode('sound'));
     this.sculptTab = button('te-mode', '지형', '붓으로 땅 높낮이를 고친다', () => this.setMode('sculpt'));
     this.sculptTab.disabled = true;
-    this.modes.append(this.lookTab, this.shaderTab, this.objectTab, this.soundTab, this.sculptTab);
+    this.modes.append(this.shaderTab, this.objectTab, this.soundTab, this.sculptTab);
     this.autoPlay.type = 'checkbox';
     this.autoPlay.checked = true;
     this.soundRow.hidden = true;
@@ -329,12 +327,8 @@ export class EditorPanel {
     this.head.append(prev, label, next, this.flashButton, this.jump);
 
     const revert = button('te-action', '되돌리기', '모든 페이지를 저장된 값으로', () => this.tuning?.resetToSaved());
-    const defaults = button('te-action', '기본값', '이 페이지(룩 탭이면 룩 값)를 코드 기본값으로', () => {
-      const tuning = this.tuning;
-      if (!tuning) return;
-      if (this.modeValue === 'look') {
-        for (const { ref } of tuning.look) tuning.resetToDefault(...splitLookRef(ref));
-      } else if (this.pageId) tuning.resetToDefault(this.pageId);
+    const defaults = button('te-action', '기본값', '이 페이지를 코드 기본값으로', () => {
+      if (this.tuning && this.pageId) this.tuning.resetToDefault(this.pageId);
     });
     this.saveButton = button('te-action te-save', '저장', '저장 안 한 셰이더·재질·소리 값을 이 콘텐츠의 tuning.json에 쓴다 (자리·카메라는 저절로 저장된다)', () => void this.save());
     this.reloadButton = button('te-action', '다시 불러오기', '다시 불러와야 보이는 값을 적용한다', () => location.reload());
@@ -370,6 +364,13 @@ export class EditorPanel {
     make.append(this.presetName, add);
     presets.append(this.presetSummary, pick, make);
 
+    this.lookPasteText.rows = 3;
+    this.lookPasteText.placeholder = '배포 사이트 룩 패널의 "값 복사" 글';
+    const pasteRow = el('div', 'te-actions');
+    pasteRow.append(button('te-action', '넣기', '붙여 넣은 룩 값을 넣는다 (tuning.json에 쓰려면 저장)', () => this.pasteLook()));
+    this.lookPaste.append(el('summary', undefined, '룩 값 붙여넣기'), this.lookPasteText, pasteRow);
+    this.lookPaste.hidden = true;
+
     this.assets = new AssetSection(
       (text, error) => this.setStatus(text, error),
       () => {
@@ -382,7 +383,7 @@ export class EditorPanel {
     this.behindRow.append(this.behindInfo, this.syncButton);
     this.conflictBox.hidden = true;
     this.autoSaveNote.hidden = true;
-    this.foot.append(actions, this.autoSaveNote, this.conflictBox, this.behindRow, this.publishRow, tools, presets, this.assets.root, this.status);
+    this.foot.append(actions, this.autoSaveNote, this.conflictBox, this.behindRow, this.publishRow, tools, presets, this.lookPaste, this.assets.root, this.status);
 
     this.root.append(el('div', 'te-resizer'), this.sceneRow, this.leaveRow, this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.sculpt.root, this.foot);
     this.renderModes();
@@ -483,25 +484,17 @@ export class EditorPanel {
     const sounds = soundPageIds(tuning);
     this.soundTab.disabled = sounds.length === 0;
     this.soundTab.title = sounds.length > 0 ? '소리 값 페이지' : '이 콘텐츠에는 편집할 소리가 없다';
-    const look = (tuning?.look.length ?? 0) > 0;
-    this.lookTab.disabled = !look;
-    this.lookTab.title = look ? '룩을 좌우하는 핵심 값만 모아 본다' : '이 콘텐츠에는 룩 목록이 아직 없다';
-    // 주소나 앞에 보던 페이지가 소리 페이지면 소리 탭으로 연다. 바란 페이지가 없으면 룩 탭이 먼저다
-    if (!isPageless(this.modeValue)) {
-      if (this.wanted !== null && sounds.includes(this.wanted)) this.modeValue = 'sound';
-      else if (look && (this.modeValue === 'look' || (this.wanted === null && this.wantedMode === null))) this.modeValue = 'look';
-      else this.modeValue = 'shader';
-    }
+    // 주소나 앞에 보던 페이지가 소리 페이지면 소리 탭으로 연다
+    if (!isPageless(this.modeValue)) this.modeValue = this.wanted !== null && sounds.includes(this.wanted) ? 'sound' : 'shader';
     this.renderModes();
     this.renderJump();
-    if (this.modeValue === 'look') this.showLook();
-    else this.show(initialPage(this.pageIds(), this.wanted));
+    this.renderLookPaste();
+    this.show(initialPage(this.pageIds(), this.wanted));
   }
 
   /** 지금 보이는 페이지 */
   get page(): string | null {
-    // 룩 탭은 페이지 하나를 보이지 않는다 (주소에 `&shader=`를 남기지 않아 다시 열면 룩 탭이다)
-    return this.modeValue === 'look' ? null : (this.pageId ?? this.wanted);
+    return this.pageId ?? this.wanted;
   }
 
   get view(): EditorView {
@@ -607,22 +600,13 @@ export class EditorPanel {
     if (mode === 'objects' && this.objectTab.disabled) mode = 'shader';
     if (mode === 'sound' && this.soundTab.disabled) mode = 'shader';
     if (mode === 'sculpt' && this.sculptTab.disabled) mode = 'shader';
-    if (mode === 'look' && this.lookTab.disabled) mode = 'shader';
     const last = this.pageId;
-    const from = this.modeValue;
-    if (last && (from === 'shader' || from === 'sound')) this.lastPages[from] = last;
+    if (last && !isPageless(this.modeValue)) this.lastPages[this.modeValue] = last;
     this.modeValue = mode;
     this.renderModes();
     // 셰이더와 소리는 넘기는 페이지가 다르다: 그 탭에서 마지막에 보던 페이지로 간다
     const ids = this.pageIds();
-    if (mode === 'look') {
-      if (this.tuning) this.showLook();
-    } else if (from === 'look' && !isPageless(mode) && this.tuning) {
-      this.renderJump();
-      this.show(initialPage(ids, this.lastPages[mode] ?? this.wanted));
-    } else if (from === 'look') {
-      this.clearPage();
-    } else if (!isPageless(mode) && this.tuning && (!last || !ids.includes(last))) {
+    if (!isPageless(mode) && this.tuning && (!last || !ids.includes(last))) {
       this.renderJump();
       this.show(initialPage(ids, this.lastPages[mode] ?? null));
     } else this.renderSound();
@@ -652,8 +636,6 @@ export class EditorPanel {
   }
 
   private renderModes(): void {
-    this.root.classList.toggle('te-mode-look', this.modeValue === 'look');
-    this.lookTab.classList.toggle('te-on', this.modeValue === 'look');
     this.root.classList.toggle('te-mode-objects', this.modeValue === 'objects');
     this.shaderTab.classList.toggle('te-on', this.modeValue === 'shader');
     this.objectTab.classList.toggle('te-on', this.modeValue === 'objects');
@@ -713,7 +695,7 @@ export class EditorPanel {
   }
 
   step(direction: number): void {
-    if (!this.tuning || this.modeValue === 'look') return;
+    if (!this.tuning) return;
     this.show(stepPage(this.pageIds(), this.pageId, direction));
   }
 
@@ -765,52 +747,6 @@ export class EditorPanel {
     this.rows = [];
     this.meta.replaceChildren();
     this.body.replaceChildren();
-  }
-
-  /**
-   * 룩 탭 (docs/tools/editor/look.md): 콘텐츠의 룩 목록이 가리키는 값을 무리(빛·둘레 빛·색·그림자·후처리)별로 한데 보인다.
-   * 칸은 원래 페이지의 값 그대로라 저장·되돌리기·실행 취소가 셰이더 탭과 같다.
-   */
-  private showLook(): void {
-    this.clearPage();
-    this.pageId = null;
-    this.onPageChange(this.page);
-    this.renderSound();
-    const tuning = this.tuning;
-    this.title.textContent = '룩';
-    if (!tuning || tuning.look.length === 0) {
-      this.count.textContent = '';
-      this.body.append(el('p', 'te-empty', '이 콘텐츠에는 룩 목록이 아직 없다.'));
-      this.refreshMarks();
-      return;
-    }
-    this.count.textContent = `${tuning.look.length}개 값`;
-    const links = el('p', 'te-shared', '원래 페이지 ');
-    for (const id of new Set(tuning.look.map(({ ref }) => splitLookRef(ref)[0]))) {
-      links.append(
-        button('te-link', tuning.page(id).label, `${tuning.page(id).label} 페이지의 모든 값으로`, () => {
-          this.setMode('shader');
-          this.show(id);
-        }),
-      );
-    }
-    this.meta.append(links);
-    const gui = new GUI({ container: this.body, title: '룩', autoPlace: false });
-    gui.domElement.classList.add('te-gui');
-    for (const [group, entries] of lookByGroup(tuning.look)) {
-      const folder = gui.addFolder(group);
-      for (const entry of entries) {
-        const [pageId, key] = splitLookRef(entry.ref);
-        const param = tuning.param(pageId, key);
-        this.rows.push(this.addRow(folder, tuning, pageId, key, param, entry.label ?? param.label ?? key, tuning.page(pageId).label));
-      }
-    }
-    this.gui = gui;
-    this.unsubscribe = tuning.onChange((change) => {
-      this.rows.find((row) => row.page === change.page && row.key === change.key)?.refresh();
-      this.refreshMarks();
-    });
-    this.refreshMarks();
   }
 
   private show(pageId: string | null): void {
@@ -873,7 +809,7 @@ export class EditorPanel {
         }
         parent = folder;
       }
-      // 룩 목록에 든 값은 ★로 보인다 (룩 탭에서도 바꿀 수 있다)
+      // 룩 목록에 든 값(배포 사이트 룩 패널에 나오는 값)은 ★로 보인다
       this.rows.push(this.addRow(parent, tuning, pageId, key, param, tuning.isLook(pageId, key) ? `★ ${param.label ?? key}` : undefined));
     }
     this.gui = gui;
@@ -940,12 +876,9 @@ export class EditorPanel {
     this.autoPlayTimer = window.setTimeout(() => preview.play?.(), AUTO_PLAY_MS);
   }
 
-  /**
-   * 값 하나의 칸. live는 끄는 동안, rebuild·reload는 손을 뗄 때 튜닝에 넣는다.
-   * `label`은 보일 이름(없으면 값의 이름), `where`는 도움말 앞에 붙일 원래 페이지 이름(룩 탭).
-   */
-  private addRow(gui: GUI, tuning: Tuning, pageId: string, key: string, param: Param, label = param.label ?? key, where?: string): Row {
-    const help = where ? `${where}${param.help ? `: ${param.help}` : ''}` : param.help;
+  /** 값 하나의 칸. live는 끄는 동안, rebuild·reload는 손을 뗄 때 튜닝에 넣는다. `label`은 보일 이름(없으면 값의 이름) */
+  private addRow(gui: GUI, tuning: Tuning, pageId: string, key: string, param: Param, label = param.label ?? key): Row {
+    const help = tuning.isLook(pageId, key) ? `★ 배포 사이트 룩 패널에 나오는 값${param.help ? `. ${param.help}` : ''}` : param.help;
     const live = applyOf(param) === 'live';
     const commit = (value: unknown) => {
       tuning.set(pageId, key, value);
@@ -1168,7 +1101,6 @@ export class EditorPanel {
     const tuning = this.tuning;
     const pageId = this.pageId;
     if (tuning) {
-      const look = this.modeValue === 'look';
       for (const row of this.rows) {
         const { page } = row;
         const dirty = tuning.isDirty(page, row.key);
@@ -1187,8 +1119,6 @@ export class EditorPanel {
         const [toSaved, toDefault] = Array.from(actions.children) as HTMLButtonElement[];
         toSaved.hidden = !dirty;
         toDefault.hidden = sameAsDefault(tuning, page, row.key);
-        // 룩 탭은 여러 페이지를 한데 보이므로 지금 쓰이지 않는 셰이더의 칸만 흐리게 한다
-        if (look) row.element.classList.toggle('te-off', !tuning.isActive(page));
       }
       const active = pageId === null || tuning.isActive(pageId);
       this.root.classList.toggle('te-inactive', !active);
@@ -1272,6 +1202,26 @@ export class EditorPanel {
       this.setStatus(`B: ${SAVED}을 보는 중. 다시 누르면 고친 값으로 돌아간다. 다시 불러와야 보이는 값은 바뀌지 않는다.`);
     }
     this.applying = false;
+    this.refreshMarks();
+  }
+
+  /** 룩 목록이 있는 콘텐츠에만 룩 값 붙여넣기 칸을 보인다 */
+  private renderLookPaste(): void {
+    this.lookPaste.hidden = !this.tuning || this.tuning.look.length === 0;
+  }
+
+  /** 배포 사이트 룩 패널에서 복사한 값을 넣는다. 저장은 저장 단추로 한다 */
+  private pasteLook(): void {
+    const tuning = this.tuning;
+    if (!tuning) return;
+    const parsed = parseLookCopy(this.lookPasteText.value, tuning.content);
+    if ('problem' in parsed) {
+      this.setStatus(`룩 값을 넣지 못했다: ${parsed.problem}`, true);
+      return;
+    }
+    const applied = applyLookValues(tuning, parsed.values);
+    this.lookPasteText.value = '';
+    this.setStatus(`룩 값 ${applied.length}개를 넣었다. 저장하면 tuning.json에 쓴다.`);
     this.refreshMarks();
   }
 
