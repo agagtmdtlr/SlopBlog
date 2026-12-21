@@ -1,5 +1,5 @@
 // 값 파일 바로 반영 (docs/dev/workflow.md M22, docs/tools/editor/publish.md).
-// 원래 폴더(main) 서버의 편집기가 저장한 값 파일(tuning.json·layout.json)만 골라 main에 커밋하고 push한다.
+// 원래 폴더(main) 서버의 편집기가 저장한 값 파일(tuning.json·layout.json·terrain.json)만 골라 main에 커밋하고 push한다.
 // 원래 폴더의 작업 파일은 건드리지 않는다: 임시 색인으로 origin/main 위에 그 파일만 갈아 끼운 커밋을 만들고,
 // push한 뒤 원래 폴더 main을 그 커밋으로 옮기고 그 경로의 색인만 맞춘다. main 잠금 안에서 한다.
 // origin/main이 앞서 있으면 먼저 원래 폴더를 맞춘다: 같은 값 파일이 양쪽에서 바뀌었어도 값 단위로 합친다 (`catchUpValues`, mergeValues.mjs).
@@ -11,10 +11,10 @@ import { join, resolve } from 'node:path';
 import { LAND_ENV, TaskError, catchUpMain, context, dirtyFiles, fetchOrigin, hasOrigin, refreshSameFiles, revParse } from '../git/task.mjs';
 import { git, tryGit, tryLock } from '../git/state.mjs';
 import { formatValues, mergeValues } from './mergeValues.mjs';
-import { LAYOUT_FILE, TUNING_FILE, formatLayout, formatTuning } from './save.mjs';
+import { LAYOUT_FILE, TERRAIN_FILE, formatLayout, formatTerrain, formatTuning, isEditorValueFile } from './save.mjs';
 
 /** 편집기가 저장하는 값 파일인가 */
-export const isValueFile = (file) => TUNING_FILE.test(file) || LAYOUT_FILE.test(file);
+export const isValueFile = isEditorValueFile;
 
 export class PublishError extends Error {
   /** @param {string} message @param {'busy' | 'conflict' | 'invalid' | 'refused'} reason @param {object[]} [conflicts] 골라야 할 값 { file, path, mine, theirs } */
@@ -34,7 +34,7 @@ export function pendingValueFiles(root) {
 
 /** 반영 커밋 메시지: 바뀐 콘텐츠 이름을 적는다 */
 export function publishMessage(files) {
-  const names = [...new Set(files.filter(isValueFile).map((file) => file.replace(/^src\/content\//, '').replace(/\/(tuning|layout)\.json$/, '')))];
+  const names = [...new Set(files.filter(isValueFile).map((file) => file.replace(/^src\/content\//, '').replace(/\/(tuning|layout|terrain)\.json$/, '')))];
   return `Update ${names.join(', ')} values from the editor\n\n${files.map((file) => `- ${file}`).join('\n')}`;
 }
 
@@ -50,7 +50,8 @@ export function validateValueFile(file, text) {
     if (LAYOUT_FILE.test(file)) {
       if (!Array.isArray(data?.objects)) throw new Error('objects 배열이 없다');
       formatLayout(data);
-    } else formatTuning(data);
+    } else if (TERRAIN_FILE.test(file)) formatTerrain(data);
+    else formatTuning(data);
   } catch (error) {
     throw new PublishError(`${file}: ${error.message}`, 'invalid');
   }
@@ -66,7 +67,7 @@ export const CONTENTS_FILE = 'src/content/home/contents.json';
 export const contentIdsOf = (files) => [
   ...new Set(
     files
-      .map((file) => /^src\/content\/([A-Za-z0-9_-]+)(?:\/([A-Za-z0-9_-]+))?\/(tuning|layout)\.json$/.exec(file))
+      .map((file) => /^src\/content\/([A-Za-z0-9_-]+)(?:\/([A-Za-z0-9_-]+))?\/(tuning|layout|terrain)\.json$/.exec(file))
       .filter((match) => match && match[1] !== 'home')
       .map((match) => match[2] ?? match[1]),
   ),

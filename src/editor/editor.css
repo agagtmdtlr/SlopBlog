@@ -538,7 +538,7 @@
   font-size: 12px;
 }
 
-.te-view-abstract:not(.te-mode-objects):not(.te-mode-sound) .te-view-note {
+.te-view-abstract:not(.te-mode-objects):not(.te-mode-sound):not(.te-mode-sculpt) .te-view-note {
   display: block;
 }
 
@@ -563,8 +563,40 @@
 .te.te-mode-objects .te-head,
 .te.te-mode-objects .te-meta,
 .te.te-mode-objects .te-sound,
-.te.te-mode-objects .te-body {
+.te.te-mode-objects .te-body,
+.te:not(.te-mode-sculpt) .te-sculpt,
+.te.te-mode-sculpt .te-head,
+.te.te-mode-sculpt .te-meta,
+.te.te-mode-sculpt .te-sound,
+.te.te-mode-sculpt .te-body {
   display: none;
+}
+
+/* 지형 탭: 붓 고르기, 반경·세기·단단함 막대, 자동 저장 줄 */
+.te-sculpt {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 10px;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.te-sculpt-row {
+  display: grid;
+  grid-template-columns: 52px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.te-sculpt-label {
+  color: var(--te-dim);
+}
+
+.te-sculpt-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .te-objects {

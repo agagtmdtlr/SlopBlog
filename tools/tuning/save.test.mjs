@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, describe, expect, it } from 'vitest';
-import { createTuningMiddleware, formatLayout, formatTuning, isLocalRequest, tuningTarget } from './save.mjs';
+import { createTuningMiddleware, formatLayout, formatTerrain, formatTuning, isEditorValueFile, isLocalRequest, tuningTarget } from './save.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'tuning-'));
 mkdirSync(join(root, 'src/content/meadow'), { recursive: true });
@@ -42,6 +42,29 @@ describe('튜닝 저장 경로', () => {
     for (const bad of ['src/content/planet/scenes/surface.json', 'src/content/planet/a/layout.json', 'src/content/planet/../layout.json', 'src/lib/x/layout.json']) {
       expect(() => tuningTarget(root, bad), bad).toThrow(/받지 않는/);
     }
+  });
+
+  it('지형 파일은 이미 있는 src/content/<이름>/terrain.json만 받는다', () => {
+    writeFileSync(join(root, 'src/content/planet/terrain.json'), '{}\n');
+    expect(tuningTarget(root, 'src/content/planet/terrain.json')).toBe(join(root, 'src/content/planet/terrain.json'));
+    expect(() => tuningTarget(root, 'src/content/meadow/terrain.json')).toThrow(/지형 파일이 없다/);
+    for (const bad of ['src/content/home/handheld/terrain.json', 'src/content/planet/../terrain.json', 'src/lib/x/terrain.json']) {
+      expect(() => tuningTarget(root, bad), bad).toThrow(/받지 않는/);
+    }
+    expect(isEditorValueFile('src/content/planet/terrain.json')).toBe(true);
+    expect(isEditorValueFile('src/content/planet/other.json')).toBe(false);
+  });
+
+  it('지형 파일은 면마다 한 줄이고 길이가 해상도와 맞아야 한다', () => {
+    // 해상도 1: 면마다 정점 4개 × 2바이트 = 8바이트 → base64 12글자
+    const face = 'AAAAAAAAAAA=';
+    const faces = Object.fromEntries(['px', 'nx', 'py', 'ny', 'pz', 'nz'].map((name) => [name, face]));
+    const text = formatTerrain({ format: 1, resolution: 1, relief: 0.25, faces });
+    expect(text.split('\n').slice(0, 6)).toEqual(['{', '  "format": 1,', '  "resolution": 1,', '  "relief": 0.25,', '  "faces": {', `    "px": "${face}",`]);
+    expect(JSON.parse(text).faces.nz).toBe(face);
+    expect(() => formatTerrain({ format: 1, resolution: 2, relief: 0.25, faces })).toThrow(/맞지 않는다/);
+    expect(() => formatTerrain({ format: 1, resolution: 1, relief: 0, faces })).toThrow(/높이 한계/);
+    expect(() => formatTerrain({ format: 1, resolution: 1, relief: 0.2, faces: { px: face } })).toThrow(/차례/);
   });
 
   it('배치 파일은 들여쓰기 2칸, 수 배열과 작은 객체는 한 줄', () => {

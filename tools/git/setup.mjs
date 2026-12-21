@@ -20,7 +20,7 @@ export const GIT_CONFIG = {
   'merge.home-contents.name': 'contents.json을 콘텐츠별로 병합',
   'merge.home-contents.driver': 'node tools/git/mergeContents.mjs %O %A %B',
   // 편집기 값 파일은 값 단위로 병합한다 (tools/tuning/mergeValues.mjs, docs/tools/editor/publish.md "main이 앞서 있을 때")
-  'merge.editor-values.name': 'tuning.json·layout.json을 값 단위로 병합',
+  'merge.editor-values.name': 'tuning.json·layout.json·terrain.json을 값 단위로 병합',
   'merge.editor-values.driver': 'node tools/tuning/mergeValues.mjs %O %A %B %P',
   'core.hooksPath': '.githooks',
 };

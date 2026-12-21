@@ -4,7 +4,7 @@
 // task:report는 sync 충돌 기록에서 자주 부딪힌 파일 순위를 보여 준다.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LAYOUT_FILE, TUNING_FILE } from '../tuning/save.mjs';
+import { isEditorValueFile } from '../tuning/save.mjs';
 
 /** 핫스팟. appendOnly면 있던 줄을 고치거나 지우지 않고 덧붙이기만 한다 (문서 병합 드라이버가 덧붙이기끼리는 둘 다 살린다) */
 export const HOTSPOTS = [
@@ -26,7 +26,7 @@ export const HOTSPOTS = [
   },
   {
     name: '값 파일',
-    match: (file) => TUNING_FILE.test(file) || LAYOUT_FILE.test(file),
+    match: isEditorValueFile,
     rule: '사용자가 편집기로 고쳐 바로 반영하는 파일이다 (M22). 세션은 새 칸을 더할 때만 고친다',
   },
 ];

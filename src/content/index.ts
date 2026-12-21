@@ -20,6 +20,7 @@ export const CONTENT_LOADERS: Readonly<Record<string, ContentLoader>> = {
   sausage: () => import('./sausage').then((m) => m.sausageContent),
   materials: () => import('./materials').then((m) => m.materialsContent),
   overgrown: () => import('./overgrown').then((m) => m.overgrownContent),
+  planet: () => import('./planet').then((m) => m.planetContent),
 };
 
 /** 등록된 콘텐츠 id */

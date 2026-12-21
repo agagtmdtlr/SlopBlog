@@ -38,6 +38,7 @@
 | 로딩·초기화 계측 | `lib/profiler/loadTrace.ts`·`nodeBuildTrace.ts`, 단계별 시간·힙·자원·노드 빌드 시간, `?profile`의 LOAD 줄, 트레이스 `load` 줄 | [lib/loadTrace.md](lib/loadTrace.md) |
 | 코드로 만드는 리소스 캐시 | `lib/resourceCache/`, IndexedDB, `?cache=`, 그림 코드 해시 키, 안 쓴 항목 지우기·24MB 상한, `resourceKey` | [lib/resourceCache.md](lib/resourceCache.md) |
 | 오브젝트 배치 데이터 | `lib/sceneObjects/`, `layout.json`, 종류·놓이는 곳, `spawnLayout` | [lib/sceneObjects.md](lib/sceneObjects.md) |
+| 구 표면 높이 마당 | `lib/heightField/`, 정육면체 구 격자, 붓(올리기·내리기·평탄화·부드럽게), `terrain.json`, 광선 닿기 | [lib/heightField.md](lib/heightField.md) |
 | 플레이어 캐릭터 | `lib/character/`, 구체 몸·다리, Blender 모델, 걷기, IK | [lib/character.md](lib/character.md) |
 | 오림 글자 | `lib/ransomText/`, 종이를 오려 붙인 제목 글자 | [lib/ransomText.md](lib/ransomText.md) |
 | 게임기 모델 | `lib/handheld/`, 치수·버튼 구멍·부품, 재질 약속 `HandheldSkin` | [lib/handheld.md](lib/handheld.md) |
@@ -48,7 +49,7 @@
 
 | 기능 | 키워드 | 문서 |
 |---|---|---|
-| 편집기와 튜닝 | `src/editor/`, `lib/tuning/`, `lib/editable/`, `tuning.json`, `&edit`, 오브젝트 모드, 렌더 모드, 픽셀 고르기, main에 반영, 결정 C·D | [tools/editor.md](tools/editor.md) |
+| 편집기와 튜닝 | `src/editor/`, `lib/tuning/`, `lib/editable/`, `tuning.json`, `&edit`, 오브젝트 모드, 지형 탭, 렌더 모드, main에 반영, 결정 C·D | [tools/editor.md](tools/editor.md) |
 | 추상화 보기 | 편집기의 그래픽스·추상화 전환, `src/layout/`, 등록부 `objects.ts`, 카메라 개체, 결정 L | [tools/abstractView.md](tools/abstractView.md) |
 | 리소스 저장소 | R2, `assets/manifest.json`, `assets:*`, 로컬 시험 자리, `assetUrl`, 결정 S·E | [tools/assets.md](tools/assets.md) |
 | R2 운영 | Cloudflare 설정, 키 파일, 새 PC에서 시작, 토큰, 비용 | [tools/r2.md](tools/r2.md) |
@@ -66,6 +67,7 @@
 | 소시지 | `content/sausage/`, `?content=sausage`, 캐릭터 돌려 보기·찌르기·몸짓·표정, Blender 원본 | [content/sausage.md](content/sausage.md) |
 | 재질 격자 | `content/materials/`, `?content=materials`, 반투명·네온·CRT·툰 재질 아홉 가지 3×3, 뒷배경 흐림, 프레넬 림, 둘레 빛 | [content/materials.md](content/materials.md) |
 | 이끼 낀 게임기 | `content/overgrown/`, `?content=overgrown`, 풀밭 섬, 돌·통나무·덩굴·버섯, 이끼·바람, 액정 화분 놀이 | [content/overgrown.md](content/overgrown.md) |
+| 작은 행성 | `content/planet/`, `?content=planet`, 구 행성 디오라마, 지형 탭 붓, 높이 띠 색, 바다, 단계 계획 | [content/planet.md](content/planet.md) |
 | 거인의 손 | `content/giant-hand/`, 큐브 배치, 원화 구도, 고정 카메라, 원화 픽셀 좌표 | [content/giantHand.md](content/giantHand.md) |
 | 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 되살리기 | [content/removed.md](content/removed.md) |
 

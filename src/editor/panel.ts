@@ -16,6 +16,7 @@ import { RENDER_MODE_LABELS, RENDER_MODES, renderModePages, type EditRenderModes
 import { storageKey } from '../lib/storage/namespace';
 import { AssetSection, putLocalAsset } from './assetsSection';
 import { ObjectsView } from './objectsView';
+import { SculptView } from './sculptView';
 import { UndoHistory, type UndoChange } from './undo';
 import { autoStep, displayColor, initialPage, insertWhereValid, moveItem, stepPage, storedColor, type SceneChoice } from './state';
 import {
@@ -104,8 +105,10 @@ const button = (className: string, text: string, title: string, onClick: () => v
   return node;
 };
 
-/** 편집기 모드: 셰이더 값(지금까지의 패널), 오브젝트 고르기 (docs/tools/editor.md) */
-export type EditorMode = 'shader' | 'objects' | 'sound';
+/** 편집기 모드: 셰이더 값(지금까지의 패널), 오브젝트 고르기, 소리, 지형 붓 (docs/tools/editor.md) */
+export type EditorMode = 'shader' | 'objects' | 'sound' | 'sculpt';
+/** 셰이더 페이지를 넘기지 않는 모드 (오브젝트·지형) */
+const isPageless = (mode: EditorMode) => mode === 'objects' || mode === 'sculpt';
 
 /**
  * 왼쪽 화면을 어떻게 그려 볼지 (docs/tools/abstractView.md, 2026-12-15 사용자 결정으로 배치 앱을 합침).
@@ -139,7 +142,7 @@ export class EditorPanel {
   /** 반영 줄 (원래 폴더 main 서버에서만 보인다, M22): 반영 안 한 값 파일 수와 반영 단추 */
   private readonly publishRow = el('div', 'te-actions te-publish');
   private readonly publishInfo = el('span', 'te-publish-info');
-  private readonly publishButton = button('te-action te-save', 'main에 반영', '저장한 값 파일(tuning.json·layout.json)만 main에 커밋하고 push한다', () => void this.withMain(PUBLISH_URL));
+  private readonly publishButton = button('te-action te-save', 'main에 반영', '저장한 값 파일(tuning.json·layout.json·terrain.json)만 main에 커밋하고 push한다', () => void this.withMain(PUBLISH_URL));
   /** 반영 안 한 값 파일 */
   private pendingFiles: string[] = [];
   /** main이 앞서 있을 때만 보이는 줄: 앞선 커밋 수와 최신 받기 */
@@ -215,6 +218,9 @@ export class EditorPanel {
   private readonly shaderTab: HTMLButtonElement;
   private readonly objectTab: HTMLButtonElement;
   private readonly soundTab: HTMLButtonElement;
+  private readonly sculptTab: HTMLButtonElement;
+  /** 지형 탭 (붓으로 땅 높낮이 고치기) */
+  private readonly sculpt: SculptView;
   /** 소리 페이지의 미리 듣기 줄 */
   private readonly soundRow = el('div', 'te-actions te-sound');
   private readonly autoPlay = el('input');
@@ -259,7 +265,9 @@ export class EditorPanel {
     this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.setMode('shader'));
     this.objectTab = button('te-mode', '오브젝트', '화면이나 목록에서 오브젝트를 고른다', () => this.setMode('objects'));
     this.soundTab = button('te-mode', '소리', '소리 값 페이지', () => this.setMode('sound'));
-    this.modes.append(this.shaderTab, this.objectTab, this.soundTab);
+    this.sculptTab = button('te-mode', '지형', '붓으로 땅 높낮이를 고친다', () => this.setMode('sculpt'));
+    this.sculptTab.disabled = true;
+    this.modes.append(this.shaderTab, this.objectTab, this.soundTab, this.sculptTab);
     this.autoPlay.type = 'checkbox';
     this.autoPlay.checked = true;
     this.soundRow.hidden = true;
@@ -295,6 +303,10 @@ export class EditorPanel {
         this.setMode('shader');
         this.show(page);
       },
+    );
+    this.sculpt = new SculptView(
+      (text, error) => this.setStatus(text, error),
+      () => void this.refreshPending(),
     );
     const prev = button('te-step', '◀', '앞 페이지 ([, PageUp)', () => this.step(-1));
     const next = button('te-step', '▶', '다음 페이지 (], PageDown)', () => this.step(1));
@@ -360,7 +372,7 @@ export class EditorPanel {
     this.autoSaveNote.hidden = true;
     this.foot.append(actions, this.autoSaveNote, this.conflictBox, this.behindRow, this.publishRow, tools, presets, this.assets.root, this.status);
 
-    this.root.append(el('div', 'te-resizer'), this.sceneRow, this.leaveRow, this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.foot);
+    this.root.append(el('div', 'te-resizer'), this.sceneRow, this.leaveRow, this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.sculpt.root, this.foot);
     this.renderModes();
     this.setView('graphics');
     void this.loadInfo();
@@ -460,7 +472,7 @@ export class EditorPanel {
     this.soundTab.disabled = sounds.length === 0;
     this.soundTab.title = sounds.length > 0 ? '소리 값 페이지' : '이 콘텐츠에는 편집할 소리가 없다';
     // 주소나 앞에 보던 페이지가 소리 페이지면 소리 탭으로 연다
-    if (this.modeValue !== 'objects') this.modeValue = this.wanted !== null && sounds.includes(this.wanted) ? 'sound' : 'shader';
+    if (!isPageless(this.modeValue)) this.modeValue = this.wanted !== null && sounds.includes(this.wanted) ? 'sound' : 'shader';
     this.renderModes();
     this.renderJump();
     this.show(initialPage(this.pageIds(), this.wanted));
@@ -520,6 +532,17 @@ export class EditorPanel {
     } else if (scene && this.wantedMode === 'objects' && this.modeValue !== 'objects') {
       this.setMode('objects');
     }
+    // 지형 탭: 덮는 장면(추상화 보기)에는 땅이 없다
+    const sculpt = scene?.sculpt ?? null;
+    this.sculpt.attach(sculpt ? scene : null);
+    this.sculptTab.disabled = !sculpt;
+    this.sculptTab.title = sculpt ? `붓으로 ${sculpt.label} 높낮이를 고친다` : '이 콘텐츠에는 붓으로 고칠 땅이 없다';
+    if (!sculpt && this.modeValue === 'sculpt') {
+      this.setMode('shader');
+      this.wantedMode = 'sculpt';
+    } else if (sculpt && this.wantedMode === 'sculpt' && this.modeValue !== 'sculpt') {
+      this.setMode('sculpt');
+    }
   }
 
   /** 지금 렌더 모드 (`lit`이면 실제 화면) */
@@ -562,17 +585,19 @@ export class EditorPanel {
     this.wantedMode = mode;
     if (mode === 'objects' && this.objectTab.disabled) mode = 'shader';
     if (mode === 'sound' && this.soundTab.disabled) mode = 'shader';
+    if (mode === 'sculpt' && this.sculptTab.disabled) mode = 'shader';
     const last = this.pageId;
-    if (last && this.modeValue !== 'objects') this.lastPages[this.modeValue] = last;
+    if (last && !isPageless(this.modeValue)) this.lastPages[this.modeValue] = last;
     this.modeValue = mode;
     this.renderModes();
     // 셰이더와 소리는 넘기는 페이지가 다르다: 그 탭에서 마지막에 보던 페이지로 간다
     const ids = this.pageIds();
-    if (mode !== 'objects' && this.tuning && (!last || !ids.includes(last))) {
+    if (!isPageless(mode) && this.tuning && (!last || !ids.includes(last))) {
       this.renderJump();
       this.show(initialPage(ids, this.lastPages[mode] ?? null));
     } else this.renderSound();
     this.objects.setActive(mode === 'objects');
+    this.sculpt.setActive(mode === 'sculpt');
     this.onPageChange(this.page);
   }
 
@@ -583,8 +608,9 @@ export class EditorPanel {
     return true;
   }
 
-  /** 오브젝트 모드의 카메라 키 (F 고른 것 보기, 자유 카메라 날기). 받았으면 `true` */
+  /** 오브젝트 모드의 카메라 키 (F 고른 것 보기, 자유 카메라 날기)와 지형 탭의 붓 키 (1~4, [ ]). 받았으면 `true` */
   cameraKey(event: KeyboardEvent, down: boolean): boolean {
+    if (this.modeValue === 'sculpt') return this.sculpt.key(event, down);
     return this.modeValue === 'objects' && this.objects.cameraKey(event, down);
   }
 
@@ -601,6 +627,8 @@ export class EditorPanel {
     this.objectTab.classList.toggle('te-on', this.modeValue === 'objects');
     this.root.classList.toggle('te-mode-sound', this.modeValue === 'sound');
     this.soundTab.classList.toggle('te-on', this.modeValue === 'sound');
+    this.root.classList.toggle('te-mode-sculpt', this.modeValue === 'sculpt');
+    this.sculptTab.classList.toggle('te-on', this.modeValue === 'sculpt');
   }
 
   /** 값 하나가 바뀌었다: 앞 값을 이번 차례 묶음에 넣는다 (편집기가 스스로 바꾼 깜빡이기·A/B와 실행 취소는 빼고). */
@@ -621,10 +649,13 @@ export class EditorPanel {
   }
 
   undo(): void {
+    // 지형 탭에서는 붓 획을 되돌린다 (값 바뀜과 따로 기억한다)
+    if (this.modeValue === 'sculpt' && this.sculpt.undo()) return;
     this.replay(this.history.undo(), 'before', '실행 취소');
   }
 
   redo(): void {
+    if (this.modeValue === 'sculpt' && this.sculpt.redo()) return;
     this.replay(this.history.redo(), 'after', '다시 하기');
   }
 
@@ -676,6 +707,7 @@ export class EditorPanel {
     this.renderScene?.set('lit');
     this.renderScene = null;
     this.objects.dispose();
+    this.sculpt.dispose();
     window.clearInterval(this.timer);
     window.clearInterval(this.mainTimer);
     window.clearTimeout(this.autoPlayTimer);
@@ -1077,8 +1109,9 @@ export class EditorPanel {
     this.saveButton.disabled = dirty.size === 0;
     // 반영은 저장까지 해 주므로 저장 안 한 값만 있어도 켠다 (반영 중에는 publish()가 끈다)
     if (!this.publishing) this.publishButton.disabled = this.pendingFiles.length === 0 && dirty.size === 0;
-    this.undoButton.disabled = !this.history.canUndo;
-    this.redoButton.disabled = !this.history.canRedo;
+    const sculpting = this.modeValue === 'sculpt';
+    this.undoButton.disabled = !this.history.canUndo && !(sculpting && this.sculpt.canUndo);
+    this.redoButton.disabled = !this.history.canRedo && !(sculpting && this.sculpt.canRedo);
     this.compareButton.disabled = !this.compare && dirty.size === 0;
     this.compareButton.classList.toggle('te-on', this.compare !== null);
     this.compareButton.textContent = this.compare ? `B: ${SAVED}` : 'A/B 비교';
@@ -1367,6 +1400,8 @@ export class EditorPanel {
     this.stopFlash();
     if (this.compare) this.toggleCompare();
     window.clearTimeout(this.autoSaveTimer);
+    // 기다리던 지형 저장도 먼저 보낸다
+    await this.sculpt.flush();
     if ((this.tuning?.dirtyPages().length ?? 0) > 0) {
       await this.save();
       if (this.saveFailed) return finish();

@@ -11,6 +11,7 @@
 | [editor/tuning.md](editor/tuning.md) | "튜닝"(값 종류, 페이지, 값 객체), 콘텐츠가 값을 읽는 방식, 콘텐츠별 페이지, 저장 경로, 옮기는 절차 |
 | [editor/publish.md](editor/publish.md) | "반영", 최신 받기, 값 단위 병합, 같은 값 고르기 |
 | [editor/objects.md](editor/objects.md) | 오브젝트 모드, "카메라 바꾸기", 기준 자리·재질 바꾸기, 편집 대상 등록부(`lib/editable`), 붙이는 절차, 나눈 화면 |
+| [editor/sculpt.md](editor/sculpt.md) | 지형 탭: 붓으로 땅 높낮이 고치기, `EditSculpt` 창구, 지형 파일 자동 저장 |
 
 단색으로 보며 자리·구도를 고치는 모드는 [abstractView.md](abstractView.md), 배치 파일은 [sceneObjects.md](../lib/sceneObjects.md).
 
@@ -46,7 +47,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 
 ## 편집기 쓰는 법
 
-1. 왼쪽은 콘텐츠가 그대로 돌고 조작된다. 패널 맨 위에서 화면을 **그래픽스**(실제 화면)와 **추상화**(단색·외곽선, [abstractView.md](abstractView.md))로 바꾸고, 그 아래 탭으로 **셰이더**와 **오브젝트**([editor/objects.md](editor/objects.md))를 오간다.
+1. 왼쪽은 콘텐츠가 그대로 돌고 조작된다. 패널 맨 위에서 화면을 **그래픽스**(실제 화면)와 **추상화**(단색·외곽선, [abstractView.md](abstractView.md))로 바꾸고, 그 아래 탭으로 **셰이더**와 **오브젝트**([editor/objects.md](editor/objects.md)), 땅이 있는 콘텐츠면 **지형**([editor/sculpt.md](editor/sculpt.md))을 오간다.
 2. 셰이더 탭: ◀ ▶(패널에 포커스가 있으면 `[` `]`, `PageUp`·`PageDown`)로 넘기고 바로 가기 목록(▾)으로 건너뛴다. 쓰이지 않는 페이지는 `(꺼짐)`. 경계를 끌어 패널 폭을 바꾼다 (이 브라우저에 기억).
 3. `live` 값은 끄는 동안, `rebuild`·`reload`는 손을 뗄 때 들어간다. 저장된 값과 다르면 `•`. 값마다 ↺(저장된 값)·⌂(기본값), 바닥에 **되돌리기**(모든 페이지)·**기본값**(이 페이지).
 4. **저장은 둘로 나뉜다** (L9). 자리·메인 카메라처럼 따로 두는 페이지(`layout.json`)는 바뀌고 0.5초 더 바뀌지 않으면 저절로 저장하고 바닥에 시각을 보인다 (A/B 비교 중에는 하지 않는다. 실패하면 **다시 저장**). 셰이더·재질(`tuning.json`)은 **저장** 단추로만 쓴다: 자동 저장이 저장 안 한 셰이더 값을 함께 쓰지 않는다. 단추는 저장된 값과 다른 값이 있어야 켜지고, 남은 것을 모두 저장한다. 다시 불러오지 않는다 (편집기가 쓴 지 2초 안의 변경은 HMR을 건너뛴다). `reload` 값을 바꿨으면 **다시 불러오기**가 나온다. 바닥에 저장 폴더가 보인다.
@@ -105,11 +106,12 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `src/editor/index.ts` | 열고 닫기, ⚙, 패널 늦게 내려받기, 주소 상태, 폭, 입력 막기, 단축키, `setEditorOpen`. 그래픽스·추상화 전환(`applyView`)과 선택지 `abstract`(`AbstractScreen`) |
 | `src/editor/panel.ts` | 패널(`EditorPanel`): 모드 탭, 머리줄, 값 칸(lil-gui, D4), 목록 값, 저장 줄, 편의 기능, 실행 취소, 자동 저장 |
 | `src/editor/objectsView.ts`, `freeCamera.ts` | 오브젝트 모드, 자유 카메라 조작 |
+| `src/editor/sculptView.ts` | 지형 탭: 붓, 붓 원, 획 되돌리기, 지형 파일 자동 저장 ([editor/sculpt.md](editor/sculpt.md)) |
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |
 | `src/editor/editor.css` | 나눈 화면, 패널, ⚙ |
 | `src/lib/tuning/` | `schema.ts`(값 종류·검사), `tuning.ts`(`Tuning`), `index.ts`(`defineTuning`·등록부), `apply.ts`(`applyValues`), `soundPreview.ts`(소리 미리 듣기 등록부) |
 | `src/lib/editable/` | 편집 장면 등록부, 고르기·자리·카메라 계산, 렌더 모드(`RENDER_MODES`·`renderModePages`). `graphics/rayPicker.ts`는 콘텐츠가 쓰는 광선 고르기(three.js), `pixelPicker.ts`는 그 계획(`planPickPass`), `debugView.ts`·`debugPlan.ts`는 렌더 모드 그리기와 그 계획 |
-| `tools/tuning/save.mjs`, `vitePlugin.mjs` | 저장 경로와 검사, 개발 서버에 붙이기·HMR 건너뛰기 (`vite.config.ts`) |
+| `tools/tuning/save.mjs`, `vitePlugin.mjs` | 저장 경로와 검사 (`tuning.json`·`layout.json`·`terrain.json`), 개발 서버에 붙이기·HMR 건너뛰기 (`vite.config.ts`) |
 | `tools/tuning/publish.mjs`, `mergeValues.mjs` | 반영·최신 받기, 값 단위 병합 |
 | `tools/dev/edit.mjs`, `menu.mjs` | `npm run edit` 실행기, 번호 메뉴 |
 
@@ -157,6 +159,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | D10 | 그래픽스 화면에 렌더 모드(실제·광원·와이어·노멀)를 둔다. 개발 서버 전용이고 콘텐츠가 받는 모드만 켜진다. 광원 보기는 받은 음영만 보이고 광원 페이지만 넘긴다 (2026-12-17 사용자 요청) |
 | D11 | 편집기 값과 main이 갈라지면 값 단위로 합친다. 같은 값이 다르게 바뀌었을 때만 사용자가 고른다 (2026-12-17 사용자 요청) |
 | D12 | 소리 값도 튜닝 페이지로 두고 소리 탭에서 들으며 고친다. 미리 듣기는 개발 서버에서만 올린다 (2026-12-17 사용자 요청) |
+| D13 | 땅 높낮이는 지형 탭의 붓으로 고친다. 높이는 콘텐츠 폴더의 `terrain.json`에 두고 값 파일처럼 저절로 저장·반영한다 (2026-12-21 사용자 요청·결정) |
 
 배치·추상화 보기의 결정 L1~L9는 [abstractView.md](abstractView.md).
 

@@ -17,12 +17,14 @@ import type { CameraPose } from './camera';
 import type { Bounds, Vec3 } from './pick';
 import type { PlacementSpace, Sphere } from './place';
 import type { RigPose } from './rig';
+import type { EditSculpt } from './sculpt';
 
 export * from './camera';
 export * from './gizmo';
 export * from './pick';
 export * from './place';
 export * from './rig';
+export * from './sculpt';
 
 /** 편집기에서 고를 수 있는 오브젝트 하나 */
 export interface EditableObject {
@@ -107,6 +109,8 @@ export interface EditScene {
   readonly camera?: EditCamera;
   /** 그래픽스 화면을 다른 렌더 모드(광원·와이어프레임·노멀)로 그릴 수 있으면 (docs/tools/editor.md "렌더 모드"). 없으면 단추가 숨는다 */
   readonly renderModes?: EditRenderModes;
+  /** 붓으로 높낮이를 고칠 땅이 있으면 (편집기의 지형 탭, docs/tools/editor/sculpt.md). 없으면 탭이 꺼진다 */
+  readonly sculpt?: EditSculpt;
 }
 
 /**

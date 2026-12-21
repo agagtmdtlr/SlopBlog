@@ -1,4 +1,4 @@
-// 편집기 값 파일(tuning.json·layout.json)을 값 단위로 3방향 병합한다 (docs/tools/editor/publish.md "main이 앞서 있을 때").
+// 편집기 값 파일(tuning.json·layout.json·terrain.json)을 값 단위로 3방향 병합한다 (docs/tools/editor/publish.md "main이 앞서 있을 때").
 // 줄 병합은 옆 줄에 값 하나만 더해져도 부딪힌다. 여기서는 튜닝은 페이지.키, 배치는 카메라 칸·오브젝트 id.칸이 한 값이다 (벡터는 통째로).
 //   - 서로 다른 값을 고쳤으면 둘 다 살린다. 같은 값을 똑같이 고쳤으면 그대로다.
 //   - 같은 값을 다르게 고쳤으면 충돌(`conflicts`)로 알리고, 고른 쪽(`choices`)이 있으면 그것을 쓴다. 정하지 않은 값은 이쪽(mine)을 넣어 둔다.
@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { LAYOUT_FILE, formatLayout, formatTuning } from './save.mjs';
+import { formatValueFile } from './save.mjs';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -56,7 +56,7 @@ export function mergeValues(base, mine, theirs, choices = {}, { keepMissing = fa
 }
 
 /** 값 파일 이름에 맞는 글 */
-export const formatValues = (file, values) => (LAYOUT_FILE.test(file) ? formatLayout(values) : formatTuning(values));
+export const formatValues = (file, values) => formatValueFile(file, values);
 
 /** 드라이버: 부딪히지 않으면 병합한 값을, 부딪히면 줄 병합의 충돌 표시를 %A에 쓴다 (손으로 풀게) */
 function main([basePath, minePath, theirsPath, file]) {

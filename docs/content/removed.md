@@ -34,7 +34,7 @@ git checkout 492373c -- src/games/chess      # 코드 꺼내기
 | 룰렛 체스 | `?game=chess` | `src/games/chess/` |
 | 타워 뱀 | `?game=tower-snake` | `src/games/towerSnake/` |
 
-옛 분석 문서는 `docs/analysis/`의 `planet`, `coloring`, `game2048`, `snake`, `chess`, `towerSnake`. 함께 지운 것: 스티커 리소스 `astronaut-sticker`·원본 `astronaut-source`, 미리 보기 `preview/planet`·`coloring`·`2048`·`snake`·`chess`·`tower-snake` 항목. 지금은 `?game=`이 메인 페이지로, `?scene=planet`은 모르는 id라 초원으로 열린다. 남은 공용 모듈은 캐릭터(`lib/character/`)와 기록장(`lib/save/`).
+옛 분석 문서는 `docs/analysis/`의 `planet`, `coloring`, `game2048`, `snake`, `chess`, `towerSnake`. 함께 지운 것: 스티커 리소스 `astronaut-sticker`·원본 `astronaut-source`, 미리 보기 `preview/planet`·`coloring`·`2048`·`snake`·`chess`·`tower-snake` 항목. 지금은 `?game=`이 메인 페이지로, `?scene=planet`은 같은 id의 새 콘텐츠 작은 행성([planet.md](planet.md), 2026-12-21)으로 열린다. 남은 공용 모듈은 캐릭터(`lib/character/`)와 기록장(`lib/save/`).
 
 ## 무엇이었나
 

@@ -1,0 +1,156 @@
+import { OrbitCamera } from '../../lib/camera/orbitCamera';
+import {
+  RENDER_MODES,
+  defineEditScene,
+  rayFromScreen,
+  type EditSculpt,
+  type RenderMode,
+  type SculptBrush,
+  type SculptHit,
+  type Vec3,
+} from '../../lib/editable';
+import { BrushStroke, directionAround, encodeTerrain, rayHitSurface, surfaceNormal, type SphereHeightField } from '../../lib/heightField';
+import { normalize } from '../../lib/math/math';
+import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
+import { PointerControls } from '../../runtime/controls/pointerControls';
+import type { FrameView } from '../../runtime/frame';
+import type { Graphics } from '../../runtime/render/graphics';
+import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
+import type { ControlHint } from '../../runtime/ui/screenCard';
+import { PlanetLayer } from './graphics/planetLayer';
+import { PLANET_RADIUS, TERRAIN_FILE, loadTerrain } from './objects/terrain';
+import { TUNED } from './tuning';
+
+const SCREEN_TEXT: PlayScreenText = {
+  ready: ['작은 행성', '손바닥만 한 행성을 이리저리 돌려 봅니다.', '시작하기'],
+  paused: ['일시 정지', '버튼을 누르면 이어서 봅니다.', '계속하기'],
+  over: ['끝났습니다', '버튼을 누르면 처음부터 다시 봅니다.', '다시 하기'],
+};
+const CONTROLS: readonly ControlHint[] = [
+  [['끌기', '바퀴'], '돌려 보기, 다가가기'],
+  [['Esc'], '일시 정지'],
+];
+
+const NEAR = 0.05;
+const FAR = 40;
+/** 행성 가운데 */
+const CENTER: Vec3 = [0, 0, 0];
+/** 붓 원의 점 수와, 땅에 묻히지 않게 띄우는 높이 (바탕 반지름에 대한 몫) */
+const OUTLINE_POINTS = 48;
+const OUTLINE_LIFT = 0.004;
+
+/** 손바닥만 한 구 행성 디오라마 (docs/content/planet.md). 편집기 지형 탭으로 땅 높낮이를 고친다 */
+export const planetContent: ContentDefinition = {
+  id: 'planet',
+  create(ctx) {
+    return new PlanetContent(ctx);
+  },
+};
+
+class PlanetContent implements ContentInstance {
+  private readonly pointer: PointerControls;
+  // 위아래로 거의 다 돌아간다 (행성은 어느 쪽에서 보아도 된다)
+  private readonly camera = new OrbitCamera({
+    target: [0, 0, 0], distance: 5.2, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.35, minPitch: -1.45, maxPitch: 1.45,
+  });
+  private readonly layer: PlanetLayer;
+  private readonly field: SphereHeightField;
+  readonly debug: Readonly<Record<string, unknown>>;
+
+  constructor(ctx: RuntimeContext) {
+    ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT, CONTROLS));
+    this.pointer = ctx.own(new PointerControls(ctx));
+    ctx.graphics.setSkybox(null);
+    this.field = loadTerrain().field;
+    this.layer = new PlanetLayer(this.field);
+    ctx.graphics.addLayer(this.layer);
+    if (import.meta.env.DEV) ctx.own(this.editScene(ctx.graphics));
+    this.debug = { camera: this.camera, layer: this.layer, field: this.field };
+  }
+
+  /** 편집기 장면: 고를 오브젝트는 아직 없고, 지형 탭의 붓과 렌더 모드를 밝힌다 (개발 서버에서만) */
+  private editScene(graphics: Graphics): () => void {
+    const field = this.field;
+    let stroke: BrushStroke | null = null;
+    const angleOf = (brush: SculptBrush) => brush.radius / PLANET_RADIUS;
+    const directionOf = (hit: SculptHit): Vec3 => normalize([hit.point[0] - CENTER[0], hit.point[1] - CENTER[1], hit.point[2] - CENTER[2]]) as Vec3;
+    const toolBrush = (brush: SculptBrush) => ({ tool: brush.tool, angle: angleOf(brush), strength: brush.strength, hardness: brush.hardness });
+    const sculpt: EditSculpt = {
+      label: '행성 지형',
+      radius: { min: 0.03, max: 0.8, initial: 0.18 },
+      hit: (x, y) => {
+        const viewProjection = graphics.viewProjection();
+        const ray = viewProjection && rayFromScreen(viewProjection, x, y);
+        const hit = ray && rayHitSurface(field, CENTER, PLANET_RADIUS, ray.origin, ray.direction);
+        return hit ? { point: hit.point, normal: surfaceNormal(field, PLANET_RADIUS, hit.direction) } : null;
+      },
+      outline: (hit, radius) => {
+        const center = directionOf(hit);
+        const angle = radius / PLANET_RADIUS;
+        return Array.from({ length: OUTLINE_POINTS }, (_, i) => {
+          const dir = directionAround(center, angle, (i / OUTLINE_POINTS) * Math.PI * 2);
+          const r = PLANET_RADIUS * (1 + OUTLINE_LIFT) + field.heightAt(dir);
+          return [CENTER[0] + dir[0] * r, CENTER[1] + dir[1] * r, CENTER[2] + dir[2] * r] as Vec3;
+        });
+      },
+      begin: (hit, brush) => {
+        stroke = new BrushStroke(field);
+        sculpt.paint(hit, brush, 0);
+      },
+      paint: (hit, brush, seconds) => {
+        if (stroke?.apply(toolBrush(brush), directionOf(hit), seconds)) this.layer.terrainChanged();
+      },
+      end: () => {
+        const edit = stroke?.finish() ?? null;
+        stroke = null;
+        if (!edit) return null;
+        return {
+          undo: () => {
+            edit.undo();
+            this.layer.terrainChanged();
+          },
+          redo: () => {
+            edit.redo();
+            this.layer.terrainChanged();
+          },
+        };
+      },
+      file: () => ({ file: TERRAIN_FILE, values: encodeTerrain(field) }),
+      orbit: (dx, dy) => this.camera.drag(dx, dy),
+      zoom: (wheel) => this.camera.zoom(wheel),
+    };
+    return defineEditScene({
+      content: 'planet',
+      canvas: () => (graphics.canvas.isConnected ? graphics.canvas : null),
+      viewProjection: () => graphics.viewProjection(),
+      pick: () => [],
+      objects: () => [],
+      renderModes: { supported: RENDER_MODES, lightPages: ['light'], set: (mode: RenderMode) => this.layer.setRenderMode(mode) },
+      sculpt,
+    });
+  }
+
+  beforeStep(): void {
+    const { dragX, dragY, wheel } = this.pointer.read();
+    this.camera.drag(dragX, dragY);
+    this.camera.zoom(wheel);
+  }
+
+  update(seconds: number): void {
+    this.camera.update(seconds);
+  }
+
+  render(): FrameView {
+    const l = TUNED.light;
+    return {
+      camera: this.camera.view(TUNED.camera.fovDegrees, NEAR, FAR),
+      environment: {
+        lightDirection: normalize(l.sunDirection),
+        lightColor: l.sunColor,
+        skyColor: l.sky,
+        groundColor: l.ground,
+        background: l.background,
+      },
+    };
+  }
+}
