@@ -16,7 +16,9 @@ import {
   scaledSize,
   scaledStepCount,
   ScreenPassList,
+  sectorWeight,
   validatePassOrder,
+  WATERCOLOR_SECTOR_TAPS,
   wetLensNoiseData,
   type PlanPass,
 } from '.';
@@ -169,7 +171,16 @@ describe('체인 순서 값', () => {
 
   it('혼자 도는 모듈만 튜닝 값으로 만들 수 있다', () => {
     const standalone = Object.values(PASS_MODULES).filter((m) => m.standalone).map((m) => m.name).sort();
-    expect(standalone).toEqual(['bloom', 'filmLook', 'hdrCamera', 'lensDistortion', 'lensFlare', 'retro', 'ssao', 'wetLens']);
+    expect(standalone).toEqual(['bloom', 'filmLook', 'hdrCamera', 'lensDistortion', 'lensFlare', 'retro', 'ssao', 'watercolor', 'wetLens']);
+  });
+
+  it('수채화 물감 뭉침은 쪽마다 9점을 읽고, 고른 쪽을 훨씬 무겁게 섞는다', () => {
+    expect(WATERCOLOR_SECTOR_TAPS).toHaveLength(9);
+    expect(WATERCOLOR_SECTOR_TAPS.every(([x, y]) => x >= 0 && y >= 0 && x <= 1 && y <= 1)).toBe(true);
+    expect(sectorWeight(0.001) / sectorWeight(0.02)).toBeGreaterThan(50);
+    expect(Number.isFinite(sectorWeight(0))).toBe(true);
+    expect(passOrderProblem(['watercolor', 'ssao'])).toMatch(/휘는/);
+    expect(passOrderProblem(['ssao', 'watercolor', 'filmLook'])).toBeNull();
   });
 });
 

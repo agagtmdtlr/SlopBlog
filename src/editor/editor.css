@@ -730,3 +730,11 @@
   position: fixed;
   z-index: 998;
 }
+
+.te-sculpt-seed {
+  grid-template-columns: 52px 1fr auto auto;
+}
+
+.te-sculpt-seed[hidden] {
+  display: none;
+}

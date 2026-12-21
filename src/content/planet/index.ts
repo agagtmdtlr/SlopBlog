@@ -9,8 +9,21 @@ import {
   type SculptHit,
   type Vec3,
 } from '../../lib/editable';
-import { BrushStroke, directionAround, encodeTerrain, rayHitSurface, surfaceNormal, type SphereHeightField } from '../../lib/heightField';
+import {
+  BrushStroke,
+  directionAround,
+  generateTerrain,
+  packTerrain,
+  rayHitSurface,
+  replaceTerrain,
+  surfaceNormal,
+  type HeightEdit,
+  type SphereHeightField,
+} from '../../lib/heightField';
 import { normalize } from '../../lib/math/math';
+import { debugControls } from '../../lib/profiler';
+import { ScreenPassList } from '../../lib/shading/post';
+import { standaloneNodePassFactories, type NodeScreenPass } from '../../lib/shading/post/node';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
 import { PointerControls } from '../../runtime/controls/pointerControls';
 import type { FrameView } from '../../runtime/frame';
@@ -18,8 +31,8 @@ import type { Graphics } from '../../runtime/render/graphics';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import { PlanetLayer } from './graphics/planetLayer';
-import { PLANET_RADIUS, TERRAIN_FILE, loadTerrain } from './objects/terrain';
-import { TUNED } from './tuning';
+import { PLANET_RADIUS, TERRAIN_FILE, savedTerrain } from './objects/terrain';
+import { PLANET_PASS_OPTIONS, PLANET_TUNING, TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
   ready: ['작은 행성', '손바닥만 한 행성을 이리저리 돌려 봅니다.', '시작하기'],
@@ -55,17 +68,33 @@ class PlanetContent implements ContentInstance {
   });
   private readonly layer: PlanetLayer;
   private readonly field: SphereHeightField;
+  private readonly passes = new ScreenPassList<NodeScreenPass>(standaloneNodePassFactories(TUNED), false);
+  /** 후처리를 쓰는지 (`?post=off`면 끈다). 렌더 모드가 실제가 아니면 땅 모양을 보도록 끈다 */
+  private readonly post = new URLSearchParams(location.search).get('post') !== 'off';
+  private renderMode: RenderMode = 'lit';
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(ctx: RuntimeContext) {
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT, CONTROLS));
     this.pointer = ctx.own(new PointerControls(ctx));
     ctx.graphics.setSkybox(null);
-    this.field = loadTerrain().field;
+    this.field = savedTerrain();
     this.layer = new PlanetLayer(this.field);
     ctx.graphics.addLayer(this.layer);
+    // 후처리: 순서는 튜닝 `post.chain`(처음 수채화). 편집기에서 바꾸면 새 순서로 다시 넘긴다 (빠진 모듈은 엔진이 지운다)
+    debugControls.flag({ param: 'post', on: this.post });
+    ctx.own(this.passes);
+    ctx.graphics.setScreenPasses(this.chain());
+    ctx.own(PLANET_TUNING.onChange(() => ctx.graphics.setScreenPasses(this.chain()), 'post', 'chain'));
     if (import.meta.env.DEV) ctx.own(this.editScene(ctx.graphics));
     this.debug = { camera: this.camera, layer: this.layer, field: this.field };
+  }
+
+  /** 지금 넣을 스크린 패스 */
+  private chain(): NodeScreenPass[] {
+    const names = this.post && this.renderMode === 'lit' ? TUNED.post.chain : [];
+    for (const name of PLANET_PASS_OPTIONS) PLANET_TUNING.setActive(name, names.includes(name));
+    return this.passes.update(names);
   }
 
   /** 편집기 장면: 고를 오브젝트는 아직 없고, 지형 탭의 붓과 렌더 모드를 밝힌다 (개발 서버에서만) */
@@ -74,6 +103,16 @@ class PlanetContent implements ContentInstance {
     let stroke: BrushStroke | null = null;
     const angleOf = (brush: SculptBrush) => brush.radius / PLANET_RADIUS;
     const directionOf = (hit: SculptHit): Vec3 => normalize([hit.point[0] - CENTER[0], hit.point[1] - CENTER[1], hit.point[2] - CENTER[2]]) as Vec3;
+    const sculptEdit = (edit: HeightEdit) => ({
+      undo: () => {
+        edit.undo();
+        this.layer.terrainChanged();
+      },
+      redo: () => {
+        edit.redo();
+        this.layer.terrainChanged();
+      },
+    });
     const toolBrush = (brush: SculptBrush) => ({ tool: brush.tool, angle: angleOf(brush), strength: brush.strength, hardness: brush.hardness });
     const sculpt: EditSculpt = {
       label: '행성 지형',
@@ -103,19 +142,14 @@ class PlanetContent implements ContentInstance {
       end: () => {
         const edit = stroke?.finish() ?? null;
         stroke = null;
-        if (!edit) return null;
-        return {
-          undo: () => {
-            edit.undo();
-            this.layer.terrainChanged();
-          },
-          redo: () => {
-            edit.redo();
-            this.layer.terrainChanged();
-          },
-        };
+        return edit && sculptEdit(edit);
       },
-      file: () => ({ file: TERRAIN_FILE, values: encodeTerrain(field) }),
+      generate: (seed) => {
+        const edit = replaceTerrain(field, () => generateTerrain(field, { seed, seaLevel: TUNED.sea.level }));
+        this.layer.terrainChanged();
+        return sculptEdit(edit);
+      },
+      file: async () => ({ file: TERRAIN_FILE, values: await packTerrain(field) }),
       orbit: (dx, dy) => this.camera.drag(dx, dy),
       zoom: (wheel) => this.camera.zoom(wheel),
     };
@@ -125,7 +159,15 @@ class PlanetContent implements ContentInstance {
       viewProjection: () => graphics.viewProjection(),
       pick: () => [],
       objects: () => [],
-      renderModes: { supported: RENDER_MODES, lightPages: ['light'], set: (mode: RenderMode) => this.layer.setRenderMode(mode) },
+      renderModes: {
+        supported: RENDER_MODES,
+        lightPages: ['light'],
+        set: (mode: RenderMode) => {
+          this.layer.setRenderMode(mode);
+          this.renderMode = mode;
+          graphics.setScreenPasses(this.chain());
+        },
+      },
       sculpt,
     });
   }
@@ -138,6 +180,8 @@ class PlanetContent implements ContentInstance {
 
   update(seconds: number): void {
     this.camera.update(seconds);
+    // 수채화는 시각을 쓰지 않지만 필름 룩을 넣으면 그레인이 흐른다
+    this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: seconds });
   }
 
   render(): FrameView {

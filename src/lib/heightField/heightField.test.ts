@@ -2,18 +2,27 @@ import { describe, expect, it } from 'vitest';
 import {
   BrushStroke,
   FACE_NAMES,
+  PACK_STEPS,
   SphereHeightField,
   brushWeight,
   decodeTerrain,
   encodeTerrain,
+  equirectHeights,
+  equirectUv,
   faceCoords,
   faceDirection,
+  fbm,
   fromBase64,
+  generateTerrain,
+  gradientNoise,
+  packTerrain,
+  replaceTerrain,
   rayHitSurface,
   sphereGrid,
   surfaceMesh,
   surfaceNormal,
   toBase64,
+  unpackTerrain,
   type Brush,
   type Vec3,
 } from '.';
@@ -177,11 +186,114 @@ describe('저장 파일', () => {
     expect(decodeTerrain({ ...file, resolution: 5 }).problem).toMatch(/길이/);
   });
 
+  it('형식 2는 같은 높이를 더 작게 담고, 형식 1도 그대로 읽는다', async () => {
+    const field = new SphereHeightField(32, 0.25);
+    generateTerrain(field, { seed: 7, seaLevel: -0.02 });
+    const old = encodeTerrain(field);
+    const packed = await packTerrain(field);
+    expect(packed.format).toBe(2);
+    expect(JSON.stringify(packed).length).toBeLessThan(JSON.stringify(old).length * 0.7);
+    const back = await unpackTerrain(JSON.parse(JSON.stringify(packed)));
+    const fromOld = await unpackTerrain(JSON.parse(JSON.stringify(old)));
+    expect(back.problem).toBeUndefined();
+    const step = field.relief / PACK_STEPS;
+    for (let k = 0; k < field.heights.length; k++) {
+      expect(Math.abs(back.field!.heights[k] - field.heights[k])).toBeLessThanOrEqual(step / 2 + 1e-7);
+      expect(fromOld.field!.heights[k]).toBeCloseTo(field.heights[k], 4);
+    }
+  });
+
+  it('형식 2의 깨진 면은 까닭을 알린다', async () => {
+    const packed = await packTerrain(new SphereHeightField(4, 0.1));
+    expect((await unpackTerrain({ ...packed, resolution: 5 })).problem).toMatch(/길이/);
+    expect((await unpackTerrain({ ...packed, faces: { ...packed.faces, px: 'AAAA' } })).problem).toMatch(/px/);
+  });
+
   it('다른 해상도로 옮겨 읽는다', () => {
     const coarse = new SphereHeightField(8, 0.2);
     new BrushStroke(coarse).apply({ tool: 'raise', angle: 0.8, strength: 1, hardness: 0 }, [0, 1, 0], 0.3);
     const fine = new SphereHeightField(16, 0.2);
     fine.copyFrom(coarse);
     expect(fine.heightAt([0, 1, 0])).toBeCloseTo(coarse.heightAt([0, 1, 0]), 4);
+  });
+});
+
+describe('무작위 지형', () => {
+  it('잡음은 씨앗이 같으면 같고, 대략 -1~1이다', () => {
+    const a = gradientNoise(3);
+    const b = gradientNoise(3);
+    const c = gradientNoise(4);
+    let max = 0;
+    for (let i = 0; i < 200; i++) {
+      const p = [Math.sin(i) * 3, Math.cos(i * 1.3) * 3, i * 0.07] as const;
+      expect(a(...p)).toBe(b(...p));
+      max = Math.max(max, Math.abs(fbm(a, ...p, 4)));
+    }
+    expect(a(0.3, 0.6, 0.2)).not.toBe(c(0.3, 0.6, 0.2));
+    expect(max).toBeLessThan(1.2);
+  });
+
+  it('씨앗마다 바다와 땅이 고루 있고, 한계 안이며, 이음매가 맞는다', () => {
+    const field = new SphereHeightField(24, 0.25);
+    generateTerrain(field, { seed: 11, seaLevel: -0.02, seaFraction: 0.4 });
+    const { uniques } = field.grid;
+    let sea = 0;
+    for (const k of uniques) {
+      expect(Math.abs(field.heights[k])).toBeLessThanOrEqual(field.relief);
+      if (field.heights[k] < -0.02) sea++;
+    }
+    expect(sea / uniques.length).toBeGreaterThan(0.25);
+    expect(sea / uniques.length).toBeLessThan(0.55);
+    const pairs = field.grid.duplicates;
+    for (let i = 0; i < pairs.length; i += 2) expect(field.heights[pairs[i]]).toBe(field.heights[pairs[i + 1]]);
+    const again = new SphereHeightField(24, 0.25);
+    generateTerrain(again, { seed: 11, seaLevel: -0.02, seaFraction: 0.4 });
+    expect(again.heights).toEqual(field.heights);
+  });
+
+  it('땅 바꾸기는 한 번에 되돌린다', () => {
+    const field = new SphereHeightField(8, 0.25);
+    const before = Float32Array.from(field.heights);
+    const edit = replaceTerrain(field, (f) => generateTerrain(f, { seed: 5, seaLevel: 0 }));
+    const after = Float32Array.from(field.heights);
+    expect(after).not.toEqual(before);
+    edit.undo();
+    expect(field.heights).toEqual(before);
+    edit.redo();
+    expect(field.heights).toEqual(after);
+  });
+
+  it('울퉁불퉁 붓은 고른 땅에 높낮이를 만든다', () => {
+    const field = new SphereHeightField(32, 0.25);
+    const stroke = new BrushStroke(field);
+    for (let i = 0; i < 10; i++) stroke.apply({ tool: 'roughen', angle: 0.6, strength: 1, hardness: 0.3 }, [0, 1, 0], 0.05);
+    let up = 0;
+    let down = 0;
+    for (const h of field.heights) {
+      if (h > 1e-4) up++;
+      if (h < -1e-4) down++;
+    }
+    expect(up).toBeGreaterThan(0);
+    expect(down).toBeGreaterThan(0);
+    expect(stroke.finish()).not.toBeNull();
+  });
+});
+
+describe('높이 그림 (등장방형)', () => {
+  it('칸 가운데 방향의 좌표가 그 칸 가운데이고, 칸 값이 그 방향의 높이다', () => {
+    const field = new SphereHeightField(16, 0.25);
+    generateTerrain(field, { seed: 3, seaLevel: 0 });
+    const width = 32;
+    const height = 16;
+    const out = equirectHeights(field, width, height);
+    for (const [i, j] of [[0, 0], [5, 3], [31, 15], [16, 8]]) {
+      const lon = ((i + 0.5) / width) * Math.PI * 2 - Math.PI;
+      const lat = ((j + 0.5) / height - 0.5) * Math.PI;
+      const dir: Vec3 = [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)];
+      const [u, v] = equirectUv(dir);
+      expect(u).toBeCloseTo((i + 0.5) / width, 6);
+      expect(v).toBeCloseTo((j + 0.5) / height, 6);
+      expect(out[j * width + i]).toBeCloseTo(field.heightAt(dir), 6);
+    }
   });
 });

@@ -199,12 +199,19 @@ export function surfaceMesh(field: SphereHeightField, radius: number, positions:
     const nx = uy * vz - uz * vy;
     const ny = uz * vx - ux * vz;
     const nz = ux * vy - uy * vx;
-    for (const v of [indices[t], indices[t + 1], indices[t + 2]]) {
-      const o = canon[v] * 3;
-      normals[o] += nx;
-      normals[o + 1] += ny;
-      normals[o + 2] += nz;
-    }
+    // 세 꼭짓점에 면 법선을 더한다 (배열을 만들지 않게 풀어 적는다: 128칸이면 삼각형이 20만 개다)
+    const oa = canon[indices[t]] * 3;
+    const ob = canon[indices[t + 1]] * 3;
+    const oc = canon[indices[t + 2]] * 3;
+    normals[oa] += nx;
+    normals[oa + 1] += ny;
+    normals[oa + 2] += nz;
+    normals[ob] += nx;
+    normals[ob + 1] += ny;
+    normals[ob + 2] += nz;
+    normals[oc] += nx;
+    normals[oc + 1] += ny;
+    normals[oc + 2] += nz;
   }
   for (const u of grid.uniques) {
     const o = u * 3;

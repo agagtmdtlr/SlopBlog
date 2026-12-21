@@ -11,6 +11,7 @@ import { WET_LENS_PARAMS } from './wetLens/params';
 import { TITLE_CARD_PARAMS } from './titleCard/params';
 import { RETRO_PARAMS } from './retro/params';
 import { HDR_CAMERA_PARAMS } from './hdrCamera/params';
+import { WATERCOLOR_PARAMS } from './watercolor/params';
 
 /**
  * 스크린 패스 모듈 목록 (docs/tools/editor.md). 만들지 않고도(GPU 없이) 순서를 검사하고 편집기에 보일 수 있게
@@ -118,6 +119,15 @@ export const PASS_MODULES = {
     warps: true,
     params: RETRO_PARAMS,
     file: '../node/passes/retro.ts',
+    standalone: true,
+  },
+  watercolor: {
+    name: 'watercolor',
+    label: '수채화',
+    kind: 'linear',
+    warps: true,
+    params: WATERCOLOR_PARAMS,
+    file: '../node/passes/watercolor.ts',
     standalone: true,
   },
   filmLook: {
