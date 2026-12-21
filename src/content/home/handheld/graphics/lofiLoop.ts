@@ -1,4 +1,4 @@
-import { averageLinearColor } from './screenLight';
+import { averageLinearColor } from '../look/screenColor';
 import { createRandom as random } from '../../../../lib/math/random';
 import { newCanvas } from '../../canvasArt';
 

@@ -85,10 +85,10 @@ async function loadModel(
   return { root, meshes };
 }
 
-/** CRT 모니터 (three 길 `graphics/deskMonitor.ts`): 케이스 재질 하나, 화면 유리는 꺼진 화면 */
-export function loadMonitor(): Promise<{ root: Node; screen: Mesh | null }> {
+/** CRT 모니터 (three 길 `graphics/deskMonitor.ts`): 케이스 재질 하나, 화면 유리는 `screen`(CRT 화면 재질, 없으면 꺼진 화면) */
+export function loadMonitor(screen?: Material): Promise<{ root: Node; screen: Mesh | null }> {
   const caseMaterial = homeSceneMaterial(monitorCaseSpec());
-  const glass = homeUnlitMaterial({ color: SCREEN_OFF, toneMapped: false, label: 'crt screen' });
+  const glass = screen ?? homeUnlitMaterial({ color: SCREEN_OFF, toneMapped: false, label: 'crt screen' });
   return loadModel(
     MONITOR_MODEL.asset,
     MONITOR.scale,
