@@ -43,6 +43,8 @@
 
 창 구멍 그림(창틀·고정된 앞 창짝 막대)은 캔버스(1024²)에 한 번 그려 한 번 올리고, 커튼·잎 그늘은 GPU에서 그린다 (2026-12-14 사용자 요청: 휴대폰에서 가지·천을 함께 꺼야 프레임이 돌아왔다. 둘 다 이 그림을 다시 그리게 하는데 캔버스 흐림 필터와 4MB 다시 올리기가 무거웠다). `renderWindowMask`(`windowLight.ts`)가 장면을 그리기 전에 바뀐 것이 있으면 초당 12번까지 커튼 띠(덮어 칠하기)·잎(가운데에서 부채꼴)·가지(사각형, 끝을 굵기 절반 늘임)·움직이는 오른쪽 창짝 막대 테(사각형 넷, 검게 곱함)를 1024² 타깃(2026-12-14엔 512², 2026-12-18 사용자 요청으로 되돌림)에 삼각형으로 그리고, 가로·세로 가우스 흐림 뒤 창 구멍 그림을 곱한다 (`windowMaskGpu.ts`). 결과 타깃의 텍스처가 책상 재질·먼지·빛줄기가 읽는 가림 그림이다. 프로파일러 구간 `winlight`가 이 일을 잰다.
 
+그릴 거리(창 구멍 캔버스 `drawWindowHole`, 그늘 층 삼각형 `shadowTriangles`, 해 쪽으로 거슬러 창 면에 옮기기 `toWindowPlane`)는 three 없이 `look/windowMask.ts`에 있고, 그림 자리 행렬·해 방향은 `look/homeLights.ts`다. three 길은 `shaders/windowMask.ts`(`WindowMaskNodeRenderer`), gpu 길은 `graphics/gpu/windowMaskFeature.ts`(`WindowMaskFeature`, render 층 기능)가 같은 차례로 그린다. gpu 길은 three가 렌더 타깃을 위아래 뒤집어 읽는 몫을 마지막 흐림에서 뒤집어 내, 재질이 같은 자리를 읽는다 (`tools/gpu/windowMask.gpucheck.ts`가 두 그림을 견준다).
+
 ## 창 여닫기
 
 2026-12-14 사용자 요청: 마우스로 끌어 창문을 열고 닫는다. 터치도 같다.

@@ -26,7 +26,7 @@
 | H1 | 재질 값 묶음 한 벌 (정리 C): 소품마다 따로 있던 재질 감싸개를 묶음 하나로, 캔버스·값 그림을 three 없는 텍스처로 | #265 |
 | H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF. 소품이 많아 여러 PR로 나눈다 (H2a 거울과 아틀라스 상자 소품 넷 #266, H2b 책상·의자·팔레트 #267, H2c 정적 소품 다섯 #268, H2d 움직이는 소품 다섯 #269, H2e 시계·달력·전화 #270, H2f 음악 기기·본체·키보드·마우스 #271, H2g 벽 포스터·디스크·멀티탭 #272, H2h 모니터 스티커·천장 등 #273. 방·창·창밖은 H3, 커튼은 H4) | #266~#273 |
 | H3 | 방 구성: 책상 장면 트리·배치(`deskScene`·`spawnLayout`)를 scene 데이터로, 공간 표(정리 9) 하나로. H3a 공간 표 #274, H3b 방 벽·창·하늘 판 #275, H3c 장면 트리 | H3c 이 PR |
-| H4 | 조명·그림자: 해 그림자·창 가림·화면 빛·천장 등·커튼 (그림자 공통 코드, 정리 6). H4a 공용 PBR에 빛 배율·환경 맵·창빛 가림 변형, H4b 그림을 gpu 길에서 굽기 | H4a 이 PR |
+| H4 | 조명·그림자: 해 그림자·창 가림·화면 빛·천장 등·커튼 (그림자 공통 코드, 정리 6). H4a 공용 PBR에 빛 배율·환경 맵·창빛 가림 변형 #277, H4b 창빛 가림 그림, H4c 방 환경·화면 그림자·커튼 | H4b 이 PR |
 | H5 | gpu 그리기: 메인 페이지 보기(`handheldView`)의 gpu 짝, 정적 묶기, `?engine=gpu` | |
 | H6 | 후처리 체인: ssao·빛줄기·제목 카드·레트로·필름 느낌 | |
 | H7 | 고르기·편집기 잇기, 문서 정리 | |
@@ -66,7 +66,7 @@ glTF 모델(모니터 몸체, 이어폰, 게임기, 의자에 걸친 가디건)�
 메인 방 빛은 공용 PBR의 재질 값·변형으로 gpu 길에 잇는다 (`lib/shading/wgsl`의 `pbr` 타입, [../../lib/shading/wgsl.md](../../lib/shading/wgsl.md)). three 길 광원 묶음(`graphics/materials.ts`의 `HOME_LIGHTS`)과 같은 몫이다:
 
 - **해:** 방향·색은 프레임 빛 묶음, 소품마다 받는 배율(`sunBoost`)은 재질 값 `lightScale`, 그림자는 해 그림자 기능(`ShadowFeature`).
-- **창빛 가림 그림:** 변형 `LIGHT_MASK`. 그림 자리 행렬(`windowMaskMatrix`, 월드 → 창 면 uv)은 `look/homeLights.ts`에 있고 three 길 그림도 같은 행렬을 쓴다. 그림은 이름표 `HOME_LIGHT_MASK`에 gpu 길이 단다 (H4b).
+- **창빛 가림 그림:** 변형 `LIGHT_MASK`. 그림 자리 행렬(`windowMaskMatrix`, 월드 → 창 면 uv)은 `look/homeLights.ts`에 있고 three 길 그림도 같은 행렬을 쓴다. 그림은 gpu 길 기능 `WindowMaskFeature`(`graphics/gpu/windowMaskFeature.ts`)가 그려 이름표 `HOME_LIGHT_MASK`에 단다.
 - **방 빛:** 변형 `ENV_MAP`(환경 큐브 맵, 이름표 `HOME_ENVIRONMENT`). 세기는 `HOME_ROOM` 세기 × 소품 배율(`roomBoost`)을 `syncHomeSceneMaterial`이 넣는다. 세기 0이면 하늘·땅 빛으로 돌아간다.
 - **화면 빛·천장 등:** 판 광원(프레임 `panel*`). 화면 빛 그림자는 H4b에서 기능으로 더한다.
 
@@ -115,3 +115,5 @@ node tools/gpu/homeFingerprintDiff.mjs /tmp/main.json /tmp/pr.json
 **H3c 장면 트리.** 메인 방 장면을 three 없는 scene 노드 트리로 짓는 `deskSceneNodes`를 더했다 (위 "방 구성"). three 길은 그대로이고, 지문 도구가 두 트리에서 배치 파일의 소품마다, 책상·방·천장 등과 디스크 조각마다 월드 행렬이 같음을 확인한다 (`npm run test:gpu`, CI에는 Dawn이 없어 로컬에서 돈다).
 
 **H4a 빛 변형.** 공용 PBR WGSL판에 해 배율(`lightScale`), 환경 큐브 맵(`ENV_MAP`, three 길 `envMap`과 같은 식), 직사광 가림 그림(`LIGHT_MASK`)을 더했고, 소품 scene 재질이 이것을 켠다 (위 "빛"). 창빛 그림의 해 방향·범위·행렬은 `look/homeLights.ts`로 옮겨 three 길도 같은 값을 쓴다. three 길 화면은 그대로다 (지문 같음). 변형마다 WGSL은 Dawn에서 컴파일된다 (`tools/gpu/materials.gpucheck.ts`).
+
+**H4b 창빛 가림 그림.** 그림의 그릴 거리(창 구멍 캔버스, 커튼·잎·움직이는 창짝 그늘 층 삼각형)를 three 없는 `look/windowMask.ts`로 옮기고, gpu 길 render 층 기능 `WindowMaskFeature`가 three 길과 같은 차례(그늘 층 → 가로·세로 가우스 흐림 × 창 구멍)로 그린다. gpu 층 섞기에 곱하기(`multiply`)를 더했다. 두 길 그림은 줄 차례만 뒤집혀 같다 (`tools/gpu/windowMask.gpucheck.ts`, three는 렌더 타깃을 uv 위아래 뒤집어 읽는다). three 길 화면은 그대로다 (지문 같음).
