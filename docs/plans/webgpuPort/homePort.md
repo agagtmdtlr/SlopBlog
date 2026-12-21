@@ -25,7 +25,7 @@
 |---|---|---|
 | H1 | 재질 값 묶음 한 벌 (정리 C): 소품마다 따로 있던 재질 감싸개를 묶음 하나로, 캔버스·값 그림을 three 없는 텍스처로 | #265 |
 | H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF. 소품이 많아 여러 PR로 나눈다 (H2a 거울과 아틀라스 상자 소품 넷 #266, H2b 책상·의자·팔레트 #267, H2c 정적 소품 다섯 #268, H2d 움직이는 소품 다섯 #269, H2e 시계·달력·전화 #270, H2f 음악 기기·본체·키보드·마우스 #271, H2g 벽 포스터·디스크·멀티탭 #272, H2h 모니터 스티커·천장 등 #273. 방·창·창밖은 H3, 커튼은 H4) | #266~#273 |
-| H3 | 방 구성: 책상 장면 트리·배치(`deskScene`·`spawnLayout`)를 scene 데이터로, 공간 표(정리 9) 하나로. H3a 공간 표 #274, H3b 방 벽·창·하늘 판 | H3b 이 PR |
+| H3 | 방 구성: 책상 장면 트리·배치(`deskScene`·`spawnLayout`)를 scene 데이터로, 공간 표(정리 9) 하나로. H3a 공간 표 #274, H3b 방 벽·창·하늘 판 #275, H3c 장면 트리 | H3c 이 PR |
 | H4 | 조명·그림자: 해 그림자·창 가림·화면 빛·천장 등·커튼 (그림자 공통 코드, 정리 6) | |
 | H5 | gpu 그리기: 메인 페이지 보기(`handheldView`)의 gpu 짝, 정적 묶기, `?engine=gpu` | |
 | H6 | 후처리 체인: ssao·빛줄기·제목 카드·레트로·필름 느낌 | |
@@ -56,6 +56,10 @@ scene 짝 `homeSceneMaterial(spec)`(`look/`)은 scene `Material`(공용 PBR 타�
 glTF 모델(모니터 몸체, 이어폰, 게임기, 의자에 걸친 가디건)은 길마다 불러온다: three 길은 지금처럼 `GLTFLoader`로, gpu 길은 `lib/gltf`(`parseGlb`·`buildGltfScene`)로 같은 리소스를 읽어 scene 노드로 짓는다 (H5). 재질 값 묶음(`monitorCaseSpec` 따위)은 두 길이 함께 쓴다.
 
 여러 소품이 함께 쓰는 짓기 도구도 `look/`에 scene 판이 있다: 책상 치수·마감 재질(`look/studentDesk.ts`의 `finishMaterial`)과 상자 묶음(`SceneParts`, 둥근 상자 저장본은 `cachedSceneGeometry`), 재질별 합치기(`look/chair.ts`의 `mergeByMaterial`), 팔레트 그림(`look/paletteAtlas.ts`). 아직 옮기지 않은 소품이 쓰는 three 판(`Parts`·`finish`·`paletteAtlas`)은 `graphics/`에 남고 그림(`paletteMaps`)과 값 묶음은 같은 것을 쓴다.
+
+## 방 구성
+
+메인 방 장면은 scene 노드 트리 한 벌로도 짓는다 (`look/deskNodes.ts`의 `deskSceneNodes`, three 없음). 눕힌 판(`root`) 아래 책상·방(벽·창·하늘 판·커튼 봉, 천장 등)과 배치 파일 차례의 소품이고, 소품 자리는 공간 표(`look/deskSpaces.ts`의 `deskPose`)가 정한다. 종류마다 노드를 짓는 표(`buildNode`)가 소품 노드 함수(`magazineNodes` 따위)를 부른다. glTF 모델 소품(게임기·모니터·이어폰)은 자리만 잡은 빈 노드이고 모델은 그리는 길이 불러 단다 (모니터 스티커는 붙어 있다). three 길(`graphics/deskScene.ts`)은 지금처럼 three 짝으로 짓고, 지문 도구가 두 트리의 소품·책상·방 월드 행렬이 같은지 견준다 (`tools/gpu/homeScene.gpucheck.ts`). gpu 길(H5)은 이 트리를 그리고, 소품 노드 함수가 돌려준 움직임 함수(선풍기 `FanMotion.pose` 따위)를 프레임 고리에서 부른다.
 
 ## 확인
 
@@ -98,3 +102,5 @@ node tools/gpu/homeFingerprintDiff.mjs /tmp/main.json /tmp/pr.json
 **H3a 공간 표.** 놓이는 곳 넷(책상 판·방 바닥·뒤 벽·창 벽)의 바탕과 종류마다 받침(장패드·다이어리 윗면, 게임기 뒷면)을 `look/deskSpaces.ts` 표 하나로 모았다. 전에는 소품을 놓는 셈(`deskObjects.ts`의 `placeOnWall`·`placeOnFloor`…, `deskPlacement.ts`의 `windowWallBasis`)과 편집기 판 행렬(`deskScene.ts`)이 같은 바탕을 따로 적었다. 이제 소품 자리는 `deskPose`(three 없음)가 구하고 three 길은 `applyPose`로 옮기기만 한다. gpu 길은 같은 값을 `placeNode`로 scene 노드에 넣는다 (H5). 지문은 main과 같다.
 
 **H3b 방 벽·창·하늘 판.** 방 벽·천장·바닥(`look/deskRoom.ts`), 미닫이 창(`look/window.ts`)과 창짝 자리·열린 몫(`look/sash.ts`, 창빛 가림 그림은 `watchWindowOpen`으로 따라간다), 커튼 봉, 창밖 하늘 판(빛 안 받는 재질 묶음)을 옮겼다. 커튼 자락과 창밖 풍경(직접 짠 흔들림 셰이더)은 three 길 짝(`graphics/deskRoom.ts`)이 붙이고, 그리는 차례가 전과 같게 커튼을 하늘 판 앞에 끼운다. 창을 끌어 여닫는 고르기 판만 three 길에 남는다 (고르기는 H7). 지문은 main과 같다.
+
+**H3c 장면 트리.** 메인 방 장면을 three 없는 scene 노드 트리로 짓는 `deskSceneNodes`를 더했다 (위 "방 구성"). three 길은 그대로이고, 지문 도구가 두 트리에서 배치 파일의 소품마다, 책상·방·천장 등과 디스크 조각마다 월드 행렬이 같음을 확인한다 (`npm run test:gpu`, CI에는 Dawn이 없어 로컬에서 돈다).
