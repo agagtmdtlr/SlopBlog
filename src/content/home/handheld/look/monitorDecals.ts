@@ -1,4 +1,5 @@
-import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
+import { Geometry } from '../../../../lib/geometry';
+import { Vector3 } from '../../../../lib/math';
 
 /**
  * CRT 모니터 겉면의 스티커와 포스트잇 (2026-12-13 사용자 요청: 캐릭터·카피·로고 같은 여러 스티커, 앞면에 할 일·아이디·비밀번호·메일·연락처를 적은 포스트잇.
@@ -126,7 +127,13 @@ export type NoteArt = keyof typeof NOTES;
 export const NOTE_LINES: Readonly<Record<NoteArt, { title: string; lines: readonly (readonly [string, ('box' | 'done' | 'heart')?])[] }>> = {
   todo: {
     title: 'TODAY',
-    lines: [['feed the cat', 'done'], ['fix curtain bug', 'box'], ['reply to emails', 'box'], ['git push by 6pm', 'box'], ['buy coffee beans', 'done']],
+    lines: [
+      ['feed the cat', 'done'],
+      ['fix curtain bug', 'box'],
+      ['reply to emails', 'box'],
+      ['git push by 6pm', 'box'],
+      ['buy coffee beans', 'done'],
+    ],
   },
   login: {
     title: 'LOGIN',
@@ -251,14 +258,7 @@ interface Sheet {
   readonly indices: number[];
 }
 
-function addGrid(
-  out: Sheet,
-  nx: number,
-  ny: number,
-  place: (s: number, t: number) => Vector3,
-  uv: readonly [number, number, number, number],
-  flip: boolean,
-): void {
+function addGrid(out: Sheet, nx: number, ny: number, place: (s: number, t: number) => Vector3, uv: readonly [number, number, number, number], flip: boolean): void {
   const base = out.positions.length / 3;
   for (let j = 0; j <= ny; j++) {
     for (let i = 0; i <= nx; i++) {
@@ -304,7 +304,11 @@ function framePoint(face: DecalFace, at: readonly [number, number], turn: number
   return (x: number, y: number, h: number) => {
     const a = at[0] + x * c - y * s;
     const b = at[1] + x * s + y * c;
-    return origin.clone().addScaledVector(u, a).addScaledVector(v, b).addScaledVector(n, lift + h);
+    return origin
+      .clone()
+      .addScaledVector(u, a)
+      .addScaledVector(v, b)
+      .addScaledVector(n, lift + h);
   };
 }
 
@@ -360,13 +364,13 @@ function addNote(out: Sheet, spot: NoteSpot): void {
 }
 
 /** 모니터 한 대의 스티커·포스트잇 모양 (모니터 그룹 안 미터 좌표, 그룹이 월드로 키운다) */
-export function buildDecalGeometry(set: DecalSet): BufferGeometry {
+export function buildDecalGeometry(set: DecalSet): Geometry {
   const sheet: Sheet = { positions: [], uvs: [], indices: [] };
   for (const spot of set.stickers) addSticker(sheet, spot);
   for (const spot of set.notes) addNote(sheet, spot);
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(sheet.positions, 3));
-  geometry.setAttribute('uv', new Float32BufferAttribute(sheet.uvs, 2));
+  const geometry = new Geometry();
+  geometry.setAttribute('position', new Float32Array(sheet.positions), 3);
+  geometry.setAttribute('uv', new Float32Array(sheet.uvs), 2);
   geometry.setIndex(sheet.indices);
   geometry.computeVertexNormals();
   return geometry;
