@@ -179,6 +179,28 @@ export class Vector3 {
     return this.x * v.x + this.y * v.y + this.z * v.z;
   }
 
+  negate(): this {
+    this.x = -this.x;
+    this.y = -this.y;
+    this.z = -this.z;
+    return this;
+  }
+
+  /** 단위 축 `axis` 둘레로 `angle`(라디안)만큼 돌린다 (three `applyAxisAngle`와 같은 식: 축-각 사원수를 곱한다) */
+  applyAxisAngle(axis: { readonly x: number; readonly y: number; readonly z: number }, angle: number): this {
+    const half = angle / 2;
+    const s = Math.sin(half);
+    const qx = axis.x * s, qy = axis.y * s, qz = axis.z * s, qw = Math.cos(half);
+    const vx = this.x, vy = this.y, vz = this.z;
+    const tx = 2 * (qy * vz - qz * vy);
+    const ty = 2 * (qz * vx - qx * vz);
+    const tz = 2 * (qx * vy - qy * vx);
+    this.x = vx + qw * tx + qy * tz - qz * ty;
+    this.y = vy + qw * ty + qz * tx - qx * tz;
+    this.z = vz + qw * tz + qx * ty - qy * tx;
+    return this;
+  }
+
   cross(v: Vector3): this {
     return this.crossVectors(this, v);
   }

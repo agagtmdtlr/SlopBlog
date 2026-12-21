@@ -5,7 +5,7 @@
 - **기준:** main `82d23b0` (2026-12-14)
 - **규칙:** [rules.md](../../rules.md)의 "컨셉"(실제 회사 이름·로고를 쓰지 않음), 셰이더 보이는 값은 튜닝으로
 
-경로는 `src/content/home/` 기준이다. 코드는 `handheld/graphics/outsideView.ts`(2026-12-13 사용자 요청: 창밖 풍경의 디테일을 3D 오브제로. 다섯 층 계획 중 사용자가 이웃 지붕·전깃줄과 나뭇가지를 골랐다), 셰이더는 `shaders/outside.ts`(TSL), 튜닝은 `outside`(편집기 "창밖"), 테스트는 `handheld/outside.test.ts`다. 리소스는 없다 (모두 코드로 만든다).
+경로는 `src/content/home/` 기준이다. 코드는 three 없는 모양·흔들림·잎 그늘 셈 `handheld/look/outside.ts`와 three 길 `handheld/graphics/outsideView.ts`(2026-12-13 사용자 요청: 창밖 풍경의 디테일을 3D 오브제로. 다섯 층 계획 중 사용자가 이웃 지붕·전깃줄과 나뭇가지를 골랐다), gpu 길 `handheld/graphics/gpu/homeOutside.ts`(재질 `home.outside`, 같은 식의 WGSL), 셰이더는 `shaders/outside.ts`(TSL), 튜닝은 `outside`(편집기 "창밖"), 테스트는 `handheld/outside.test.ts`다. 리소스는 없다 (모두 코드로 만든다).
 
 ## 보이는 자리
 

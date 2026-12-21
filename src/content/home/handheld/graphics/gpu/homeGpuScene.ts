@@ -26,6 +26,9 @@ import { enableCurtainMask, type CurtainMaskGpu } from './curtainMask';
 import { enableDuskEnvironment } from './duskEnvironment';
 import { enableScreenShadow, type ScreenShadowGpu } from './screenShadow';
 import { HOME_TYPES } from './homeTypes';
+import { HomeOutside } from './homeOutside';
+import type { ImageTexture } from '../../../../../lib/texture';
+import type { CurtainShadow } from '../../look/windowMask';
 import { blankLcd, homeHandheld, loadEarphones, loadGarment, loadMonitor } from './homeModels';
 import { WindowMaskFeature } from './windowMaskFeature';
 import { TitleMaskFeature } from './titleMaskFeature';
@@ -50,6 +53,9 @@ export class HomeGpuScene {
   /** 제목을 앞에서 가리는 로봇의 깊이 그림 (후처리 제목 카드가 읽는다) */
   readonly titleMask: TitleMaskFeature;
   private readonly materials: Material[] = [];
+  /** 창밖 이웃 지붕·전깃줄·나뭇가지 (하늘 판 앞, 잎 그늘을 창빛 가림 그림에 넣는다) */
+  readonly outside: HomeOutside;
+  private curtainShadow: readonly CurtainShadow[] | null = null;
   private readonly wear: GpuTexture;
   private readonly deskUp: Vec3;
   /** 책상 위 휴대용 게임기 (공용 모델의 scene 판) */
@@ -76,6 +82,9 @@ export class HomeGpuScene {
     this.handheld = homeHandheld(blankLcd(), createRansomCanvas(title, { letterSize: 72 }));
     this.nodes.object('handheld')?.node.add(this.handheld.root);
     this.ready = this.loadModels(onError);
+    const room = this.nodes.room;
+    this.outside = new HomeOutside({ mesh: room.sky, texture: room.skyMaterial.texture('map') as ImageTexture }, { direction: SUN_WORLD, ambient: DUSK_AMBIENT.sky });
+    room.root.add(this.outside.root);
     this.collectMaterials(this.nodes.root);
 
     // 해: 판 좌표의 해 쪽(`SUN_ON_DESK`)을 판 기울기만큼 돌린 월드 방향, 색은 튜닝 `windowSun` (three 길 `DUSK`)
@@ -87,7 +96,7 @@ export class HomeGpuScene {
     // 창빛 가림 그림: 창 구멍 캔버스 위에 커튼·창짝 그늘 층을 곱하고 흐린다 (three 길 `windowLightMask`와 같은 크기·흐림)
     const hole = drawWindowHole(WINDOW_MASK_SIZE, WINDOW.blur * Math.SQRT2, false);
     this.windowMask = new WindowMaskFeature(HOME_LIGHT_MASK, render.textures, { size: WINDOW_MASK.size, hole, blurPixels: (WINDOW.blur * WINDOW_MASK.size) / WINDOW_MASK_SIZE });
-    this.windowMask.setTriangles(shadowTriangles(null, null));
+    this.windowMask.setTriangles(shadowTriangles(null, this.outside.leafShadow));
     render.enable(this.windowMask);
     this.titleMask = new TitleMaskFeature(this.nodes.objects.flatMap(({ instance }) => instance.titleMask ?? []));
     render.enable(this.titleMask);
@@ -198,8 +207,11 @@ export class HomeGpuScene {
     const dt = this.lastSeconds === null ? 0 : Math.min(Math.max(seconds - this.lastSeconds, 0), 0.05);
     this.lastSeconds = seconds;
     this.animate(seconds, dt);
+    // 커튼이 바람에 움직였거나 잎 그늘을 다시 셌으면 창빛 가림 그림의 그늘을 다시 그린다 (three 길 `windowLight.ts`처럼 둘을 합친다)
     const shadows = this.nodes.room.curtain.update(seconds);
-    if (shadows) this.windowMask.setTriangles(shadowTriangles(shadows, null));
+    if (shadows) this.curtainShadow = shadows;
+    const leaves = this.outside.update(seconds);
+    if (shadows || leaves) this.windowMask.setTriangles(shadowTriangles(this.curtainShadow, this.outside.leafShadow));
     this.curtainMask.update(seconds);
     this.applyLights();
     for (const material of this.materials) syncMaterial(material);
