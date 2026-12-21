@@ -1,6 +1,6 @@
 # 편집기와 튜닝: main에 반영하기
 
-원래 폴더(main) 서버의 편집기가 고친 값 파일(`tuning.json`·`layout.json`)을 main과 주고받는 길을 다룬다 (`tools/tuning/publish.mjs`, `mergeValues.mjs`). [editor.md](../editor.md)의 나눈 문서다.
+원래 폴더(main) 서버의 편집기가 고친 값 파일(`tuning.json`·`layout.json`·지형 `terrain.json`)을 main과 주고받는 길을 다룬다 (`tools/tuning/publish.mjs`, `mergeValues.mjs`). [editor.md](../editor.md)의 나눈 문서다.
 
 - **기준:** 2026-12-17 (값 단위 병합)
 - **규칙:** [rules.md](../../rules.md) "병렬 작업", 결정 M22 ([workflow.md](../../dev/workflow.md)), D11 ([editor.md](../editor.md))

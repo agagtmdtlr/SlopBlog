@@ -1,0 +1,148 @@
+import { Group, Mesh, SphereGeometry, Vector3, type Material } from 'three';
+import { abs, float, frontFacing, mix, normalView, normalWorldGeometry, select, vec3 } from 'three/tsl';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
+import type { RenderMode } from '../../../lib/editable';
+import type { SphereHeightField } from '../../../lib/heightField';
+import { SphereTerrainGeometry } from '../../../lib/heightField/graphics/sphereTerrain';
+import { PBR_CLAY, type SceneLights } from '../../../lib/shading';
+import { srgbToLinear } from '../../../lib/shading/node/color';
+import { createPbrNodeMaterial } from '../../../lib/shading/node';
+import type { FrameView } from '../../../runtime/frame';
+import type { RenderLayer } from '../../../runtime/render/graphics';
+import { PLANET_RADIUS } from '../objects/terrain';
+import { terrainCoat, terrainColorUniforms } from '../shaders/terrainColor';
+import { PLANET_TUNING, TUNED } from '../tuning';
+
+/** 바다 구의 나눔 (가로·세로) */
+const SEA_SEGMENTS = [96, 64] as const;
+
+/**
+ * 작은 행성을 그리는 층 (docs/content/planet.md): 높이 마당으로 구운 땅 메시와 해수면의 바다 구.
+ * 땅 높이는 `terrainChanged`로 다시 굽는다 (편집기 지형 탭). 렌더 모드(광원·와이어·노멀)는 개발 서버에서만 바꿔 끼운다.
+ */
+export class PlanetLayer implements RenderLayer {
+  readonly object = new Group();
+  private readonly terrain: SphereTerrainGeometry;
+  private readonly ground: Mesh;
+  private readonly sea: Mesh;
+  private readonly seaGeometry = new SphereGeometry(1, ...SEA_SEGMENTS);
+  private seaMaterial: Material;
+  private readonly groundMaterial: Material;
+  private readonly sunDirection = new Vector3(0, 1, 0);
+  private readonly sunColor = new Vector3();
+  private readonly sky = new Vector3();
+  private readonly groundLight = new Vector3();
+  private readonly seaColor = new Vector3();
+  private readonly lights: SceneLights;
+  private readonly colors = terrainColorUniforms();
+  private readonly debugMaterials = new Map<'wireframe' | 'normals', Material>();
+  private mode: RenderMode = 'lit';
+  private readonly stops: (() => void)[] = [];
+
+  constructor(field: SphereHeightField) {
+    // 둘레 빛의 위쪽은 해 쪽: 낮 쪽은 하늘빛, 밤 쪽은 어두운 빛을 받는다
+    this.lights = {
+      sun: { direction: this.sunDirection, color: this.sunColor },
+      ambient: { sky: this.sky, ground: this.groundLight, up: this.sunDirection },
+    };
+    this.terrain = new SphereTerrainGeometry(field, PLANET_RADIUS);
+    this.groundMaterial = createPbrNodeMaterial({ lights: this.lights, coat: terrainCoat(this.colors) });
+    this.ground = new Mesh(this.terrain.geometry, this.groundMaterial);
+    this.ground.name = 'planet-ground';
+    this.seaMaterial = this.createSeaMaterial();
+    this.sea = new Mesh(this.seaGeometry, this.seaMaterial);
+    this.sea.name = 'planet-sea';
+    this.object.add(this.ground, this.sea);
+    this.stops.push(
+      PLANET_TUNING.onChange(() => {
+        this.seaMaterial.dispose();
+        this.seaMaterial = this.createSeaMaterial();
+        if (this.mode === 'lit' || this.mode === 'lighting') this.sea.material = this.seaMaterial;
+      }, 'sea', 'opacity'),
+    );
+  }
+
+  private createSeaMaterial(): Material {
+    return createPbrNodeMaterial({
+      lights: this.lights,
+      baseColor: this.seaColor,
+      roughness: PLANET_TUNING.uniform('sea', 'roughness'),
+      opacity: TUNED.sea.opacity,
+    });
+  }
+
+  /** 땅 높이가 바뀌었다: 메시를 다시 굽는다 */
+  terrainChanged(): void {
+    this.terrain.update();
+  }
+
+  /** 편집기 렌더 모드 (개발 서버에서만 부른다). 광원 보기는 공용 PBR의 회색 흙, 와이어·노멀은 땅만 그린다 */
+  setRenderMode(mode: RenderMode): void {
+    this.mode = mode;
+    PBR_CLAY.value = mode === 'lighting' ? 1 : 0;
+    if (mode === 'wireframe' || mode === 'normals') {
+      this.ground.material = this.debugMaterial(mode);
+      this.sea.material = this.seaMaterial;
+    } else {
+      this.ground.material = this.groundMaterial;
+      this.sea.material = this.seaMaterial;
+    }
+  }
+
+  private debugMaterial(mode: 'wireframe' | 'normals'): Material {
+    let material = this.debugMaterials.get(mode);
+    if (material) return material;
+    const node = new MeshBasicNodeMaterial();
+    if (mode === 'normals') {
+      const faceNormal = select(frontFacing, normalWorldGeometry, normalWorldGeometry.negate());
+      node.colorNode = srgbToLinear(vec3(faceNormal).mul(0.5).add(0.5));
+    } else {
+      node.wireframe = true;
+      node.colorNode = vec3(mix(float(0.12), float(0.85), abs(normalView.z)));
+    }
+    material = node;
+    this.debugMaterials.set(mode, material);
+    return material;
+  }
+
+  update({ environment }: FrameView): void {
+    const l = TUNED.light;
+    this.sunDirection.set(...environment.lightDirection);
+    this.sunColor.set(...l.sunColor).multiplyScalar(l.sunStrength);
+    this.sky.set(...l.sky).multiplyScalar(l.ambient);
+    this.groundLight.set(...l.ground).multiplyScalar(l.ambient);
+
+    const t = TUNED.terrain;
+    const c = this.colors;
+    c.radius.value = PLANET_RADIUS;
+    c.seaLevel.value = TUNED.sea.level;
+    c.beach.value = t.beach;
+    c.forestLine.value = t.forestLine;
+    c.rockLine.value = t.rockLine;
+    c.snowLine.value = t.snowLine;
+    c.blend.value = t.blend;
+    c.cliff.value = t.cliff;
+    c.roughness.value = t.roughness;
+    c.sand.value.set(...t.sand);
+    c.grass.value.set(...t.grass);
+    c.forest.value.set(...t.forest);
+    c.rock.value.set(...t.rock);
+    c.snow.value.set(...t.snow);
+
+    const sea = TUNED.sea;
+    this.seaColor.set(...sea.color);
+    this.sea.scale.setScalar(PLANET_RADIUS + sea.level);
+    // 와이어·노멀에서는 땅 모양만 본다
+    this.sea.visible = sea.visible && (this.mode === 'lit' || this.mode === 'lighting');
+  }
+
+  dispose(): void {
+    for (const stop of this.stops) stop();
+    if (this.mode === 'lighting') PBR_CLAY.value = 0;
+    this.terrain.dispose();
+    this.seaGeometry.dispose();
+    this.groundMaterial.dispose();
+    this.seaMaterial.dispose();
+    for (const material of this.debugMaterials.values()) material.dispose();
+  }
+}

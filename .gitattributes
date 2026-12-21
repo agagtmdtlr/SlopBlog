@@ -8,5 +8,6 @@ src/content/home/contents.json merge=home-contents
 # 편집기 값 파일은 값 단위로 병합한다 (tools/tuning/mergeValues.mjs)
 src/content/**/tuning.json merge=editor-values
 src/content/**/layout.json merge=editor-values
+src/content/**/terrain.json merge=editor-values
 # git 훅은 sh 스크립트라 줄 끝을 LF로 둔다 (CRLF면 sh가 읽지 못한다).
 .githooks/* text eol=lf

@@ -1,6 +1,7 @@
 // 튜닝 저장 (docs/tools/editor.md). 개발 서버의 편집기가 보낸 값을 콘텐츠 폴더의 tuning.json에 쓴다.
 // 경로는 src/content/<이름>/tuning.json, 한 단계 아래 src/content/<이름>/<이름>/tuning.json(메인 페이지의 home/handheld, 구체 들판의 spheres/holo)과
-// 콘텐츠의 배치 파일 src/content/(home/)<이름>/layout.json(lib/sceneObjects, docs/lib/sceneObjects.md)만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
+// 콘텐츠의 배치 파일 src/content/(home/)<이름>/layout.json(lib/sceneObjects, docs/lib/sceneObjects.md), 지형 높이 파일 src/content/<이름>/terrain.json
+// (lib/heightField, docs/lib/heightField.md)만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { mergeValues } from './mergeValues.mjs';
@@ -14,18 +15,23 @@ export const SYNC_PATH = '/__tuning/sync';
 export const TUNING_FILE = /^src\/content\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)?\/tuning\.json$/;
 /** 콘텐츠의 배치 파일 (`lib/sceneObjects`, 행성 `layout.json` 같은 것). 편집기는 이미 있는 파일만 고쳐 쓴다 */
 export const LAYOUT_FILE = /^src\/content\/(home\/)?[A-Za-z0-9_-]+\/layout\.json$/;
+/** 콘텐츠의 지형 높이 파일 (`lib/heightField`의 `TerrainFile`, 행성 `terrain.json`). 편집기 지형 탭이 쓰고, 이미 있는 파일만 고쳐 쓴다 */
+export const TERRAIN_FILE = /^src\/content\/[A-Za-z0-9_-]+\/terrain\.json$/;
+/** 편집기가 저장하고 "main에 반영"이 올리는 값 파일인가 (튜닝·배치·지형) */
+export const isEditorValueFile = (file) => TUNING_FILE.test(file) || LAYOUT_FILE.test(file) || TERRAIN_FILE.test(file);
 const MAX_BODY = 1024 * 1024;
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** 저장소 기준 경로 `file`을 절대 경로로 푼다. 받지 않는 경로면 예외 */
 export function tuningTarget(root, file) {
-  if (typeof file !== 'string' || !(TUNING_FILE.test(file) || LAYOUT_FILE.test(file))) throw new Error(`받지 않는 경로: ${String(file)}`);
+  if (typeof file !== 'string' || !isEditorValueFile(file)) throw new Error(`받지 않는 경로: ${String(file)}`);
   const target = resolve(root, file);
   const rel = relative(resolve(root), target);
   if (rel.startsWith('..') || rel.split(sep).join('/') !== file) throw new Error(`받지 않는 경로: ${file}`);
   const folder = dirname(target);
   if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`콘텐츠 폴더가 없다: ${file}`);
   if (LAYOUT_FILE.test(file) && !existsSync(target)) throw new Error(`배치 파일이 없다: ${file}`);
+  if (TERRAIN_FILE.test(file) && !existsSync(target)) throw new Error(`지형 파일이 없다: ${file}`);
   return target;
 }
 
@@ -59,6 +65,31 @@ export function formatLayout(scene) {
   };
   return `${write(scene, 0)}\n`;
 }
+
+const TERRAIN_FACES = ['px', 'nx', 'py', 'ny', 'pz', 'nz'];
+
+/**
+ * 지형 높이 파일 내용 (`lib/heightField`의 `TerrainFile`)을 보고 JSON으로 만든다. 면마다 base64 한 줄이라 병합·차이가 면 단위다.
+ * 길이가 해상도와 맞는지까지 본다 (면마다 (해상도 + 1)² 정점 × 2바이트).
+ */
+export function formatTerrain(terrain) {
+  if (!isObject(terrain)) throw new Error('지형이 객체가 아니다');
+  const { format, resolution, relief, faces } = terrain;
+  if (format !== 1) throw new Error(`지형 형식이 틀렸다: ${JSON.stringify(format)}`);
+  if (!Number.isInteger(resolution) || resolution < 1 || resolution > 512) throw new Error(`지형 해상도가 틀렸다: ${JSON.stringify(resolution)}`);
+  if (typeof relief !== 'number' || !Number.isFinite(relief) || relief <= 0) throw new Error(`지형 높이 한계가 틀렸다: ${JSON.stringify(relief)}`);
+  if (!isObject(faces) || Object.keys(faces).join() !== TERRAIN_FACES.join()) throw new Error(`지형 면은 ${TERRAIN_FACES.join(', ')} 차례다`);
+  const length = Math.ceil(((resolution + 1) ** 2 * 2) / 3) * 4;
+  for (const name of TERRAIN_FACES) {
+    const text = faces[name];
+    if (typeof text !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(text) || text.length !== length) throw new Error(`지형 면 ${name}의 높이가 해상도와 맞지 않는다`);
+  }
+  const lines = TERRAIN_FACES.map((name) => `    ${JSON.stringify(name)}: ${JSON.stringify(faces[name])}`);
+  return `{\n  "format": 1,\n  "resolution": ${resolution},\n  "relief": ${JSON.stringify(relief)},\n  "faces": {\n${lines.join(',\n')}\n  }\n}\n`;
+}
+
+/** 값 파일 하나의 저장 꼴 (튜닝·배치·지형) */
+export const formatValueFile = (file, values) => (LAYOUT_FILE.test(file) ? formatLayout(values) : TERRAIN_FILE.test(file) ? formatTerrain(values) : formatTuning(values));
 
 const isValue = (v) =>
   (typeof v === 'number' && Number.isFinite(v)) ||
@@ -192,8 +223,9 @@ export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = ()
     let text;
     try {
       target = tuningTarget(root, body?.file);
-      const values = valuesToSave(target, body?.values, body?.base);
-      text = LAYOUT_FILE.test(body.file) ? formatLayout(values) : formatTuning(values);
+      // 지형은 면을 통째로 쓴다 (편집기가 들고 있는 높이가 지금 값이다)
+      const values = TERRAIN_FILE.test(body.file) ? body.values : valuesToSave(target, body?.values, body?.base);
+      text = formatValueFile(body.file, values);
     } catch (error) {
       return send(res, 400, { error: error.message });
     }

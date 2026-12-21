@@ -9,8 +9,8 @@ import { isRenderMode, type RenderMode } from '../lib/editable';
 export interface EditorUrlState {
   open: boolean;
   shader: string | null;
-  /** 오브젝트 모드면 `objects` (`&mode=objects`). 없으면 셰이더 모드 */
-  mode?: 'objects';
+  /** 오브젝트 모드면 `objects` (`&mode=objects`), 지형 탭이면 `sculpt` (`&mode=sculpt`). 없으면 셰이더 모드 */
+  mode?: 'objects' | 'sculpt';
   /** 고른 오브젝트 id (`&object=`) */
   object?: string;
   /** 그리는 방식 (`&view=graphics|abstract`, docs/tools/abstractView.md). 없으면 마지막에 쓴 것 */
@@ -24,7 +24,8 @@ export function readEditorState(search: string): EditorUrlState {
   const params = new URLSearchParams(search);
   const edit = params.get('edit');
   const state: EditorUrlState = { open: edit !== null && edit !== '0' && edit !== 'false', shader: params.get('shader') };
-  if (params.get('mode') === 'objects') state.mode = 'objects';
+  const mode = params.get('mode');
+  if (mode === 'objects' || mode === 'sculpt') state.mode = mode;
   const object = params.get('object');
   if (object) state.object = object;
   const view = params.get('view');
@@ -42,7 +43,7 @@ export function writeEditorState(href: string, state: EditorUrlState): string {
   else params.delete('edit');
   if (state.open && state.shader) params.set('shader', state.shader);
   else params.delete('shader');
-  if (state.open && state.mode === 'objects') params.set('mode', 'objects');
+  if (state.open && state.mode) params.set('mode', state.mode);
   else params.delete('mode');
   if (state.open && state.object) params.set('object', state.object);
   else params.delete('object');

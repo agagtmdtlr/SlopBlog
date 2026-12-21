@@ -66,6 +66,7 @@ describe('계층 규칙', () => {
       ([f]) =>
         ['./runtime/session.ts', './runtime/loop.ts', './runtime/controls/walkFly.ts'].includes(f) ||
         f.startsWith('./runtime/physics/') ||
+        (f.startsWith('./lib/heightField/') && !f.includes('/graphics/')) ||
         STATE_MODULES.some((m) => f.startsWith(m)),
     );
     expect(stateFiles.length).toBeGreaterThanOrEqual(14);

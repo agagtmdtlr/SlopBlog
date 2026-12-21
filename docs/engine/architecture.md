@@ -27,6 +27,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 | `box-stack` | 쌓인 상자를 공으로 무너뜨리는 Rapier 시험 씬 | [content/boxStack.md](../content/boxStack.md) |
 | `sausage` | 접시 위 소시지 캐릭터를 돌려 보고 찌르고 몸짓을 시키는 씬 | [content/sausage.md](../content/sausage.md) |
 | `overgrown` | 돌·통나무·식물과 한 몸이 된 게임기의 풀밭 섬 | [content/overgrown.md](../content/overgrown.md) |
+| `planet` | 땅 높낮이를 편집기 붓으로 고치는 작은 구 행성 디오라마 | [content/planet.md](../content/planet.md) |
 
 ## 계층과 가져오기 규칙
 

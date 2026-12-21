@@ -10,10 +10,10 @@ import { join } from 'node:path';
 import { TaskError, dirtyFiles, fetchOrigin, isAncestor, revParse, syncModules } from '../git/task.mjs';
 import { git, tryGit, tryLock } from '../git/state.mjs';
 import { catchUpValues } from '../tuning/publish.mjs';
-import { LAYOUT_FILE, TUNING_FILE } from '../tuning/save.mjs';
+import { isEditorValueFile } from '../tuning/save.mjs';
 
 /** 편집기가 저장하는 파일인가 (tools/tuning/save.mjs가 받는 경로) */
-export const isSaveFile = (file) => TUNING_FILE.test(file) || LAYOUT_FILE.test(file);
+export const isSaveFile = isEditorValueFile;
 
 /** 자동 저장 커밋 메시지 */
 export const SAVE_MESSAGE = '편집기 자동 저장';
