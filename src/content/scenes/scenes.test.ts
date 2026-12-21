@@ -4,6 +4,7 @@ import {
   MODEL_MATERIAL,
   SceneObjectBook,
   materialKey,
+  newModelObject,
   newSceneFile,
   newSceneObject,
   propertyKey,
@@ -16,6 +17,11 @@ import {
 import { defineTuning, findTuning, LOOK_MAX } from '../../lib/tuning';
 import { orbitOf, sceneContent, type SceneTuning } from '.';
 import { SceneObjects, type SceneObjectView } from './objects';
+import { SceneGpuScene } from './graphics/gpu/sceneGpuScene';
+import { writeGlb } from '../../lib/gltf';
+import { RenderContext } from '../../lib/render';
+import { fakeGpu } from '../../lib/render/testing/fakeGpu';
+import { Mesh, type Node } from '../../lib/scene';
 
 describe('씬 실행기', () => {
   it('씬 파일 하나로 콘텐츠를 만들고 튜닝을 올린다 (값은 씬 파일에 저장)', () => {
@@ -255,5 +261,81 @@ describe('모델 파일 더하기', () => {
     ]);
     added.action.undo();
     expect(looks.has(added.id)).toBe(false);
+  });
+});
+
+describe('씬 gpu 길', () => {
+  /** 상자 하나짜리 GLB (가로 2, 높이 4, 바탕 위 1) */
+  function boxGlb(): ArrayBuffer {
+    const positions = new Float32Array([-1, 1, 0, 1, 1, 0, 0, 5, 0]);
+    return writeGlb(
+      {
+        asset: { version: '2.0' },
+        scenes: [{ nodes: [0] }],
+        nodes: [{ mesh: 0 }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
+        accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }],
+        bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }],
+        buffers: [{ byteLength: 36 }],
+        materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.2, 0.3, 0.4, 1], metallicFactor: 0.5, roughnessFactor: 0.6 } }],
+      },
+      new Uint8Array(positions.buffer),
+    );
+  }
+
+  const setup = () => {
+    const scene = {
+      ...newSceneFile('gpu 시험'),
+      materials: [{ id: 'red', label: '빨강', color: [1, 0, 0] as [number, number, number], roughness: 0.5, metalness: 0 }],
+      objects: [newSceneObject('box', 'box-1', [0, 0.5, 0], 'red'), newSceneObject('house', 'house-1', [2, 0, 0], 'red'), newModelObject('test/model', 'model-1', [-2, 0, 0])],
+    };
+    const read = readSceneFile(JSON.parse(JSON.stringify(scene)));
+    const book = new SceneObjectBook(read.objects);
+    const tuning: SceneTuning = defineTuning('gpu-scene-test', sceneFilePath('gpu-scene-test'), scenePages(read, sceneFilePath('gpu-scene-test'), book), {});
+    const render = new RenderContext(fakeGpu().gpu, { onError: (e) => { throw e; } });
+    const view = new SceneGpuScene(render, () => tuning.values.ground, null, async () => boxGlb());
+    const objects = new SceneObjects(tuning, book, view);
+    return { tuning, view, objects };
+  };
+  const meshes = (root: Node) => {
+    const found: Mesh[] = [];
+    root.traverse((n) => {
+      if (n instanceof Mesh) found.push(n);
+    });
+    return found;
+  };
+
+  it('기본 도형·소품은 씬 재질을 받고, 소품의 고정 색은 제 재질이다', () => {
+    const { view } = setup();
+    const all = meshes(view.scene);
+    const red = all.filter((m) => m.material.label === 'scene material red');
+    // 상자 하나 + 집의 지붕 (바꿀 수 있는 색)
+    expect(red).toHaveLength(2);
+    expect(red[0].material.get('baseColor')).toEqual([1, 0, 0]);
+    expect(all.some((m) => m.material.label.startsWith('scene prop'))).toBe(true);
+    expect(all.find((m) => m.name === 'scene-ground')).toBeDefined();
+  });
+
+  it('모델은 가장 긴 변이 한 칸, 밑동 가운데가 원점이고 씬 재질로 바꿨다 돌아온다', async () => {
+    const { tuning, view } = setup();
+    for (let i = 0; i < 50 && !view.bounds('model-1'); i++) await new Promise((r) => setTimeout(r, 0));
+    const box = view.bounds('model-1')!;
+    expect(box.max[1] - box.min[1]).toBeCloseTo(1, 6);
+    expect(box.min[1]).toBeCloseTo(0, 6);
+    expect((box.min[0] + box.max[0]) / 2).toBeCloseTo(0, 6);
+    const model = () => meshes(view.scene).find((m) => m.material.label.startsWith('test/model'));
+    expect(model()?.material.get('metallic')).toBe(0.5);
+    tuning.set('properties', propertyKey('model-1', 'material'), 'red');
+    expect(model()).toBeUndefined();
+    tuning.set('properties', propertyKey('model-1', 'material'), MODEL_MATERIAL);
+    expect(model()?.material.get('baseColor')).toEqual([0.2, 0.3, 0.4]);
+  });
+
+  it('바닥 값은 sync 때 따른다', () => {
+    const { tuning, view } = setup();
+    tuning.set('ground', 'size', 12);
+    view.sync();
+    const ground = meshes(view.scene).find((m) => m.name === 'scene-ground')!;
+    expect(ground.scale[0]).toBe(12);
   });
 });

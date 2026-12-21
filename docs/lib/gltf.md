@@ -14,9 +14,10 @@ glTF 2.0 바이너리(GLB)를 three.js의 `GLTFLoader` 없이 scene 데이터(`l
 | `readMaterials(doc)` | 금속성·거칠기 재질 값 (`GLTFLoader`와 같은 기본: 흰색, 금속성 1, 거칠기 1, `MASK`면 자르기 0.5), 그림 번호와 읽는 방법(반복·가장 가까운 픽셀·밉맵) |
 | `imageBytes(doc, i)` | 그림 하나의 바이트와 종류 (GLB 안 버퍼 보기만) |
 | `buildGltfScene(doc, material)` | 기본 장면의 노드 나무를 짓는다. 메시 노드는 프리미티브마다 `Mesh`를 자식으로 단다 (스킨이 있으면 `SkinnedMesh`, 묶음 행렬은 `GLTFLoader`처럼 단위). 모프 타깃은 `MorphTargets`(이름은 `extras.targetNames`, 처음 무게는 `weights`). 재질은 콘텐츠가 glTF 재질 번호로 짓는다 |
+| `gltfTextures(doc, materials, decode, options)` | 재질이 쓰는 그림을 모두 풀어 `ImageTexture`로 (같은 그림은 한 번, 고른 자리 `slots`만). 그림 번호 → 텍스처 |
 | `writeGlb(json, bin)`, `withoutTextures(doc)` | 쓰기: GLB 바이트를 짓는다, 그림을 모두 뺀 GLB (확인 도구) |
 
-- 그림 풀기(`createImageBitmap`)는 DOM이라 이 모듈이 하지 않는다. 콘텐츠가 `imageBytes`로 꺼내 풀고 `ImageTexture`(`colorSpace: 'linear'`, `flipY: false`)로 올린다. `GLTFLoader`의 `ImageBitmapLoader`처럼 알파를 미리 곱하지 않고 색 공간을 바꾸지 않는다.
+- 그림 풀기는 넘겨받는 함수(`ImageDecoder`)다. 브라우저 기본 `decodeImage`(`createImageBitmap`, 없는 곳에서는 `null`)는 `GLTFLoader`의 `ImageBitmapLoader`처럼 알파를 미리 곱하지 않고 색 공간을 바꾸지 않는다. 텍스처는 `colorSpace: 'linear'`, `flipY: false`다 (공용 PBR이 바탕 그림을 셰이더에서 선형으로 푼다). Sponza와 씬 실행기가 쓴다.
 - 같은 접근자를 쓰는 프리미티브는 배열을 나눠 쓴다. 고쳐 쓸 메시(천)는 제 배열로 떼어 낸다.
 - 지오메트리는 한 흐름에 같은 배열 종류만 끼우므로 뼈 번호(`JOINTS_0`)도 실수로 둔다 (셰이더가 정수로 바꾼다).
 - 시험(`gltf.test.ts`)은 작은 GLB를 `GLTFLoader`와 이 모듈로 함께 읽어 메시 수·월드 행렬·꼭짓점·색인·재질 값이 같은지, 뼈 둘·셰이프 키(성긴 접근자)인 모델을 같은 자세로 두고 옮긴 월드 꼭짓점이 three `SkinnedMesh`와 같은지 본다.

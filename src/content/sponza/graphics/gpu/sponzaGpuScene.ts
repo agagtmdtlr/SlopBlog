@@ -1,10 +1,10 @@
 import { sphereGeometry } from '../../../../lib/geometry';
-import { buildGltfScene, imageBytes, parseGlb, readMaterials, type GltfDocument, type GltfMaterialInfo, type GltfTextureInfo } from '../../../../lib/gltf';
+import { buildGltfScene, gltfTextures, parseGlb, readMaterials, type GltfDocument, type GltfMaterialInfo, type GltfTextureInfo, type ImageDecoder } from '../../../../lib/gltf';
 import { normalize, type Vec3 } from '../../../../lib/math/math';
 import { ShadowFeature, SkyOcclusionFeature, type RenderContext } from '../../../../lib/render';
 import { Material, Mesh, Scene, SceneLights } from '../../../../lib/scene';
 import { installShading, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
-import { ImageTexture, type TextureImage } from '../../../../lib/texture';
+import type { ImageTexture } from '../../../../lib/texture';
 import type { CameraView, FrameView } from '../../../../runtime/frame';
 import { OCCLUSION_TILE, SHADOW_SIZE, skyDirections } from '../../look';
 import { TUNED } from '../../tuning';
@@ -16,9 +16,6 @@ const SKY_RADIUS = 100;
 /** 그림을 올릴 때 비스듬히 읽는 정도 (three 길은 렌더러 최대값, WebGPU는 16까지) */
 const ANISOTROPY = 16;
 
-/** 그림 바이트를 그림으로 푼다 (브라우저 `createImageBitmap`). 풀 수 없으면 `null` (그 그림 없이 그린다) */
-export type ImageDecoder = (bytes: Uint8Array, mimeType: string) => Promise<TextureImage | null>;
-
 export interface SponzaGpuOptions {
   /** 모델 바이트 (GLB) */
   readonly source: () => Promise<ArrayBuffer>;
@@ -29,13 +26,7 @@ export interface SponzaGpuOptions {
   readonly onError: (error: unknown) => void;
 }
 
-/** 브라우저의 그림 풀기 (three `GLTFLoader`의 `ImageBitmapLoader`와 같은 설정: 알파를 미리 곱하지 않고 색 공간을 바꾸지 않는다) */
-export const decodeImage: ImageDecoder = async (bytes, mimeType) => {
-  if (typeof createImageBitmap !== 'function') return null;
-  const copy = new Uint8Array(bytes.length);
-  copy.set(bytes);
-  return createImageBitmap(new Blob([copy], { type: mimeType }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' });
-};
+export { decodeImage } from '../../../../lib/gltf';
 
 /**
  * Sponza의 gpu 길 장면 (docs/content/sponza.md "두 그리기 길", 포팅 단계 6). three 길 `SponzaLayer`·`SponzaSky`와 같은 모델·재질·빛을 짓는다:
@@ -113,32 +104,9 @@ export class SponzaGpuScene {
     this.scene.add(model.root);
   }
 
-  /** glTF 그림을 모두 풀어 텍스처로 (재질이 쓰는 그림만, 같은 그림은 한 번) */
+  /** 재질이 쓰는 glTF 그림을 모두 풀어 텍스처로 */
   private async textures(doc: GltfDocument, infos: readonly GltfMaterialInfo[], decode: ImageDecoder | null): Promise<Map<number, ImageTexture>> {
-    const out = new Map<number, ImageTexture>();
-    if (!decode) return out;
-    const used = new Map<number, GltfTextureInfo>();
-    for (const m of infos) for (const t of [m.baseColorTexture, m.normalTexture, m.metallicRoughnessTexture]) if (t) used.set(t.image, t);
-    await Promise.all(
-      [...used].map(async ([image, info]) => {
-        const bytes = imageBytes(doc, image);
-        const picture = bytes ? await decode(bytes.bytes, bytes.mimeType) : null;
-        if (!picture) return;
-        // 공용 PBR은 바탕 그림을 셰이더에서 sRGB → 선형으로 푼다. 그림은 모두 그대로 올린다 (three 길 `NoColorSpace`)
-        out.set(
-          image,
-          new ImageTexture(picture, {
-            colorSpace: 'linear',
-            flipY: false,
-            repeat: info.sampling.repeat,
-            pixelated: info.sampling.nearest,
-            mipmaps: info.sampling.mipmaps,
-            anisotropy: ANISOTROPY,
-            label: `sponza image ${image}`,
-          }),
-        );
-      }),
-    );
+    const out = await gltfTextures(doc, infos, decode, { anisotropy: ANISOTROPY, label: 'sponza' });
     this.stats.textures = out.size;
     return out;
   }
