@@ -9,7 +9,7 @@ import type { LookEntry } from './look';
 import { Tuning } from './tuning';
 
 export * from './schema';
-export { Tuning, type TuningChange, type TuningFile, type TuningListener } from './tuning';
+export { Tuning, type TuningChange, type TuningFile, type TuningListener, type TuningParamsChange } from './tuning';
 export { applyValues } from './apply';
 export { LOOK_GROUPS, LOOK_MAX, lookByGroup, lookProblems, splitLookRef, type LookEntry, type LookGroup } from './look';
 export { onSoundPreviewsChanged, registerSoundPreviews, soundPreviewsOf, type SoundPreview, type SoundPreviews } from './soundPreview';
