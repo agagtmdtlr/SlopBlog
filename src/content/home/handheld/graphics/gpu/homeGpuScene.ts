@@ -65,6 +65,8 @@ export class HomeGpuScene {
   private readonly deskUp: Vec3;
   /** 책상 위 휴대용 게임기 (공용 모델의 scene 판) */
   readonly handheld: HandheldScene;
+  /** 게임기 액정 그림 (액정 캔버스를 다시 그리면 `needsUpdate()`) */
+  readonly lcd: ImageTexture;
   /** 모델을 다 불러와 단 때 (못 불러온 것은 빈 채로 둔다) */
   readonly ready: Promise<void>;
   /** 손에 든 메인 카메라 (포인터는 `followPointer`로 잇는다) */
@@ -77,6 +79,8 @@ export class HomeGpuScene {
     private readonly render: RenderContext,
     title: string,
     onError: (error: unknown) => void = (error) => console.warn(error),
+    /** 게임기 액정·제목 스티커 그림 (메인 페이지가 그린다. 없으면 빈 액정과 제목 글자) */
+    skin: { readonly lcdCanvas: HTMLCanvasElement; readonly titleCanvas: HTMLCanvasElement } = { lcdCanvas: blankLcd(), titleCanvas: createRansomCanvas(title, { letterSize: 72 }) },
   ) {
     installShading(render);
     for (const type of HOME_TYPES) render.materials.register(type);
@@ -84,7 +88,9 @@ export class HomeGpuScene {
     this.scene.add(this.nodes.root);
     this.nodes.root.updateWorld();
     this.deskUp = normalized(this.nodes.root.worldMatrix.transformDirection([0, 0, 1]));
-    this.handheld = homeHandheld(blankLcd(), createRansomCanvas(title, { letterSize: 72 }));
+    const handheld = homeHandheld(skin.lcdCanvas, skin.titleCanvas);
+    this.handheld = handheld.model;
+    this.lcd = handheld.lcd;
     this.nodes.object('handheld')?.node.add(this.handheld.root);
     for (const { id, instance } of this.nodes.objects) {
       if (instance.kind !== 'monitor') continue;
@@ -264,6 +270,11 @@ export class HomeGpuScene {
     this.wear.destroy();
     this.render.textures.delete(WEAR_REF);
   }
+}
+
+/** 장면을 아직 짓지 않았을 때 그릴 보기 (지금 구도 그대로, 빛 묶음 밖의 어두운 환경) */
+export function homeIdleView(): FrameView {
+  return { camera: new HomeCamera(true).view(TUNED.camera as unknown as MainCamera, [0, 0, 1], TUNED.handheldCamera), environment: ENVIRONMENT };
 }
 
 /** 노을 창빛 그림자 (three 길 `sunShadow.ts`): 그림 한 변, 덮는 둘레 반지름(맞춘 범위 한 변 최대 34의 반), 빛 카메라 거리, 비교 여유 */

@@ -55,6 +55,8 @@ export interface DeskNodeObject {
   readonly discs?: DiscsNodes;
   /** 의자 (걸친 옷 모델을 돌아가는 윗부분에 단다) */
   readonly chair?: ChairNodes;
+  /** 음악 기기 (스피커·라디오): 음악이 켜졌는지에 따라 음량 손잡이·눈금판이 그쪽으로 간다 */
+  readonly music?: { setOn(on: boolean): void };
   /** 제목 글자를 앞에서 가리는 메시 (로봇, 제목 가림 그림이 이것만 그린다) */
   readonly titleMask?: readonly Mesh[];
   /** 한 프레임 저절로 움직인다 (노드·재질 값·그림에 적는다). 아직 움직이는 중이거나 그림이 바뀌었으면 true */
@@ -139,7 +141,7 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
     }
     case 'speaker': {
       const made = speakerNodes();
-      return of(made.group, { animate: ({ dt }) => made.update(dt) });
+      return of(made.group, { music: made, animate: ({ dt }) => made.update(dt) });
     }
     case 'computer':
       return of(computerNode());
@@ -184,7 +186,7 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
       return of(gamepadNode());
     case 'radio': {
       const made = radioNodes();
-      return of(made.group, { animate: ({ dt }) => made.update(dt) });
+      return of(made.group, { music: made, animate: ({ dt }) => made.update(dt) });
     }
     case 'plant':
       return of(plantNode());

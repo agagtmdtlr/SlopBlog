@@ -38,10 +38,14 @@ export function blankLcd(): HTMLCanvasElement {
   return canvas;
 }
 
-/** 휴대용 게임기 (공용 모델의 scene 판, three 길 `graphics/handheldModel.ts`): 플라스틱은 `plasticSpec`, 액정·제목 스티커는 빛 안 받는 그림 */
-export function homeHandheld(lcdCanvas: HTMLCanvasElement, titleCanvas: HTMLCanvasElement): HandheldScene {
+/**
+ * 휴대용 게임기 (공용 모델의 scene 판, three 길 `graphics/handheldModel.ts`): 플라스틱은 `plasticSpec`, 액정·제목 스티커는 빛 안 받는 그림.
+ * 액정 캔버스를 다시 그리면 돌려준 `lcd` 그림에 `needsUpdate()`를 부른다
+ */
+export function homeHandheld(lcdCanvas: HTMLCanvasElement, titleCanvas: HTMLCanvasElement): { model: HandheldScene; lcd: ImageTexture } {
   const plastics = new Map<string, Material>();
-  return createHandheldScene(
+  const lcd = canvasImage(lcdCanvas, { anisotropy: 8 });
+  const model = createHandheldScene(
     {
       plastic(options) {
         const key = JSON.stringify(options);
@@ -50,12 +54,13 @@ export function homeHandheld(lcdCanvas: HTMLCanvasElement, titleCanvas: HTMLCanv
         return material;
       },
       picture(which, transparent) {
-        const map = canvasImage(which === 'lcd' ? lcdCanvas : titleCanvas, { anisotropy: 8 });
+        const map = which === 'lcd' ? lcd : canvasImage(titleCanvas, { anisotropy: 8 });
         return homeUnlitMaterial({ color: UNLIT_TINT, toneMapped: false, map, ...(transparent ? { transparent: true, depthWrite: false } : {}), label: `handheld ${which}` });
       },
     },
     { titleAspect: titleCanvas.width / titleCanvas.height },
   );
+  return { model, lcd };
 }
 
 /** 모델 하나를 불러 짓는다: 메시마다 `material(노드 이름, glTF 재질, 그림)`을 입히고 그림자를 드리운다 (`castShadow`가 거짓인 이름은 빼고) */

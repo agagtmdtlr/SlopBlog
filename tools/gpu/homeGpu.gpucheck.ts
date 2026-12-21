@@ -139,6 +139,42 @@ describe('메인 페이지 gpu 길 장면', () => {
     scene.dispose();
     render.dispose();
   });
+
+  it('메인 페이지 보기(gpu 짝)가 액정·모니터 미리 보기·음악·단추를 장면에 잇는다', async () => {
+    const { createGpuHandheldView } = await import('../../src/content/home/handheld/graphics/gpu/homeGpuView');
+    const fake = fakeGpu({ width: 320, height: 240 });
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    const canvas = () => document.createElement('canvas');
+    const noop = () => {};
+    const lcdCanvas = canvas();
+    const titleCanvas = canvas();
+    const { view, scene } = createGpuHandheldView(
+      render,
+      document.createElement('div'),
+      { lcdCanvas, titleCanvas, title: 'GameBlog', onPress: noop, onSwipe: noop, onSideScreen: noop, onSpeaker: noop, onDeskClick: noop, onRobot: noop, onChairGrab: noop, onChairTurn: noop, onFan: noop, onWindowOpen: noop },
+      (passes) => render.setScreenPasses(passes),
+    );
+    const lcdVersion = scene.lcd.version;
+    view.lcdChanged();
+    expect(scene.lcd.version).toBeGreaterThan(lcdVersion);
+    const hero = scene.screens.get('monitor')!;
+    const before = hero.material.texture('map');
+    view.showOnMonitor(canvas());
+    expect(hero.material.texture('map')).toBe(before);
+    view.setMusic(true);
+    view.flash('a');
+    for (let i = 0; i < 3; i++) {
+      view.draw(1000 + i * 16);
+      render.render(scene.view());
+      await flush();
+    }
+    view.setPaused(true);
+    view.draw(2000);
+    expect(errors).toEqual([]);
+    view.dispose();
+    render.dispose();
+  });
 });
 
 /** 노드마다 삼각형 하나인 GLB (자리·법선·uv) */
