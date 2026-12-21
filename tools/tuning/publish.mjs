@@ -8,10 +8,10 @@ import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { LAND_ENV, TaskError, catchUpMain, context, dirtyFiles, fetchOrigin, hasOrigin, refreshSameFiles, revParse } from '../git/task.mjs';
+import { LAND_ENV, TaskError, catchUpMain, context, dirtyFiles, fetchOrigin, hasOrigin, newSceneFiles, refreshSameFiles, revParse } from '../git/task.mjs';
 import { git, tryGit, tryLock } from '../git/state.mjs';
 import { formatValues, mergeValues } from './mergeValues.mjs';
-import { LAYOUT_FILE, TERRAIN_FILE, formatLayout, formatTerrain, formatTuning, isEditorValueFile } from './save.mjs';
+import { LAYOUT_FILE, SCENE_FILE, TERRAIN_FILE, formatLayout, formatScene, formatTerrain, formatTuning, isEditorValueFile } from './save.mjs';
 
 /** 편집기가 저장하는 값 파일인가 */
 export const isValueFile = isEditorValueFile;
@@ -25,16 +25,19 @@ export class PublishError extends Error {
   }
 }
 
-/** 원래 폴더에서 커밋 안 한 값 파일 (반영할 것). 줄 끝만 다른 것은 바뀐 것이 아니다 */
+/**
+ * 원래 폴더에서 커밋 안 한 값 파일 (반영할 것). 줄 끝만 다른 것은 바뀐 것이 아니다.
+ * 편집기에서 새로 만든 씬 파일(`SCENE_FILE`)은 아직 git이 모르는 파일이어도 담는다 (다른 새 파일은 담지 않는다).
+ */
 export function pendingValueFiles(root) {
-  const files = dirtyFiles(root, { untracked: false }).filter(isValueFile);
+  const files = [...dirtyFiles(root, { untracked: false }).filter(isValueFile), ...newSceneFiles(root)];
   const unchanged = refreshSameFiles(root, files);
   return files.filter((file) => !unchanged.includes(file));
 }
 
 /** 반영 커밋 메시지: 바뀐 콘텐츠 이름을 적는다 */
 export function publishMessage(files) {
-  const names = [...new Set(files.filter(isValueFile).map((file) => file.replace(/^src\/content\//, '').replace(/\/(tuning|layout|terrain)\.json$/, '')))];
+  const names = [...new Set(files.filter(isValueFile).map((file) => file.replace(/^src\/content\//, '').replace(/^scenes\//, '').replace(/\/(tuning|layout|terrain|scene)\.json$/, '')))];
   return `Update ${names.join(', ')} values from the editor\n\n${files.map((file) => `- ${file}`).join('\n')}`;
 }
 
@@ -51,6 +54,7 @@ export function validateValueFile(file, text) {
       if (!Array.isArray(data?.objects)) throw new Error('objects 배열이 없다');
       formatLayout(data);
     } else if (TERRAIN_FILE.test(file)) formatTerrain(data);
+    else if (SCENE_FILE.test(file)) formatScene(data);
     else formatTuning(data);
   } catch (error) {
     throw new PublishError(`${file}: ${error.message}`, 'invalid');
@@ -67,7 +71,7 @@ export const CONTENTS_FILE = 'src/content/home/contents.json';
 export const contentIdsOf = (files) => [
   ...new Set(
     files
-      .map((file) => /^src\/content\/([A-Za-z0-9_-]+)(?:\/([A-Za-z0-9_-]+))?\/(tuning|layout|terrain)\.json$/.exec(file))
+      .map((file) => /^src\/content\/([A-Za-z0-9_-]+)(?:\/([A-Za-z0-9_-]+))?\/(tuning|layout|terrain|scene)\.json$/.exec(file))
       .filter((match) => match && match[1] !== 'home')
       .map((match) => match[2] ?? match[1]),
   ),

@@ -108,6 +108,23 @@ describe('값 파일 바로 반영', { timeout: 60_000 }, () => {
     write(mainRoot, 'src/lib/x.ts', 'one\n');
   });
 
+  it('편집기에서 새로 만든 씬 파일은 git이 모르는 파일이어도 반영한다 (다른 새 파일은 담지 않는다)', () => {
+    const SCENE = 'src/content/scenes/tiny-garden/scene.json';
+    const scene = `${JSON.stringify({ version: 1, title: '작은 정원', objects: [] }, null, 2)}\n`;
+    write(mainRoot, SCENE, scene);
+    write(mainRoot, 'src/content/scenes/tiny-garden/notes.json', '{}\n');
+    write(mainRoot, 'src/lib/new.ts', 'new\n');
+    expect(pendingValueFiles(mainRoot)).toEqual([SCENE]);
+    expect(publishMessage([SCENE])).toMatch(/^Update tiny-garden values/);
+    const result = publishValues(mainRoot, { now: NOW });
+    expect(result.files).toEqual([SCENE]);
+    expect(git(['show', `${result.commit}:${SCENE}`], remote)).toBe(scene.trim());
+    expect(git(['ls-files', '--', SCENE])).toBe(SCENE);
+    expect(pendingValueFiles(mainRoot)).toEqual([]);
+    rmSync(join(mainRoot, 'src/content/scenes/tiny-garden/notes.json'));
+    rmSync(join(mainRoot, 'src/lib/new.ts'));
+  });
+
   it('반영할 것이 없으면 아무것도 하지 않는다', () => {
     const before = git(['rev-parse', 'main']);
     expect(publishValues(mainRoot)).toEqual({ commit: null, files: [] });

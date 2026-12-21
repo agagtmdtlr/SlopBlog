@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT_IDS, CONTENT_LOADERS, FALLBACK_CONTENT, loadContent } from '.';
+import { BUILT_IN_IDS, CONTENT_IDS, CONTENT_LOADERS, FALLBACK_CONTENT, SCENE_IDS, loadContent, sceneIdOf } from '.';
 import { HOME_CONTENT_ID } from '../lib/contentFrame';
 import { findTuning, LOOK_MAX } from '../lib/tuning';
 
@@ -19,6 +19,12 @@ describe('콘텐츠 등록부', () => {
       expect(look.length, id).toBeGreaterThan(0);
       expect(look.length, id).toBeLessThanOrEqual(LOOK_MAX);
     }
+  });
+
+  it('편집기에서 만든 씬은 코드로 만든 콘텐츠와 id가 겹치지 않는다 (docs/content/scenes.md)', () => {
+    expect(sceneIdOf('./scenes/tiny-garden/scene.json')).toBe('tiny-garden');
+    for (const id of SCENE_IDS) expect(BUILT_IN_IDS, id).not.toContain(id);
+    expect(CONTENT_IDS).toEqual([...BUILT_IN_IDS, ...SCENE_IDS]);
   });
 
   it('메인 페이지(진입 콘텐츠)가 등록되어 있다', () => {

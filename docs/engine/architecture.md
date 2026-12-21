@@ -139,6 +139,7 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 5. 새 셰이더 전에 공용 셰이더(`lib/shading/`, [lib/shading.md](../lib/shading.md))로 되는지 본다. 콘텐츠만의 셰이더는 `content/<id>/shaders/`에 둔다 ([rendering.md](rendering.md) "새 재질 만들 때").
 6. `src/content/index.ts`의 `CONTENT_LOADERS`에 `id: () => import('./<id>').then((m) => m.<이름>)`을 더한다. 새 폴더는 테스트 프로젝트가 자동으로 생긴다.
 7. 메인 페이지에서 들어가게 하려면 `src/content/home/contents.json`에 `"open": { "content": "<id>" }`와 미리 보기를 넣는다 ([content/home.md](../content/home.md)).
+- 코드 없이 편집기에서 만드는 씬은 이 절차 대신 씬 파일 하나다 ([content/scenes.md](../content/scenes.md)). 등록부가 `scenes/*/scene.json`을 찾아 저절로 더한다.
 8. 다른 콘텐츠도 쓸 것이 생기면 `lib/`의 모듈로 올린다. 상태 코드와 `*Graphics.ts`·`graphics/`의 그리기를 나눈다.
 
 ## 지운 엔진 그리기 경로

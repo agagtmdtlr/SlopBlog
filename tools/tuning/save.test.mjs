@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { afterAll, describe, expect, it } from 'vitest';
-import { createTuningMiddleware, formatLayout, formatTerrain, formatTuning, isEditorValueFile, isLocalRequest, tuningTarget } from './save.mjs';
+import { SCENE_CREATE_PATH, createScene, createTuningMiddleware, formatLayout, formatScene, formatTerrain, formatTuning, isEditorValueFile, isLocalRequest, tuningTarget } from './save.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'tuning-'));
 mkdirSync(join(root, 'src/content/meadow'), { recursive: true });
@@ -243,5 +243,49 @@ describe('튜닝 저장 미들웨어', () => {
     expect((await call(onMain, { url: '/__tuning/publish' })).status).toBe(423);
     expect((await call(onMain, { url: '/__tuning/publish', headers: { origin: 'https://evil.example' } })).status).toBe(403);
     expect(calls).toEqual(['publish', 'publish']);
+  });
+});
+
+describe('편집기에서 만드는 씬 (docs/content/scenes.md)', () => {
+  const scene = { version: 1, title: '작은 정원', camera: { fovY: 45, position: [6, 4.5, 8], target: [0, 0.5, 0] }, objects: [] };
+  const json = { 'content-type': 'application/json' };
+  const middleware = createTuningMiddleware(root);
+  const create = (body) => call(middleware, { url: SCENE_CREATE_PATH, headers: json, body: JSON.stringify(body) });
+
+  it('씬 파일은 이미 있는 src/content/scenes/<id>/scene.json만 저장한다', () => {
+    expect(isEditorValueFile('src/content/scenes/tiny-garden/scene.json')).toBe(true);
+    for (const bad of ['src/content/scenes/Tiny/scene.json', 'src/content/scenes/a/b/scene.json', 'src/content/meadow/scene.json', 'src/content/scenes/-x/scene.json']) {
+      expect(isEditorValueFile(bad), bad).toBe(false);
+    }
+    mkdirSync(join(root, 'src/content/scenes/empty-room'), { recursive: true });
+    expect(() => tuningTarget(root, 'src/content/scenes/empty-room/scene.json')).toThrow(/씬 파일이 없다/);
+  });
+
+  it('씬 파일 꼴은 버전·제목·objects 배열을 본다', () => {
+    expect(formatScene(scene)).toBe(formatLayout(scene));
+    expect(() => formatScene({ ...scene, version: 2 })).toThrow(/형식/);
+    expect(() => formatScene({ ...scene, title: ' ' })).toThrow(/제목/);
+    expect(() => formatScene({ ...scene, objects: {} })).toThrow(/objects/);
+  });
+
+  it('새 씬은 폴더와 씬 파일을 만든다. 그다음 저장은 그 파일을 고쳐 쓴다', async () => {
+    const made = await create({ id: 'tiny-garden', scene, taken: ['home', 'meadow'] });
+    expect(made).toEqual({ status: 200, body: { file: 'src/content/scenes/tiny-garden/scene.json', id: 'tiny-garden' } });
+    expect(JSON.parse(readFileSync(join(root, 'src/content/scenes/tiny-garden/scene.json'), 'utf8'))).toEqual(scene);
+    const values = { ...scene, title: '정원' };
+    const saved = await call(middleware, { headers: json, body: JSON.stringify({ file: 'src/content/scenes/tiny-garden/scene.json', values }) });
+    expect(saved.status).toBe(200);
+    expect(JSON.parse(readFileSync(join(root, 'src/content/scenes/tiny-garden/scene.json'), 'utf8')).title).toBe('정원');
+  });
+
+  it('이미 있는 콘텐츠·씬 이름과 틀린 이름은 받지 않는다', async () => {
+    expect((await create({ id: 'tiny-garden', scene })).body.error).toMatch(/이미 있는 씬/);
+    expect((await create({ id: 'meadow', scene })).body.error).toMatch(/이미 있는 콘텐츠/);
+    expect((await create({ id: 'holo', scene, taken: ['holo'] })).body.error).toMatch(/이미 있는 콘텐츠/);
+    expect((await create({ id: 'scenes', scene })).body.error).toMatch(/이미 있는 콘텐츠/);
+    for (const id of ['A', 'x', '1abc', 'a_b', 'a--b', '../evil', 'a'.repeat(33)]) {
+      expect((await create({ id, scene })).status, id).toBe(400);
+    }
+    expect(() => createScene(root, { id: 'fine', scene: { ...scene, objects: 1 } })).toThrow(/objects/);
   });
 });

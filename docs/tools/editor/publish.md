@@ -1,6 +1,6 @@
 # 편집기와 튜닝: main에 반영하기
 
-원래 폴더(main) 서버의 편집기가 고친 값 파일(`tuning.json`·`layout.json`·지형 `terrain.json`)을 main과 주고받는 길을 다룬다 (`tools/tuning/publish.mjs`, `mergeValues.mjs`). [editor.md](../editor.md)의 나눈 문서다.
+원래 폴더(main) 서버의 편집기가 고친 값 파일(`tuning.json`·`layout.json`·지형 `terrain.json`·씬 파일 `scene.json`)을 main과 주고받는 길을 다룬다 (`tools/tuning/publish.mjs`, `mergeValues.mjs`). [editor.md](../editor.md)의 나눈 문서다.
 
 - **기준:** 2026-12-17 (값 단위 병합)
 - **규칙:** [rules.md](../../rules.md) "병렬 작업", 결정 M22 ([workflow.md](../../dev/workflow.md)), D11 ([editor.md](../editor.md))
@@ -9,7 +9,7 @@
 
 원래 폴더 서버에서 열면 바닥에 반영 줄이 생긴다 (`/__tuning/info`의 `publish`).
 
-- **반영 안 한 값 파일 N개**: 원래 폴더에서 커밋 안 한 값 파일 (`GET /__tuning/pending`). 저장할 때마다 다시 읽는다. 이름에 마우스를 올리면 파일이 보인다. 줄 끝만 다른 파일은 세지 않는다 (`refreshSameFiles`).
+- **반영 안 한 값 파일 N개**: 원래 폴더에서 커밋 안 한 값 파일 (`GET /__tuning/pending`). 편집기에서 새로 만든 씬 파일(`src/content/scenes/<id>/scene.json`)은 git이 모르는 새 파일이어도 담는다 ([content/scenes.md](../../content/scenes.md)). 저장할 때마다 다시 읽는다. 이름에 마우스를 올리면 파일이 보인다. 줄 끝만 다른 파일은 세지 않는다 (`refreshSameFiles`).
 - **main에 반영** (`POST /__tuning/publish`): 저장 안 한 값이 있으면 먼저 저장한다 (실패하면 멈춘다). main 잠금을 잡고 origin/main을 받아 원래 폴더를 맞춘 뒤, 그 파일만 담은 커밋(`Update <콘텐츠> values from the editor`)을 push한다. 콘텐츠 값이면 `contents.json`의 그 항목 `updated`도 같은 커밋에 고친다 (메인 페이지는 목록에 없어 고치지 않는다). 그사이 main이 또 움직여 push가 밀리면 세 번까지 다시 맞춰 올린다.
 - **실패:** 다른 도구가 main 잠금을 잡고 있으면 423(조금 뒤 다시), 같은 값이 갈렸으면 409(아래에서 고르기), JSON이 깨졌으면 400, 폴더를 맞추지 못하면 403. 어느 쪽이든 고친 값은 파일에 그대로 남는다.
 - 반영 안 한 값이 남은 채 창을 닫으면 브라우저가 한 번 묻는다. 남은 값 파일은 `task:status`에 "편집기 반영 대기"로 보이고, 세션은 건드리지 않는다.
