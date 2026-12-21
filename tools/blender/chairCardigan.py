@@ -7,7 +7,7 @@
 다 처진 모양을 굳혀 GLB로 낸다. 페이지는 굳은 모양만 읽는다 (실행 중 시뮬레이션 없음).
 
 단위: 미터. Blender z 위. 원점과 축은 의자의 돌아가는 윗부분(`DeskChair.swivel`)과 같다: 기둥 축이 z, 앉은 사람이 보는 쪽이 +y.
-의자 치수는 src/content/home/handheld/graphics/deskChair.ts의 `CHAIR`와 같아야 한다 (tools/blender/chairCardigan.test.mjs가 본다).
+의자 치수는 src/content/home/handheld/look/chair.ts의 `CHAIR`와 같아야 한다 (tools/blender/chairCardigan.test.mjs가 본다).
 """
 import json
 import math
@@ -30,7 +30,7 @@ OUT = os.path.abspath(option("--out", ".assets/build/handheld/chair-cardigan.glb
 PREVIEW = option("--preview")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 
-# ---- 의자 치수 (deskChair.ts의 CHAIR, 월드 1 = 9cm) ----
+# ---- 의자 치수 (look/chair.ts의 CHAIR, 월드 1 = 9cm) ----
 UNIT = 0.09
 SEAT = {"top": 5.25, "width": 4.7, "depth": 4.5, "forward": 0.2}
 BACK = {"bottom": 6.0, "height": 3.4, "width": 4.3, "offset": 2.55, "lean": 0.12}
@@ -76,7 +76,7 @@ scene.render.fps = 25
 
 # ---------------------------------------------------------------- 의자 (부딪히는 것)
 def box(name, x, y, z, bevel, matrix=Matrix()):
-    """deskChair.ts의 `Parts.box`와 같은 범위(월드 단위)의 모 깎은 상자"""
+    """look/studentDesk.ts의 `SceneParts.box`와 같은 범위(월드 단위)의 모 깎은 상자"""
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)

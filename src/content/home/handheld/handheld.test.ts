@@ -688,13 +688,12 @@ describe('라디오 위 작은 화분', () => {
   it('화분 바닥은 z 0에 닿고, 잎과 줄기는 흙보다 위·화분 테두리 바깥 또는 위에 있으며 작다', async () => {
     const { PLANT, plantGeometry, potOuter, potHeight } = await import('./graphics/deskPlant');
     const geometry = plantGeometry();
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
+    const box = geometry.boundingBox;
     expect(box.min.z).toBeCloseTo(0, 6);
     // 화분 바닥은 바닥 반지름 안이다
-    const position = geometry.attributes.position;
+    const position = geometry.attribute('position');
     for (let i = 0; i < position.count; i++) {
-      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const [x, y, z] = [position.get(i, 0), position.get(i, 1), position.get(i, 2)];
       const r = Math.hypot(x, y);
       if (z < 0.01) expect(r).toBeLessThanOrEqual(PLANT.pot.bottom + 1e-6);
       // 화분 벽 높이 아래에서는 바깥 벽 밖으로 나온 점은 잎이고, 그래도 바닥(z 0)에 닿지 않는다
@@ -705,7 +704,6 @@ describe('라디오 위 작은 화분', () => {
     expect(Math.max(-box.min.x, box.max.x, -box.min.y, box.max.y)).toBeLessThan(0.75);
     // 삼각형 2천 개 안 (메시 하나)
     expect(position.count / 3).toBeLessThan(2000);
-    geometry.dispose();
   });
 
   it('배치 파일 자리에서 라디오 윗면 높이로 들려 있고, 화분 바닥이 라디오 윗면 평평한 곳 안에 있다', async () => {
@@ -776,10 +774,10 @@ describe('라디오 위 카세트테이프 더미', () => {
     // 화분 지오메트리의 모든 점이 쌓인 상자들에서 약 4mm 넘게 떨어져 있다
     const bases = stackBases();
     const plant = plantGeometry();
-    const position = plant.attributes.position;
+    const position = plant.attribute('position');
     let clearance = Infinity;
     for (let i = 0; i < position.count; i++) {
-      const [x0, y0, z0] = [position.getX(i) * pscale, position.getY(i) * pscale, position.getZ(i) * pscale];
+      const [x0, y0, z0] = [position.get(i, 0) * pscale, position.get(i, 1) * pscale, position.get(i, 2) * pscale];
       const wx = px + Math.cos(pturn) * x0 - Math.sin(pturn) * y0 - cx;
       const wy = py + Math.sin(pturn) * x0 + Math.cos(pturn) * y0 - cy;
       const z = plift + z0 - clift;
@@ -797,7 +795,6 @@ describe('라디오 위 카세트테이프 더미', () => {
         clearance = Math.min(clearance, Math.hypot(ex, ey, ez));
       });
     }
-    plant.dispose();
     expect(clearance).toBeGreaterThan(0.04);
   });
 

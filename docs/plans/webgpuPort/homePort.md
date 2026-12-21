@@ -24,7 +24,7 @@
 | PR | 하는 일 | 상태 |
 |---|---|---|
 | H1 | 재질 값 묶음 한 벌 (정리 C): 소품마다 따로 있던 재질 감싸개를 묶음 하나로, 캔버스·값 그림을 three 없는 텍스처로 | #265 |
-| H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF. 소품이 많아 여러 PR로 나눈다 (H2a 거울과 아틀라스 상자 소품 넷, H2b~ 나머지) | H2a 이 PR |
+| H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF. 소품이 많아 여러 PR로 나눈다 (H2a 거울과 아틀라스 상자 소품 넷 #266, H2b 책상·의자·팔레트, H2c~ 나머지) | H2b 이 PR |
 | H3 | 방 구성: 책상 장면 트리·배치(`deskScene`·`spawnLayout`)를 scene 데이터로, 공간 표(정리 9) 하나로 | |
 | H4 | 조명·그림자: 해 그림자·창 가림·화면 빛·천장 등·커튼 (그림자 공통 코드, 정리 6) | |
 | H5 | gpu 그리기: 메인 페이지 보기(`handheldView`)의 gpu 짝, 정적 묶기, `?engine=gpu` | |
@@ -51,7 +51,9 @@ scene 짝 `homeSceneMaterial(spec)`(`look/`)은 scene `Material`(공용 PBR 타�
 
 옮긴 소품은 `look/<소품>.ts` 한 파일에 치수·그림·모양·재질 값 묶음과 scene 노드 트리 함수(`stickyPadsNode()` 따위)를 둔다. 모양은 `lib/geometry`(`Geometry`, `mergeGeometries`, 아틀라스 면 `atlasFace`·`atlasBox`)로 짓고, 메시 재질은 `homeSceneMaterial(값 묶음)`이다. three 길 파일(`graphics/desk<소품>.ts`)은 이름을 다시 내보내고 `homeThreeObject(노드)`로 three 객체를 받는 몇 줄만 남는다 (`createDeskStickyPads` 따위는 그대로라 장면 짜기는 안 바뀐다).
 
-`homeThree.ts`는 공용 거울(`lib/scene/graphics/three.ts`의 `ThreeMirror`, [../../lib/scene.md](../../lib/scene.md) "three와 짝")에 재질 바꾸기를 끼운 것이다: scene 재질의 `userData.home`(값 묶음)을 `homeMaterial`로 바꾸고, 같은 scene 재질은 three 재질 하나를 함께 쓴다 (카세트 두 더미). 지오메트리는 `toThreeGeometry`로 바꾸며 three 빌더와 꼭짓점 차례가 같다. 움직이는 소품은 노드를 고치고 보기가 그리기 전에 `syncHomeThree()`를 부른다 (아직 옮긴 움직이는 소품은 없다).
+`homeThree.ts`는 공용 거울(`lib/scene/graphics/three.ts`의 `ThreeMirror`, [../../lib/scene.md](../../lib/scene.md) "three와 짝")에 재질 바꾸기를 끼운 것이다: scene 재질의 `userData.home`(값 묶음)을 `homeMaterial`로 바꾸고, 같은 scene 재질은 three 재질 하나를 함께 쓴다 (카세트 두 더미). 지오메트리는 `toThreeGeometry`로 바꾸며 three 빌더와 꼭짓점 차례가 같다. 움직이는 소품은 노드를 고치고 보기가 그리기 전에 `syncHomeThree()`를 부른다 (아직 옮긴 움직이는 소품은 없다). 거울 밖 three 객체가 트리 안 노드나 재질을 쥘 때는 `homeThreeFind`·`homeThreeMaterialOf`를 쓴다 (의자 `swivel`을 three 길 보기가 돌리고, 불러온 가디건 단추가 의자 PVC 재질을 함께 쓴다).
+
+여러 소품이 함께 쓰는 짓기 도구도 `look/`에 scene 판이 있다: 책상 치수·마감 재질(`look/studentDesk.ts`의 `finishMaterial`)과 상자 묶음(`SceneParts`, 둥근 상자 저장본은 `cachedSceneGeometry`), 재질별 합치기(`look/chair.ts`의 `mergeByMaterial`), 팔레트 그림(`look/paletteAtlas.ts`). 아직 옮기지 않은 소품이 쓰는 three 판(`Parts`·`finish`·`paletteAtlas`)은 `graphics/`에 남고 그림(`paletteMaps`)과 값 묶음은 같은 것을 쓴다.
 
 ## 확인
 
@@ -76,3 +78,5 @@ node tools/gpu/homeFingerprintDiff.mjs /tmp/main.json /tmp/pr.json
 **H1 재질 묶음.** PBR 소품 재질 감싸개(케이스·책상 마감·팔레트·게임기 플라스틱과 소품 파일마다의 `material()` 열일곱 곳)를 값 묶음 하나로 모았다. 지문은 두 곳만 다르고 둘 다 표기 차이다: 천장 등 갓과 로봇 눈의 스스로 빛을 three `Vector3` 대신 `{ value }` 객체로 넘긴다 (재질이 같은 객체를 참조해 그리기마다 읽는 것은 같다). 케이스 재질의 16진 색 → 선형 식이 셋에서 하나(`linearHex`, three `Color`와 같은 식)가 되어 바탕색의 끝자리(1e-11쯤)가 달라졌다 (float32 아래라 화면에 닿지 않는다).
 
 **H2a 거울과 상자 소품.** scene 노드 트리 → three 객체 거울(`ThreeMirror`)과 포스트잇·명함·카세트·다이어리 넷을 `look/`으로 옮겼다. 지문은 main과 같다 (지오메트리 비트까지).
+
+**H2b 책상·의자·팔레트.** 책상(상자 묶음), 의자(재질별 합치기, 걸친 옷 glTF는 three 길에서 불러 단다), 팔레트 그림과 화분을 옮겼다. 지문은 main과 같고, 재질을 짓는 차례(거울이 트리를 따라 짓는다)와 화분 법선 한 줄의 float32 끝자리(1e-5 아래, 회전 사원수 식)만 다르다.

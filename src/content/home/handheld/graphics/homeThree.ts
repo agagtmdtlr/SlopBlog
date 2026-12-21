@@ -16,6 +16,18 @@ export function homeThreeObject(node: Node): Object3D {
   return mirror.object(node);
 }
 
+/** 이미 지은 노드의 three 객체 (트리 안 노드를 따로 쥘 때: 의자 `swivel` 따위) */
+export function homeThreeFind(node: Node): Object3D {
+  const object = mirror.find(node);
+  if (!object) throw new Error(`아직 three 객체를 짓지 않은 노드: ${node.name}`);
+  return object;
+}
+
+/** scene 재질의 three 재질 (거울 밖 three 메시가 같은 재질을 쓸 때: 의자에 걸친 옷 단추) */
+export function homeThreeMaterialOf(material: Material): ThreeMaterial {
+  return mirror.materialOf(material);
+}
+
 /** 그리기 전에 부른다: 고친 노드(자리·보임·꼭짓점)를 three 객체에 옮긴다 */
 export function syncHomeThree(): void {
   mirror.sync();

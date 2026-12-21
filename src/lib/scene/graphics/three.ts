@@ -122,6 +122,11 @@ export class ThreeMirror {
     three.boundingBox = null;
   }
 
+  /** scene 재질의 three 재질 (처음 부르면 짓는다. 거울 밖 three 객체가 같은 재질을 함께 쓸 때) */
+  materialOf(material: Material): ThreeMaterial {
+    return this.material(material);
+  }
+
   private material(material: Material): ThreeMaterial {
     let three = this.materials.get(material);
     if (!three) this.materials.set(material, (three = this.options.material(material)));

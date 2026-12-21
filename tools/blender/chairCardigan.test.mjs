@@ -11,8 +11,8 @@ function numbers(text, start) {
   return Object.fromEntries([...body[1].matchAll(/"?(\w+)"?:\s*(-?[\d.]+)/g)].map(([, key, value]) => [key, Number(value)]));
 }
 
-test('굽는 스크립트의 의자 치수가 deskChair.ts의 CHAIR와 같다', () => {
-  const chair = read('src/content/home/handheld/graphics/deskChair.ts');
+test('굽는 스크립트의 의자 치수가 look/chair.ts의 CHAIR와 같다', () => {
+  const chair = read('src/content/home/handheld/look/chair.ts');
   const script = read('tools/blender/chairCardigan.py');
   expect(numbers(script, 'SEAT =')).toEqual(numbers(chair, 'seat:'));
   expect(numbers(script, 'BACK =')).toEqual(numbers(chair, 'back:'));
