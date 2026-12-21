@@ -1,4 +1,4 @@
-import { DepthTexture, LessEqualCompare, LinearFilter, Matrix4, type Mesh, OrthographicCamera, RenderTarget, Vector3, WebGLCoordinateSystem, WebGPUCoordinateSystem } from 'three';
+import { DepthTexture, LessEqualCompare, LinearFilter, type Material, Matrix4, Mesh, type Object3D, OrthographicCamera, RenderTarget, Vector3, WebGLCoordinateSystem, WebGPUCoordinateSystem } from 'three';
 import { MeshBasicNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import type { PbrShadow } from '../../../lib/shading';
 
@@ -12,7 +12,7 @@ const HALF = 1.32;
 const DISTANCE = 4;
 
 /**
- * 해 그림자 (docs/content/planet.md "장면"): 해 쪽에서 내려다본 땅 깊이 그림. 해 방향이나 땅이 바뀔 때만 다시 그린다
+ * 해 그림자 (docs/content/planet.md "장면"): 해 쪽에서 내려다본 땅·소품 깊이 그림. 해 방향이나 땅·소품이 바뀔 때만 다시 그린다
  * (`markDirty`). 바다(반투명)는 그리지 않는다. 가장자리 부드럽기는 재질의 비교 표본 간격(`texel`)을 넓혀 낸다.
  */
 export class PlanetShadow {
@@ -40,8 +40,8 @@ export class PlanetShadow {
     this.dirty = true;
   }
 
-  /** 해 방향(`sun`, 길이 1)이나 땅이 바뀌었으면 `ground`만 깊이 그림에 그린다. 끄면 깊이 그림을 비워(가장 멂) 모두 해를 받는다 */
-  draw(renderer: WebGPURenderer, ground: Mesh, sun: Vector3, enabled: boolean): void {
+  /** 해 방향(`sun`, 길이 1)이나 땅·소품이 바뀌었으면 `root`의 불투명 메시를 깊이 그림에 그린다. 끄면 깊이 그림을 비워(가장 멂) 모두 해를 받는다 */
+  draw(renderer: WebGPURenderer, root: Object3D, sun: Vector3, enabled: boolean): void {
     if (!enabled) {
       if (this.cleared) return;
       renderer.setRenderTarget(this.target);
@@ -67,14 +67,25 @@ export class PlanetShadow {
     const [z, w] = gpu ? [1, 0] : [0.5, 0.5];
     this.matrix.set(0.5, 0, 0, 0.5, 0, -0.5, 0, 0.5, 0, 0, z, w, 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
 
-    const material = ground.material;
-    ground.material = this.depthOnly;
+    const swapped: [Mesh, Material | Material[]][] = [];
+    const hidden: Object3D[] = [];
+    root.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      if ((o.material as Material).transparent) {
+        hidden.push(o);
+        return;
+      }
+      swapped.push([o, o.material]);
+      o.material = this.depthOnly;
+    });
+    for (const o of hidden) o.visible = false;
     try {
       renderer.setRenderTarget(this.target);
       renderer.clear();
-      renderer.render(ground as never, camera);
+      renderer.render(root as never, camera);
     } finally {
-      ground.material = material;
+      for (const [mesh, material] of swapped) mesh.material = material;
+      for (const o of hidden) o.visible = true;
     }
   }
 

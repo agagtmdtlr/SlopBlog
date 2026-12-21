@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "objects": [
+    {"id": "houseA", "label": "작은 집 (가운데)", "kind": "house", "space": "surface", "transform": {"latitude": 33, "longitude": 30, "heading": 20}},
+    {"id": "houseB", "label": "작은 집 (오른쪽)", "kind": "house", "space": "surface", "transform": {"latitude": 34.5, "longitude": 33, "heading": -15}, "params": {"size": 0.85}},
+    {"id": "houseC", "label": "작은 집 (아래)", "kind": "house", "space": "surface", "transform": {"latitude": 31.5, "longitude": 32, "heading": 60}, "params": {"size": 0.9}},
+    {"id": "lighthouse", "kind": "lighthouse", "space": "surface", "transform": {"latitude": 24, "longitude": 47}},
+    {"id": "pineA", "label": "뾰족한 나무 (마을 뒤)", "kind": "pine", "space": "surface", "transform": {"latitude": 36, "longitude": 31}},
+    {"id": "roundA", "label": "둥근 나무 (마을 옆)", "kind": "roundTree", "space": "surface", "transform": {"latitude": 32.5, "longitude": 27.5}},
+    {"id": "rockA", "label": "바위 (바닷가)", "kind": "rock", "space": "surface", "transform": {"latitude": 29, "longitude": 38, "heading": 40}, "params": {"seed": 3}}
+  ]
+}

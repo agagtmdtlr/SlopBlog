@@ -1,7 +1,9 @@
 import { passChainParam, type PassModuleName } from '../../lib/shading/post/passes/modules';
 import { FILM_LOOK_PARAMS } from '../../lib/shading/post/passes/filmLook/params';
 import { WATERCOLOR_PARAMS } from '../../lib/shading/post/passes/watercolor/params';
+import { layoutPage } from '../../lib/sceneObjects';
 import { defineTuning } from '../../lib/tuning';
+import { KIND_SPECS, LAYOUT, LAYOUT_FILE, SPACES } from './placement';
 import saved from './tuning.json';
 
 /** 이 콘텐츠가 넣을 수 있는 스크린 패스 (편집기 순서 목록) */
@@ -103,6 +105,7 @@ export const PLANET_TUNING = defineTuning(
       files: ['../../lib/shading/post/node/passes/filmLook.ts'],
       params: FILM_LOOK_PARAMS,
     },
+    objects: layoutPage({ file: LAYOUT_FILE, layout: LAYOUT, kinds: KIND_SPECS, spaces: SPACES, label: '소품 배치', help: '위도·경도·방향. 높이는 그 자리 땅을 따른다' }),
     camera: {
       label: '구도',
       params: {

@@ -33,6 +33,8 @@ import type { ControlHint } from '../../runtime/ui/screenCard';
 import { PlanetLayer } from './graphics/planetLayer';
 import { PLANET_RADIUS, TERRAIN_FILE, savedTerrain } from './objects/terrain';
 import { PLANET_PASS_OPTIONS, PLANET_TUNING, TUNED } from './tuning';
+import { SPACES } from './placement';
+import { editableObjects } from '../../lib/sceneObjects';
 
 const SCREEN_TEXT: PlayScreenText = {
   ready: ['작은 행성', '손바닥만 한 행성을 이리저리 돌려 봅니다.', '시작하기'],
@@ -97,7 +99,7 @@ class PlanetContent implements ContentInstance {
     return this.passes.update(names);
   }
 
-  /** 편집기 장면: 고를 오브젝트는 아직 없고, 지형 탭의 붓과 렌더 모드를 밝힌다 (개발 서버에서만) */
+  /** 편집기 장면: 손으로 놓은 소품(오브젝트 모드, 구 표면 끌기), 지형 탭의 붓, 렌더 모드를 밝힌다 (개발 서버에서만) */
   private editScene(graphics: Graphics): () => void {
     const field = this.field;
     let stroke: BrushStroke | null = null;
@@ -153,12 +155,17 @@ class PlanetContent implements ContentInstance {
       orbit: (dx, dy) => this.camera.drag(dx, dy),
       zoom: (wheel) => this.camera.zoom(wheel),
     };
+    const layer = this.layer;
+    const editables = editableObjects(layer.props, { kinds: layer.propKinds.kinds, spaces: SPACES, page: 'objects', group: '소품' });
     return defineEditScene({
       content: 'planet',
       canvas: () => (graphics.canvas.isConnected ? graphics.canvas : null),
       viewProjection: () => graphics.viewProjection(),
-      pick: () => [],
-      objects: () => [],
+      pick: (x, y, limit) => {
+        const { clientWidth, clientHeight } = graphics.canvas;
+        return layer.pick(x, y, limit, clientWidth / Math.max(1, clientHeight));
+      },
+      objects: () => editables,
       renderModes: {
         supported: RENDER_MODES,
         lightPages: ['light'],

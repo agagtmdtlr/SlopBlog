@@ -5,7 +5,7 @@
 - **기준:** main `e391414` (2026-12-11)
 - **규칙:** [rules.md](../rules.md)의 "구조"(가져오기 규칙)
 
-결정 L1~L9와 단색으로 보며 배치하는 화면은 [abstractView.md](../tools/abstractView.md), 튜닝 페이지·저장 경로·오브젝트 모드는 [editor.md](../tools/editor.md)에 있다. 지금 쓰는 곳은 메인 페이지 책상 소품뿐이다 ([home.md](../content/home.md)).
+결정 L1~L9와 단색으로 보며 배치하는 화면은 [abstractView.md](../tools/abstractView.md), 튜닝 페이지·저장 경로·오브젝트 모드는 [editor.md](../tools/editor.md)에 있다. 쓰는 곳은 메인 페이지 책상 소품([home.md](../content/home.md)), 우거진 섬, 작은 행성 표면 소품(구 표면, [planet.md](../content/planet.md) "소품")이다.
 
 ## 한눈에
 
@@ -17,10 +17,10 @@
 
 | 자리 | 하는 일 |
 |---|---|
-| 배치 파일 `src/content/(home/)<이름>/layout.json` | 콘텐츠의 정적인 오브젝트. 지금은 `src/content/home/handheld/layout.json` 하나 |
+| 배치 파일 `src/content/(home/)<이름>/layout.json` | 콘텐츠의 정적인 오브젝트 (메인 페이지 `home/handheld/layout.json`, `overgrown/layout.json`, `planet/layout.json`) |
 | 종류 명세 `KindSpec` | 이름·도움말·축·재질 슬롯·모양 값 검사. GPU 없이 돈다 (튜닝이 가져온다). 메인 페이지 `handheld/deskLayout.ts`의 `DESK_KIND_SPECS` |
 | 종류 `KindDef` | 명세 + `build`·`place`·`bounds`. 메인 페이지 `handheld/graphics/deskObjects.ts`의 `deskKinds()` |
-| 놓이는 곳 `SpaceDef` | 파일의 자리 ↔ 기준 자리 값, 편집기 공간. `planeSpace`(판)·`sphereSpace`(구 표면, 지금 쓰는 곳 없음). 메인 페이지 `deskSpace`(책상 판, `extent: 10`, `scale: [0.5, 2]`)와 `roomSpace`(방 바닥, `extent: 20`, 의자·선풍기), `wallSpace`(뒤 벽을 세운 판, `extent: 20`, 영화 포스터·벽걸이 에어컨), `windowWallSpace`(창 벽을 세운 판, `extent: 20`, 세계 지도 포스터) |
+| 놓이는 곳 `SpaceDef` | 파일의 자리 ↔ 기준 자리 값, 편집기 공간. `planeSpace`(판)·`sphereSpace`(구 표면, 작은 행성 `surface`). 메인 페이지 `deskSpace`(책상 판, `extent: 10`, `scale: [0.5, 2]`)와 `roomSpace`(방 바닥, `extent: 20`, 의자·선풍기), `wallSpace`(뒤 벽을 세운 판, `extent: 20`, 영화 포스터·벽걸이 에어컨), `windowWallSpace`(창 벽을 세운 판, `extent: 20`, 세계 지도 포스터) |
 | `lib/sceneObjects/index.ts` | `readLayout`, `writeLayout`, `layoutPage`, `spawnLayout`, `placeSpawned`, `followTuning`, `editableObjects`, `planeSpace`, `sphereSpace`, `noParams`, `LAYOUT_APP_CONTENTS`·`placedInLayoutApp` |
 | `tools/tuning/save.mjs` | 저장 경로가 `layout.json`을 받는다 (`LAYOUT_FILE`, `formatLayout`) |
 
@@ -87,4 +87,4 @@
 - 정적인 오브젝트만 넣는다 (C2). NPC, 시뮬레이션이 정하는 자리, 게임 규칙 배치는 넣지 않는다.
 - 엔진은 이 구조를 모른다. 엔진 씬이 쓰면 콘텐츠 쪽에서 스폰 결과를 그리기 목록에 넣는다 (L6).
 - 튜닝은 배열 값을 제자리에서 고쳐 쓰므로, 끌기 시작 자리처럼 붙잡아 둘 값은 `readPlacement`(`lib/editable/place.ts`)로 복사한다. 복사하지 않으면 끄는 동안 시작 자리도 바뀌어 이동량이 쌓인다.
-- 구 표면(`sphereSpace`)과 편집기의 구 표면 끌기는 지금 쓰는 콘텐츠가 없다. 지운 콘텐츠는 [removed.md](../content/removed.md).
+- 구 표면(`sphereSpace`)과 편집기의 구 표면 끌기는 작은 행성이 쓴다 (2026-12-21). 끄는 구는 매끈한 구라, 높낮이가 있는 땅은 콘텐츠가 `place`에서 그 자리 땅 높이에 앉힌다. 옛 쓰임(지운 콘텐츠)은 [removed.md](../content/removed.md).
