@@ -2,7 +2,7 @@
 
 접시 위 게이밍 의자에 앉은 소시지 캐릭터를 돌려 보고, 찌르고, 몸짓과 표정을 시키는 공간. 캐릭터는 사용자의 캐릭터 시트로 만든 Blender 모델이다.
 
-- **기준:** main `48bdd04` (2026-12-16)
+- **기준:** main `09fa6fe` + gpu 길 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "공용 셰이더", "리소스"
 
 ## 놀이
@@ -20,8 +20,20 @@
 | 색, 하이라이트, 외곽선 굵기, 의자 색, 접시, 배경, 빛, 시야각 | `tuning.json` (편집기 페이지 "캐릭터", "의자", "접시", "배경과 카메라") |
 | 몸짓의 각·박자, 점프 높이, 말랑한 정도, 깜빡임, 누르기 판정, 앉은 자리(`SEAT`)와 다리 각(`SIT`) | `actor.ts` |
 | 키, 카메라 시작 자리, 시작 화면 글 | `index.ts` |
-| 접시 모양, 재질 잇기, 뼈·표정 옮기기 | `graphics/sausageLayer.ts` |
-| 껍질 셰이더 (그늘 색, 화면을 따라다니는 하이라이트) | `shaders/casing.ts` |
+| 접시 모양·외곽선 굵기·하이라이트 자리 (두 길 공용) | `look.ts` |
+| 재질 잇기, 뼈·표정 옮기기 | `graphics/sausageLayer.ts` (three 길), `graphics/gpu/sausageGpuScene.ts` (gpu 길) |
+| 껍질 셰이더 (그늘 색, 화면을 따라다니는 하이라이트) | `shaders/casing.ts` (TSL), `graphics/gpu/sausageTypes.ts` (WGSL `sausage.casing`) |
+
+## 두 그리기 길
+
+WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 three 길(`SausageLayer`), `?engine=gpu`면 순수 WebGPU 길(`SausageGpuScene`)이다. `preload`가 고른 길의 그림 코드만 받는다.
+
+- 두 모델을 `fetch`해 three 없는 glTF 읽기([lib/gltf.md](../lib/gltf.md))로 짓는다. 캐릭터는 `SkinnedMesh`와 셰이프 키(`MorphTargets`, [lib/scene.md](../lib/scene.md) "뼈와 셰이프 키"), 외곽선 껍데기는 같은 지오메트리·뼈대의 `SkinnedMesh`다.
+- 뼈 자세는 three 길과 같은 식(뼈 부모 축으로 돌린 뒤 기본 자세)으로 노드 사원수에 넣는다. 셰이프 키는 무게가 바뀐 프레임에 CPU로 쓴다.
+- 껍질의 하이라이트를 둘 높이는 키를 넣기 전 높이라 몸 지오메트리 `uv1.x`에 둔다 (TSL판 `positionGeometry.y`).
+- 외곽선 굵기는 프레임마다 `inkPixels`(캔버스 높이)로 정해 외곽선 재질 `thickness`에 쓴다.
+- 확인: `npm run test:gpu`의 `sausage`(시작 자리)·`sausage-pose`(손 흔들며 입 벌림)·`sausage-close`(얼굴 가까이)가 두 길을 견준다. 모델은 `SAUSAGE_MODEL`·`SAUSAGE_CHAIR`(기본 /tmp/assets)에 받아 둔 때만 견준다. 결과는 [plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md).
+- 편집기(튜닝 편집)는 three 길뿐이다. gpu 길도 튜닝 색을 프레임마다 읽는다.
 
 ## 모델 고치기
 

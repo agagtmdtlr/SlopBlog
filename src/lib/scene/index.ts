@@ -5,6 +5,7 @@
 export { Node, type NodeKind } from './node';
 export { Scene } from './scene';
 export { Mesh } from './mesh';
+export { SkinnedMesh, Skeleton } from './skinnedMesh';
 export { InstanceSet, INSTANCE_SEMANTICS, MATRIX_AND_COLOR, type InstanceAttribute, type InstanceSemantic } from './instanceSet';
 export { Material, type MaterialValue, type MaterialDefine, type MaterialTexture } from './material';
 export { TextureRef } from './textureRef';

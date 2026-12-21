@@ -102,6 +102,24 @@ fn receivedShadow(world: vec3f, normal: vec3f) -> f32 {
 }`;
 
 /**
+ * 뼈로 움직이는 메시의 머리 (꼭짓점에 `skinIndex`·`skinWeight`가 있을 때, docs/lib/scene.md "뼈와 셰이프 키"):
+ * 그룹 3 자리 1의 이번 프레임 뼈 행렬(월드 스킨 행렬)을 객체 칸 `flags.y`부터 읽어 무게로 섞는다 (three 스키닝과 같은 선형 섞기).
+ */
+const SKIN_HELPERS = (indexType: string, weightType: string): string => /* wgsl */ `@group(${BIND_GROUP.object}) @binding(1) var<storage, read> bones: array<mat4x4f>;
+
+fn skinMatrix(v: VertexIn) -> mat4x4f {
+  let base = u32(object.flags.y + 0.5);
+  let index = ${indexType === 'vec4u' ? 'v.skinIndex' : 'vec4u(v.skinIndex + vec4f(0.5))'};
+  let weight = ${weightType === 'vec4f' ? 'v.skinWeight' : 'vec4f(v.skinWeight)'};
+  return bones[base + index.x] * weight.x + bones[base + index.y] * weight.y + bones[base + index.z] * weight.z + bones[base + index.w] * weight.w;
+}
+
+fn skinNormalMatrix(v: VertexIn) -> mat3x3f {
+  let m = skinMatrix(v);
+  return mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz);
+}`;
+
+/**
  * 머리에 늘 드는 하늘 가림 읽기 (그룹 1 자리 5·6, docs/lib/render/sceneReads.md "하늘 가림", three 길 PBR `skyVisibility`와 같은 식):
  * 하늘 쪽 방향마다 그린 깊이 그림으로 그 방향 하늘이 보이는지 보고, 면이 그 방향을 향한 만큼(법선·방향 내적) 무게를 준 평균을 낸다.
  * 무게가 작으면(아래를 보는 면) 고른 평균으로 옮겨 간다. 결과는 세기(`params.z`)만큼 1에서 섞는다. 기능이 없으면 방향 수가 0이라 1이다.
@@ -230,12 +248,21 @@ export function assembleShader(variant: ShaderVariant): string {
   out.push(`struct VertexIn {\n${fields.join('\n')}\n}`);
 
   const instanceMatrix = 'mat4x4f(v.instanceMatrix0, v.instanceMatrix1, v.instanceMatrix2, v.instanceMatrix3)';
+  const skinned = attributes.has('skinIndex') && attributes.has('skinWeight');
+  if (skinned) out.push(SKIN_HELPERS(WGSL_OF_FORMAT[attributes.get('skinIndex')!], WGSL_OF_FORMAT[attributes.get('skinWeight')!]));
   out.push(
-    `fn modelMatrix(v: VertexIn) -> mat4x4f {\n  return object.world${instanced ? ` * ${instanceMatrix}` : ''};\n}`,
+    skinned
+      ? `fn modelMatrix(v: VertexIn) -> mat4x4f {\n  return skinMatrix(v);\n}`
+      : `fn modelMatrix(v: VertexIn) -> mat4x4f {\n  return object.world${instanced ? ` * ${instanceMatrix}` : ''};\n}`,
     `fn instanceTransform(v: VertexIn) -> mat4x4f {\n  return ${instanced ? instanceMatrix : 'mat4x4f(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)'};\n}`,
     // 인스턴스 행렬은 고른 크기로 본다: 위 3×3을 그대로 곱하고 조각에서 정규화한다
     `fn normalMatrix(v: VertexIn) -> mat3x3f {\n  let objectNormal = mat3x3f(object.normalMatrix[0].xyz, object.normalMatrix[1].xyz, object.normalMatrix[2].xyz);\n  return objectNormal${
-      instanced ? ' * mat3x3f(v.instanceMatrix0.xyz, v.instanceMatrix1.xyz, v.instanceMatrix2.xyz)' : ''
+      skinned
+        ? // three 붙어 묶음과 같다: 지역 법선 = 객체 역행렬 × 스킨, 그 뒤 객체 법선 행렬 (객체 역행렬의 위 3×3 = 법선 행렬의 전치)
+          ' * transpose(objectNormal) * skinNormalMatrix(v)'
+        : instanced
+          ? ' * mat3x3f(v.instanceMatrix0.xyz, v.instanceMatrix1.xyz, v.instanceMatrix2.xyz)'
+          : ''
     };\n}`,
     `fn instanceColor(v: VertexIn) -> vec3f {\n  return ${attributes.has('instanceColor') ? widen('v.instanceColor', WGSL_OF_FORMAT[attributes.get('instanceColor')!], 'vec3f') : 'vec3f(1.0)'};\n}`,
     `fn instanceData(v: VertexIn) -> vec4f {\n  return ${attributes.has('instanceData') ? widen('v.instanceData', WGSL_OF_FORMAT[attributes.get('instanceData')!], 'vec4f') : 'vec4f(0.0)'};\n}`,

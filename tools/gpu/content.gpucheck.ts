@@ -19,6 +19,8 @@ import { TUNED as OVERGROWN } from '../../src/content/overgrown/tuning';
 import { SPONZA_FLY, SPONZA_START, sponzaEnvironment } from '../../src/content/sponza';
 import { TUNED as SPONZA } from '../../src/content/sponza/tuning';
 import { parseGlb, withoutTextures } from '../../src/lib/gltf';
+import { SausageActor } from '../../src/content/sausage/actor';
+import { TUNED as SAUSAGE } from '../../src/content/sausage/tuning';
 
 
 /** 기차의 카메라·빛 (`TrainContent.render`와 같다) */
@@ -179,6 +181,84 @@ if (SPONZA_GLB) {
   }
 }
 
+/**
+ * 소시지 모델 둘 (리소스 `sausage/model`·`sausage/chair`): `SAUSAGE_MODEL`·`SAUSAGE_CHAIR`(기본 /tmp/assets/<해시>.glb)에 받아 둔 것이 있으면 견준다.
+ * 뼈·셰이프 키를 움직인 자세 하나(팔 들고 입 벌림)와 기본 자세를 그린다.
+ */
+const SAUSAGE_GLB = await (async () => {
+  const { existsSync, readFileSync } = await import('node:fs');
+  const model = process.env.SAUSAGE_MODEL ?? '/tmp/assets/5220eb817102ff253f3cbed6940a2eb304d48bcb2ec00d0b09e4f208cf1a0518.glb';
+  const chair = process.env.SAUSAGE_CHAIR ?? '/tmp/assets/eaad5ef7390a6fa0ed7f55a4a89616b3e3086f1fbee8b0370cb98ca464764fba.glb';
+  if (!existsSync(model) || !existsSync(chair)) return null;
+  const read = (path: string) => {
+    const raw = readFileSync(path);
+    return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
+  };
+  return { model: read(model), chair: read(chair) };
+})();
+
+if (SAUSAGE_GLB) {
+  const glb = SAUSAGE_GLB;
+  const poses: [name: string, pose: (actor: SausageActor) => void, distance?: number][] = [
+    ['sausage', () => {}],
+    // 몸짓 하나를 중간까지 풀고 입 모양을 넣은 자세 (뼈·셰이프 키·늘이기)
+    ['sausage-pose', (actor) => {
+      actor.play('wave');
+      actor.sing('A');
+      for (let i = 0; i < 40; i++) actor.step(1 / 60);
+    }],
+    // 얼굴 가까이 (하이라이트·외곽선 굵기·입 안)
+    ['sausage-close', (actor) => {
+      actor.sing('O');
+      for (let i = 0; i < 20; i++) actor.step(1 / 60);
+    }, 1.7],
+  ];
+  for (const [name, pose, distance] of poses) {
+    const actorFor = () => {
+      const actor = new SausageActor();
+      pose(actor);
+      return actor;
+    };
+    CASES.push({
+      name,
+      view: () => sausageView(distance),
+      async three(graphics) {
+        const { SausageLayer } = await import('../../src/content/sausage/graphics/sausageLayer');
+        const layer = new SausageLayer(graphics.canvas, (e) => { throw e; }, { model: glb.model.slice(0), chair: glb.chair.slice(0) });
+        graphics.addLayer(layer);
+        await layer.ready;
+        layer.sync(actorFor());
+      },
+      async gpu(render) {
+        const { SausageGpuScene } = await import('../../src/content/sausage/graphics/gpu/sausageGpuScene');
+        const scene = new SausageGpuScene(render, { model: async () => glb.model.slice(0), chair: async () => glb.chair.slice(0) }, (e) => { throw e; });
+        await scene.ready;
+        const actor = actorFor();
+        return {
+          sync: () => {
+            scene.sync(actor);
+            scene.update(sausageView(distance), render.gpu.canvas.height);
+          },
+          dispose: () => scene.dispose(),
+        };
+      },
+    });
+  }
+}
+
+/** 소시지 방의 시작 카메라·빛 (`SausageContent.render`와 같다: 빛은 카메라와 함께 돈다) */
+function sausageView(distance = 5.4): FrameView {
+  const e = SAUSAGE.environment;
+  const camera = new OrbitCamera({ target: [0, distance < 3 ? 1.45 : 0.98, 0.05], distance, minDistance: 1.6, maxDistance: 8, yaw: -0.25, pitch: 0.16, minPitch: 0.03 });
+  const [x, y, z] = e.lightDirection;
+  const c = Math.cos(camera.yaw);
+  const s = Math.sin(camera.yaw);
+  return {
+    camera: camera.view(e.fovDegrees, 0.05, 40),
+    environment: { lightDirection: normalize([x * c + z * s, y, z * c - x * s]), lightColor: [1, 1, 1], skyColor: e.background, groundColor: e.background, background: e.background },
+  };
+}
+
 /** Sponza 시작 카메라·빛 (`SponzaContent.render`와 같다) */
 function sponzaView(at: { position: [number, number, number]; yaw: number; pitch: number } = SPONZA_START): FrameView {
   const camera = new FlyCamera(at.position, SPONZA_FLY);
@@ -237,6 +317,7 @@ describe.skipIf(!dawn)('옮긴 콘텐츠: three 길과 gpu 길의 캔버스 픽�
       const clock = test.frozenClock ? vi.spyOn(performance, 'now').mockReturnValue(5000) : null;
       const result = await compareContent(test).finally(() => clock?.mockRestore());
       console.log(`${test.name}: 평균 ${result.mean.toFixed(3)} 최대 ${result.max} 8 넘음 ${(result.over * 100).toFixed(2)}% 밝기 ${result.level.toFixed(1)} 그리기 ${result.draws}`);
+      if (result.errors.length) console.log(result.errors.join("\n").slice(0, 3000));
       expect(result.errors).toEqual([]);
       expect(result.mean).toBeLessThan(1);
       expect(result.over).toBeLessThan(0.01);

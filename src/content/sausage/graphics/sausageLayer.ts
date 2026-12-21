@@ -10,19 +10,8 @@ import type { FrameView } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { BONES, MORPHS, SEAT_CONTACT, seatOrigin, type BoneName, type SausageActor } from '../actor';
 import { createCasingMaterial } from '../shaders/casing';
+import { CHAIR_SWIVEL, CHAIR_TRIM, FLOOR_GAP, INK_RECEDE, inkPixels, PLATE_PROFILE, RIM_PROFILE, TABLE_Y } from '../look';
 import { SAUSAGE_TUNING, TUNED } from '../tuning';
-
-/** 접시의 단면 (반지름, 높이). 캐릭터가 서는 면이 높이 0이다 */
-const PLATE_PROFILE = [[0, 0], [0.62, 0], [0.7, 0.012], [0.92, 0.075], [0.95, 0.072], [0.95, 0.055], [0.72, -0.03], [0.55, -0.05], [0, -0.05]];
-/** 접시 테 (반지름 안, 밖)와 그 높이: 기울어진 가장자리에 얹는다 */
-const RIM_PROFILE = [[0.83, 0.053], [0.885, 0.0685]];
-const TABLE_Y = -0.05;
-/** 외곽선 껍데기를 뒤로 물리는 거리 (미터): 겨드랑이처럼 접힌 곳에서 잉크가 비치지 않을 만큼 */
-const INK_RECEDE = 0.012;
-/** 바퀴 외곽선이 접시에 묻히지 않게 의자를 띄우는 높이 */
-const FLOOR_GAP = 0.008;
-/** 얇은 끈과 박음질: 외곽선을 두르면 이중선이 된다 (`tools/blender/gamingChair.py`) */
-const CHAIR_TRIM = 'Chair_Trim_Mesh';
 
 /** 몸짓의 각을 뼈에 넣을 때 쓰는 기본 자세. `frame`은 뼈의 부모가 기본 자세에서 선 방향 */
 interface BoneRest {
@@ -52,9 +41,11 @@ export class SausageLayer implements RenderLayer {
   private readonly turn = new Quaternion();
   private disposed = false;
 
+  /** `sources`를 주면 그 GLB 바이트를 읽는다 (확인 도구가 두 길을 견줄 때). 기본은 리소스 `sausage/model`·`sausage/chair` */
   constructor(
     private readonly canvas: HTMLCanvasElement,
     onError: (error: unknown) => void,
+    sources?: { readonly model: ArrayBuffer; readonly chair: ArrayBuffer },
   ) {
     this.outline = this.keep(
       createOutlineNodeMaterial({ thickness: this.inkWidth, resolution: this.resolution, ink: SAUSAGE_TUNING.uniform('look', 'ink'), recede: INK_RECEDE }),
@@ -62,7 +53,8 @@ export class SausageLayer implements RenderLayer {
     this.buildStage();
     this.object.add(this.figure);
     const loader = new GLTFLoader();
-    this.ready = Promise.all([loader.loadAsync(assetUrl('sausage/model')), loader.loadAsync(assetUrl('sausage/chair'))])
+    const load = (id: 'sausage/model' | 'sausage/chair', bytes?: ArrayBuffer) => (bytes ? loader.parseAsync(bytes, '') : loader.loadAsync(assetUrl(id)));
+    this.ready = Promise.all([load('sausage/model', sources?.model), load('sausage/chair', sources?.chair)])
       .then(([model, chair]) => {
         this.adopt(model.scene);
         this.adoptChair(chair.scene);
@@ -96,10 +88,7 @@ export class SausageLayer implements RenderLayer {
     this.sun.fromArray(view.environment.lightDirection);
     const { width, height } = this.canvas;
     this.resolution.set(width, height);
-    // 외곽선 굵기를 캐릭터가 선 거리의 미터로 맞춘다: 다가가면 선도 굵어져 시트의 비율이 그대로다
-    const { position, target, fovY } = view.camera;
-    const distance = Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]);
-    this.inkWidth.value = (TUNED.look.inkWidth * height) / (2 * Math.tan(fovY / 2) * distance);
+    this.inkWidth.value = inkPixels(TUNED.look.inkWidth, height, view.camera);
   }
 
   dispose(): void {
@@ -123,7 +112,7 @@ export class SausageLayer implements RenderLayer {
 
   /** 접시와 의자 그림자 */
   private buildStage(): void {
-    const points = (profile: number[][]) => profile.map(([r, y]) => new Vector2(r, y)).reverse();
+    const points = (profile: readonly (readonly [number, number])[]) => profile.map(([r, y]) => new Vector2(r, y)).reverse();
     const plate = new LatheGeometry(points(PLATE_PROFILE), 96);
     const rim = new LatheGeometry(points(RIM_PROFILE), 96);
     const disc = new CircleGeometry(1, 64).rotateX(-Math.PI / 2);
@@ -170,7 +159,7 @@ export class SausageLayer implements RenderLayer {
       mesh.material = paint;
       if (mesh !== trim && mesh.parent !== trim) mesh.parent?.add(new Mesh(mesh.geometry, ink));
     }
-    this.swivel = scene.getObjectByName('Chair_Swivel') ?? null;
+    this.swivel = scene.getObjectByName(CHAIR_SWIVEL) ?? null;
     scene.position.y = FLOOR_GAP;
     this.object.add(scene);
   }
