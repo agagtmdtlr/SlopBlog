@@ -126,6 +126,9 @@ describe('메인 페이지 gpu 길 장면', () => {
     expect(stats.pending).toBe(0);
     const used = new Set(fake.calls.filter((c) => c.startsWith('setPipeline ')).map((c) => c.slice('setPipeline '.length)));
     for (const name of ['ssao.composite', 'lightShafts.composite', 'titleCard (depth mask)', 'retro', 'filmLook']) expect(used.has(name), name).toBe(true);
+    // 창밖 풍경: 집·전깃줄(흔들림 없음)과 나뭇가지(BRANCH) 두 메시, 잎 그늘이 창빛 가림 그림에 든다
+    expect(used.has('home.outside')).toBe(true);
+    expect(scene.outside.leafShadow.leaves.length).toBeGreaterThan(0);
     // 제목 가림: 로봇 메시만 메인 카메라 깊이 그림에 그린다
     expect([...used].some((name) => name.endsWith('(home title mask)'))).toBe(true);
     expect(scene.titleMask.texture).not.toBeNull();
