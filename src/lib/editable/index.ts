@@ -23,6 +23,7 @@ export * from './camera';
 export * from './gizmo';
 export * from './pick';
 export * from './place';
+export * from './pose';
 export * from './rig';
 export * from './sculpt';
 
@@ -51,6 +52,32 @@ export interface EditableObject {
    * `placement`와 함께 두지 않는다
    */
   readonly rig?: EditableRig;
+  /**
+   * 3D 자세를 바꿀 수 있으면 (편집기에서 만든 씬의 오브젝트, docs/content/scenes.md): 값이 있는 튜닝(페이지·키, 값 종류 `pose`).
+   * 월드 축으로 옮기고, 월드 축 셋 둘레로 돌리고, 제 축마다 크기를 바꾼다. `placement`·`rig`와 함께 두지 않는다
+   */
+  readonly pose?: { readonly page: string; readonly key: string };
+}
+
+/** 되돌릴 수 있는 편집 하나 (오브젝트 더하기·빼기). 편집기가 실행 취소 기록에 넣고 되돌리기·다시 하기에서 부른다 */
+export interface EditAction {
+  /** 상태 줄에 보일 이름 (예: 상자 더하기) */
+  readonly label: string;
+  undo(): void;
+  redo(): void;
+}
+
+/**
+ * 오브젝트를 더하고 빼는 창구 (편집기에서 만든 씬, docs/content/scenes.md). 편집기 오브젝트 탭의 "＋ 추가"·복제·삭제가 부른다.
+ * 저마다 이미 한 일을 되돌리는 `EditAction`을 돌려주고(못 하면 `null`), 고를 새 오브젝트 id가 있으면 함께 준다.
+ */
+export interface EditObjectList {
+  /** 더할 수 있는 종류 (목록 차례) */
+  readonly kinds: readonly { readonly id: string; readonly label: string }[];
+  /** 종류 하나를 더한다. `at`이 있으면 그 월드 점에 놓는다 */
+  add(kind: string, at?: Vec3): { action: EditAction; id: string } | null;
+  duplicate(id: string): { action: EditAction; id: string } | null;
+  remove(id: string): { action: EditAction } | null;
 }
 
 /** 카메라 개체 하나 (docs/tools/editor/objects.md "카메라 개체 바꾸기"). 몸체와 겨누는 곳이 같은 값을 나눠 쓴다 */
@@ -111,6 +138,8 @@ export interface EditScene {
   readonly renderModes?: EditRenderModes;
   /** 붓으로 높낮이를 고칠 땅이 있으면 (편집기의 지형 탭, docs/tools/editor/sculpt.md). 없으면 탭이 꺼진다 */
   readonly sculpt?: EditSculpt;
+  /** 오브젝트를 더하고 뺄 수 있으면 (편집기에서 만든 씬). 없으면 오브젝트 탭에 추가·복제·삭제가 없다 */
+  readonly objectList?: EditObjectList;
 }
 
 /**
@@ -184,6 +213,11 @@ export function defineEditScene(scene: EditScene): () => void {
 }
 
 export const findEditScene = (content: string): EditScene | undefined => covers.get(content) ?? scenes.get(content);
+
+/** 올린 장면의 오브젝트 목록이 바뀌었다고 알린다 (편집기가 목록을 다시 그린다) */
+export function editSceneChanged(): void {
+  changed();
+}
 
 /** 다른 그림이 콘텐츠 화면을 덮었는지 (편집기의 추상화 보기). 콘텐츠는 그동안 그리지 않는다 */
 export const isContentCovered = (content: string): boolean => covers.has(content);

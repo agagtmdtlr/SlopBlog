@@ -868,3 +868,18 @@
 .te-new-scene-note.te-error {
   color: var(--te-error);
 }
+
+/* 오브젝트 더하기·복제·지우기 줄 (편집기에서 만든 씬, docs/content/scenes.md) */
+.te-object-edit select {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+}
+
+.te-object-edit[hidden] {
+  display: none;
+}
+
+.te-pose-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}

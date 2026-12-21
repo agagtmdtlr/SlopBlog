@@ -12,7 +12,7 @@ import {
   type TuningFile,
   type Value,
 } from '../lib/tuning';
-import { RENDER_MODE_LABELS, RENDER_MODES, renderModePages, type EditRenderModes, type EditScene, type PlaceTool, type RenderMode } from '../lib/editable';
+import { RENDER_MODE_LABELS, RENDER_MODES, renderModePages, type EditAction, type EditRenderModes, type EditScene, type PlaceTool, type RenderMode } from '../lib/editable';
 import { applyLookValues, parseLookCopy } from '../lib/lookPanel/overrides';
 import { storageKey } from '../lib/storage/namespace';
 import { AssetSection, putLocalAsset } from './assetsSection';
@@ -255,6 +255,8 @@ export class EditorPanel {
   private wantedMode: EditorMode | null = null;
   private wantedObject: string | null = null;
   private readonly history = new UndoHistory<Value>();
+  /** 값이 아닌 편집의 번호 (실행 취소 기록의 키) */
+  private edits = 0;
   /** 값마다 바로 앞 값 (바뀜 알림에는 새 값만 오므로) */
   private previous: TuningFile = {};
   /** 이번 차례에 바뀐 값 (차례가 끝나면 한 묶음으로 남긴다) */
@@ -330,6 +332,7 @@ export class EditorPanel {
         this.setMode('shader');
         this.show(page);
       },
+      (action) => this.recordEdit(action),
     );
     this.sculpt = new SculptView(
       (text, error) => this.setStatus(text, error),
@@ -525,7 +528,7 @@ export class EditorPanel {
     this.burst = [];
     this.previous = tuning?.toJSON() ?? {};
     if (tuning) {
-      this.unsubscribeAll = tuning.onChange((change) => {
+      const stopValues = tuning.onChange((change) => {
         this.recordChange(change.page, change.key, change.value);
         if (tuning.autoSaved(change.page)) this.scheduleAutoSave();
         if (this.applying) return;
@@ -535,6 +538,17 @@ export class EditorPanel {
           this.setStatus(`${SAVED}을 보다가 고쳐 A/B 비교를 끝냈다. 앞서 고친 값은 버렸다.`);
         }
       });
+      // 값 칸이 더해지거나 빠지면 (편집기에서 만든 씬의 오브젝트): 앞 값을 맞추고 저절로 저장한다
+      const stopParams = tuning.onParamsChanged(({ page, key, added, value }) => {
+        this.previous[page] ??= {};
+        if (added) this.previous[page][key] = copyValue(value);
+        else delete this.previous[page][key];
+        if (tuning.autoSaved(page)) this.scheduleAutoSave();
+      });
+      this.unsubscribeAll = () => {
+        stopValues();
+        stopParams();
+      };
     }
     this.autoSaveNote.hidden = !tuning?.pageIds().some((id) => tuning.autoSaved(id));
     this.renderPresets();
@@ -679,6 +693,12 @@ export class EditorPanel {
     return true;
   }
 
+  /** 오브젝트 모드에서 고른 것을 복제(Ctrl+D)하거나 지운다(Delete). 장면이 받지 않으면 `false` */
+  editObject(what: 'duplicate' | 'remove'): boolean {
+    if (this.modeValue !== 'objects') return false;
+    return this.objects.editSelected(what);
+  }
+
   /** 오브젝트 모드의 카메라 키 (F 고른 것 보기, 자유 카메라 날기)와 지형 탭의 붓 키 (1~4, [ ]). 받았으면 `true` */
   cameraKey(event: KeyboardEvent, down: boolean): boolean {
     if (this.modeValue === 'sculpt') return this.sculpt.key(event, down);
@@ -708,6 +728,17 @@ export class EditorPanel {
     this.previous[page] ??= {};
     this.previous[page][key] = copyValue(value);
     if (this.applying || this.replaying || before === undefined) return;
+    this.pushBurst({ page, key, before, after: copyValue(value) });
+  }
+
+  /** 값이 아닌 편집 (오브젝트 더하기·복제·빼기)을 실행 취소 기록에 넣는다. 이미 한 일이다 */
+  private recordEdit(action: EditAction): void {
+    this.pushBurst({ page: '', key: `#edit-${++this.edits}`, before: 0, after: 0, edit: action });
+    this.setStatus(`${action.label}. 실행 취소(Ctrl+Z)로 되돌린다.`);
+  }
+
+  /** 이번 차례 묶음에 넣는다 (차례가 끝나면 한 묶음으로 남긴다) */
+  private pushBurst(change: UndoChange<Value>): void {
     if (this.burst.length === 0) {
       const action = this.action;
       queueMicrotask(() => {
@@ -716,7 +747,7 @@ export class EditorPanel {
         this.refreshMarks();
       });
     }
-    this.burst.push({ page, key, before, after: copyValue(value) });
+    this.burst.push(change);
   }
 
   undo(): void {
@@ -739,6 +770,11 @@ export class EditorPanel {
     let skipped = 0;
     for (const change of changes) {
       try {
+        if (change.edit) {
+          if (side === 'before') change.edit.undo();
+          else change.edit.redo();
+          continue;
+        }
         tuning.set(change.page, change.key, change[side]);
         if (applyOf(tuning.param(change.page, change.key)) === 'reload') this.reloadPending = true;
       } catch {
@@ -746,7 +782,8 @@ export class EditorPanel {
       }
     }
     this.replaying = false;
-    const where = group.length === 1 ? `${group[0].page}.${group[0].key}` : `값 ${group.length}개`;
+    const edit = group.find((change) => change.edit)?.edit;
+    const where = edit ? edit.label : group.length === 1 ? `${group[0].page}.${group[0].key}` : `값 ${group.length}개`;
     this.setStatus(`${name}: ${where}${skipped ? ` (${skipped}개는 넣지 못했다)` : ''}`);
     this.refreshMarks();
   }
@@ -1003,6 +1040,7 @@ export class EditorPanel {
       case 'list':
         throw new Error(`목록 값 ${pageId}.${key}는 addListRow로 그린다`);
       case 'transform':
+      case 'pose':
       case 'material':
         throw new Error(`오브젝트 값 ${pageId}.${key}는 오브젝트 모드에서 바꾼다`);
       default:

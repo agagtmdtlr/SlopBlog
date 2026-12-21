@@ -241,6 +241,15 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       event.preventDefault();
       return true;
     }
+    // 오브젝트 모드의 복제(Ctrl+D)·지우기(Delete): 오브젝트를 더하고 빼는 장면(편집기에서 만든 씬)에서만
+    if (!isTyping(event.target) && !event.altKey && !event.repeat) {
+      const copy = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.code === 'KeyD';
+      const remove = !event.ctrlKey && !event.metaKey && (event.code === 'Delete' || event.code === 'Backspace');
+      if ((copy || remove) && panel.editObject(copy ? 'duplicate' : 'remove')) {
+        event.preventDefault();
+        return true;
+      }
+    }
     // 오브젝트 모드의 끌기 도구: W 옮기기, E 돌리기, R 크기 (콘텐츠의 WASD로 가지 않는다)
     const tool = PLACE_KEYS[event.code];
     if (tool && !event.ctrlKey && !event.metaKey && !event.altKey && !isTyping(event.target) && panel.setPlaceTool(tool)) {

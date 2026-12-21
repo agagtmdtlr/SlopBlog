@@ -14,7 +14,7 @@ export interface RigPose {
 }
 
 /** 끌 수 있는 손잡이: 옮기기 축 셋, 화면 평면으로 옮기기, 돌리기 고리 둘(좌우·숙이기), 몸체로 고개 돌리기, 시야각 */
-export type RigHandle = 'x' | 'y' | 'z' | 'xy' | 'xz' | 'yz' | 'free' | 'yaw' | 'pitch' | 'look' | 'fov';
+export type RigHandle = 'x' | 'y' | 'z' | 'xy' | 'xz' | 'yz' | 'free' | 'yaw' | 'pitch' | 'look' | 'fov' | 'rx' | 'ry' | 'rz' | 'sx' | 'sy' | 'sz';
 
 /** 시야각 범위 (도). 튜닝 `camera.fovY`와 같다 */
 export const RIG_FOV = { min: 10, max: 60 } as const;
