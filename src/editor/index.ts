@@ -16,10 +16,12 @@ import { storageKey } from '../lib/storage/namespace';
 import { findEditScene, onEditScenesChanged, setEditorOpen, type PlaceTool } from '../lib/editable';
 import { findTuning, onTuningsChanged } from '../lib/tuning';
 import type { EditorPanel, EditorView } from './panel';
-import { clampPanelWidth, contentIdOf, readEditorState, sceneEditHref, writeEditorState, type EditorUrlState, type SceneChoice } from './state';
+import { clampPanelWidth, contentIdOf, shownPanelWidth, readEditorState, sceneEditHref, writeEditorState, type EditorUrlState, type SceneChoice } from './state';
 import './editor.css';
 
 const WIDTH_KEY = storageKey('gameblog.tuningEditor.width');
+/** 패널을 접어 두었는지 (이 브라우저에 기억) */
+const COLLAPSED_KEY = storageKey('gameblog.tuningEditor.collapsed');
 /** 마지막에 쓴 그리는 방식 (그래픽스·추상화) */
 const VIEW_KEY = storageKey('gameblog.tuningEditor.view');
 const TOGGLE_KEY = 'Backquote';
@@ -78,6 +80,8 @@ export interface EditorOptions {
 export function installEditor(contentId: string | null = contentIdOf(location.search), options: EditorOptions = {}): void {
   let panel: EditorPanel | null = null;
   let width = clampPanelWidth(Number(readStored(WIDTH_KEY) ?? NaN), window.innerWidth);
+  /** 패널을 좁은 띠로 접었는지. 접어도 패널은 열려 있고 값·단축키는 그대로다 */
+  let collapsed = readStored(COLLAPSED_KEY) === '1';
   let stopRegistry: (() => void) | null = null;
   let stopScenes: (() => void) | null = null;
   /** 패널에서 누른 채 끄는 중인지 (끄는 동안 엔진의 마우스 시점 돌리기를 막는다) */
@@ -147,7 +151,17 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   };
 
   const applyWidth = () => {
-    document.documentElement.style.setProperty('--te-width', `${width}px`);
+    document.documentElement.style.setProperty('--te-width', `${shownPanelWidth(width, collapsed)}px`);
+  };
+
+  /** 패널을 접거나 편다 (위 줄의 ⇥ 단추, Shift+`). 화면 크기가 바뀌므로 콘텐츠에 알린다 */
+  const toggleCollapsed = () => {
+    if (!panel) return;
+    collapsed = !collapsed;
+    store(COLLAPSED_KEY, collapsed ? '1' : '0');
+    panel.setCollapsed(collapsed);
+    applyWidth();
+    window.dispatchEvent(new Event('resize'));
   };
 
   const open = async (wantedPage: string | null, initial: Pick<EditorUrlState, 'mode' | 'object' | 'render'> & { look?: string | null } = {}) => {
@@ -155,7 +169,8 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     opening = true;
     const { EditorPanel } = await import('./panel').finally(() => (opening = false));
     if (panel) return;
-    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null, options.scenes ?? [], goToScene);
+    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null, options.scenes ?? [], goToScene, toggleCollapsed);
+    panel.setCollapsed(collapsed);
     launcher.setAttribute('aria-pressed', 'true');
     const root = panel.root;
     // 패널 안의 입력이 게임(창·문서에 건 키·마우스 듣기)으로 가지 않게 막는다.
@@ -239,7 +254,8 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     if (editorKey(event)) return;
     if (event.code === TOGGLE_KEY && !isTyping(event.target)) {
       event.preventDefault();
-      close();
+      if (event.shiftKey) toggleCollapsed();
+      else close();
       return;
     }
     const step = PAGE_KEYS[event.code];
@@ -254,6 +270,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       event.preventDefault();
       handle.setPointerCapture(event.pointerId);
       const move = (e: PointerEvent) => {
+        if (collapsed) return;
         width = clampPanelWidth(window.innerWidth - e.clientX, window.innerWidth);
         applyWidth();
       };
@@ -285,7 +302,9 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   );
   window.addEventListener('keydown', (event) => {
     if (event.code !== TOGGLE_KEY || isTyping(event.target) || event.repeat) return;
-    if (panel) close();
+    // Shift+`는 패널을 닫지 않고 접거나 편다
+    if (panel && event.shiftKey) toggleCollapsed();
+    else if (panel) close();
     else void open(lastPage);
   });
   // 패널에서 누른 채 밖으로 끌어도 엔진이 마우스 끌기를 시점 돌리기로 받지 않게 한다 (lil-gui는 pointermove를 쓴다).

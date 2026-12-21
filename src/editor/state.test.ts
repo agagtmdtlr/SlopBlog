@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   autoStep,
   clampPanelWidth,
+  COLLAPSED_PANEL_WIDTH,
   contentIdOf,
   displayColor,
   initialPage,
@@ -10,6 +11,7 @@ import {
   moveItem,
   readEditorState,
   sceneChoices,
+  shownPanelWidth,
   sceneEditHref,
   srgbToLinear,
   stepPage,
@@ -95,6 +97,12 @@ describe('패널 값', () => {
     expect(clampPanelWidth(100, 1600)).toBe(280);
     expect(clampPanelWidth(1200, 1600)).toBe(960);
     expect(clampPanelWidth(500, 400)).toBe(280);
+  });
+
+  it('접은 패널은 고른 폭과 상관없이 좁은 띠다', () => {
+    expect(shownPanelWidth(420, false)).toBe(420);
+    expect(shownPanelWidth(420, true)).toBe(COLLAPSED_PANEL_WIDTH);
+    expect(COLLAPSED_PANEL_WIDTH).toBeLessThan(80);
   });
 
   it('선형 색은 sRGB로 보여 주고 되돌린다', () => {

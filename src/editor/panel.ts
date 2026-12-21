@@ -142,10 +142,15 @@ export class EditorPanel {
   private readonly body = el('div', 'te-body');
   private readonly foot = el('footer', 'te-foot');
   private readonly status = el('p', 'te-status');
-  /** 반영 줄 (원래 폴더 main 서버에서만 보인다, M22): 반영 안 한 값 파일 수와 반영 단추 */
-  private readonly publishRow = el('div', 'te-actions te-publish');
-  private readonly publishInfo = el('span', 'te-publish-info');
-  private readonly publishButton = button('te-action te-save', 'main에 반영', '저장한 값 파일(tuning.json·layout.json·terrain.json)만 main에 커밋하고 push한다', () => void this.withMain(PUBLISH_URL));
+  /** 바닥 줄 (늘 보인다): 실행 취소·다시 하기, 저장, main에 반영, 더 보기(⋯) */
+  private readonly footBar = el('div', 'te-actions te-foot-bar');
+  /** 더 보기 서랍: 잘 안 쓰는 단추와 접이 (바닥 줄의 ⋯로 연다) */
+  private readonly drawer = el('div', 'te-drawer');
+  private readonly moreButton: HTMLButtonElement;
+  /** main에 반영 단추 (원래 폴더 main 서버에서만 보인다, M22). 글에 반영 안 한 값 파일 수를 붙인다 */
+  private readonly publishButton = button('te-action te-save te-publish', 'main에 반영', '저장한 값 파일(tuning.json·layout.json·terrain.json)만 main에 커밋하고 push한다', () => void this.withMain(PUBLISH_URL));
+  /** 원래 폴더 main 서버라 반영할 수 있는지 */
+  private canPublish = false;
   /** 반영 안 한 값 파일 */
   private pendingFiles: string[] = [];
   /** main이 앞서 있을 때만 보이는 줄: 앞선 커밋 수와 최신 받기 */
@@ -197,7 +202,7 @@ export class EditorPanel {
   private unsubscribeAll: (() => void) | null = null;
   private deleteArmed = 0;
   /** 배포 사이트 룩 패널에서 복사한 값을 넣는 칸 (docs/tools/lookPanel.md) */
-  private readonly lookPaste = el('details', 'te-presets te-look-paste');
+  private readonly lookPaste = el('details', 'te-presets te-look-paste te-paged-only');
   private readonly lookPasteText = el('textarea', 'te-look-text');
   /** 주소로 넘겨받았지만 튜닝이 아직 없어 넣지 못한 룩 값 글 */
   private pendingLook: string | null = null;
@@ -205,19 +210,22 @@ export class EditorPanel {
   private readonly assets: AssetSection | null;
 
   // 모드, 오브젝트 고르기, 실행 취소 (docs/tools/editor.md)
-  private readonly sceneRow = el('label', 'te-scenes', '씬');
+  /** 맨 위 한 줄: 씬, 그리는 방식(그래픽스·추상화), 렌더 모드, 패널 접기 */
+  private readonly bar = el('div', 'te-bar');
+  private readonly sceneRow = el('span', 'te-scenes');
   private readonly sceneSelect = el('select', 'te-scene');
   /** 저장 안 한 셰이더 값이 있을 때 씬을 바꾸면 어떻게 할지 묻는 줄 */
   private readonly leaveRow = el('div', 'te-leave');
   /** 씬을 바꾸느라 페이지를 떠나는 중 (반영 안 한 파일은 그대로 남으므로 묻지 않는다) */
   private leaving = false;
-  private readonly viewRow = el('nav', 'te-modes te-views');
+  private readonly viewRow = el('nav', 'te-seg te-views');
   private readonly viewNote = el('p', 'te-view-note', '추상화는 단색으로 그려 셰이더·재질을 바꿔도 이 화면에는 보이지 않습니다. 그래픽스에서 확인하세요.');
   private readonly viewButtons = new Map<EditorView, HTMLButtonElement>();
   private viewValue: EditorView = 'graphics';
   /** 렌더 모드 (docs/tools/editor.md "렌더 모드"): 그래픽스 화면을 광원·와이어프레임·노멀로 그린다 */
-  private readonly renderRow = el('nav', 'te-modes te-renders');
-  private readonly renderButtons = new Map<RenderMode, HTMLButtonElement>();
+  private readonly renderSelect = el('select', 'te-render');
+  /** 패널 접기·펴기 (index.ts가 폭을 바꾼다). 접는 일을 받지 않으면 숨긴다 */
+  private readonly collapseButton: HTMLButtonElement;
   private renderValue: RenderMode = 'lit';
   /** 렌더 모드를 받는 콘텐츠 장면. 추상화 보기가 덮어도 잊지 않는다 (돌아오면 같은 모드로 그린다) */
   private renderScene: EditRenderModes | null = null;
@@ -267,6 +275,8 @@ export class EditorPanel {
     /** 씬 메뉴에 보일 콘텐츠와, 고른 씬의 편집기를 여는 일 */
     scenes: readonly SceneChoice[] = [],
     private readonly onScene: (id: string) => void = () => {},
+    /** 패널을 접거나 편다. 없으면 접기 단추를 숨긴다 */
+    private readonly onCollapse: (() => void) | null = null,
   ) {
     this.root.setAttribute('aria-label', '편집기');
     this.buildScenes(scenes);
@@ -285,7 +295,7 @@ export class EditorPanel {
       ['abstract', '추상화', '단색과 외곽선으로 그린 화면을 보며 고친다 (평면도·안내선·비율 띠·카메라 개체)'],
     ];
     for (const [view, text, help] of views) {
-      const item = button('te-mode', text, help, () => this.onView?.(view));
+      const item = button('te-seg-item', text, help, () => this.onView?.(view));
       this.viewButtons.set(view, item);
       this.viewRow.append(item);
     }
@@ -297,11 +307,17 @@ export class EditorPanel {
       normals: '면 법선(월드)을 색으로: x 빨강, y 초록, z 파랑 (후처리 없이)',
     };
     for (const mode of RENDER_MODES) {
-      const item = button('te-mode', RENDER_MODE_LABELS[mode], renderHelp[mode], () => this.setRenderMode(mode));
-      this.renderButtons.set(mode, item);
-      this.renderRow.append(item);
+      const item = el('option', undefined, RENDER_MODE_LABELS[mode]);
+      item.value = mode;
+      item.title = renderHelp[mode];
+      this.renderSelect.append(item);
     }
-    this.renderRow.hidden = true;
+    this.renderSelect.title = '렌더 모드: 그래픽스 화면을 실제·광원·와이어·노멀로 그린다';
+    this.renderSelect.addEventListener('change', () => this.setRenderMode(this.renderSelect.value as RenderMode));
+    this.renderSelect.hidden = true;
+    this.collapseButton = button('te-collapse', '⇥', '패널 접기 (Shift+`)', () => this.onCollapse?.());
+    this.collapseButton.hidden = !this.onCollapse;
+    this.bar.append(this.sceneRow, this.viewRow, this.renderSelect, this.collapseButton);
     this.objects = new ObjectsView(
       () => this.onPageChange(this.page),
       (text, error) => this.setStatus(text, error),
@@ -337,9 +353,11 @@ export class EditorPanel {
     this.reloadButton.hidden = true;
     this.undoButton = button('te-action te-undo', '↶', '실행 취소 (Ctrl+Z)', () => this.undo());
     this.redoButton = button('te-action te-undo', '↷', '다시 하기 (Ctrl+Shift+Z, Ctrl+Y)', () => this.redo());
-    const actions = el('div', 'te-actions');
-    actions.append(this.undoButton, this.redoButton, revert, defaults, this.saveButton, this.reloadButton);
-    this.compareButton = button('te-action te-compare', 'A/B 비교', '고친 값과 저장된 값을 번갈아 본다', () => this.toggleCompare());
+    // 기본값은 지금 페이지만 고치므로 페이지가 없는 탭(오브젝트·지형)에서는 숨는다
+    defaults.classList.add('te-paged-only');
+    const resets = el('div', 'te-actions');
+    resets.append(revert, defaults);
+    this.compareButton = button('te-action te-compare te-paged-only', 'A/B 비교', '고친 값과 저장된 값을 번갈아 본다', () => this.toggleCompare());
     this.compareButton.title = `고친 값과 ${SAVED}을 번갈아 본다`;
     const shot = button('te-action', '화면 찍기', '왼쪽 화면을 메인 페이지 미리 보기 크기의 JPEG로 내려받는다', () => void this.capture('download'));
     const shotLocal = button(
@@ -352,7 +370,7 @@ export class EditorPanel {
     const tools = el('div', 'te-actions te-tools');
     tools.append(this.compareButton, shot, shotLocal);
 
-    const presets = el('details', 'te-presets');
+    const presets = el('details', 'te-presets te-paged-only');
     this.presetSelect.title = '저장해 둔 프리셋 (이 브라우저에만 있다)';
     this.presetLoad = button('te-action', '불러오기', '고른 프리셋의 값을 넣는다 (tuning.json에 쓰려면 저장)', () => this.loadPreset());
     this.presetDelete = button('te-action', '지우기', '고른 프리셋을 지운다 (두 번 누른다)', () => this.deletePreset());
@@ -379,15 +397,20 @@ export class EditorPanel {
         this.reloadButton.hidden = false;
       },
     );
-    this.publishRow.hidden = true;
-    this.publishRow.append(this.publishInfo, this.publishButton);
+    this.publishButton.hidden = true;
     this.behindRow.hidden = true;
     this.behindRow.append(this.behindInfo, this.syncButton);
     this.conflictBox.hidden = true;
     this.autoSaveNote.hidden = true;
-    this.foot.append(actions, this.autoSaveNote, this.conflictBox, this.behindRow, this.publishRow, tools, presets, this.lookPaste, this.assets.root, this.status);
+    this.moreButton = button('te-action te-more', '⋯', '더 보기: 되돌리기·기본값, A/B 비교, 화면 찍기, 프리셋, 룩 값 붙여넣기, 리소스', () => this.toggleDrawer());
+    this.moreButton.setAttribute('aria-expanded', 'false');
+    this.footBar.append(this.undoButton, this.redoButton, this.saveButton, this.publishButton, this.reloadButton, this.moreButton);
+    this.drawer.hidden = true;
+    this.drawer.append(resets, this.autoSaveNote, tools, presets, this.lookPaste, this.assets.root);
+    // 바닥은 늘 보이는 한 줄과 상태 글뿐이다. 부딪힘·최신 받기는 생길 때만, 서랍은 ⋯로 연다 (docs/tools/editor.md "패널 배치")
+    this.foot.append(this.conflictBox, this.behindRow, this.drawer, this.footBar, this.status);
 
-    this.root.append(el('div', 'te-resizer'), this.sceneRow, this.leaveRow, this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.sculpt.root, this.foot);
+    this.root.append(el('div', 'te-resizer'), this.bar, this.leaveRow, this.modes, this.viewNote, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.sculpt.root, this.foot);
     this.renderModes();
     this.setView('graphics');
     void this.loadInfo();
@@ -396,6 +419,7 @@ export class EditorPanel {
   /** 씬 메뉴: 메인 페이지에 보이는 것이 먼저, 아직 목록에 없는 것은 따로 묶는다 */
   private buildScenes(scenes: readonly SceneChoice[]): void {
     this.sceneRow.hidden = scenes.length === 0;
+    this.sceneRow.title = '편집할 씬';
     this.leaveRow.hidden = true;
     const option = ({ id, title }: SceneChoice) => {
       const item = el('option', undefined, title);
@@ -414,6 +438,21 @@ export class EditorPanel {
     this.sceneSelect.value = this.contentId ?? '';
     this.sceneSelect.addEventListener('change', () => void this.chooseScene(this.sceneSelect.value));
     this.sceneRow.append(this.sceneSelect);
+  }
+
+  /** 더 보기 서랍을 열고 닫는다 */
+  private toggleDrawer(open = this.drawer.hidden === true): void {
+    this.drawer.hidden = !open;
+    this.moreButton.classList.toggle('te-on', open);
+    this.moreButton.setAttribute('aria-expanded', String(open));
+  }
+
+  /** 접힌 상태를 패널에 보인다. 접고 펴는 일은 `index.ts`가 한다 */
+  setCollapsed(collapsed: boolean): void {
+    this.root.classList.toggle('te-collapsed', collapsed);
+    this.collapseButton.textContent = collapsed ? '⇤' : '⇥';
+    this.collapseButton.title = collapsed ? '패널 펴기 (Shift+`)' : '패널 접기 (Shift+`)';
+    this.collapseButton.setAttribute('aria-expanded', String(!collapsed));
   }
 
   /** 고른 씬으로 옮긴다. 자리·카메라는 저장하고 가고, 저장 안 한 셰이더 값이 있으면 먼저 묻는다 */
@@ -514,7 +553,7 @@ export class EditorPanel {
     }
     const abstract = view === 'abstract';
     this.root.classList.toggle('te-view-abstract', abstract);
-    this.renderRow.hidden = abstract || !this.renderScene;
+    this.renderSelect.hidden = abstract || !this.renderScene;
     // 화면 찍기는 실제 화면을 찍는다. 추상화로 보는 동안은 그 화면이 멈춰 있다
     for (const item of this.shotButtons) item.disabled = abstract;
   }
@@ -537,7 +576,7 @@ export class EditorPanel {
       this.renderScene = modes;
       this.applyRenderMode();
     }
-    this.renderRow.hidden = this.viewValue === 'abstract' || !!scene?.cover || !this.renderScene;
+    this.renderSelect.hidden = this.viewValue === 'abstract' || !!scene?.cover || !this.renderScene;
     if (wantedObject) this.wantedObject = wantedObject;
     this.objects.attach(scene, this.wantedObject ?? this.objects.selection);
     if (scene && this.objects.selection) this.wantedObject = null;
@@ -583,11 +622,9 @@ export class EditorPanel {
     const supported = this.renderScene?.supported ?? [];
     const mode = supported.includes(this.renderValue) ? this.renderValue : 'lit';
     this.renderScene?.set(mode);
-    for (const [name, item] of this.renderButtons) {
-      item.classList.toggle('te-on', name === mode);
-      item.setAttribute('aria-pressed', String(name === mode));
-      item.disabled = !supported.includes(name);
-    }
+    for (const item of Array.from(this.renderSelect.options)) item.disabled = !supported.includes(item.value as RenderMode);
+    this.renderSelect.value = mode;
+    this.renderSelect.classList.toggle('te-on', mode !== 'lit');
     this.root.classList.toggle('te-render-debug', mode !== 'lit');
   }
 
@@ -1134,6 +1171,9 @@ export class EditorPanel {
       option.textContent = `${dirty.has(option.value) ? '• ' : ''}${label}${off}`;
     }
     this.saveButton.disabled = dirty.size === 0;
+    // 저장 안 한 페이지 수를 단추에 붙인다 (어느 페이지인지는 바로 가기 목록의 •)
+    const saveText = dirty.size > 0 ? `저장 (${dirty.size})` : '저장';
+    if (this.saveButton.textContent !== saveText) this.saveButton.textContent = saveText;
     // 반영은 저장까지 해 주므로 저장 안 한 값만 있어도 켠다 (반영 중에는 publish()가 끈다)
     if (!this.publishing) this.publishButton.disabled = this.pendingFiles.length === 0 && dirty.size === 0;
     const sculpting = this.modeValue === 'sculpt';
@@ -1414,7 +1454,7 @@ export class EditorPanel {
       this.autoSaveNote.classList.remove('te-error');
       // 자동 저장은 위 줄에만 알린다 (방금 옮긴 값을 보이는 상태 줄을 덮지 않게)
       if (!only) {
-        this.setStatus(`${time} 저장: ${files.map((f) => f.file).join(', ')}.${this.publishRow.hidden ? ' 보이는 모습이 바뀌었으면 커밋할 때 contents.json의 updated와 미리 보기를 고친다.' : ' 다 고쳤으면 main에 반영한다.'}`);
+        this.setStatus(`${time} 저장: ${files.map((f) => f.file).join(', ')}.${!this.canPublish ? ' 보이는 모습이 바뀌었으면 커밋할 때 contents.json의 updated와 미리 보기를 고친다.' : ' 다 고쳤으면 main에 반영한다.'}`);
         this.reloadButton.hidden = !this.reloadPending;
       }
       void this.refreshPending();
@@ -1431,7 +1471,7 @@ export class EditorPanel {
 
   /** 반영 안 한 값 파일과 main이 앞선 만큼을 다시 읽어 바닥 줄을 고친다. `fetch`면 원격도 새로 받는다 */
   private async refreshPending(fetchMain = false): Promise<void> {
-    if (this.publishRow.hidden) return;
+    if (!this.canPublish) return;
     let behind = 0;
     try {
       const status = (await (await fetch(fetchMain ? `${PENDING_URL}?fetch` : PENDING_URL)).json()) as { files?: string[]; behind?: number };
@@ -1441,8 +1481,10 @@ export class EditorPanel {
       this.pendingFiles = [];
     }
     const n = this.pendingFiles.length;
-    this.publishInfo.textContent = n > 0 ? `반영 안 한 값 파일 ${n}개` : behind > 0 ? '반영할 값 없음' : 'main과 같음';
-    this.publishInfo.title = this.pendingFiles.join('\n');
+    // 반영 안 한 값 파일 수는 단추 글에, 파일 목록과 main과의 차이는 단추 설명에 둔다
+    this.publishButton.textContent = n > 0 ? `main에 반영 (${n})` : 'main에 반영';
+    const state = n > 0 ? `반영 안 한 값 파일 ${n}개:\n${this.pendingFiles.join('\n')}` : behind > 0 ? '반영할 값 없음' : 'main과 같음';
+    this.publishButton.title = `${state}\n\n저장한 값 파일(tuning.json·layout.json·terrain.json)만 main에 커밋하고 push한다`;
     this.behindRow.hidden = behind === 0;
     this.behindInfo.textContent = `main이 ${behind}커밋 앞서 있음`;
     if (!this.publishing) this.publishButton.disabled = n === 0 && (this.tuning?.dirtyPages().length ?? 0) === 0;
@@ -1565,9 +1607,10 @@ export class EditorPanel {
   private async loadInfo(): Promise<void> {
     try {
       const { root, publish } = (await (await fetch(INFO_URL)).json()) as { root: string; publish?: boolean };
-      this.foot.append(el('p', 'te-root', `저장 폴더: ${root}`));
+      this.drawer.append(el('p', 'te-root', `저장 폴더: ${root}`));
       if (publish) {
-        this.publishRow.hidden = false;
+        this.canPublish = true;
+        this.publishButton.hidden = false;
         this.showNotice();
         void this.refreshPending(true);
         this.mainTimer = window.setInterval(() => document.visibilityState === 'visible' && !this.publishing && void this.refreshPending(true), MAIN_CHECK_MS);

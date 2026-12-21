@@ -100,6 +100,12 @@ export const initialPage = (ids: readonly string[], wanted: string | null): stri
 
 export const PANEL_WIDTH = { min: 280, default: 360, maxRatio: 0.6 } as const;
 
+/** 접은 패널의 폭: 펴기 단추만 보이는 좁은 띠 (docs/tools/editor.md "패널 배치") */
+export const COLLAPSED_PANEL_WIDTH = 40;
+
+/** 지금 화면을 나눌 패널 폭. 접혀 있으면 좁은 띠, 아니면 고른 폭 */
+export const shownPanelWidth = (width: number, collapsed: boolean): number => (collapsed ? COLLAPSED_PANEL_WIDTH : width);
+
 /** 패널 폭을 화면 폭에 맞춰 자른다. */
 export function clampPanelWidth(width: number, viewport: number): number {
   const max = Math.max(PANEL_WIDTH.min, Math.floor(viewport * PANEL_WIDTH.maxRatio));
