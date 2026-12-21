@@ -2,7 +2,9 @@ import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
 import { assetEntryOf, findAssetUrl } from '../lib/assets/assetUrl';
 import {
   applyOf,
+  groupPages,
   listProblem,
+  sectionOf,
   onSoundPreviewsChanged,
   soundPreviewsOf,
   type ListParam,
@@ -20,7 +22,7 @@ import { NewSceneForm } from './newScene';
 import { ObjectsView } from './objectsView';
 import { SculptView } from './sculptView';
 import { UndoHistory, type UndoChange } from './undo';
-import { autoStep, displayColor, initialPage, insertWhereValid, moveItem, stepPage, storedColor, type SceneChoice } from './state';
+import { autoStep, displayColor, initialPage, insertWhereValid, matchesAll, moveItem, searchTokens, stepPage, storedColor, type SceneChoice } from './state';
 import {
   applySnapshot,
   coverCrop,
@@ -128,6 +130,8 @@ interface Row {
   param: Param;
   /** 행의 DOM (바뀐 값 표시와 되돌리기 단추를 붙인다) */
   element: HTMLElement;
+  /** 검색으로 숨길 때 숨기는 DOM (없으면 `element`, 목록 값은 목록 전체) */
+  box?: HTMLElement;
   /** 튜닝 값을 패널에 다시 그린다. */
   refresh(): void;
 }
@@ -171,7 +175,18 @@ export class EditorPanel {
   /** main에 반영하는 중 (단추를 다시 켜지 않는다) */
   private publishing = false;
   private readonly reloadButton: HTMLButtonElement;
-  private readonly jump = el('select', 'te-jump');
+  /** 검색 칸과 ★ 룩 값만 보기 (셰이더·소리 탭, docs/tools/editor/panel.md "패널 배치") */
+  private readonly find = el('div', 'te-find');
+  private readonly searchInput = el('input', 'te-search');
+  private readonly lookOnlyButton: HTMLButtonElement;
+  private lookOnly = false;
+  /** 묶음별 페이지 목록 (바로 가기 메뉴 대신) */
+  private readonly pageList = el('nav', 'te-page-list');
+  private readonly pageItems = new Map<string, HTMLButtonElement>();
+  /** 손으로 펴거나 접은 묶음. 없으면 지금 페이지가 든 묶음만 펴진다 */
+  private readonly sectionOpen = new Map<string, boolean>();
+  /** 지금 페이지 값 칸의 lil-gui 무리 (검색으로 빈 무리를 숨긴다) */
+  private folders = new Map<string, GUI>();
   private readonly title = el('strong', 'te-title');
   private readonly count = el('span', 'te-count');
 
@@ -342,13 +357,33 @@ export class EditorPanel {
     const next = button('te-step', '▶', '다음 페이지 (], PageDown)', () => this.step(1));
     const label = el('div', 'te-label');
     label.append(this.title, this.count);
-    this.jump.title = '페이지로 바로 가기';
-    this.jump.addEventListener('change', () => this.show(this.jump.value));
+    this.searchInput.type = 'search';
+    this.searchInput.placeholder = '값·페이지 찾기 ( / )';
+    this.searchInput.title = '페이지 이름·묶음·값 이름·키에서 찾는다. 띄어 쓴 낱말이 모두 든 것만 남는다. Enter는 첫 페이지, Esc는 지우기';
+    this.searchInput.addEventListener('input', () => this.applySearch());
+    this.searchInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        this.searchInput.value = '';
+        this.applySearch();
+        this.searchInput.blur();
+      } else if (event.key === 'Enter') {
+        const first = this.visiblePageIds()[0];
+        if (first) this.show(first);
+      }
+    });
+    this.lookOnlyButton = button('te-look-only', '★', '룩 값만 보기: 배포 사이트 룩 패널에 나오는 값과 그 페이지만 남긴다', () => {
+      this.lookOnly = !this.lookOnly;
+      this.lookOnlyButton.classList.toggle('te-on', this.lookOnly);
+      this.lookOnlyButton.setAttribute('aria-pressed', String(this.lookOnly));
+      this.applySearch();
+    });
+    this.lookOnlyButton.setAttribute('aria-pressed', 'false');
+    this.find.append(this.searchInput, this.lookOnlyButton);
     this.flashButton = button('te-step te-flash', '◉', '누르고 있는 동안 이 셰이더의 색을 깜빡여 무엇을 그리는지 보인다', () => {});
     const stopFlash = () => this.stopFlash();
     this.flashButton.addEventListener('pointerdown', () => this.startFlash());
     for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) this.flashButton.addEventListener(type, stopFlash);
-    this.head.append(prev, label, next, this.flashButton, this.jump);
+    this.head.append(prev, label, next, this.flashButton);
 
     const revert = button('te-action', '되돌리기', '모든 페이지를 저장된 값으로', () => this.tuning?.resetToSaved());
     const defaults = button('te-action', '기본값', '이 페이지를 코드 기본값으로', () => {
@@ -416,7 +451,7 @@ export class EditorPanel {
     // 바닥은 늘 보이는 한 줄과 상태 글뿐이다. 부딪힘·최신 받기는 생길 때만, 서랍은 ⋯로 연다 (docs/tools/editor.md "패널 배치")
     this.foot.append(this.conflictBox, this.behindRow, this.drawer, this.footBar, this.status);
 
-    this.root.append(el('div', 'te-resizer'), this.bar, ...(this.newScene ? [this.newScene.root] : []), this.leaveRow, this.modes, this.viewNote, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.sculpt.root, this.foot);
+    this.root.append(el('div', 'te-resizer'), this.bar, ...(this.newScene ? [this.newScene.root] : []), this.leaveRow, this.modes, this.viewNote, this.find, this.pageList, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.sculpt.root, this.foot);
     this.renderModes();
     this.setView('graphics');
     void this.loadInfo();
@@ -790,7 +825,8 @@ export class EditorPanel {
 
   step(direction: number): void {
     if (!this.tuning) return;
-    this.show(stepPage(this.pageIds(), this.pageId, direction));
+    // 검색 중이면 맞는 페이지만 넘긴다
+    this.show(stepPage(this.visiblePageIds(), this.pageId, direction));
   }
 
   /** 꺼진 셰이더·바뀐 값 표시처럼 저절로 바뀌는 것을 다시 그린다. */
@@ -865,7 +901,7 @@ export class EditorPanel {
     const ids = this.pageIds();
     this.title.textContent = page.label;
     this.count.textContent = `${ids.indexOf(pageId) + 1} / ${ids.length}`;
-    this.jump.value = pageId;
+    this.markCurrentPage();
     if (page.files?.length) {
       const files = el('p', 'te-files');
       for (const file of page.files) {
@@ -892,6 +928,7 @@ export class EditorPanel {
     const gui = others.length > 0 ? new GUI({ container: this.body, title: page.label, autoPlace: false }) : null;
     gui?.domElement.classList.add('te-gui');
     const folders = new Map<string, GUI>();
+    this.folders = folders;
     for (const [key, param] of others) {
       if (!gui) break;
       let parent = gui;
@@ -916,6 +953,7 @@ export class EditorPanel {
       for (const row of this.rows) if (row.param.type === 'list' && row.key !== change.key) row.refresh();
       this.refreshMarks();
     });
+    this.filterRows();
     this.refreshMarks();
   }
 
@@ -1178,17 +1216,127 @@ export class EditorPanel {
       addButton.disabled = rest.length === 0;
     };
     render();
-    return { page: pageId, key, param, element: head, refresh: render };
+    return { page: pageId, key, param, element: head, box: wrap, refresh: render };
   }
 
+  /** 묶음별 페이지 목록을 다시 그린다 (검색 중이면 맞는 페이지만, 묶음은 모두 펴서) */
   private renderJump(): void {
-    this.jump.replaceChildren();
-    for (const id of this.pageIds()) {
-      const option = el('option', undefined, this.tuning?.page(id).label ?? id);
-      option.value = id;
-      this.jump.append(option);
+    this.pageList.replaceChildren();
+    this.pageItems.clear();
+    const tuning = this.tuning;
+    if (!tuning) return;
+    const searching = this.searching();
+    const ids = this.visiblePageIds();
+    for (const group of groupPages(ids, tuning.sections)) {
+      const holdsCurrent = this.pageId !== null && group.ids.includes(this.pageId);
+      const open = searching || group.name === '' || (this.sectionOpen.get(group.name) ?? holdsCurrent);
+      const section = el('div', 'te-section');
+      if (group.name) {
+        const head = button('te-section-head', `${open ? '▾' : '▸'} ${group.name}`, open ? '묶음 접기' : '묶음 펴기', () => {
+          this.sectionOpen.set(group.name, !open);
+          this.renderJump();
+        });
+        head.append(el('span', 'te-section-count', String(group.ids.length)));
+        head.disabled = searching;
+        section.append(head);
+      }
+      if (open) {
+        for (const id of group.ids) {
+          const item = button('te-page', tuning.page(id).label, '', () => this.show(id));
+          this.pageItems.set(id, item);
+          section.append(item);
+        }
+      }
+      this.pageList.append(section);
     }
-    this.jump.disabled = !this.tuning;
+    if (searching && ids.length === 0) this.pageList.append(el('p', 'te-search-empty', '맞는 값이 없습니다'));
+    this.markCurrentPage();
+    this.markPages();
+  }
+
+  /** 검색이나 ★ 거르기가 켜져 있는지 */
+  private searching(): boolean {
+    return this.lookOnly || searchTokens(this.searchInput.value).length > 0;
+  }
+
+  /** 검색에 맞는 값인지: 페이지 이름·묶음·값 이름·키·무리에 낱말이 다 들었고, ★만 보기면 룩 값 */
+  private rowMatches(pageId: string, key: string, tokens = searchTokens(this.searchInput.value)): boolean {
+    const tuning = this.tuning;
+    if (!tuning) return true;
+    if (this.lookOnly && !tuning.isLook(pageId, key)) return false;
+    const page = tuning.page(pageId);
+    const param = page.params[key];
+    return matchesAll(tokens, page.label, sectionLabel(tuning, pageId), param?.label, key, param?.group);
+  }
+
+  /** 넘기고 목록에 보일 페이지: 검색 중이면 맞는 값이 하나라도 있는 페이지만 */
+  private visiblePageIds(): string[] {
+    const tuning = this.tuning;
+    const ids = this.pageIds();
+    if (!tuning || !this.searching()) return ids;
+    const tokens = searchTokens(this.searchInput.value);
+    return ids.filter((id) => Object.keys(tuning.page(id).params).some((key) => this.rowMatches(id, key, tokens)));
+  }
+
+  /** 검색을 바꿨다: 목록을 다시 그리고, 지금 페이지가 빠졌으면 첫 맞는 페이지로 간다 */
+  private applySearch(): void {
+    const ids = this.visiblePageIds();
+    this.renderJump();
+    if (this.pageId !== null && !ids.includes(this.pageId) && ids.length > 0) this.show(ids[0]);
+    else this.filterRows();
+  }
+
+  /** 지금 페이지 값 칸에서 검색에 맞지 않는 값과 빈 무리를 숨긴다 */
+  private filterRows(): void {
+    const searching = this.searching();
+    const tokens = searchTokens(this.searchInput.value);
+    for (const row of this.rows) (row.box ?? row.element).classList.toggle('te-filtered', searching && !this.rowMatches(row.page, row.key, tokens));
+    for (const folder of this.folders.values()) {
+      const shown = this.rows.some((row) => folder.domElement.contains(row.element) && !(row.box ?? row.element).classList.contains('te-filtered'));
+      folder.domElement.classList.toggle('te-filtered', searching && !shown);
+    }
+  }
+
+  /** 검색 칸으로 간다 (`/` 키). 페이지가 없는 탭이면 `false` */
+  focusSearch(): boolean {
+    if (isPageless(this.modeValue) || !this.tuning) return false;
+    this.searchInput.focus();
+    this.searchInput.select();
+    return true;
+  }
+
+  /** 목록에서 지금 페이지를 밝히고 보이게 한다. 접힌 묶음에 있으면 다시 그린다 */
+  private markCurrentPage(): void {
+    if (this.pageId !== null && !this.pageItems.has(this.pageId) && this.visiblePageIds().includes(this.pageId)) {
+      this.sectionOpen.delete(sectionLabel(this.tuning, this.pageId));
+      this.renderJump();
+      return;
+    }
+    for (const [id, item] of this.pageItems) {
+      const on = id === this.pageId;
+      item.classList.toggle('te-on', on);
+      item.setAttribute('aria-current', on ? 'page' : 'false');
+      if (on) item.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  /** 목록 글: 저장 안 한 페이지 •, 꺼진 셰이더, 검색 중이면 맞는 값 수 */
+  private markPages(): void {
+    const tuning = this.tuning;
+    if (!tuning) return;
+    const dirty = new Set(tuning.dirtyPages());
+    const searching = this.searching();
+    const tokens = searchTokens(this.searchInput.value);
+    for (const [id, item] of this.pageItems) {
+      const label = tuning.page(id).label;
+      const off = tuning.isActive(id) ? '' : ' (꺼짐)';
+      const text = `${dirty.has(id) ? '• ' : ''}${label}${off}`;
+      const hits = searching ? Object.keys(tuning.page(id).params).filter((key) => this.rowMatches(id, key, tokens)).length : 0;
+      const shown = searching ? `${text} · ${hits}` : text;
+      if (item.textContent !== shown) item.textContent = shown;
+      item.classList.toggle('te-inactive', off !== '');
+      item.title = off ? '지금 화면에 쓰이지 않는 셰이더' : '';
+    }
   }
 
   /** 바뀐 값 점, 되돌리기 단추, 꺼진 셰이더, 저장 단추 */
@@ -1220,11 +1368,7 @@ export class EditorPanel {
       this.title.title = active ? '' : '지금 화면에 쓰이지 않는 셰이더';
     }
     const dirty = new Set(tuning?.dirtyPages() ?? []);
-    for (const option of Array.from(this.jump.options)) {
-      const label = tuning?.page(option.value).label ?? option.value;
-      const off = tuning && !tuning.isActive(option.value) ? ' (꺼짐)' : '';
-      option.textContent = `${dirty.has(option.value) ? '• ' : ''}${label}${off}`;
-    }
+    this.markPages();
     this.saveButton.disabled = dirty.size === 0;
     // 저장 안 한 페이지 수를 단추에 붙인다 (어느 페이지인지는 바로 가기 목록의 •)
     const saveText = dirty.size > 0 ? `저장 (${dirty.size})` : '저장';
@@ -1731,3 +1875,9 @@ const sameAsDefault = (tuning: Tuning, pageId: string, key: string): boolean => 
   const b = tuning.defaultOf(pageId, key);
   return Array.isArray(a) && Array.isArray(b) ? a.every((c, i) => c === b[i]) : a === b;
 };
+
+/** 페이지가 든 묶음 이름 (묶음을 밝히지 않은 콘텐츠면 빈 글) */
+function sectionLabel(tuning: Tuning | null, pageId: string): string {
+  if (!tuning || tuning.sections.length === 0) return '';
+  return sectionOf(pageId, tuning.sections);
+}

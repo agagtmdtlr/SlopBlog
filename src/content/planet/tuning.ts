@@ -168,6 +168,13 @@ export const PLANET_TUNING = defineTuning(
   },
   saved,
   {
+    // 편집기 페이지 목록의 묶음 (docs/tools/editor/panel.md "패널 배치")
+    sections: [
+      { name: '빛·그림자', pages: ['light', 'shadow'] },
+      { name: '땅·바다', pages: ['terrain', 'sea', 'forest', 'clouds'] },
+      { name: '구도·붓', pages: ['camera', 'brush'] },
+      { name: '후처리', pages: ['post', 'depthOfField', 'watercolor', 'filmLook'] },
+    ],
     // 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md): 코지한 수채화 디오라마를 정하는 값만
     look: [
       { ref: 'light.sunDirection', group: '빛', label: '해 방향' },

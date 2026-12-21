@@ -11,6 +11,7 @@ import {
   type Value,
 } from './schema';
 import { lookProblems, type LookEntry } from './look';
+import { sectionProblems, type PageSection } from './sections';
 
 /** 값 하나가 바뀐 일 */
 export interface TuningChange {
@@ -64,6 +65,8 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
     savedFile: unknown,
     /** 핵심 룩 목록 (docs/tools/lookPanel.md). 배포 사이트 룩 패널이 보인다 */
     readonly look: readonly LookEntry[] = [],
+    /** 페이지 묶음 (편집기 페이지 목록에서 접는 단위, `sections.ts`) */
+    readonly sections: readonly PageSection[] = [],
   ) {
     const values: Record<string, Record<string, Value>> = {};
     for (const [pageId, page] of Object.entries(pages)) {
@@ -77,6 +80,8 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
     this.values = values as TuningValues<P>;
     const lookIssues = lookProblems(pages, look);
     if (lookIssues.length > 0) throw new Error(`튜닝 ${content} 룩 목록: ${lookIssues.join(', ')}`);
+    const sectionIssues = sectionProblems(Object.keys(pages), sections);
+    if (sectionIssues.length > 0) throw new Error(`튜닝 ${content} 페이지 묶음: ${sectionIssues.join(', ')}`);
     this.read(savedFile);
     for (const [pageId, page] of Object.entries(pages)) {
       for (const key of Object.keys(page.params)) this.saved[pageId][key] = copy(values[pageId][key]);
