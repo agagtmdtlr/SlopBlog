@@ -1,12 +1,12 @@
 {
   "light": {
-    "sunDirection": [0.55, 0.45, 0.7],
+    "sunDirection": [0.55, 0.01, 0.7],
     "sunColor": [1, 0.92, 0.8],
-    "sunStrength": 2.2,
+    "sunStrength": 0.9,
     "sky": [0.5, 0.48, 0.78],
     "ground": [0.12, 0.1, 0.22],
-    "ambient": 0.45,
-    "background": [0.93, 0.9, 0.84]
+    "ambient": 0.35,
+    "background": [0.251, 0.251, 0.251]
   },
   "terrain": {
     "sand": [0.84, 0.71, 0.45],
@@ -37,7 +37,7 @@
   },
   "brush": {
     "enabled": true,
-    "strength": 0.85,
+    "strength": 0.68,
     "size": 0.035,
     "stretch": 2.4,
     "soft": 0.35,
@@ -51,7 +51,7 @@
   },
   "shadow": {
     "enabled": true,
-    "softness": 2.5,
+    "softness": 3.25,
     "bias": 0.0008,
     "normalBias": 0.006
   },
@@ -69,13 +69,13 @@
   "watercolor": {
     "enabled": true,
     "radius": 3,
-    "edge": 0.55,
+    "edge": 0.7,
     "edgeWidth": 1.5,
-    "saturation": 0.85,
+    "saturation": 1.66,
     "paper": [0.97, 0.95, 0.9],
     "wash": 0.12,
     "shadowTint": [0.42, 0.4, 0.72],
-    "shadowTintAmount": 0.4,
+    "shadowTintAmount": 0.49,
     "grain": 0.12,
     "grainSize": 2.5,
     "granulation": 0.3,
