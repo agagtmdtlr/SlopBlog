@@ -101,7 +101,9 @@ export class ShadowFeature implements RenderFeature {
     const shadow = frame.lights.sun.shadow ?? this.options.area ?? null;
     if (!shadow || !this.buffer) return;
     this.active = true;
-    const { eye, near, far } = shadowCamera(frame.lights.sun.direction, shadow.center, shadow.radius, shadow.distance);
+    const camera = shadowCamera(frame.lights.sun.direction, shadow.center, shadow.radius, shadow.distance, shadow.range);
+    const { near, far } = camera;
+    const eye = shadow.fromOrigin === undefined ? camera.eye : shadowEye(frame.lights.sun.direction, shadow.fromOrigin);
     this.viewMatrix.makeView(eye, shadow.center, upFor(frame.lights.sun.direction));
     const r = shadow.radius;
     this.projection.makeOrthographic(-r, r, r, -r, near, far, 'webgpu');
@@ -168,11 +170,18 @@ export class ShadowFeature implements RenderFeature {
  * 해 쪽으로 물러난 빛 카메라 자리와 깊이 범위. 거리를 주지 않으면 둘레 지름만큼 물러나 가까이(반지름의 1%)부터 넓게 덮고,
  * 주면 둘레 구 앞뒤(거리 ± 반지름)만 덮는다 (three 길 콘텐츠가 직접 잡은 빛 카메라와 같은 깊이 범위).
  */
-export function shadowCamera(direction: readonly number[], center: Vec3, radius: number, distance?: number): { eye: Vec3; near: number; far: number } {
+export function shadowCamera(direction: readonly number[], center: Vec3, radius: number, distance?: number, range?: readonly [number, number]): { eye: Vec3; near: number; far: number } {
   const len = Math.hypot(direction[0], direction[1], direction[2]) || 1;
   const d = distance ?? 2 * radius;
   const eye: Vec3 = [center[0] + (direction[0] / len) * d, center[1] + (direction[1] / len) * d, center[2] + (direction[2] / len) * d];
+  if (range) return { eye, near: range[0], far: range[1] };
   return distance === undefined ? { eye, near: radius * 0.01, far: d + radius } : { eye, near: Math.max(1e-4, d - radius), far: d + radius };
+}
+
+/** 원점에서 해 쪽으로 `distance` 물러난 자리 */
+function shadowEye(direction: readonly number[], distance: number): Vec3 {
+  const len = Math.hypot(direction[0], direction[1], direction[2]) || 1;
+  return [(direction[0] / len) * distance, (direction[1] / len) * distance, (direction[2] / len) * distance];
 }
 
 /** 빛 방향과 겹치지 않는 위쪽 */

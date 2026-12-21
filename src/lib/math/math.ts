@@ -36,6 +36,13 @@ export function quatFromAxisAngle(axis: Vec3, angle: number): Quat {
 }
 
 /** a * b: b를 먼저 적용한 뒤 a를 적용하는 회전 */
+/** 오일러 각(라디안, XYZ 차례)의 사원수 (three `Quaternion.setFromEuler`, 기본 차례) */
+export function quatFromEuler(x: number, y: number, z: number): Quat {
+  const c1 = Math.cos(x / 2), c2 = Math.cos(y / 2), c3 = Math.cos(z / 2);
+  const s1 = Math.sin(x / 2), s2 = Math.sin(y / 2), s3 = Math.sin(z / 2);
+  return [s1 * c2 * c3 + c1 * s2 * s3, c1 * s2 * c3 - s1 * c2 * s3, c1 * c2 * s3 + s1 * s2 * c3, c1 * c2 * c3 - s1 * s2 * s3];
+}
+
 export function quatMultiply(a: Quat, b: Quat): Quat {
   return [
     a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],

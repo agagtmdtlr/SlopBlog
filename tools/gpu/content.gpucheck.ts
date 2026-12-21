@@ -15,6 +15,7 @@ import { OrbitCamera } from '../../src/lib/camera/orbitCamera';
 import { normalize } from '../../src/lib/math/math';
 import { savedTerrain } from '../../src/content/planet/objects/terrain';
 import { TUNED as PLANET } from '../../src/content/planet/tuning';
+import { TUNED as OVERGROWN } from '../../src/content/overgrown/tuning';
 
 
 /** 기차의 카메라·빛 (`TrainContent.render`와 같다) */
@@ -117,7 +118,31 @@ const CASES: ContentCase[] = [
       return { sync: () => scene.sync(normalize(PLANET.light.sunDirection) as [number, number, number]) };
     },
   },
+  {
+    // 액정·제목 스티커 그림은 그릴 문서가 없어 두 길 모두 숨긴다. 바람은 멈춘 자리(세기 0)
+    name: 'overgrown',
+    view: () => overgrownView(),
+    async three(graphics) {
+      const { OvergrownLayer } = await import('../../src/content/overgrown/graphics/overgrownLayer');
+      graphics.addLayer(new OvergrownLayer(graphics, { pictures: false }));
+    },
+    async gpu(render) {
+      const { OvergrownGpuScene } = await import('../../src/content/overgrown/graphics/gpu/overgrownGpuScene');
+      const scene = new OvergrownGpuScene(render, null);
+      return { sync: () => scene.sync(overgrownView()), dispose: () => scene.dispose() };
+    },
+  },
 ];
+
+/** 이끼 낀 게임기의 시작 카메라·빛 (`OvergrownContent`와 같다) */
+function overgrownView(): FrameView {
+  const l = OVERGROWN.light;
+  const camera = new OrbitCamera({ target: [0, 0.71, 0], distance: 7.9, minDistance: 3, maxDistance: 11, yaw: -0.68, pitch: 0.46, minPitch: 0.06, maxPitch: 1.3 });
+  return {
+    camera: camera.view(OVERGROWN.camera.fovDegrees, 1, 30),
+    environment: { lightDirection: normalize(l.sunDirection), lightColor: l.sunColor, skyColor: l.sky, groundColor: l.ground, background: l.background },
+  };
+}
 
 /** 작은 행성의 시작 카메라·빛 (`PlanetContent`와 같다) */
 function planetView(): FrameView {

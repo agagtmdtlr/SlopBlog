@@ -70,7 +70,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 - 변형 `const` (타입의 `defines` 모두, 그리고 `INSTANCED`·`INSTANCE_COLOR`(인스턴스 색이 있다)·`DEPTH_PASS`(깊이만 그리는 보기)).
 - 해 그림자 읽기 `sunShadow(world, normal)`·`receivedShadow(world, normal)` (노드의 `receiveShadow`가 거짓이면 1).
 - 꼭짓점 레이아웃에서 만든 `struct VertexIn` (자리는 gpu 층 의미 표, 인스턴스 행렬은 `instanceMatrix0`~`3`, `instanceIndex`).
-- 읽기 함수: `modelMatrix(v)`(객체 × 인스턴스 행렬), `normalMatrix(v)`, `instanceColor(v)`(없으면 1), `instanceData(v)`·`instanceData1(v)`(vec4)·`instanceTag(v)`(vec2, 없으면 0), `vertexNormal`·`vertexUv`·`vertexUv1`·`vertexTangent`·`vertexColor` (없으면 기본값). 그래서 템플릿 하나가 인스턴싱 여부와 지오메트리 속성에 상관없이 컴파일된다.
+- 읽기 함수: `modelMatrix(v)`(객체 × 인스턴스 행렬), `instanceTransform(v)`(인스턴스 행렬만, 아니면 단위), `normalMatrix(v)`, `instanceColor(v)`(없으면 1), `instanceData(v)`·`instanceData1(v)`(vec4)·`instanceTag(v)`(vec2, 없으면 0), `vertexNormal`·`vertexUv`·`vertexUv1`·`vertexTangent`·`vertexColor` (없으면 기본값). 그래서 템플릿 하나가 인스턴싱 여부와 지오메트리 속성에 상관없이 컴파일된다.
 
 템플릿은 `@vertex fn vs(v: VertexIn)`와 `@fragment fn fs(…)`만 두면 된다 (예: `lib/shading/wgsl/toonMaterial.wgsl`).
 
@@ -136,7 +136,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 - 노드 표시: `Mesh`·`InstanceSet`의 `castShadow`(깊이 그림에 그린다)·`receiveShadow`(객체 칸 `flags.x`). 둘 다 기본 거짓이다.
 - 깊이 그림은 기능이 지키는 텍스처라 장치를 잃으면 `detach` → `attach`로 새로 만든다.
-- 둘레 값: `distance`를 주면 그 거리에 카메라를 두고 앞뒤를 둘레 반지름만큼 자른다 (작은 행성, three 길 `PlanetShadow`와 같다). `softness`는 3×3 비교 간격(칸 수)이다.
+- 둘레 값: `distance`를 주면 그 거리에 카메라를 두고 앞뒤를 둘레 반지름만큼 자른다 (작은 행성, three 길 `PlanetShadow`와 같다). `softness`는 3×3 비교 간격(칸 수)이다. `range: [near, far]`는 앞뒤 자르는 거리를, `fromOrigin`은 원점에서 해 쪽으로 물러난 카메라 자리를 따로 준다 (three 길 콘텐츠의 빛 카메라와 깊이 치우침 단위를 맞출 때, 이끼 낀 게임기).
 - 그림자 캐시 (`redraw: 'changed'`, 단계 6 작은 행성): 빛 행렬이 그대로이고 `invalidate()`가 없으면 깊이 그림을 다시 그리지 않고 지난 그림을 읽는다. 드리우는 것이 움직이거나 바뀌면 쓰는 곳이 `invalidate()`를 부른다. 파이프라인이 덜 준비돼 빠진 그리기가 있으면(`DrawView.pending`) 다음 프레임에 다시 그리고, 그 수를 `pending()`으로 `RenderStats.pending`에 더한다 (첫 프레임 판정·확인 도구가 다 그린 그림을 기다린다).
 - 아직 없는 것: 화면 빛(판 광원) 그림자, 그림자 둘레를 칸에 맞춰 떨림 줄이기. 메인 페이지를 옮길 때(단계 6) 더한다.
 

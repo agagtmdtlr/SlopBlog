@@ -8,7 +8,8 @@
 | 버튼 구멍의 윤곽 | `sockets.ts` (three.js 없음) |
 | 부품 모양 | `graphics/parts/`, `graphics/shapes.ts` |
 | 조립, 버튼 누름, 고르기 | `graphics/handheldModel.ts` |
-| 재질 약속, 부품 색 | `graphics/skin.ts` |
+| 재질 약속, 부품 색 | `graphics/skin.ts` (마감·색 값은 three 없는 `skin.ts`) |
+| gpu 길 모델 (three 없음) | `model.ts` (아래 "두 그리기 길") |
 
 ## 쓰는 법
 
@@ -19,3 +20,11 @@
 - **`hold(control, held)`·`update(dt)`:** 버튼을 누르고 움직인다. `controlAt(hit)`은 레이가 맞은 버튼을 알려 준다.
 
 메인 페이지의 재질, 액정의 ▶ 버튼(`'play'`), 책상 위 자세(`POSE`)는 `content/home/handheld/`에 있다 ([content/home/desk.md](../content/home/desk.md) "게임기").
+
+## 두 그리기 길
+
+gpu 길(WebGPU 포팅 단계 6, 이끼 낀 게임기부터)은 `model.ts`의 `createHandheldScene(skin, { titleAspect, depth? })`로 짓는다: `lib/geometry` 도형과 `lib/scene` 노드다.
+
+- `skin` (`HandheldSceneSkin`): `plastic(options)`은 `lib/scene` 재질을, `picture('lcd' | 'title', transparent)`는 그림 재질을 돌려준다. 그림 텍스처는 쓰는 쪽이 꽂는다. 제목 판 너비는 그림의 가로/세로(`titleAspect`)로 정한다.
+- `controlAt(mesh, point)`: 광선이 맞은 메시와 월드 자리로 버튼을 찾는다 (십자 버튼은 자리로 방향을 고른다). `hold`·`update`는 three 길과 같다 (누른 버튼은 노드 자리, 십자 기울기는 노드 회전).
+- three 길 파츠와 같은 도형·자리·차례다. `handheld.test.ts`가 메시마다 꼭짓점·색인·월드 행렬·색·그림자 표시를 견준다. 모양을 고치면 두 곳을 함께 고친다 (단계 8에서 three 길을 지운다).

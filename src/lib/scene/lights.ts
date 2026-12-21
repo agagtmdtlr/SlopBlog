@@ -27,6 +27,10 @@ export interface SunShadow {
   readonly distance?: number;
   /** 가장자리를 무르게 읽는 3 × 3 표본의 간격 (깊이 그림 텍셀). 기본 1 */
   readonly softness?: number;
+  /** 빛 카메라 앞뒤 자르는 거리 `[near, far]` (`distance`와 함께, 깊이 치우침의 단위를 다른 길과 맞출 때). 기본 거리 ± 반지름 */
+  readonly range?: readonly [number, number];
+  /** 빛 카메라 자리를 따로 줄 때: 원점에서 해 쪽으로 이 거리 (둘레 가운데가 아니라 원점에서 잰다, three 길 콘텐츠 그림자와 맞출 때). `distance` 대신 */
+  readonly fromOrigin?: number;
 }
 
 const copy = (v: readonly number[]): Vec3 => [v[0], v[1], v[2]];
