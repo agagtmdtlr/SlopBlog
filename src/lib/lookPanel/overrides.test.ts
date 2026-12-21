@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Tuning, type ShaderPages } from '../tuning';
-import { applyLookValues, changedLookValues, colorToHex, formatLookCopy, hexToColor, parseLookCopy, parseStored } from './overrides';
+import { applyLookValues, changedLookValues, colorToHex, editorLookHref, formatLookCopy, hexToColor, lookValuesOf, parseLookCopy, parseStored, withoutLookValues } from './overrides';
 
 const PAGES = {
   light: {
@@ -60,5 +60,23 @@ describe('배포 룩 패널 값', () => {
     const back = hexToColor('#808080', 'linear');
     expect(back[0]).toBeCloseTo(0.2159, 3);
     expect(hexToColor('#ff8000', 'srgb')).toEqual([1, 0.502, 0]);
+  });
+
+  it('편집기로 보내기 주소가 같은 씬의 편집기를 열고, 편집기는 값을 읽은 뒤 쿼리를 지운다', () => {
+    const tuning = make();
+    tuning.set('light', 'strength', 3.5);
+    const href = editorLookHref(tuning, '2026.12.21-14');
+    const url = new URL(href);
+    expect(url.origin).toBe('http://localhost:25173');
+    expect(url.searchParams.get('content')).toBe('t');
+    expect(url.search).toMatch(/[?&]edit(&|$)/);
+    const text = lookValuesOf(url.search);
+    expect(text && parseLookCopy(text, 't')).toEqual({ values: { 'light.color': [1, 0.5, 0.25], 'light.strength': 3.5 } });
+    expect(withoutLookValues(href)).toBe('http://localhost:25173/?content=t&edit');
+  });
+
+  it('메인 페이지는 content 쿼리 없이 연다', () => {
+    const home = new Tuning('home', 'src/content/home/tuning.json', PAGES, SAVED, [{ ref: 'light.strength', group: '빛' }]);
+    expect(withoutLookValues(editorLookHref(home))).toBe('http://localhost:25173/?edit');
   });
 });

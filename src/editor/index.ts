@@ -11,6 +11,7 @@
  * 메인 페이지는 `home`을 넘긴다 (게임기 보기를 그릴 때 튜닝이 등록된다).
  */
 import { isInContentFrame } from '../lib/contentFrame';
+import { lookValuesOf, withoutLookValues } from '../lib/lookPanel/overrides';
 import { storageKey } from '../lib/storage/namespace';
 import { findEditScene, onEditScenesChanged, setEditorOpen, type PlaceTool } from '../lib/editable';
 import { findTuning, onTuningsChanged } from '../lib/tuning';
@@ -149,7 +150,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     document.documentElement.style.setProperty('--te-width', `${width}px`);
   };
 
-  const open = async (wantedPage: string | null, initial: Pick<EditorUrlState, 'mode' | 'object' | 'render'> = {}) => {
+  const open = async (wantedPage: string | null, initial: Pick<EditorUrlState, 'mode' | 'object' | 'render'> & { look?: string | null } = {}) => {
     if (panel || opening) return;
     opening = true;
     const { EditorPanel } = await import('./panel').finally(() => (opening = false));
@@ -171,6 +172,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     // 콘텐츠가 숨긴 마우스(엔진의 포인터 잠금)를 풀어 패널과 화면을 누를 수 있게 한다.
     setEditorOpen(true);
     applyWidth();
+    if (initial.look) panel.receiveLook(initial.look);
     panel.attach(contentId ? (findTuning(contentId) ?? null) : null, wantedPage);
     panel.start();
     stopRegistry = onTuningsChanged(() => {
@@ -305,7 +307,10 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
 
   const state = readEditorState(location.search);
   if (state.view && options.abstract) view = state.view;
-  if (state.open) void open(state.shader, { mode: state.mode, object: state.object, render: state.render });
+  // 배포 사이트 룩 패널의 "편집기로 보내기"가 넘긴 룩 값 (docs/tools/lookPanel.md): 한 번 넣고 주소에서 지운다
+  const look = lookValuesOf(location.search);
+  if (look) history.replaceState(history.state, '', withoutLookValues(location.href));
+  if (state.open) void open(state.shader, { mode: state.mode, object: state.object, render: state.render, look });
 }
 
 /** 콘텐츠 위쪽의 설정 버튼(⚙). 누르면 편집기를 열고 닫는다. */

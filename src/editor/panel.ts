@@ -199,6 +199,8 @@ export class EditorPanel {
   /** 배포 사이트 룩 패널에서 복사한 값을 넣는 칸 (docs/tools/lookPanel.md) */
   private readonly lookPaste = el('details', 'te-presets te-look-paste');
   private readonly lookPasteText = el('textarea', 'te-look-text');
+  /** 주소로 넘겨받았지만 튜닝이 아직 없어 넣지 못한 룩 값 글 */
+  private pendingLook: string | null = null;
   /** 리소스 칸 (개발 서버에서만) */
   private readonly assets: AssetSection | null;
 
@@ -490,6 +492,7 @@ export class EditorPanel {
     this.renderJump();
     this.renderLookPaste();
     this.show(initialPage(this.pageIds(), this.wanted));
+    this.flushPendingLook();
   }
 
   /** 지금 보이는 페이지 */
@@ -1212,17 +1215,38 @@ export class EditorPanel {
 
   /** 배포 사이트 룩 패널에서 복사한 값을 넣는다. 저장은 저장 단추로 한다 */
   private pasteLook(): void {
+    if (this.applyLookText(this.lookPasteText.value, '붙여 넣은')) this.lookPasteText.value = '';
+  }
+
+  /**
+   * 배포 사이트 룩 패널의 "편집기로 보내기"가 주소로 넘긴 룩 값 (docs/tools/lookPanel.md). 튜닝이 붙으면 넣는다.
+   * `index.ts`가 `attach` 앞에 부른다.
+   */
+  receiveLook(text: string): void {
+    this.pendingLook = text;
+    this.flushPendingLook();
+  }
+
+  private flushPendingLook(): void {
+    if (this.pendingLook === null || !this.tuning) return;
+    const text = this.pendingLook;
+    this.pendingLook = null;
+    this.applyLookText(text, '배포 사이트에서 보낸');
+  }
+
+  /** 룩 값 글을 넣는다. 넣었으면 `true` */
+  private applyLookText(text: string, from: string): boolean {
     const tuning = this.tuning;
-    if (!tuning) return;
-    const parsed = parseLookCopy(this.lookPasteText.value, tuning.content);
+    if (!tuning) return false;
+    const parsed = parseLookCopy(text, tuning.content);
     if ('problem' in parsed) {
       this.setStatus(`룩 값을 넣지 못했다: ${parsed.problem}`, true);
-      return;
+      return false;
     }
     const applied = applyLookValues(tuning, parsed.values);
-    this.lookPasteText.value = '';
-    this.setStatus(`룩 값 ${applied.length}개를 넣었다. 저장하면 tuning.json에 쓴다.`);
+    this.setStatus(`${from} 룩 값 ${applied.length}개를 넣었다. 저장하면 tuning.json에 쓴다.`);
     this.refreshMarks();
+    return true;
   }
 
   private renderPresets(): void {
