@@ -11,6 +11,7 @@ import {
   type Object3D,
   PlaneGeometry,
   Scene,
+  type Texture,
   Vector3,
 } from 'three';
 import { POSE } from '../layout';
@@ -18,6 +19,7 @@ import { TUNED } from '../tuning';
 import { drawSunsetSky } from '../../sunsetSky';
 import { ROOM, SUN_ON_DESK, WINDOW } from './windowLight';
 import { canvasTexture } from './canvasTexture';
+import { DUSK_ROOM_LIGHT, DUSK_SKY_SIZE, REFLECTION_STRIP, reflectionStripFrame } from '../look/duskEnvironment';
 
 /**
  * 해 질 녘 방 (2026-12-13 사용자 요청: 벽으로 감싼 방의 왼쪽 벽 창으로 노을빛이 든다. 노을과 모니터 화면 빛이 비슷한 몫으로 방을 밝힌다).
@@ -46,21 +48,12 @@ export const DUSK = {
   unlitTint: new Color(1.0, 0.93, 0.86),
 } as const;
 
-/** 환경 맵 방의 밝기 (선형). 환경 세기 1로 그대로 쓴다. 방 모양은 `windowLight.ts`의 `ROOM`을 따른다 */
-const ROOM_LIGHT = {
-  wall: [0.09, 0.06, 0.065],
-  ceiling: [0.07, 0.05, 0.06],
-  floor: [0.07, 0.04, 0.025],
-  /** 창 밝기 (노을 하늘 그림에 곱한다) */
-  window: 3,
-  /** 뒤 벽에 든 노을빛 자국 */
-  sunPatch: [1.1, 0.5, 0.2],
-};
+/** 환경 맵 방의 밝기 (선형, `look/duskEnvironment.ts`). 방 모양은 `look/room.ts`의 `ROOM`을 따른다 */
+const ROOM_LIGHT = DUSK_ROOM_LIGHT;
 
-/** 화면 렌즈의 사선 반사띠 (창빛이 비친 자국, 선형 밝기) */
-export const REFLECTION_STRIP = { length: 16, width: 3, angle: 0.6, color: [0.35, 0.5, 0.9] } as const;
+export { REFLECTION_STRIP };
 
-const panel = (width: number, height: number, color: readonly number[], map?: CanvasTexture): Mesh => {
+const panel = (width: number, height: number, color: readonly number[], map?: Texture): Mesh => {
   const material = new MeshBasicMaterial({ side: DoubleSide, toneMapped: false, map: map ?? null });
   material.color.setRGB(color[0], color[1], color[2]);
   return new Mesh(new PlaneGeometry(width, height), material);
@@ -75,7 +68,7 @@ const skyTexture = (canvas: HTMLCanvasElement): CanvasTexture => {
  * 원점을 감싼 노을 지는 방 (환경 맵용). 실제 방(`windowLight.ts`의 `ROOM`)과 같은 상자를 책상 판 좌표로 만들어 판 기울기만큼 눕힌다.
  * 다 쓰면 `disposeRoom`으로 정리한다. `extras`는 월드 좌표 그대로 더한다.
  */
-export function createDuskRoom(extras: readonly Object3D[] = []): Scene {
+export function createDuskRoom(extras: readonly Object3D[] = [], sky?: Texture): Scene {
   const scene = new Scene();
   const plate = new Group();
   plate.rotation.x = -POSE.tiltX;
@@ -94,14 +87,14 @@ export function createDuskRoom(extras: readonly Object3D[] = []): Scene {
   // 왼쪽 벽의 창: 노을이 들어오는 쪽 (판은 xy 면이라 세워 +x를 보게 돌린다)
   const width = WINDOW.y[1] - WINDOW.y[0];
   const height = WINDOW.z[1] - WINDOW.z[0];
-  const pane = panel(width, height, [light.window, light.window, light.window], skyTexture(drawSunsetSky(64, 64)));
+  const pane = panel(width, height, [light.window, light.window, light.window], sky ?? skyTexture(drawSunsetSky(DUSK_SKY_SIZE, DUSK_SKY_SIZE)));
   pane.position.set(WINDOW.wallX + 0.05, (WINDOW.y[0] + WINDOW.y[1]) / 2, (WINDOW.z[0] + WINDOW.z[1]) / 2);
   pane.rotation.set(Math.PI / 2, Math.PI / 2, 0);
   plate.add(pane);
 
   // 뒤 벽에 든 노을빛 자국 (창 구멍이 해 방향으로 뒤 벽에 비친 자리쯤)
-  const patch = panel(12, 6, light.sunPatch);
-  patch.position.set(7, ROOM.back - 0.05, 6);
+  const patch = panel(light.patch.width, light.patch.height, light.sunPatch);
+  patch.position.set(light.patch.x, ROOM.back - 0.05, light.patch.z);
   patch.rotation.set(Math.PI / 2, 0, 0);
   plate.add(patch);
 
@@ -120,9 +113,6 @@ export function disposeRoom(scene: Scene): void {
   });
 }
 
-/** 환경 맵 안 반사띠 판까지의 거리 (환경 맵은 방향만 쓰므로 방 벽 안쪽이면 된다. 방 벽은 8 넘게 떨어져 있다) */
-const DISTANCE = 3;
-
 export interface ReflectionStripOptions {
   /** 화면 가운데에서 본 반사 방향 (월드, 정규화) */
   readonly direction: Vector3;
@@ -140,21 +130,11 @@ export interface ReflectionStripOptions {
  * 렌즈의 한쪽은 밝게 비치고 다른 쪽은 액정이 그대로 보인다. 환경 맵 방에 더한다 (`createDuskRoom`의 `extras`).
  */
 export function createReflectionStrip(options: ReflectionStripOptions): Object3D {
-  const d = options.direction.clone().normalize();
-  // 반사 방향에 수직인 두 축: 하나는 수평에 가깝게, 하나는 그에 수직
-  const e1 = new Vector3(0, 1, 0).cross(d);
-  if (e1.lengthSq() < 1e-6) e1.set(1, 0, 0);
-  e1.normalize();
-  const e2 = d.clone().cross(e1).normalize();
-  const edge = e1.clone().multiplyScalar(Math.cos(options.angle)).addScaledVector(e2, Math.sin(options.angle));
-  const across = e1.clone().multiplyScalar(-Math.sin(options.angle)).addScaledVector(e2, Math.cos(options.angle));
-
-  const scale = DISTANCE / 8;
-  const strip = panel(options.length * scale, options.width * scale, options.color);
-  // 판 가운데를 가장자리에서 짧은 변 절반만큼 옆으로 옮겨, 가장자리가 반사 방향을 지나게 한다.
-  const center = d.clone().multiplyScalar(DISTANCE).addScaledVector(across, (options.width * scale) / 2);
+  // 판 자리는 gpu 길 환경 맵과 같은 셈 (`look/duskEnvironment.ts`의 `reflectionStripFrame`)
+  const frame = reflectionStripFrame(options.direction.toArray() as [number, number, number], options);
+  const strip = panel(frame.length, frame.width, options.color);
   strip.matrixAutoUpdate = false;
-  strip.matrix.copy(new Matrix4().makeBasis(edge, across, d.clone().negate()).setPosition(center));
+  strip.matrix.copy(new Matrix4().makeBasis(new Vector3(...frame.edge), new Vector3(...frame.across), new Vector3(...frame.facing)).setPosition(new Vector3(...frame.center)));
   strip.name = 'reflection-strip';
   return strip;
 }

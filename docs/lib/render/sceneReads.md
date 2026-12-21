@@ -23,6 +23,8 @@
 
 - 읽는 쪽 방향: three는 면을 가로세로 모두 뒤집어 담는다. 같은 값을 읽으려면 `vec3f(-d.x, d.y, d.z)`로 찾는다 (`ENVIRONMENT_DIRECTION_WGSL`).
 - 가져오기는 `lib/render/features/environmentCube`·`lib/shading/wgsl/environment`에서 바로 한다. 색인(`lib/render`·`lib/shading/wgsl`)에 걸면 쓰지 않는 콘텐츠의 공유 덩이에도 들어가 번들이 커진다 (기차 gpu 길 +5KB gzip).
+- 밝기 식이 그림을 읽을 때는 `images`(이름마다 `<name>Texture`·`<name>Sampler`, 캔버스는 `flipY`로 뒤집어 올리거나 RGBA 픽셀, 기본 sRGB)로 넘긴다. 굽기 전에 한 번 올린다 (메인 페이지 노을 방 창의 하늘 그림).
+- 메인 페이지 노을 방(three 길 `createDuskRoom` + `createNodeSceneEnvironment`)은 `content/home/handheld/graphics/gpu/duskEnvironment.ts`의 `enableDuskEnvironment`가 같은 방을 광선으로 찾는 식으로 굽는다. 두 길 견주기는 `tools/gpu/duskEnvironment.gpucheck.ts`(면·밉마다 평균 상대 차이 0.02 아래, 가장자리 픽셀 몫).
 - 방 환경(three `RoomEnvironment`)의 빛은 [shading/wgsl.md](../shading/wgsl.md) "환경 큐브 맵"의 `enableRoomEnvironment`가 넘긴다. 두 길 견주기는 `tools/gpu/environment.gpucheck.ts`(면·밉마다 평균 상대 차이 0.005 아래).
 
 ## 하늘 가림

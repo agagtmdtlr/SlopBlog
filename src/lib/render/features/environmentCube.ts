@@ -11,7 +11,19 @@ export interface EnvironmentCubeOptions {
   readonly size?: number;
   /** `fn environmentRadiance(dir: vec3f) -> vec3f`를 담은 WGSL (월드 방향 → 선형 밝기). 예: `lib/shading/wgsl`의 방 환경 */
   readonly radiance: string;
+  /** 밝기 식이 읽는 그림 (`<name>Texture`·`<name>Sampler`, 고른 늘이기). 굽기 전에 한 번 올린다 */
+  readonly images?: readonly EnvironmentImage[];
   readonly label?: string;
+}
+
+/**
+ * 환경 밝기 식이 읽는 그림 하나: 캔버스·이미지(`flipY`면 뒤집어 올린다) 또는 RGBA 픽셀(0번 줄부터). `srgb`면 읽을 때 선형으로 바뀐다
+ */
+export interface EnvironmentImage {
+  readonly name: string;
+  readonly source: (GPUCopyExternalImageSource & { readonly width: number; readonly height: number }) | { readonly width: number; readonly height: number; readonly data: Uint8Array };
+  readonly flipY?: boolean;
+  readonly colorSpace?: 'srgb' | 'linear';
 }
 
 /**
@@ -72,6 +84,15 @@ fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
 `;
 
 const BAKE_GROUP = [{ kind: 'uniform' as const }];
+
+/** 굽기 그룹: 면 값과 그림마다 텍스처·샘플러 */
+const bakeGroup = (images: number) => [...BAKE_GROUP, ...Array.from({ length: images }, () => [{ kind: 'texture' as const }, { kind: 'sampler' as const }]).flat()];
+
+/** 그림 자리 선언 (밝기 식보다 앞에 둔다) */
+const imageDeclarations = (images: readonly EnvironmentImage[]) =>
+  images
+    .map((image, i) => `@group(0) @binding(${1 + i * 2}) var ${image.name}Texture: texture_2d<f32>;\n@group(0) @binding(${2 + i * 2}) var ${image.name}Sampler: sampler;`)
+    .join('\n');
 const DOWN_GROUP = [{ kind: 'texture' as const }, { kind: 'sampler' as const }];
 
 /**
@@ -88,6 +109,7 @@ export class EnvironmentCubeFeature implements RenderFeature {
   private faces: GpuBuffer[] = [];
   private bake: GpuPipeline | null = null;
   private down: GpuPipeline | null = null;
+  private images: GpuTexture[] = [];
   private baked = false;
   private waiting = 0;
 
@@ -127,7 +149,26 @@ export class EnvironmentCubeFeature implements RenderFeature {
       return buffer;
     });
     const common = { vertexLayout: new VertexLayout([]), targets: [{ format: ENVIRONMENT_FORMAT }], cull: 'none' as const };
-    const bake: PipelineDesc = { ...common, label: `${this.ref.label} bake`, code: `${this.options.radiance}\n${BAKE_HEAD}`, bindGroups: [BAKE_GROUP] };
+    const images = this.options.images ?? [];
+    this.images = images.map((image) => {
+      const { source } = image;
+      const texture = gpu.texture({
+        width: source.width,
+        height: source.height,
+        format: image.colorSpace === 'linear' ? 'rgba8unorm' : 'rgba8unorm-srgb',
+        usage: TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST | TextureUsage.RENDER_ATTACHMENT,
+        label: `${this.ref.label} ${image.name}`,
+      });
+      if ('data' in source) texture.write(source.data, source.width * 4);
+      else texture.writeImage(source, image.flipY ?? false);
+      return texture;
+    });
+    const bake: PipelineDesc = {
+      ...common,
+      label: `${this.ref.label} bake`,
+      code: `${imageDeclarations(images)}\n${this.options.radiance}\n${BAKE_HEAD}`,
+      bindGroups: [bakeGroup(images.length)],
+    };
     const down: PipelineDesc = { ...common, label: `${this.ref.label} mip`, code: DOWNSAMPLE, bindGroups: [DOWN_GROUP] };
     gpu.pipelines.ready(bake).then((p) => (this.bake = p), (e: unknown) => console.error(e));
     gpu.pipelines.ready(down).then((p) => (this.down = p), (e: unknown) => console.error(e));
@@ -146,6 +187,9 @@ export class EnvironmentCubeFeature implements RenderFeature {
     const down = this.down;
     const faces = this.faces;
     const size = this.size;
+    const images = this.images;
+    const imageSampler = gpu.samplers.get({ filter: 'linear' });
+    const bakeLayout = bakeGroup(images.length);
     this.baked = true;
     const handle = frame.graph.importTexture(texture, this.ref.label);
     const textures = this.textures;
@@ -162,7 +206,14 @@ export class EnvironmentCubeFeature implements RenderFeature {
         for (let face = 0; face < 6; face++) {
           const pass = context.frame.beginRenderPass({ label: `${ref.label} face ${face}`, colorAttachments: [{ view: view(face, 0), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' }] });
           pass.setPipeline(bake);
-          pass.setBindGroup(0, gpu.device.createBindGroup({ layout: gpu.bindGroupLayouts.get(BAKE_GROUP), entries: [{ binding: 0, resource: { buffer: faces[face].gpu } }] }));
+          const imageEntries = images.flatMap((image, i) => [
+            { binding: 1 + i * 2, resource: image.view },
+            { binding: 2 + i * 2, resource: imageSampler },
+          ]);
+          pass.setBindGroup(
+            0,
+            gpu.device.createBindGroup({ layout: gpu.bindGroupLayouts.get(bakeLayout), entries: [{ binding: 0, resource: { buffer: faces[face].gpu } }, ...imageEntries] }),
+          );
           pass.draw(3);
           pass.end();
         }
@@ -200,6 +251,8 @@ export class EnvironmentCubeFeature implements RenderFeature {
     if (this.texture && this.textures.get(this.ref) === this.texture) this.textures.delete(this.ref);
     this.texture?.destroy();
     for (const buffer of this.faces) buffer.destroy();
+    for (const image of this.images) image.destroy();
+    this.images = [];
     this.texture = null;
     this.faces = [];
     this.bake = this.down = null;
