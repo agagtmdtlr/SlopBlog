@@ -8,7 +8,7 @@
 
 ## 쓰는 법
 
-`/?content=planet&edit&mode=sculpt`로 열거나 모드 탭의 **지형**을 누른다. 편집 장면에 `sculpt`가 없는 콘텐츠에서는 탭이 꺼진다.
+바탕화면 바로가기 `GameBlog 지형 편집`(터미널에서는 `npm run sculpt`)이 작은 행성의 지형 탭을 바로 연다 ([../../dev/environments.md](../../dev/environments.md) "원클릭 실행"). 손으로는 `/?content=planet&edit&mode=sculpt`로 열거나 모드 탭의 **지형**을 누른다. 편집 장면에 `sculpt`가 없는 콘텐츠에서는 탭이 꺼진다.
 
 | 조작 | 하는 일 |
 |---|---|

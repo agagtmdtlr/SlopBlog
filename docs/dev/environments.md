@@ -43,8 +43,9 @@
 
 터미널 없이 아이콘 하나로 연다 (`tools/dev/launch.mjs`, 2026-12-11 사용자 요청).
 
-- **만들기:** 원래 폴더에서 한 번 `npm run launch:shortcut`. 바탕화면과 시작 메뉴에 `GameBlog 편집`, `GameBlog PR 보기`, `GameBlog 빌드 보기`(아래) 바로가기가 생긴다. 편집 바로가기는 원래 폴더에서 `node tools/dev/launch.mjs`를 부른다 (npm을 거치지 않는다). node 경로가 바뀌면 다시 만든다.
+- **만들기:** 원래 폴더에서 한 번 `npm run launch:shortcut`. 바탕화면과 시작 메뉴에 `GameBlog 편집`, `GameBlog 지형 편집`, `GameBlog PR 보기`, `GameBlog 빌드 보기`(아래) 바로가기가 생긴다. 바로가기가 새로 늘면 한 번 더 돌린다 (있던 것은 덮어 쓴다). 편집 바로가기는 원래 폴더에서 `node tools/dev/launch.mjs`를 부른다 (npm을 거치지 않는다). node 경로가 바뀌면 다시 만든다.
 - **쓰기:** 더블클릭 → 묻지 않고 메인 페이지의 편집기가 열린다 (2026-12-12 사용자 요청 "질문 없이 바로"). 자리만 볼 때는 패널 맨 위에서 **추상화**로 바꾼다. 다른 콘텐츠는 패널 맨 위 **씬** 메뉴에서 바꾼다 ([../tools/editor.md](../tools/editor.md) "씬 바꾸기"). `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠로 연다. 원래 폴더 서버로 열리니 저장한 뒤 편집기의 **main에 반영**을 누른다. 터미널에서는 `npm run launch`. 번호 메뉴가 필요하면 `npm run edit`.
+- **지형 편집:** `GameBlog 지형 편집`을 더블클릭하면 작은 행성(`planet`)의 편집기가 **지형** 탭으로 바로 열린다 (`launch.mjs planet --mode sculpt`, 터미널에서는 `npm run sculpt`, 2026-12-21 사용자 요청 "원클릭으로 하나 만들어줘"). 붓 쓰는 법은 [../tools/editor/sculpt.md](../tools/editor/sculpt.md). `npm run edit`·`launch`는 메인 페이지 목록에 아직 없는 등록 콘텐츠도 id로 열고, `--mode objects|sculpt`로 처음 탭을 고른다.
 - **끄기:** 창을 닫으면 서버가 꺼지고 미리 보기 자리도 돌려준다 (`edit.mjs`·`slot.mjs`가 SIGHUP을 받아 정리). Ctrl+C도 같다.
 - 멈출 일(자리 대기 등)이 생기면 까닭을 보인 채 Enter를 기다려 창이 바로 닫히지 않는다.
 
