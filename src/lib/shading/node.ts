@@ -9,6 +9,7 @@ export { createPbrNodeMaterial, pbrNodeInfo, pbrNodeLookSlot, type PbrNodeBuild,
 export { acesFilm, adjustSaturation, agxFilm, emitSrgb, linearToSrgb, luminance, srgbToLinear, toDisplay } from './node/color';
 export { hash, hash3, pcg, pcg2d, pcg3d, sinHash, sinHash2 } from './node/hash';
 export { fbm2, fbm3, valueNoise2, valueNoise3 } from './node/noise';
+export { voronoi3 } from './node/voronoi';
 export { aaStep, rotateByQuat } from './node/math';
 export { distanceFog, DistanceFogFrame } from './node/fogFrame';
 export { pbrAmbient, pbrAmbientLit, pbrDirect, pbrF0, pbrSheen, pbrSheenAmbient } from './node/pbr';

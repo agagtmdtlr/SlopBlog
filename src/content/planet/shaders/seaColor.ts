@@ -4,6 +4,7 @@ import type { Node, Texture } from 'three/webgpu';
 import { equirectUvNode } from '../../../lib/heightField/graphics/heightTexture';
 import type { PbrCoat } from '../../../lib/shading';
 import { fbm3 } from '../../../lib/shading/node/noise';
+import { paintCells, paintMix, type PaintCellUniforms } from './paintCells';
 
 /**
  * 행성 바다 색 (docs/content/planet.md "장면"). 공용 PBR의 `coat`로 바탕색과 거칠기를 정한다: 땅 높이 그림(`HeightTexture`)에서
@@ -29,12 +30,16 @@ export function seaColorUniforms() {
 }
 export type SeaColorUniforms = ReturnType<typeof seaColorUniforms>;
 
-export function seaCoat(u: SeaColorUniforms, heights: Texture): PbrCoat {
-  return ({ base, roughness, worldPos }) => {
+export function seaCoat(u: SeaColorUniforms, paint: PaintCellUniforms, heights: Texture): PbrCoat {
+  return ({ base, roughness, worldPos, normal }) => {
     // 행성 가운데가 원점이라 월드 자리가 곧 방향이다
     const ground = texture(heights, equirectUvNode(worldPos)).r;
     const depth = max(u.seaLevel.sub(ground), 0).toVar() as F;
-    const color = mix(u.shallow, u.deep, smoothstep(0, u.shallowDepth, depth)).toVar();
+    // 깊이 색. 붓 조각(docs/content/planet.md "붓 조각")이면 칸 점의 깊이로 칠하고 경계를 흐리게 섞는다
+    const depthColor = (d: F) => mix(u.shallow, u.deep, smoothstep(0, u.shallowDepth, d));
+    const cells = paintCells(paint, heights, worldPos, normal);
+    const cellDepth = (h: F) => max(u.seaLevel.sub(h), 0) as F;
+    const color = paintMix(paint, depthColor(depth), depthColor(cellDepth(cells.first)), depthColor(cellDepth(cells.second)), cells.blend).toVar();
 
     // 물결: 천천히 흐르는 노이즈의 높은 곳을 밝은 줄로
     const drift = vec3(u.time.mul(0.02), u.time.mul(-0.013), u.time.mul(0.017));

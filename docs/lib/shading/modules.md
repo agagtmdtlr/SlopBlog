@@ -13,6 +13,7 @@
 |---|---|---|
 | `node/hash.ts` | `pcg`(uint), `hash`(칸·시드 → 0~1), `pcg2d`, `pcg3d`, `sinHash`(실수 하나), `sinHash2`(2D), `hash3`(3D 곱 해시) | 후처리 잡음(`filmLook`·`retro`), 잔디 칸 난수, 빗줄기 자리, 하늘 텔레비전 방송·잡음 |
 | `node/noise.ts` | `valueNoise2`·`fbm2`(2D, `sinHash2` 격자), `valueNoise3`·`fbm3`(3D, `hash3` 격자, 0~1로 나눈다) | 커피 김, 표면 무늬 |
+| `node/voronoi.ts` | `voronoi3(자리, 흐름, 늘이기, 흩기)`: 3D 보로노이 첫째·둘째 점과 거리 차이(`gap`). 흐름 방향으로 칸을 늘인다. 돌려줄 값이 여럿이라 JS 함수 | 작은 행성 붓 조각 |
 | `node/color.ts` | `srgbToLinear`·`linearToSrgb`·`acesFilm`·`agxFilm`, `luminance`(Rec.709), `adjustSaturation`, `toDisplay`(선형 → ACES → sRGB), `emitSrgb`(sRGB 값을 렌더러에 줄 선형 vec4로) | 모든 스타일, 초원·구체 들판·메인 페이지 셰이더, 제목 카드 |
 | `node/fogFrame.ts` | `distanceFog(범위, 거리)`, `DistanceFogFrame`(카메라 자리·안개 uniform, `update`·`fog`·`display`·`emit`·`finish`) | 초원 `MeadowFrame`(빛 uniform을 더해 물려받는다), 구체 들판 `FieldFrame` |
 | `node/math.ts` | `rotateByQuat`(사원수 회전), `aaStep`(`fwidth`로 부드럽게 끊은 계단) | 하늘 텔레비전·도형 인스턴스 회전, 초원 툰 단계·하이라이트 |

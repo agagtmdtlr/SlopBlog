@@ -35,6 +35,14 @@
     "opacity": 0.9,
     "visible": true
   },
+  "brush": {
+    "enabled": true,
+    "strength": 0.85,
+    "size": 0.035,
+    "stretch": 2.4,
+    "soft": 0.35,
+    "wobble": 0.45
+  },
   "shadow": {
     "enabled": true,
     "softness": 2.5,
