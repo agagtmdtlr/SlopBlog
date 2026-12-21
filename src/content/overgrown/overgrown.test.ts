@@ -77,3 +77,88 @@ describe('화분 놀이', () => {
     expect([toy.stage, toy.lean]).toEqual([0, 0]);
   });
 });
+
+describe('두 그리기 길 (three 없는 모양·잎·붙어 자란 것)', () => {
+  const close = (ours: ArrayLike<number>, theirs: ArrayLike<number>, label: string, digits = 4) => {
+    expect(ours.length, label).toBe(theirs.length);
+    for (let k = 0; k < ours.length; k++) expect(ours[k], `${label} ${k}`).toBeCloseTo(theirs[k], digits);
+  };
+
+  it('섬·돌·통나무·버섯·잎·풀 모양이 three 길과 같은 꼭짓점·색인·바람 거리다', async () => {
+    const three = await import('./graphics/shapes');
+    const ours = await import('./graphics/gpu/shapes');
+    const rock = { seed: 7, size: [0.6, 0.4, 0.5] as [number, number, number] };
+    const log = { length: 1.2, radius: 0.12 };
+    const pairs: [string, import('../../lib/geometry').Geometry, import('three').BufferGeometry][] = [
+      ['rock', ours.rockShape(rock), three.rockGeometry(rock)],
+      ['bark', ours.logShape(log).bark, three.logGeometry(log).bark],
+      ['wood', ours.logShape(log).wood, three.logGeometry(log).wood],
+      ['island top', ours.islandShape().top, three.islandGeometry().top],
+      ['island soil', ours.islandShape().soil, three.islandGeometry().soil],
+      ['toadstool cap', ours.toadstoolShape(0.1, 0.2).cap, three.toadstoolGeometry(0.1, 0.2).cap],
+      ['shelf rim', ours.shelfShape(0.15).rim, three.shelfGeometry(0.15).rim],
+      ['leaf', ours.leafShape(0.62, 0.3, 0.22, 0.014), three.leafGeometry(0.62, 0.3, 0.22, 0.014)],
+      ['tuft', ours.tuftShape(0.024), three.tuftGeometry(0.024)],
+    ];
+    for (const [label, a, b] of pairs) {
+      close(a.attribute('position').array, b.getAttribute('position').array, label);
+      close(a.attribute('normal').array, b.getAttribute('normal').array, `${label} normal`, 3);
+      expect(a.index ? Array.from(a.index) : null, `${label} index`).toEqual(b.getIndex() ? Array.from(b.getIndex()!.array) : null);
+    }
+    const sway = ours.tuftShape(0.024).attribute('uv1');
+    const theirSway = three.tuftGeometry(0.024).getAttribute('sway');
+    for (let i = 0; i < theirSway.count; i++) expect(sway.get(i, 0)).toBeCloseTo(theirSway.getX(i), 6);
+  });
+
+  it('잎 인스턴스와 붙어 자란 것이 three 길과 같은 행렬·색이다', async () => {
+    const { Vector3, MeshBasicMaterial, InstancedMesh, Mesh: ThreeMesh, Group } = await import('three');
+    const { leafInstances } = await import('./graphics/foliage');
+    const { createGrowth } = await import('./graphics/growth');
+    const { leafInstanceSet, createGrowthScene } = await import('./graphics/gpu/growth');
+    const { Vector3: V } = await import('../../lib/math/vector');
+    const { Material, Mesh, InstanceSet } = await import('../../lib/scene');
+    const { leafShape } = await import('./graphics/gpu/shapes');
+    const { leafGeometry } = await import('./graphics/shapes');
+    const leaves = [
+      { p: [0.1, 0.2, 0.3], up: [0.2, 1, 0.1], spin: 1.3, scale: [0.04, 0.03, 0.05], tint: 0.3 },
+      { p: [-0.4, 0.1, 0.2], up: [0, 0.6, 0.8], forward: [0.6, 0.2, -0.7], scale: [0.1, 0.1, 0.1], tint: 0.95 },
+    ] as const;
+    const norm = (v: readonly number[]) => new Vector3(...(v as [number, number, number])).normalize();
+    const theirs = leafInstances(leafGeometry(0.62, 0.3, 0.22, 0.014), new MeshBasicMaterial(), leaves.map((l) => ({ position: new Vector3(...l.p), up: norm(l.up), forward: 'forward' in l ? norm(l.forward) : undefined, spin: 'spin' in l ? l.spin : undefined, scale: l.scale, tint: l.tint })), [0x2f7a3d, 0x7cc44c]);
+    const toV = (v: { x: number; y: number; z: number }) => new V(v.x, v.y, v.z);
+    const ours = leafInstanceSet(leafShape(0.62, 0.3, 0.22, 0.014), new Material('pbr'), leaves.map((l) => ({ position: new V(...l.p), up: toV(norm(l.up)), forward: 'forward' in l ? toV(norm(l.forward)) : undefined, spin: 'spin' in l ? l.spin : undefined, scale: l.scale, tint: l.tint })), [0x2f7a3d, 0x7cc44c]);
+    const stride = ours.stride;
+    leaves.forEach((_, i) => {
+      close(ours.data.subarray(i * stride, i * stride + 16), theirs.instanceMatrix.array.subarray(i * 16, i * 16 + 16), `matrix ${i}`, 5);
+      close(ours.data.subarray(i * stride + 16, i * stride + 19), theirs.instanceColor!.array.subarray(i * 3, i * 3 + 3), `color ${i}`, 5);
+    });
+
+    // 붙어 자란 것: 같은 차례의 메시·인스턴스 수와 자리
+    const m = () => new MeshBasicMaterial();
+    const threeKit = { bark: m(), red: m(), cream: m(), orange: m(), pale: m(), mesh: (g: never, mat: never) => new ThreeMesh(g, mat), leaves: (_shape: 'leaf' | 'moss', l: never[], palette: readonly number[]) => leafInstances(leafGeometry(0.62, 0.3, 0.22, 0.014), m(), l, palette) };
+    const g = () => new Material('pbr');
+    const ourKit = { bark: g(), red: g(), cream: g(), orange: g(), pale: g(), mesh: (geo: never, mat: never) => new Mesh(geo, mat), leaves: (_shape: 'leaf' | 'moss', l: never[], palette: readonly number[]) => leafInstanceSet(leafShape(0.62, 0.3, 0.22, 0.014), g(), l, palette) };
+    const theirGroup = new Group().add(...createGrowth(threeKit as never));
+    theirGroup.updateMatrixWorld(true);
+    const theirNodes: (InstanceType<typeof ThreeMesh> | InstanceType<typeof InstancedMesh>)[] = [];
+    theirGroup.traverse((o) => (o instanceof ThreeMesh ? theirNodes.push(o) : undefined));
+    const ourNodes: (InstanceType<typeof Mesh> | InstanceType<typeof InstanceSet>)[] = [];
+    for (const n of createGrowthScene(ourKit as never)) {
+      n.updateWorld(true);
+      n.traverse((o) => (o instanceof Mesh || o instanceof InstanceSet ? ourNodes.push(o) : undefined));
+    }
+    expect(ourNodes.length).toBe(theirNodes.length);
+    ourNodes.forEach((o, i) => {
+      const t = theirNodes[i];
+      if (o instanceof InstanceSet) {
+        expect(t instanceof InstancedMesh, `${i}`).toBe(true);
+        const inst = t as InstanceType<typeof InstancedMesh>;
+        expect(o.count, `${i} count`).toBe(inst.count);
+        for (const k of [0, o.count - 1]) close(o.data.subarray(k * o.stride, k * o.stride + 16), inst.instanceMatrix.array.subarray(k * 16, k * 16 + 16), `${i} leaf ${k}`, 4);
+      } else {
+        close(o.geometry.attribute('position').array, t.geometry.getAttribute('position').array, `${i} mesh`, 4);
+        close(o.world, t.matrixWorld.elements, `${i} world`, 5);
+      }
+    });
+  });
+});

@@ -2,7 +2,7 @@
 // 금속성·거칠기 직사광(해, 그림자 받기) + 판 광원 + 하늘·땅 반구 앰비언트 + 스스로 내는 빛, 노출, 프레임 톤 매핑.
 // 변형: MAP(바탕색 그림, sRGB), NORMAL_MAP, METAL_ROUGH_MAP(초록 거칠기·파랑 금속), SURFACE(절차 무늬, `material.surface` 번호),
 // WEAR(해진 느낌, 그림 `wear`), SHEEN(천 광택), TRANSLUCENCY(뒤에서 비침), ALPHA_TEST(바탕색 그림 알파로 버리기), MAP_BUMP(그림 밝기 요철).
-// 콘텐츠 막(`pbrCoatMaterial`)이 바탕색·거칠기·금속성을 고칠 수 있다. 하늘 가림·가림 그림은 그 콘텐츠를 옮길 때 더한다 (단계 6).
+// 콘텐츠 막(`pbrCoatMaterial`)이 바탕색·거칠기·금속성을, 꼭짓점 막(`pbrWorld`)이 월드 자리(바람 같은 흔들림)를 고칠 수 있다. 하늘 가림·가림 그림은 그 콘텐츠를 옮길 때 더한다 (단계 6).
 // 화면에는 톤 매핑한 선형 색을 sRGB로 바꿔 낸다 (gpu 길 캔버스는 sRGB 형식이 아니다).
 #import tone, pbr, surface, wear
 
@@ -16,10 +16,11 @@ struct VertexOut {
   @location(5) color: vec3f,
 }
 
+//#world
+
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
-  let model = modelMatrix(v);
-  let world = model * vec4f(v.position, 1.0);
+  let world = pbrWorld(v);
   var out: VertexOut;
   out.clip = frame.viewProjection * world;
   out.world = world.xyz;

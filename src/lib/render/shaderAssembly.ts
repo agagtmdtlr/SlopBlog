@@ -191,6 +191,7 @@ export function assembleShader(variant: ShaderVariant): string {
   const instanceMatrix = 'mat4x4f(v.instanceMatrix0, v.instanceMatrix1, v.instanceMatrix2, v.instanceMatrix3)';
   out.push(
     `fn modelMatrix(v: VertexIn) -> mat4x4f {\n  return object.world${instanced ? ` * ${instanceMatrix}` : ''};\n}`,
+    `fn instanceTransform(v: VertexIn) -> mat4x4f {\n  return ${instanced ? instanceMatrix : 'mat4x4f(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)'};\n}`,
     // 인스턴스 행렬은 고른 크기로 본다: 위 3×3을 그대로 곱하고 조각에서 정규화한다
     `fn normalMatrix(v: VertexIn) -> mat3x3f {\n  let objectNormal = mat3x3f(object.normalMatrix[0].xyz, object.normalMatrix[1].xyz, object.normalMatrix[2].xyz);\n  return objectNormal${
       instanced ? ' * mat3x3f(v.instanceMatrix0.xyz, v.instanceMatrix1.xyz, v.instanceMatrix2.xyz)' : ''

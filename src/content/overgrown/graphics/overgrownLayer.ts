@@ -16,6 +16,7 @@ import {
   Raycaster,
   RenderTarget,
   SRGBColorSpace,
+  Texture,
   Vector2,
   Vector3,
   WebGLCoordinateSystem,
@@ -99,7 +100,8 @@ export class OvergrownLayer implements RenderLayer {
   };
   private readonly foliage: Material;
   private model: HandheldModel | null = null;
-  private readonly lcd = createLcdCanvas();
+  /** 액정 그림 (`pictures: false`면 없다) */
+  private readonly lcd: HTMLCanvasElement | null;
   readonly toy = new PlantToy();
   private readonly raycaster = new Raycaster();
   private readonly wind = { time: uniform(0), strength: uniform(0) };
@@ -109,7 +111,14 @@ export class OvergrownLayer implements RenderLayer {
   private readonly deviceCoat = deviceCoat(this.toDevice, this.moss);
   private readonly natureCoat = natureCoat(this.moss);
 
-  constructor(private readonly graphics: Graphics) {
+  /**
+   * `pictures: false`면 액정·제목 스티커 그림을 만들지 않고 그 메시를 숨긴다 (그림 그릴 문서가 없는 확인 도구, tools/gpu/content.gpucheck.ts)
+   */
+  constructor(
+    private readonly graphics: Graphics,
+    options: { readonly pictures?: boolean } = {},
+  ) {
+    this.lcd = options.pictures === false ? null : createLcdCanvas();
     const depth = new DepthTexture(SHADOW_SIZE, SHADOW_SIZE);
     depth.compareFunction = LessEqualCompare;
     depth.minFilter = depth.magFilter = LinearFilter;
@@ -175,7 +184,7 @@ export class OvergrownLayer implements RenderLayer {
     this.model?.hold(control, held);
     if (!held) return;
     this.gust = PRESS_GUST;
-    if (!this.toy.press(control)) return;
+    if (!this.toy.press(control) || !this.lcd) return;
     paintLcd(this.lcd, this.toy);
     this.model?.lcdChanged();
   }
@@ -398,6 +407,7 @@ export class OvergrownLayer implements RenderLayer {
           ...(finish === 'rough' ? { coat: this.deviceCoat } : {}),
         }),
       picture: (canvas, transparent) => {
+        if (!this.lcd) return { material: new MeshBasicMaterial(), texture: new Texture() };
         const texture = new CanvasTexture(canvas);
         texture.colorSpace = SRGBColorSpace;
         texture.anisotropy = 8;
@@ -406,12 +416,14 @@ export class OvergrownLayer implements RenderLayer {
         return { material, texture };
       },
     };
-    paintLcd(this.lcd, this.toy);
+    if (this.lcd) paintLcd(this.lcd, this.toy);
+    const blank = { width: 4, height: 1 } as HTMLCanvasElement;
     const model = createHandheldModel(skin, {
-      lcdCanvas: this.lcd,
-      titleCanvas: createRansomCanvas('Slop Blog', { letterSize: 72 }),
+      lcdCanvas: this.lcd ?? blank,
+      titleCanvas: this.lcd ? createRansomCanvas('Slop Blog', { letterSize: 72 }) : blank,
       depth: DEVICE.depth,
     });
+    if (!this.lcd) model.root.traverse((o) => (o.name === 'display' || o.name === 'title' ? (o.visible = false) : undefined));
     model.root.traverse((o) => {
       if (o instanceof Mesh) this.disposables.add(o.geometry);
     });

@@ -68,3 +68,18 @@
 ## 미리 보기 구도
 
 거리 7.2, `yaw` -0.56, `pitch` 0.4, 화분은 잎 단계.
+
+## 두 그리기 길
+
+WebGPU 포팅 단계 6 ([plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md) "overgrown"). 기본은 three 길이고 `?engine=gpu`가 새 길을 연다 (`engines: ['three', 'gpu']`, 고른 길의 그림 코드만 받는다).
+
+| 길 | 그림 | 재질 |
+|---|---|---|
+| three | `graphics/overgrownLayer.ts` 외 (`shapes`·`foliage`·`growth`) | TSL `shaders/weather.ts`·`wind.ts` |
+| gpu | `graphics/gpu/overgrownGpuScene.ts` (`OvergrownGpuScene`, 모양 `gpu/shapes.ts`, 잎·붙어 자란 것 `gpu/growth.ts`) | WGSL `graphics/gpu/overgrownTypes.ts` |
+
+- 재질 타입: 게임기 플라스틱 `overgrown.device`(이끼·녹물·흙때 막, 월드 → 게임기 행렬 `toDevice`), 돌·통나무 `overgrown.nature`, 잎·풀 `overgrown.foliage`(꼭짓점 막 `pbrWorld`로 바람, 흔들리는 거리는 둘째 uv `uv1.x`), 액정·제목 그림 `overgrown.picture`.
+- 게임기는 three 없는 공용 모델([lib/handheld.md](../lib/handheld.md) "두 그리기 길")이다. 버튼 고르기는 화면 광선과 메시 삼각형으로 한다 (`lib/geometry` `intersectGeometry`, 인스턴스인 풀·잎은 비켜 누른다).
+- 해 그림자는 공용 `ShadowFeature`에 three 길과 같은 빛 카메라(원점에서 해 쪽 6, 앞뒤 0.5~12, 반 너비 2.2)를 준다. 바람에 흔들린 잎의 그림자는 멈춘 자리다.
+- 편집기(오브젝트 배치)는 three 길뿐이다. gpu 길은 튜닝의 오브젝트 자리를 따라간다.
+- 시험: `overgrown.test.ts` "두 그리기 길"이 모양·잎 행렬·색·붙어 자란 것을 견주고, `tools/gpu/content.gpucheck.ts`의 `overgrown`이 화면을 견준다 (액정·제목 그림은 문서가 없어 두 길 모두 숨긴다).

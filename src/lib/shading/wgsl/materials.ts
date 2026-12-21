@@ -69,6 +69,16 @@ const NO_COAT = /* wgsl */ `fn pbrCoat(surface: CoatSurface, input: VertexOut, w
   return surface;
 }`;
 
+/** PBR 템플릿에서 꼭짓점 막 함수가 들어갈 자리 */
+const WORLD_MARK = '//#world';
+
+/** 꼭짓점 막 없는 PBR의 `pbrWorld`: 모델 행렬(인스턴스 포함)로 옮긴다 */
+const PLAIN_WORLD = /* wgsl */ `fn pbrWorld(v: VertexIn) -> vec4f {
+  return modelMatrix(v) * vec4f(v.position, 1.0);
+}`;
+
+const pbrShader = (coat: string, world: string): string => pbrSource.replace(COAT_MARK, coat).replace(WORLD_MARK, world);
+
 export const PBR_MATERIAL: MaterialType = {
   name: 'pbr',
   params: [
@@ -104,7 +114,7 @@ export const PBR_MATERIAL: MaterialType = {
     const cull: GPUCullMode = doubleSided(material) ? 'none' : 'back';
     return typeof opacity === 'number' && opacity < 1 ? { bucket: 'transparent', blend: 'premultiplied', depthWrite: false, cull } : { cull };
   },
-  shader: pbrSource.replace(COAT_MARK, NO_COAT),
+  shader: pbrShader(NO_COAT, PLAIN_WORLD),
 };
 
 /** 콘텐츠 막을 단 PBR 타입 (`pbrCoatMaterial`) */
@@ -115,7 +125,12 @@ export interface PbrCoatOptions {
    * 막 함수와 그것이 쓰는 것 (WGSL). `fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface`를 둔다.
    * `normal`은 요철을 넣지 않은 면 법선, `input`은 PBR 정점 출력(`uv`·`localPosition`·`localNormal`·`color`)이다. `#import`로 공용 조각을 부를 수 있다.
    */
-  readonly coat: string;
+  readonly coat?: string;
+  /**
+   * 꼭짓점 막 (WGSL): `fn pbrWorld(v: VertexIn) -> vec4f`가 꼭짓점의 월드 자리를 낸다 (TSL판 `PbrOptions.position`). 인스턴스 행렬은
+   * `instanceTransform(v)`, 객체 행렬은 `object.world`로 읽는다. 깊이 맛(`DEPTH_PASS`)에서도 같은 함수를 부른다.
+   */
+  readonly world?: string;
   /** 막이 읽는 재질 값 (PBR 값 뒤에 붙는다) */
   readonly params?: MaterialType['params'];
   /** 막이 읽는 텍스처 자리 (PBR 자리 뒤에 붙는다) */
@@ -132,7 +147,7 @@ export function pbrCoatMaterial(options: PbrCoatOptions): MaterialType {
     name: options.name,
     params: [...PBR_MATERIAL.params, ...(options.params ?? [])],
     textures: [...(PBR_MATERIAL.textures ?? []), ...(options.textures ?? [])],
-    shader: pbrSource.replace(COAT_MARK, options.coat),
+    shader: pbrShader(options.coat ?? NO_COAT, options.world ?? PLAIN_WORLD),
   };
 }
 

@@ -7,6 +7,7 @@ import { VORONOI_CHUNK } from '../../src/lib/shading/wgsl/voronoi';
 import { SHARED_MATERIALS } from '../../src/lib/shading/wgsl/materials';
 import { MATERIALS_TYPES } from '../../src/content/materials/graphics/gpu/materialTypes';
 import { FIELD_TYPES } from '../../src/content/spheres/graphics/gpu/fieldTypes';
+import { OVERGROWN_TYPES } from '../../src/content/overgrown/graphics/gpu/overgrownTypes';
 import { PLANET_TYPES } from '../../src/content/planet/graphics/gpu/planetTypes';
 import { headlessGpu, loadDawn } from './headless';
 
@@ -55,7 +56,7 @@ describe.skipIf(!dawn)('공용 재질 WGSL을 실제로 컴파일한다', () => 
     const failures: string[] = [];
     let count = 0;
     // 옮긴 콘텐츠의 제 재질 타입은 메시 흐름만 (법선·uv를 늘 읽는다)
-    const contentTypes = [...MATERIALS_TYPES, ...FIELD_TYPES, ...PLANET_TYPES];
+    const contentTypes = [...MATERIALS_TYPES, ...FIELD_TYPES, ...PLANET_TYPES, ...OVERGROWN_TYPES];
     const content = new Set<string>(contentTypes.map((t) => t.name));
     for (const type of [...SHARED_MATERIALS, UNLIT_MATERIAL, ...contentTypes]) {
       const entry = registry.register(type);
