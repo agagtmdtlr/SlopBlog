@@ -38,6 +38,7 @@ import { TextureUsage } from '../../src/lib/gpu';
 import { TITLE_CARD_PROGRAM } from '../../src/lib/shading/post/gpu/titleCard';
 import { PostProgram, PostRunner, RenderGraph, ShaderLibrary } from '../../src/lib/render';
 import { installShading } from '../../src/lib/shading/wgsl';
+import { createCamcorderHud } from '../../src/content/meadow/graphics/gpu/camcorderHud';
 import { headlessGpu, readTexture } from './headless';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { loadDawn } from './headless';
@@ -236,5 +237,52 @@ describe.skipIf(!dawn)('후처리 모듈: three 길과 gpu 길의 픽셀 (결정
     const pixels = await readTexture(gpu.device, gpu.currentTexture());
     expect(errors).toEqual([]);
     expect(pixels[(16 * 64 + 32) * 4]).toBe(255);
+  });
+
+  it('초원 캠코더 HUD (덧입히기 모듈, 글자 없이): 검은 화면 위에 흰 테·눈금과 빨간 REC 점만 덮는다', async () => {
+    const errors: string[] = [];
+    const [w, h] = [1280, 720];
+    const gpu = await headlessGpu(w, h, errors);
+    const library = new ShaderLibrary();
+    installShading({ shaders: library, materials: { register() {} } } as unknown as Parameters<typeof installShading>[0]);
+    const runner = new PostRunner(gpu, library, (e) => errors.push(String(e)));
+    const graph = new RenderGraph(gpu);
+    const black = gpu.texture({ width: 4, height: 4, format: 'rgba8unorm', usage: TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST });
+    black.write(new Uint8Array(64).fill(0).map((_, i) => (i % 4 === 3 ? 255 : 0)), 16);
+    const hud = createCamcorderHud(null);
+    hud.set(0.1, 0);
+    for (let tries = 0; tries < 200; tries++) {
+      runner.beginFrame();
+      const context = { gpu, graph, post: runner, size: [w, h] as const, depth: null, camera: null as never };
+      hud.record(context, { input: black as never, output: graph.canvasTexture() });
+      const frame = gpu.beginFrame();
+      graph.execute(frame);
+      frame.submit();
+      await gpu.idle();
+      if (runner.pending === 0) break;
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    const pixels = await readTexture(gpu.device, gpu.currentTexture());
+    hud.dispose();
+    if (process.env.GPU_DUMP) {
+      const { writeFileSync } = await import('node:fs');
+      const rgb = new Uint8Array(w * h * 3);
+      for (let i = 0; i < w * h; i++) rgb.set(pixels.subarray(i * 4, i * 4 + 3), i * 3);
+      writeFileSync(`${process.env.GPU_DUMP}/meadow-hud.ppm`, Buffer.concat([Buffer.from(`P6 ${w} ${h} 255\n`), Buffer.from(rgb)]));
+    }
+    expect(errors).toEqual([]);
+    let white = 0;
+    let red = 0;
+    for (let i = 0; i < w * h; i++) {
+      const [r, g, b] = [pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]];
+      if (r > 200 && g > 200 && b > 200) white++;
+      if (r > 200 && g < 80 && b < 80) red++;
+    }
+    expect(white).toBeGreaterThan(200);
+    expect(white).toBeLessThan(w * h * 0.05);
+    expect(red).toBeGreaterThan(20);
+    // 가운데 조준 십자의 가로줄 (화면 가운데)
+    const center = ((h / 2) * w + w / 2) * 4;
+    expect(pixels[center]).toBeGreaterThan(200);
   });
 });

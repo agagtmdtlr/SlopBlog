@@ -14,6 +14,11 @@ export class Mesh extends Node {
   castShadow = false;
   /** 재질이 해 그림자를 받는다 (객체 uniform `object.flags.x`) */
   receiveShadow = false;
+  /**
+   * 인스턴스 버퍼 없이 같은 모양을 이만큼 그린다 (셰이더가 `v.instanceIndex`로 갈라 자리를 만든다: 해시로 짓는 풀·비).
+   * 0이면 그리지 않는다. 인스턴스마다 값이 있으면 `InstanceSet`을 쓴다
+   */
+  instanceCount = 1;
 
   constructor(
     public geometry: Geometry,

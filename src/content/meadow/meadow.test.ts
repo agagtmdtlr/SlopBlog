@@ -465,3 +465,42 @@ describe('TSL 재질', () => {
     for (const material of materials) expect(material.fragmentNode).not.toBeNull();
   });
 });
+
+describe('초원 gpu 길', () => {
+  it('조각마다 그림을 짓고, 프레임 값을 재질·인스턴스로 옮긴다 (번개가 치면 줄기를 짓는다)', async () => {
+    const { RenderContext } = await import('../../lib/render');
+    const { fakeGpu } = await import('../../lib/render/testing/fakeGpu');
+    const { InstanceSet, Mesh } = await import('../../lib/scene');
+    const { MeadowGpuScene } = await import('./graphics/gpu/meadowGpuScene');
+    const { meadowFrameInput } = await import('.');
+    const { GRASS_RINGS } = await import('./graphics/look');
+    const { MEADOW_GROUND_COLOR } = await import('./world');
+    const render = new RenderContext(fakeGpu().gpu, { onError: (e) => { throw e; } });
+    const scene = new MeadowGpuScene(render, MEADOW_GROUND_COLOR);
+    const world = new MeadowWorld();
+    for (let i = 0; i < 4000 && !(world.lightning.current && world.lightningFlash() > 0.3); i++) world.fixedStep(1 / 60, { direction: [0, 0, 0] });
+    const input = meadowFrameInput(world, 1);
+    const view = { camera: { position: [0, 1.7, 0] as Vec3, target: [0, 1.7, -1] as Vec3, up: [0, 1, 0] as Vec3, fovY: 1, near: 0.05, far: 400 }, environment: world.environment(1) };
+    scene.sync(input, view, 720);
+    const meshes = new Map<string, InstanceType<typeof Mesh>>();
+    const sets = new Map<string, InstanceType<typeof InstanceSet>>();
+    scene.scene.traverse((n) => {
+      if (n instanceof Mesh) meshes.set(n.name, n);
+      if (n instanceof InstanceSet) sets.set(n.name, n);
+    });
+    GRASS_RINGS.forEach((ring, i) => expect(meshes.get(`meadow-grass-${i}`)?.instanceCount).toBe(ring.size * ring.size));
+    expect(meshes.get('meadow-rain')?.instanceCount).toBe(RAIN.count);
+    expect(sets.get('meadow-sky-tv')?.count).toBe(input.tvs.length);
+    expect(sets.get('meadow-sky-tv-string')?.count).toBe(input.tvs.length);
+    expect(sets.get('meadow-giants')?.count).toBe(input.giants.length);
+    expect(input.strike).toBeDefined();
+    const bolt = meshes.get('meadow-bolt')!;
+    expect(bolt.geometry.hasAttribute('uv1')).toBe(input.strike!.bolt.length > 0);
+    // 텔레비전 둘째 인스턴스: 크기에 자라는 몫을 곱하고, 사원수·몸통 색 몫·위상을 담는다
+    const tvSet = sets.get('meadow-sky-tv')!;
+    const tv = input.tvs[1];
+    const at = tvSet.stride + tvSet.offsetOf('instanceTag');
+    expect([...tvSet.data.subarray(at, at + 2)]).toEqual([Math.fround(tv.tint), Math.fround(tv.phase)]);
+    scene.dispose();
+  });
+});

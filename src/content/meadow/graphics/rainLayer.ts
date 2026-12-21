@@ -1,14 +1,12 @@
-import { BufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector2 } from 'three';
+import { BufferAttribute, InstancedBufferGeometry, Mesh, Sphere } from 'three';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import { MeadowFrame } from '../shaders/frame';
 import { createRainMaterial, createRainUniforms } from '../shaders/rain';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
-import { RAIN, rainVelocity } from '../objects/rain';
+import { RAIN } from '../objects/rain';
 import type { WindFrame } from '../objects/wind';
-
-/** 프레임 사이 시간이 이보다 길면(탭을 숨겼다 돌아옴 등) 이만큼만 흐른 것으로 친다. */
-const MAX_FRAME_SECONDS = 0.1;
+import { RAIN_CORNERS, RainMotion } from './look';
 
 /**
  * 카메라 둘레에 내리는 비를 그린다. 빗줄기 자리는 정점 셰이더가 정하고, 이 층은 떨어진 거리와 바람에 밀린 거리를 쌓아 넘긴다.
@@ -20,14 +18,12 @@ export class RainLayer implements RenderLayer {
   private readonly frame = new MeadowFrame();
   private readonly u = createRainUniforms();
   private wind: WindFrame | undefined;
-  private lastTime: number | undefined;
-  private fall = 0;
-  private readonly drift = new Vector2();
+  private readonly motion = new RainMotion();
 
   constructor() {
     const geometry = new InstancedBufferGeometry();
     // 두 삼각형: (폭 방향, 머리→꼬리). three.js는 `position` 속성의 개수로 그릴 정점 수를 정하므로 이 이름을 쓴다.
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array([-1, 0, 1, 0, 1, 1, -1, 0, 1, 1, -1, 1]), 2));
+    geometry.setAttribute('position', new BufferAttribute(RAIN_CORNERS, 2));
     geometry.instanceCount = RAIN.count;
     // 2성분 `position`으로는 경계 구를 계산할 수 없으므로(NaN) 미리 둔다. 컬링은 끄므로 값은 쓰이지 않는다.
     geometry.boundingSphere = new Sphere();
@@ -49,14 +45,10 @@ export class RainLayer implements RenderLayer {
   update({ camera, environment }: { camera: CameraView; environment: Environment }): void {
     const wind = this.wind;
     if (!wind) return;
-    const dt = this.lastTime === undefined ? 0 : Math.max(0, Math.min(MAX_FRAME_SECONDS, wind.time - this.lastTime));
-    this.lastTime = wind.time;
-    const velocity = rainVelocity(wind);
-    // 상자 크기로 되감아 수가 커지지 않게 한다. 셰이더가 상자 크기로 나머지를 구하고, 떨어지는 빠르기 몫이 1/60 단위라 결과는 같다.
+    const motion = this.motion;
+    motion.advance(wind);
     const size = RAIN.radius * 2;
     const height = RAIN.below + RAIN.above;
-    this.fall = (this.fall + RAIN.fallSpeed * dt) % (height * 60);
-    this.drift.set((this.drift.x + velocity[0] * dt) % size, (this.drift.y + velocity[2] * dt) % size);
 
     const u = this.u;
     this.frame.update(camera, environment);
@@ -68,12 +60,10 @@ export class RainLayer implements RenderLayer {
     u.streakSeconds.value = RAIN.streakSeconds;
     u.width.value = RAIN.width;
     u.opacity.value = RAIN.opacity;
-    u.fall.value = this.fall;
-    u.drift.value.copy(this.drift);
-    u.velocity.value.fromArray(velocity);
-    const [r, g, b] = environment.background;
-    const k = RAIN.brighten;
-    u.color.value.set(r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k);
+    u.fall.value = motion.fall;
+    u.drift.value.set(motion.drift[0], motion.drift[1]);
+    u.velocity.value.fromArray(motion.velocity);
+    u.color.value.fromArray(RainMotion.color(environment.background));
   }
 
   dispose(): void {

@@ -32,24 +32,17 @@ import {
 } from 'three/tsl';
 import { AdditiveBlending, DoubleSide, MeshBasicNodeMaterial, NormalBlending, type Node } from 'three/webgpu';
 import { aaStep, linearToSrgb, rotateByQuat, sinHash, sinHash2 } from '../../../lib/shading/node';
-import { TV_CABINET_BOTTOM, TV_SHAPE, tvScreenDepths } from '../../../lib/tv/tvShape';
+import { SCREEN_CENTER, SCREEN_HALF, STRING_ATTACH } from '../graphics/look';
 import { desaturate, PI, toonDiffuse } from './toon';
 import type { MeadowFrame } from './frame';
 
 type F = Node<'float'>;
 
-/** 몸통 가운데의 높이. 지오메트리를 이만큼 내려 몸통 가운데가 원점에 오게 한다. */
-export const CABINET_CENTER_Y = (TV_CABINET_BOTTOM + 0.5) / 2;
-/** 화면 유리 가운데(내린 뒤의 텔레비전 좌표)와 반 폭·반 높이 */
-const SCREEN_CENTER = (() => {
-  const { x, y } = TV_SHAPE.screen;
-  return [x, y - CABINET_CENTER_Y, tvScreenDepths().glass] as const;
-})();
-const SCREEN_HALF = [TV_SHAPE.screen.width / 2, TV_SHAPE.screen.height / 2] as const;
+export { CABINET_CENTER_Y } from '../graphics/look';
 const screenCenter = vec3(...SCREEN_CENTER);
 const screenHalf = vec2(...SCREEN_HALF);
 /** 줄을 묶는 자리 (내린 뒤의 텔레비전 좌표): 몸통 윗면 가운데 */
-const stringAttach = vec3(0, 0.5 - CABINET_CENTER_Y, 0);
+const stringAttach = vec3(...STRING_ATTACH);
 
 /** 하늘 텔레비전 재질이 읽는 값 (uniform 노드). 세 메시가 함께 쓰고 층이 프레임마다 채운다. */
 export function createSkyTvUniforms() {

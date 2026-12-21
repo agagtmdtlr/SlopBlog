@@ -25,6 +25,11 @@ import { orbitOf, sceneEnvironment, type SceneTuning } from '../../src/content/s
 import { SceneObjects } from '../../src/content/scenes/objects';
 import { newModelObject, newSceneFile, newSceneObject, readSceneFile, sceneFilePath, scenePages, SceneObjectBook, type SceneShape } from '../../src/lib/sceneFile';
 import { defineTuning } from '../../src/lib/tuning';
+import { meadowFrameInput } from '../../src/content/meadow';
+import { MeadowWorld, MEADOW_GROUND_COLOR } from '../../src/content/meadow/world';
+import { FirstPersonCamera } from '../../src/content/meadow/firstPersonCamera';
+import { MEADOW_CENTER } from '../../src/content/meadow/objects/meadowTerrain';
+import { PLAYER_RADIUS } from '../../src/lib/character/player';
 
 
 /** 기차의 카메라·빛 (`TrainContent.render`와 같다) */
@@ -330,6 +335,37 @@ async function untilModel(bounds: (id: string) => unknown): Promise<void> {
           scene.dispose();
         },
       };
+    },
+  });
+}
+
+/**
+ * 초원 (meadow): 시작 자리에서 번개가 친 뒤의 한 프레임. 위를 본 자리(하늘 텔레비전·줄·번짐·번개·비·거인)와 발치를 본 자리(잔디·땅) 둘.
+ * 후처리와 캠코더 HUD는 빼고 견준다 (모듈은 post.gpucheck가 견주고, HUD 글자는 DOM이 필요하다).
+ */
+function meadowSetup(pitch: number) {
+  const world = new MeadowWorld();
+  for (let i = 0; i < 4000 && !(world.lightning.current && world.lightningFlash() > 0.3); i++) world.fixedStep(1 / 60, { direction: [0, 0, 0] });
+  const camera = new FirstPersonCamera(world.player.position, MEADOW_CENTER, PLAYER_RADIUS);
+  camera.pitch = pitch;
+  for (let i = 0; i < 30; i++) camera.follow(world.interpolatedPlayerPosition(1), 1 / 30);
+  const input = meadowFrameInput(world, 1);
+  const view = (): FrameView => ({ camera: camera.view, environment: world.environment(1) });
+  return { input, view };
+}
+for (const [name, pitch] of [['meadow', 0.32], ['meadow-grass', -0.35]] as const) {
+  const setup = meadowSetup(pitch);
+  CASES.push({
+    name,
+    view: setup.view,
+    async three(graphics) {
+      const { MeadowLayers } = await import('../../src/content/meadow/graphics/meadowLayers');
+      new MeadowLayers(graphics, MEADOW_GROUND_COLOR, false).set(setup.input);
+    },
+    async gpu(render) {
+      const { MeadowGpuScene } = await import('../../src/content/meadow/graphics/gpu/meadowGpuScene');
+      const scene = new MeadowGpuScene(render, MEADOW_GROUND_COLOR);
+      return { sync: () => scene.sync(setup.input, setup.view(), render.gpu.canvas.height), dispose: () => scene.dispose() };
     },
   });
 }
