@@ -120,17 +120,18 @@ vi.stubGlobal('ImageData', function (this: Record<string, unknown>, data: Uint8C
 } as unknown as typeof ImageData);
 
 // ---- PBR 재질 옵션 기록 ----
-const materialOptions = new WeakMap<object, string>();
-const materialList: string[] = [];
+// 옵션은 장면을 다 지은 뒤에 뜬다 (재질을 짓는 때가 달라도 다 지은 모습이 같으면 같다: 그림을 나중에 칠하는 달력 따위)
+const materialOptions = new WeakMap<object, { options: object; extra?: object }>();
+const materialRecords: { options: object; extra?: object }[] = [];
 vi.mock('../../src/lib/shading/node', async (load) => {
   const real = await load<typeof import('../../src/lib/shading/node')>();
   return {
     ...real,
     createPbrNodeMaterial: (options: object, extra?: object) => {
       const material = real.createPbrNodeMaterial(options as never, extra as never);
-      const print = stable({ options, extra });
-      materialOptions.set(material, print);
-      materialList.push(print);
+      const record = { options, extra };
+      materialOptions.set(material, record);
+      materialRecords.push(record);
       return material;
     },
   };
@@ -223,7 +224,8 @@ function geometryPrint(g: NonNullable<ThreeLike['geometry']>): string {
 }
 
 function materialPrint(m: object): string {
-  const known = materialOptions.get(m);
+  const record = materialOptions.get(m);
+  const known = record ? stable(record) : undefined;
   const material = m as Record<string, unknown>;
   const basics = ['type', 'name', 'side', 'transparent', 'opacity', 'depthWrite', 'depthTest', 'blending', 'colorWrite', 'alphaTest', 'toneMapped', 'polygonOffset', 'polygonOffsetFactor', 'visible']
     .map((k) => `${k}=${stable(material[k])}`)
@@ -274,7 +276,7 @@ describe('메인 페이지 three 길 지문', () => {
     const lines: string[] = [];
     walk(scene.root as unknown as ThreeLike, 'root', lines);
     result.tree = lines;
-    result.materials = materialList;
+    result.materials = materialRecords.map((record) => stable(record));
     result.canvases = [...canvasLog.values()].map((log) => hash(log.join('\n')));
     result.editables = scene.editables.map((e) => e.id);
     expect(lines.length).toBeGreaterThan(100);

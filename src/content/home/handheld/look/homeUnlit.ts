@@ -18,6 +18,8 @@ export interface HomeUnlitSpec {
   readonly transparent?: boolean;
   /** 깊이를 쓰는지 (기본 true) */
   readonly depthWrite?: boolean;
+  /** 섞는 법 (기본 보통 섞기. `additive`는 더하기, 시계 숫자 빛 번짐) */
+  readonly blending?: 'additive';
   readonly label?: string;
 }
 
