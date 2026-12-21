@@ -77,12 +77,21 @@ function createGpuHome(ctx: RuntimeContext, root: HTMLElement): ContentInstance 
   if (!gpuGraphics || !render) throw new Error('home: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
   root.hidden = false;
   root.append(...createCredits().nodes);
-  const scene = new gpuGraphics.HomeGpuScene(render, loadPageTitle(contentsData).replace(/\n/g, ' '));
+  const title = loadPageTitle(contentsData).replace(/\n/g, ' ');
+  const scene = new gpuGraphics.HomeGpuScene(render, title);
   ctx.own({ dispose: () => scene.dispose() });
   ctx.own(scene.followPointer(root));
+  // 후처리: 순서는 튜닝 `post.chain`, 편집기에서 바꾸면 따라간다
+  const post = gpuGraphics.connectHomePost(render, { table: scene.nodes.root, floorZ: scene.nodes.floorZ, windowLight: () => scene.windowLight() }, title, (passes) =>
+    ctx.graphics.setScreenPasses(passes as never),
+  );
+  ctx.own(post);
   ctx.session.start();
   return {
-    update: () => scene.update(performance.now() / 1000),
+    update: () => {
+      scene.update(performance.now() / 1000);
+      post.tick();
+    },
     render: () => scene.view(),
     debug: { scene },
   };
