@@ -11,6 +11,7 @@ import { createPbrNodeMaterial } from '../../../lib/shading/node';
 import type { FrameView } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { PLANET_RADIUS } from '../objects/terrain';
+import { paintCellUniforms } from '../shaders/paintCells';
 import { seaCoat, seaColorUniforms } from '../shaders/seaColor';
 import { terrainCoat, terrainColorUniforms } from '../shaders/terrainColor';
 import { PlanetShadow, SHADOW_SIZE } from './planetShadow';
@@ -41,6 +42,7 @@ export class PlanetLayer implements RenderLayer {
   private readonly lights: SceneLights;
   private readonly colors = terrainColorUniforms();
   private readonly seaColors = seaColorUniforms();
+  private readonly paint = paintCellUniforms();
   private readonly heights: HeightTexture;
   private readonly shadowUniforms = { texel: { value: 1 / SHADOW_SIZE }, bias: { value: 0.0008 }, normalBias: { value: 0.006 } };
   private readonly shadow = new PlanetShadow(this.shadowUniforms);
@@ -59,7 +61,7 @@ export class PlanetLayer implements RenderLayer {
     this.terrain = new SphereTerrainGeometry(field, PLANET_RADIUS);
     this.heights = new HeightTexture(field);
     this.heightsBaked = performance.now();
-    this.groundMaterial = createPbrNodeMaterial({ lights: this.lights, coat: terrainCoat(this.colors) });
+    this.groundMaterial = createPbrNodeMaterial({ lights: this.lights, coat: terrainCoat(this.colors, this.paint, this.heights.texture) });
     this.ground = new Mesh(this.terrain.geometry, this.groundMaterial);
     this.ground.name = 'planet-ground';
     this.seaMaterial = this.createSeaMaterial();
@@ -76,7 +78,7 @@ export class PlanetLayer implements RenderLayer {
   }
 
   private createSeaMaterial(): Material {
-    return createPbrNodeMaterial({ lights: this.lights, coat: seaCoat(this.seaColors, this.heights.texture), opacity: TUNED.sea.opacity });
+    return createPbrNodeMaterial({ lights: this.lights, coat: seaCoat(this.seaColors, this.paint, this.heights.texture), opacity: TUNED.sea.opacity });
   }
 
   /** 땅 높이가 바뀌었다: 메시를 다시 굽고, 그림자와 높이 그림(바다 깊이)을 다시 그리게 한다 */
@@ -143,6 +145,14 @@ export class PlanetLayer implements RenderLayer {
     c.forest.value.set(...t.forest);
     c.rock.value.set(...t.rock);
     c.snow.value.set(...t.snow);
+
+    const brush = TUNED.brush;
+    const p = this.paint;
+    p.size.value = brush.size;
+    p.stretch.value = brush.stretch;
+    p.soft.value = brush.soft;
+    p.wobble.value = brush.wobble;
+    p.strength.value = brush.enabled ? brush.strength : 0;
 
     const shadow = TUNED.shadow;
     this.shadowUniforms.texel.value = shadow.softness / SHADOW_SIZE;

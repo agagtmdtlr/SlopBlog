@@ -60,6 +60,18 @@ export const PLANET_TUNING = defineTuning(
         visible: { type: 'bool', default: true, label: '보이기' },
       },
     },
+    brush: {
+      label: '붓 조각',
+      files: ['shaders/paintCells.ts'],
+      params: {
+        enabled: { type: 'bool', default: true, label: '켜기' },
+        strength: { type: 'number', default: 0.85, min: 0, max: 1, step: 0.01, label: '세기', help: '0이면 붓 조각 없이 높이대로 매끈하게 칠한다' },
+        size: { type: 'number', default: 0.035, min: 0.005, max: 0.2, step: 0.001, label: '조각 크기', help: '보로노이 칸 하나의 크기 (바탕 반지름 1 기준)' },
+        stretch: { type: 'number', default: 2.4, min: 1, max: 6, step: 0.1, label: '붓 길이', help: '칸을 등고선 쪽으로 늘이는 배수. 1이면 둥근 점' },
+        soft: { type: 'number', default: 0.35, min: 0.01, max: 1.5, step: 0.01, label: '경계 흐림', help: '이웃 칸과 섞이는 폭 (칸 단위)' },
+        wobble: { type: 'number', default: 0.45, min: 0, max: 2, step: 0.01, label: '가장자리 흔들림', help: '칸 경계를 구불구불하게 미는 양 (칸 단위)' },
+      },
+    },
     shadow: {
       label: '산 그림자',
       params: {
