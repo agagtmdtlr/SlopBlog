@@ -6,7 +6,7 @@
 import { setEditorOpen } from '../editable';
 import { currentVersion, versionName } from '../profiler/version';
 import { applyOf, lookByGroup, splitLookRef, type Param, type Tuning, type Value } from '../tuning';
-import { changedLookValues, colorToHex, formatLookCopy, hexToColor, lookStoreKey } from './overrides';
+import { changedLookValues, colorToHex, editorLookHref, formatLookCopy, hexToColor, lookStoreKey } from './overrides';
 import './lookPanel.css';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
@@ -189,6 +189,11 @@ export function openLookPanel(tuning: Tuning, onClose: () => void): { close(): v
       () => (status.textContent = '복사하지 못했다 (브라우저가 막았다)'),
     );
   });
+  const send = button('편집기로 보내기', '로컬 편집기(npm run edit, 원래 폴더 서버)를 같은 씬으로 열고 이 룩 값을 넣는다. 편집기에서 저장하면 tuning.json에 쓴다', () => {
+    const version = currentVersion();
+    const opened = window.open(editorLookHref(tuning, version ? versionName(version) : undefined), '_blank');
+    status.textContent = opened ? '로컬 편집기를 열었다. 안 열리면 npm run edit을 먼저 켠다' : '새 창을 열지 못했다 (브라우저가 막았다)';
+  });
   const revert = button('되돌리기', '배포된 값으로 되돌리고 이 브라우저의 기억을 지운다', () => {
     for (const { ref } of tuning.look) {
       const [page, key] = splitLookRef(ref);
@@ -199,7 +204,7 @@ export function openLookPanel(tuning: Tuning, onClose: () => void): { close(): v
     remember();
   });
   const actions = el('div', 'look-actions');
-  actions.append(copy, revert, reloadButton);
+  actions.append(send, copy, revert, reloadButton);
   root.append(head, note, body, actions, status);
   document.body.append(root);
   setEditorOpen(true);

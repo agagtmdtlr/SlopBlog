@@ -8,7 +8,22 @@ import { debugControls } from '../profiler/debugControls';
 import { findTuning } from '../tuning';
 import { applyLookValues, lookStoreKey, parseStored } from './overrides';
 
-export { applyLookValues, changedLookValues, colorToHex, formatLookCopy, hexToColor, lookStoreKey, parseLookCopy, parseStored, type LookCopy } from './overrides';
+export {
+  applyLookValues,
+  changedLookValues,
+  colorToHex,
+  editorLookHref,
+  formatLookCopy,
+  hexToColor,
+  LOCAL_EDITOR_ORIGIN,
+  LOOK_VALUES_PARAM,
+  lookStoreKey,
+  lookValuesOf,
+  parseLookCopy,
+  parseStored,
+  withoutLookValues,
+  type LookCopy,
+} from './overrides';
 
 const readStore = (key: string): string | null => {
   try {
