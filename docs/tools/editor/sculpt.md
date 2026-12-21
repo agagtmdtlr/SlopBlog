@@ -21,7 +21,7 @@
 
 - 패널에서 반경(월드 단위)·세기·단단함을 막대로 고친다. 붓 원은 땅 위에 붓 색으로 그린다.
 - **무작위 지형:** 씨앗 칸의 수로 땅 전체를 새로 만든다 (**무작위 지형** 단추, 🎲는 씨앗을 새로 뽑아 만든다). 한 번의 `Ctrl+Z`로 되돌아가고, 저장은 붓 획과 같다. 같은 씨앗은 같은 땅이다 ([lib/heightField.md](../../lib/heightField.md) "무작위 지형"). 콘텐츠가 `generate`를 밝혀야 보인다.
-- **저장:** 획을 끝내고 0.5초 쉬면 콘텐츠가 준 파일(`EditSculpt.file()`, 행성은 `src/content/planet/terrain.json`, 압축한 형식 2)을 `/__tuning/save`로 저절로 쓴다. 실패하면 **다시 저장**이 나온다. 탭을 떠나거나 편집기를 닫거나 **main에 반영**을 누르면 기다리던 저장을 먼저 보낸다. 반영·병합은 다른 값 파일과 같다 ([publish.md](publish.md)).
+- **저장:** 패널의 **저장** 단추(Ctrl+S)를 누르면 콘텐츠가 준 파일(`EditSculpt.file()`, 행성은 `src/content/planet/terrain.json`, 압축한 형식 2)을 `/__tuning/save`로 쓴다 (자동 저장 없음, [decisions.md](decisions.md) D16). 고친 땅은 저장 단추의 수에 하나로 든다. 실패하면 **다시 저장**이 나온다. **main에 반영**은 남은 지형을 먼저 저장한다. 반영·병합은 다른 값 파일과 같다 ([publish.md](publish.md)).
 
 ## 콘텐츠가 붙이는 법
 

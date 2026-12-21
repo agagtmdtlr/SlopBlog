@@ -49,7 +49,7 @@ TUNING.values.grass.saturation; // 0.7
 | 항목 | 뜻 |
 |---|---|
 | `kind: 'objects'` | 오브젝트 배치 페이지 (키 = 편집 대상 id). 셰이더 넘기기·페이지 목록에 들지 않는다 |
-| `store: { file, saved, write(values, base?) }` | 값을 `tuning.json` 대신 다른 파일에 둔다 (C8). 콘텐츠가 그 파일을 읽어 `saved`로 넘기고, 저장 때 `write`가 만든 파일 전체 내용을 쓴다. 이런 페이지는 편집기가 저절로 저장한다 (`autoSaved`, L9). `tuning.json`에 그 페이지가 있으면 `problems` |
+| `store: { file, saved, write(values, base?) }` | 값을 `tuning.json` 대신 다른 파일에 둔다 (C8). 콘텐츠가 그 파일을 읽어 `saved`로 넘기고, 저장 때 `write`가 만든 파일 전체 내용을 쓴다. 이런 페이지인지는 `hasStore`. 편집기는 저장 단추로 함께 쓴다 (D16). `tuning.json`에 그 페이지가 있으면 `problems` |
 
 **값 객체 `Tuning`**
 

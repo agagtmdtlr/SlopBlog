@@ -19,8 +19,6 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
 };
 
 const SAVE_URL = '/__tuning/save';
-/** 획을 끝내고 이만큼(ms) 더 칠하지 않으면 지형 파일을 저장한다 (자리·카메라 자동 저장과 같은 결) */
-const AUTO_SAVE_MS = 500;
 /** 실행 취소로 기억하는 획 수 */
 const UNDO_LIMIT = 60;
 /** 한 프레임에 붓을 대는 가장 긴 시간 (초). 탭을 오래 비웠다 돌아와도 한 번에 크게 밀지 않는다 */
@@ -44,7 +42,7 @@ const SEED_MAX = 999_999;
  * 편집기의 지형 탭 (docs/tools/editor/sculpt.md): 콘텐츠가 밝힌 땅(`EditScene.sculpt`)을 붓으로 올리고 내리고 고르게 한다.
  * 탭이 켜진 동안 콘텐츠 캔버스 위에 투명한 겹 캔버스를 덮어 누르기를 받는다 (콘텐츠로 가지 않는다).
  * 왼쪽 끌기는 칠하기, 오른쪽 끌기는 콘텐츠 카메라 돌리기, 바퀴는 다가가기다. 획마다 실행 취소 한 단계이고,
- * 획을 끝내고 잠깐 쉬면 지형 파일을 저절로 저장한다.
+ * 지형 파일은 패널의 저장 단추(Ctrl+S)를 누를 때 쓴다. 자동 저장은 없다 (2026-12-21 사용자 요청, docs/tools/editor/decisions.md D16).
  */
 export class SculptView {
   readonly root = el('section', 'te-sculpt');
@@ -53,7 +51,7 @@ export class SculptView {
   private readonly toolButtons = new Map<SculptTool, HTMLButtonElement>();
   private readonly sliders: { radius: HTMLInputElement; strength: HTMLInputElement; hardness: HTMLInputElement };
   private readonly values: { radius: HTMLElement; strength: HTMLElement; hardness: HTMLElement };
-  private readonly saveNote = el('p', 'te-autosave');
+  private readonly saveNote = el('p', 'te-save-note');
   private readonly retry: HTMLButtonElement;
   private readonly seedRow = el('div', 'te-sculpt-row te-sculpt-seed');
   private readonly seed = el('input');
@@ -74,9 +72,9 @@ export class SculptView {
   private hover: SculptHit | null = null;
   private readonly done: SculptEdit[] = [];
   private readonly undone: SculptEdit[] = [];
-  private dirty = false;
-  private saveTimer = 0;
-  private saving: Promise<void> | null = null;
+  /** 고쳤지만 파일에 쓰지 않은 땅 (추상화 보기처럼 편집 장면이 잠깐 바뀌어도 잊지 않는다) */
+  private unsaved: EditSculpt | null = null;
+  private saving: Promise<boolean> | null = null;
 
   constructor(
     private readonly setStatus: (text: string, error?: boolean) => void,
@@ -211,7 +209,6 @@ export class SculptView {
     this.scene = scene;
     if (sculpt === this.sculpt) return;
     if (this.painting) this.finishStroke();
-    void this.flush();
     this.sculpt = sculpt;
     this.done.length = 0;
     this.undone.length = 0;
@@ -246,7 +243,6 @@ export class SculptView {
       this.overlay.remove();
       this.pointer = null;
       this.orbiting = null;
-      void this.flush();
     }
   }
 
@@ -313,11 +309,9 @@ export class SculptView {
     return true;
   }
 
-  /** 기다리던 저장을 바로 보낸다 */
-  async flush(): Promise<void> {
-    window.clearTimeout(this.saveTimer);
-    if (this.dirty) await this.save();
-    else await this.saving;
+  /** 고쳤지만 파일에 쓰지 않은 땅이 있는지 */
+  get hasUnsaved(): boolean {
+    return this.unsaved !== null;
   }
 
   dispose(): void {
@@ -401,38 +395,40 @@ export class SculptView {
     this.undone.length = 0;
   }
 
-  /** 땅이 바뀌었다: 잠깐 뒤 저장한다 */
+  /** 땅이 바뀌었다: 저장 단추로 쓸 때까지 저장 안 함으로 둔다 */
   private changed(status: string | null): void {
-    this.dirty = true;
+    this.unsaved = this.sculpt;
     if (status) this.setStatus(status);
-    this.saveNote.textContent = '저장 기다리는 중';
-    window.clearTimeout(this.saveTimer);
-    this.saveTimer = window.setTimeout(() => void this.save(), AUTO_SAVE_MS);
+    this.saveNote.textContent = '저장 안 함 · 저장 단추(Ctrl+S)로 쓴다';
+    this.saveNote.classList.remove('te-error');
   }
 
-  private save(): Promise<void> {
-    const sculpt = this.sculpt;
-    if (!sculpt) return Promise.resolve();
-    window.clearTimeout(this.saveTimer);
-    this.dirty = false;
+  /** 고친 땅을 지형 파일에 쓴다 (패널의 저장 단추). 성공하면(쓸 것이 없었어도) `true` */
+  save(): Promise<boolean> {
+    const sculpt = this.unsaved;
+    if (!sculpt) return Promise.resolve(true);
+    this.unsaved = null;
     const pending = sculpt.file();
-    const run = async () => {
+    const run = async (): Promise<boolean> => {
       await this.saving?.catch(() => {});
       try {
         const { file, values } = await pending;
         const response = await fetch(SAVE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file, values }) });
         const result = (await response.json()) as { error?: string };
         if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
-        this.saveNote.textContent = `지형 ${new Date().toLocaleTimeString()} 저절로 저장됨`;
+        this.saveNote.textContent = `지형 ${new Date().toLocaleTimeString()} 저장됨`;
         this.saveNote.classList.remove('te-error');
         this.retry.hidden = true;
         this.onSaved();
+        return true;
       } catch (error) {
-        this.dirty = true;
+        // 그사이 또 고쳤으면 그 땅을, 아니면 쓰지 못한 땅을 다시 저장 안 함으로 둔다
+        this.unsaved ??= sculpt;
         this.saveNote.textContent = '지형을 저장하지 못함';
         this.saveNote.classList.add('te-error');
         this.retry.hidden = false;
         this.setStatus(`지형 저장 실패: ${(error as Error).message}. 다시 저장을 누른다.`, true);
+        return false;
       }
     };
     const saving = run();

@@ -14,7 +14,7 @@
 | 배포 사이트 | 사람들이 보는 결과 | main에 push되면 저절로 | <https://agagtmdtlr.github.io/SlopBlog/> | 없음, 편집기 없음 |
 | 원래 폴더 개발 서버 | main을 보기, 값 파일 고치기 | 앱: `preview_start {name: "gameblog"}` | `localhost:25173` | 값 파일만 → 편집기의 main에 반영 (M22) |
 | 작업 워크트리 미리 보기 | 작업 브랜치 화면 | 워크트리에서 `npm run task:preview` 뒤 `preview_start {name: "preview"}` | `localhost:25180` | 그 워크트리 파일 |
-| 편집기 | 셰이더·후처리·재질 값, 오브젝트 자리·메인 카메라 | 바로가기 `GameBlog 편집`(아래 "원클릭 실행"), `npm run edit`, 또는 주소에 `&edit`, `` ` `` 키 | 개발 서버 + `?content=<id>&edit` (메인 페이지 `?edit`, 단색 화면으로 `&view=abstract`) | 셰이더·재질은 저장 단추 → `tuning.json`, 자리·카메라는 저절로 → `layout.json`, 원래 폴더면 main에 반영 단추 |
+| 편집기 | 셰이더·후처리·재질 값, 오브젝트 자리·메인 카메라 | 바로가기 `GameBlog 편집`(아래 "원클릭 실행"), `npm run edit`, 또는 주소에 `&edit`, `` ` `` 키 | 개발 서버 + `?content=<id>&edit` (메인 페이지 `?edit`, 단색 화면으로 `&view=abstract`) | 저장 단추(Ctrl+S) → `tuning.json`·`layout.json`·씬 파일·`terrain.json` (자동 저장 없음), 원래 폴더면 main에 반영 단추 |
 | 빌드 미리 보기 | 배포본과 같은 빌드 | `npm run build` 뒤 앱: `preview_start {name: "gameblog-production"}` | `localhost:4173` | 없음 |
 | 빌드 보기 | 원래 폴더(반영 전 편집기 값 포함)를 배포본과 같은 빌드로 | 바로가기 `GameBlog 빌드 보기`(아래 "빌드 보기"), `npm run view` | `localhost:4173` | 없음, 편집기 없음 |
 | PR 보기 | 열린 PR을 병합 전에 보기 | 바로가기 `GameBlog PR 보기`(아래 "PR 보기"), `npm run demo -- [PR 번호]` | `localhost:4173` | 없음, 편집기 없음 |

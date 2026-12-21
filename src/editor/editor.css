@@ -387,13 +387,13 @@
 }
 
 /* 자리·카메라 자동 저장의 마지막 저장 시각 */
-.te-autosave {
+.te-save-note {
   margin: 0;
   color: var(--te-dim);
   font-size: 12px;
 }
 
-.te-autosave.te-error {
+.te-save-note.te-error {
   color: var(--te-error);
 }
 
