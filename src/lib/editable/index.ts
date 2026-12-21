@@ -84,8 +84,8 @@ export interface EditAction {
  * 저마다 이미 한 일을 되돌리는 `EditAction`을 돌려주고(못 하면 `null`), 고를 새 오브젝트 id가 있으면 함께 준다.
  */
 export interface EditObjectList {
-  /** 더할 수 있는 종류 (목록 차례) */
-  readonly kinds: readonly { readonly id: string; readonly label: string }[];
+  /** 더할 수 있는 종류 (목록 차례). `group`이 있으면 목록에서 무리로 묶는다 (예: 기본 도형, 공용 소품) */
+  readonly kinds: readonly { readonly id: string; readonly label: string; readonly group?: string }[];
   /** 종류 하나를 더한다. `at`이 있으면 그 월드 점에 놓는다 */
   add(kind: string, at?: Vec3): { action: EditAction; id: string } | null;
   duplicate(id: string): { action: EditAction; id: string } | null;

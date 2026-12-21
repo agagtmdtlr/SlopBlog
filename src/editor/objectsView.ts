@@ -792,10 +792,23 @@ export class ObjectsView {
     if (!list) return;
     const select = el('select', 'te-place-field');
     select.title = '더할 오브젝트 종류';
+    // 무리가 있으면 무리마다 묶는다 (기본 도형, 공용 소품)
+    const groups = new Map<string, HTMLOptGroupElement>();
     for (const kind of list.kinds) {
       const option = el('option', undefined, kind.label);
       option.value = kind.id;
-      select.append(option);
+      if (!kind.group) {
+        select.append(option);
+        continue;
+      }
+      let group = groups.get(kind.group);
+      if (!group) {
+        group = el('optgroup');
+        group.label = kind.group;
+        groups.set(kind.group, group);
+        select.append(group);
+      }
+      group.append(option);
     }
     const add = el('button', 'te-action te-save', '＋ 추가');
     add.type = 'button';
