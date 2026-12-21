@@ -1,5 +1,6 @@
 import { TextureUsage, type GpuContext, type GpuTexture } from '../../../../../lib/gpu';
-import type { Vec3 } from '../../../../../lib/math';
+import { Matrix4, type Vec3 } from '../../../../../lib/math';
+import type { CameraPose } from '../../../../../lib/editable';
 import { ShadowFeature, type RenderContext } from '../../../../../lib/render';
 import { Material, Mesh, Scene, SceneLights, type Node } from '../../../../../lib/scene';
 import { installShading } from '../../../../../lib/shading/wgsl';
@@ -72,13 +73,16 @@ export class HomeGpuScene {
   readonly chairTurn: Swivel = createSwivel();
   private curtainShadow: readonly CurtainShadow[] | null = null;
   private readonly wear: GpuTexture;
-  private readonly deskUp: Vec3;
+  /** 책상 면 법선 (월드, 편집기 자유 카메라가 위로 삼는다) */
+  readonly deskUp: Vec3;
   /** 책상 위 휴대용 게임기 (공용 모델의 scene 판) */
   readonly handheld: HandheldScene;
   /** 게임기 액정 그림 (액정 캔버스를 다시 그리면 `needsUpdate()`) */
   readonly lcd: ImageTexture;
   /** 모델을 다 불러와 단 때 (못 불러온 것은 빈 채로 둔다) */
   readonly ready: Promise<void>;
+  /** 편집기 자유 카메라 자리 (있는 동안 구도 대신 이 자리로 그린다, `homeGpuView.ts`의 편집 창구) */
+  editorPose: CameraPose | null = null;
   /** 손에 든 메인 카메라 (포인터는 `followPointer`로 잇는다) */
   readonly camera = new HomeCamera();
   private lastSeconds: number | null = null;
@@ -266,7 +270,15 @@ export class HomeGpuScene {
 
   /** 메인 카메라 (튜닝 `camera`에 손떨림·포인터 쪽 고개, `HomeCamera`) */
   view(): FrameView {
-    const camera = this.camera.view(TUNED.camera as unknown as MainCamera, this.deskUp, TUNED.handheldCamera);
+    let camera = this.camera.view(TUNED.camera as unknown as MainCamera, this.deskUp, TUNED.handheldCamera);
+    const pose = this.editorPose;
+    if (pose) {
+      const rotation = new Matrix4().makeRotationFromQuaternion(pose.orientation);
+      const forward = rotation.transformDirection([0, 0, -1]);
+      const [px, py, pz] = pose.position;
+      const main = TUNED.camera as unknown as MainCamera;
+      camera = { ...camera, position: [px, py, pz], target: [px + forward[0], py + forward[1], pz + forward[2]], up: rotation.transformDirection([0, 1, 0]), fovY: (main.fovY * Math.PI) / 180 };
+    }
     this.cameraPosition = camera.position as Vec3;
     return { camera, environment: ENVIRONMENT };
   }

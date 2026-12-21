@@ -42,7 +42,8 @@ export function connectHomeInput(
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   };
   const hintTarget = (target: HomeTarget | null): HintTarget | null => {
-    if (!target || paused) return null;
+    // 편집기 자유 카메라로 보는 동안에는 안내를 띄우지 않는다
+    if (!target || paused || scene.editorPose) return null;
     if (target.kind === 'mouse') return { kind: 'mouse', button: target.button };
     if (target.kind === 'window') return { kind: 'window', open: scene.nodes.room.window.open > 0.5 };
     return target.kind === 'key' ? { kind: 'key' } : target;

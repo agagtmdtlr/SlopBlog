@@ -99,6 +99,8 @@ export interface DeskSceneNodes {
   readonly objects: readonly SpawnedObject<DeskNodeObject>[];
   /** 배치 이름으로 소품 */
   object(id: string): DeskNodeObject | undefined;
+  /** 종류 → 짓기·놓기 (배치 값이 바뀌면 `followTuning`이 다시 놓는다, `deskEditing.ts`) */
+  readonly kinds: Readonly<Record<DeskKind, KindDef<Record<string, never>, DeskNodeObject>>>;
 }
 
 /** 책상 윗면 높이 (게임기 뒷면 바로 아래, `graphics/deskScene.ts`와 같다) */
@@ -291,5 +293,5 @@ export function deskSceneNodes(title: string, spots: Readonly<Record<string, unk
   );
   objects.push(...spawnLayout<DeskNodeObject>(DESK_LAYOUT, kinds, spots));
   for (const { instance } of objects) root.add(instance.node);
-  return { root, floorZ, desk, room, ceilingLight, objects, object: (id) => objects.find((o) => o.id === id)?.instance };
+  return { root, floorZ, desk, room, ceilingLight, objects, object: (id) => objects.find((o) => o.id === id)?.instance, kinds: kinds as DeskSceneNodes['kinds'] };
 }
