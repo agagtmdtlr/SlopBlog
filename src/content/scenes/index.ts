@@ -151,6 +151,7 @@ class SceneRunner implements ContentInstance {
         saveStart: () => this.saveStart(),
       },
       objectList: this.objects.list(center),
+      materials: this.objects.materials(),
     });
     return () => {
       stopList();

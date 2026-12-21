@@ -45,3 +45,6 @@ export const pickIndex = (id: string, count: number): number => [...id].reduce((
 
 /** 바위 모양을 정하는 씨앗의 범위 */
 export const ROCK_SEED_MAX = 999;
+
+/** 바꿀 수 있는 색 부분의 거칠기 (바위만 더 거칠다) */
+export const ACCENT_ROUGHNESS: Readonly<Record<PropKind, number>> = { house: 0.8, lighthouse: 0.8, pine: 0.8, roundTree: 0.8, rock: 0.9 };

@@ -13,8 +13,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isIdList = (v) => Array.isArray(v) && v.every((item) => isObject(item) && typeof item.id === 'string');
 const byId = (list) => Object.fromEntries((list ?? []).map((item) => [item.id, item]));
+/** id 목록인 맨 위 값 (배치·씬 파일의 오브젝트, 씬 파일의 재질): id마다 칸별로 합친다 */
+const ID_LISTS = ['objects', 'materials'];
 /** 이 깊이까지는 칸별로 나눠 본다. 그 아래는 통째로 한 값이다 */
-const depthOf = (path) => (path[0] === 'objects' ? 3 : 2);
+const depthOf = (path) => (ID_LISTS.includes(path[0]) ? 3 : 2);
 
 /**
  * 세 값 묶음을 병합한다: { merged, conflicts: [{ path, base, mine, theirs }], dropped: [path] }.
@@ -34,7 +36,7 @@ export function mergeValues(base, mine, theirs, choices = {}, { keepMissing = fa
     }
     if (m === undefined) return t;
     if (path.length < depthOf(path)) {
-      if (path.length === 1 && path[0] === 'objects' && isIdList(m) && isIdList(t)) return Object.values(fields(isIdList(b) ? byId(b) : {}, byId(m), byId(t), path));
+      if (path.length === 1 && ID_LISTS.includes(path[0]) && isIdList(m) && isIdList(t)) return Object.values(fields(isIdList(b) ? byId(b) : {}, byId(m), byId(t), path));
       if (isObject(m) && isObject(t)) return fields(isObject(b) ? b : {}, m, t, path);
     }
     const name = path.join('.');

@@ -62,6 +62,28 @@ export interface EditableObject {
    * 값이 있는 튜닝(페이지·키)과 이름. 칸의 꼴(글·색·수·정수·참거짓·고르기)은 그 튜닝 칸을 따른다. 콘텐츠가 값 바뀜을 받아 그림을 고친다
    */
   readonly properties?: readonly EditableProperty[];
+  /**
+   * 쓰는 재질 칸 (편집기에서 만든 씬의 메쉬, docs/content/scenes.md "재질"): 값이 재질 id인 튜닝 글 칸. 장면의 `materials`에서 고르고
+   * 그 재질의 값을 함께 고친다. `label`은 칸 옆 도움말이다
+   */
+  readonly material?: EditableProperty;
+}
+
+/**
+ * 장면의 재질 목록 (편집기에서 만든 씬, docs/content/scenes.md "재질"). 여러 메쉬가 한 재질을 함께 쓰고,
+ * 편집기 오브젝트 탭이 고른 메쉬의 재질을 고르고 값을 고치고 새 재질을 만든다. 만들기·지우기는 되돌릴 수 있는 편집(`EditAction`)을 돌려준다
+ */
+export interface EditMaterials {
+  /** 새 재질을 시작할 프리셋 (공용 재질 프리셋) */
+  readonly presets: readonly { readonly id: string; readonly label: string }[];
+  /** 재질 (목록 차례). `users`는 쓰는 메쉬 수, `fixed`는 지우지 않는 재질 (기본 재질) */
+  list(): readonly { readonly id: string; readonly label: string; readonly users: number; readonly fixed?: boolean }[];
+  /** 재질 하나의 값 칸 (이름·색·거칠기·금속성) */
+  fields(id: string): readonly EditableProperty[];
+  /** 새 재질: 프리셋에서, 아니면 `copy` 재질을 본떠, 둘 다 없으면 기본 값으로. 못 만들면 `null` */
+  add(from: { preset?: string; copy?: string }): { action: EditAction; id: string } | null;
+  /** 아무 메쉬도 쓰지 않는 재질을 모두 지운다 (기본 재질은 남긴다). 지울 것이 없으면 `null` */
+  removeUnused(): { action: EditAction; count: number } | null;
 }
 
 /** 속성 칸 하나 (`EditableObject.properties`) */
@@ -152,6 +174,8 @@ export interface EditScene {
   readonly sculpt?: EditSculpt;
   /** 오브젝트를 더하고 뺄 수 있으면 (편집기에서 만든 씬). 없으면 오브젝트 탭에 추가·복제·삭제가 없다 */
   readonly objectList?: EditObjectList;
+  /** 메쉬와 나뉜 재질 목록이 있으면 (편집기에서 만든 씬). 고른 것의 `material` 칸과 함께 쓴다 */
+  readonly materials?: EditMaterials;
 }
 
 /**
