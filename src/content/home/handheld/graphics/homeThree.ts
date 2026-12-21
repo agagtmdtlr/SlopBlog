@@ -1,4 +1,4 @@
-import { MeshBasicMaterial, type Material as ThreeMaterial, type Object3D } from 'three';
+import { AdditiveBlending, MeshBasicMaterial, type Material as ThreeMaterial, type Object3D } from 'three';
 import type { Material, Node } from '../../../../lib/scene';
 import { ThreeMirror } from '../../../../lib/scene/graphics/three';
 import type { HomeMaterialSpec } from '../look/homeMaterial';
@@ -51,6 +51,7 @@ function homeThreeMaterial(material: Material): ThreeMaterial {
     if (unlit.opacity !== undefined) basic.opacity = unlit.opacity;
     if (unlit.transparent) basic.transparent = true;
     if (unlit.depthWrite === false) basic.depthWrite = false;
+    if (unlit.blending === 'additive') basic.blending = AdditiveBlending;
     basic.color.fromArray(liveRgb(unlit.color));
     return basic;
   }
