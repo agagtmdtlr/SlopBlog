@@ -18,6 +18,7 @@ import { SURFACE_KINDS } from '../../../../lib/shading';
 import { mergeByMaterial } from './deskChair';
 import { DESK, finish } from './studentDesk';
 import { FAN_SPIN, fanSpeedStep } from '../fanSpin';
+import { prefersReducedMotion } from '../../canvasArt';
 
 export { fanSpeedStep };
 
@@ -57,7 +58,7 @@ export interface DeskFan {
   toggle(): boolean;
 }
 
-const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = prefersReducedMotion;
 
 /** 앞 철망의 y (도는 축에서 반지름 r): 가운데가 가장 앞(−y)으로 나오고 테 가까이까지 깊이를 지킨다 */
 export function guardFront(r: number): number {

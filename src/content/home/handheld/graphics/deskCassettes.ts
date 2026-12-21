@@ -1,9 +1,14 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, Vector3 } from 'three';
+import { BufferGeometry, CanvasTexture, Group, Mesh } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
 import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
-import { canvasTexture } from './canvasTexture';
+import { drawnTexture } from './canvasTexture';
+import { FONT_STACKS } from '../../canvasArt';
+import { atlasFace, joinFaces, type AtlasRect } from '../look/atlasBox';
+import { toThreeGeometry } from '../../../../lib/geometry/graphics/three';
+
+type V3 = readonly [number, number, number];
 
 /**
  * 카세트테이프 더미 둘 (2026-12-13 사용자 요청·결정): 라디오 위 화분 옆(`radio`)과 컴퓨터 본체 윗면 큰 모니터 받침 옆(`case`).
@@ -49,12 +54,7 @@ export const CASSETTE_STACKS = {
 export type CassetteStack = keyof typeof CASSETTE_STACKS;
 
 /** 그림 한 장의 칸 (캔버스 픽셀, 왼쪽 위 기준) */
-interface Rect {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-}
+type Rect = AtlasRect;
 
 const ATLAS = { width: 512, height: 512 } as const;
 const SPINE = { w: 320, h: 50, gap: 4 } as const;
@@ -99,7 +99,7 @@ function solidRect(name: string): Rect {
   return { x: i * SOLID_SIZE * 2 + SOLID_SIZE / 2 - 2, y: SOLID_ROW + SOLID_SIZE / 2 - 2, w: 4, h: 4 };
 }
 
-const HANDWRITING = '"Segoe Print", "Bradley Hand", "Marker Felt", "Comic Sans MS", cursive';
+const HANDWRITING = FONT_STACKS.marker;
 
 /** 속지 앞 그림: 노을 해와 줄무늬, 청록 물결, 파란 하늘 길, 보라 픽셀 하트 */
 function drawCover(ctx: CanvasRenderingContext2D, art: CaseArt, r: Rect): void {
@@ -243,33 +243,6 @@ export function drawCassetteAtlas(ctx: CanvasRenderingContext2D): void {
   });
 }
 
-/** 판 하나: origin에서 right·up 방향 네모. 그림 칸의 왼쪽 아래가 origin, 위가 up 쪽. 바깥은 right × up */
-function face(origin: Vector3, right: Vector3, up: Vector3, rect: Rect): BufferGeometry {
-  const a = origin;
-  const b = origin.clone().add(right);
-  const c = b.clone().add(up);
-  const d = origin.clone().add(up);
-  const u0 = rect.x / ATLAS.width;
-  const u1 = (rect.x + rect.w) / ATLAS.width;
-  const vTop = 1 - rect.y / ATLAS.height;
-  const vBottom = 1 - (rect.y + rect.h) / ATLAS.height;
-  const n = right.clone().cross(up).normalize();
-  const corners = [a, b, c, a, c, d];
-  const uvs = [
-    [u0, vBottom],
-    [u1, vBottom],
-    [u1, vTop],
-    [u0, vBottom],
-    [u1, vTop],
-    [u0, vTop],
-  ];
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(corners.flatMap((p) => [p.x, p.y, p.z]), 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(corners.flatMap(() => [n.x, n.y, n.z]), 3));
-  geometry.setAttribute('uv', new Float32BufferAttribute(uvs.flat(), 2));
-  return geometry;
-}
-
 /** 상자 여섯 면. 바닥 가운데가 원점, x 길이, y 폭, z 높이. 면마다 그림 칸 (그림 위는 윗면에서 −y로 등 쪽에서 읽히고, 옆면에서 +z) */
 function boxGeometry(
   size: { length: number; width: number; height: number },
@@ -278,22 +251,19 @@ function boxGeometry(
   const lx = size.length / 2;
   const wy = size.width / 2;
   const h = size.height;
-  const X = (s: number) => new Vector3(s, 0, 0);
-  const Y = (s: number) => new Vector3(0, s, 0);
-  const Z = (s: number) => new Vector3(0, 0, s);
-  const parts = [
-    // 윗면: 등(+y) 쪽에서 읽히게 그림 위가 −y, 오른쪽이 −x
-    face(new Vector3(lx, wy, h), X(-size.length), Y(-size.width), rects.top),
-    face(new Vector3(-lx, wy, 0), X(size.length), Y(-size.width), rects.bottom),
-    // 등 (+y): 바깥에서 보면 오른쪽이 −x
-    face(new Vector3(lx, wy, 0), X(-size.length), Z(h), rects.back),
-    face(new Vector3(-lx, -wy, 0), X(size.length), Z(h), rects.front),
-    face(new Vector3(lx, -wy, 0), Y(size.width), Z(h), rects.right),
-    face(new Vector3(-lx, wy, 0), Y(-size.width), Z(h), rects.left),
-  ];
-  const merged = mergeGeometries(parts);
-  for (const p of parts) p.dispose();
-  return merged;
+  const face = (origin: V3, right: V3, up: V3, rect: Rect) => atlasFace(ATLAS, origin, right, up, rect);
+  return toThreeGeometry(
+    joinFaces([
+      // 윗면: 등(+y) 쪽에서 읽히게 그림 위가 −y, 오른쪽이 −x
+      face([lx, wy, h], [-size.length, 0, 0], [0, -size.width, 0], rects.top),
+      face([-lx, wy, 0], [size.length, 0, 0], [0, -size.width, 0], rects.bottom),
+      // 등 (+y): 바깥에서 보면 오른쪽이 −x
+      face([lx, wy, 0], [-size.length, 0, 0], [0, 0, h], rects.back),
+      face([-lx, -wy, 0], [size.length, 0, 0], [0, 0, h], rects.front),
+      face([lx, -wy, 0], [0, size.width, 0], [0, 0, h], rects.right),
+      face([-lx, wy, 0], [0, -size.width, 0], [0, 0, h], rects.left),
+    ]),
+  );
 }
 
 /** 쌓인 하나의 상자 (돌리고 밀어 놓기 전) */
@@ -370,13 +340,7 @@ export function cassettesGeometry(stack: CassetteStack = 'radio'): BufferGeometr
 // ---- 재질 ----
 
 function atlasTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = ATLAS.width;
-  canvas.height = ATLAS.height;
-  const ctx = canvas.getContext('2d');
-  if (ctx) drawCassetteAtlas(ctx);
-  const texture = canvasTexture(canvas, { anisotropy: 4 });
-  return texture;
+  return drawnTexture(ATLAS.width, ATLAS.height, drawCassetteAtlas, { anisotropy: 4 });
 }
 
 let shared: PbrMaterial | undefined;

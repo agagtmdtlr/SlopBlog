@@ -4,6 +4,7 @@ import { SURFACE_KINDS } from '../../../../lib/shading';
 import { caseMaterial as material } from './caseMaterial';
 import { MONITOR } from './deskMonitor';
 import { stepSpring } from '../cameraShake';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 모니터 곁에 세운 컴퓨터 스피커 (2026-12-11 사용자 요청). 90년대 멀티미디어 스피커 꼴로, CRT 모니터와 같은 회백색 플라스틱 상자 앞면
@@ -36,9 +37,7 @@ export const SPEAKER = {
  * 바탕색에 곱하고 밝기 차로 결(`mapBump`)도 만든다.
  */
 function drawGrille(width: number, height: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const canvas = newCanvas(width, height);
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
   ctx.fillStyle = '#ffffff';

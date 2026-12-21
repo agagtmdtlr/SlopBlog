@@ -63,12 +63,7 @@ export function swatchUv(swatch: Swatch): [number, number] {
 }
 
 /** 지오메트리의 모든 uv를 한 칸으로 찍는다 */
-function paint<G extends BufferGeometry>(geometry: G, swatch: Swatch): G {
-  const [u, v] = swatchUv(swatch);
-  const uv = geometry.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u, v);
-  return geometry;
-}
+const paint = ATLAS.paint;
 
 // ---- 막대 (연필·펜): +z를 따라 뒤 끝(z 0)에서 앞 끝(z 길이)까지 부품을 잇는다 ----
 

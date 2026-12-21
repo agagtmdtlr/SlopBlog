@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { Box3, Color, Containment, Euler, Frustum, Matrix4, mat4LookAt, mat4Multiply, mat4PerspectiveZO, Ray, Sphere, Vector3, type EulerOrder, type Quat } from '.';
+import { Box3, Color, Containment, linearHex, Euler, Frustum, Matrix4, mat4LookAt, mat4Multiply, mat4PerspectiveZO, Ray, Sphere, Vector3, type EulerOrder, type Quat } from '.';
 
 const close = (a: ArrayLike<number>, b: ArrayLike<number>, digits = 9) => {
   expect(a.length).toBe(b.length);
@@ -91,6 +91,17 @@ describe('Color (three판과 같은 값, 색 관리 켬)', () => {
     close([ours.h, ours.s, ours.l], [hsl.h, hsl.s, hsl.l]);
     close(new Color(0x3366cc).offsetHSL(0.1, -0.2, 0.05).toArray(), new THREE.Color(0x3366cc).offsetHSL(0.1, -0.2, 0.05).toArray());
     expect(() => new Color('teal')).toThrow(/teal/);
+  });
+});
+
+describe('linearHex (three new Color(hex)의 r·g·b와 비트까지 같다)', () => {
+  it('채널 값 0~255 모두', () => {
+    for (let v = 0; v < 256; v++) {
+      for (const hex of [v << 16, v << 8, v, (v << 16) | ((255 - v) << 8) | ((v * 7) & 255)]) {
+        const c = new THREE.Color(hex);
+        expect(linearHex(hex)).toEqual([c.r, c.g, c.b]);
+      }
+    }
   });
 });
 

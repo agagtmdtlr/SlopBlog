@@ -5,6 +5,7 @@ import { digitSegments, type Segment } from '../clockFace';
 import { caseMaterial } from './caseMaterial';
 import { MONITOR } from './deskMonitor';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 주인공 모니터 밑에 깐 90년대 가로형 데스크톱 컴퓨터 본체 (2026-12-13 사용자 요청: 가로형 본체 위에 모니터).
@@ -48,9 +49,7 @@ const SEGMENT_BOXES: Readonly<Record<Segment, readonly [number, number, number, 
 
 /** MHz 표시창 그림: 짙은 붉은 유리 뒤에 숫자 두 자리, 꺼진 획은 옅게 비친다 */
 function drawMhzDisplay(value: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 80;
+  const canvas = newCanvas(128, 80);
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
   ctx.fillStyle = '#160404';

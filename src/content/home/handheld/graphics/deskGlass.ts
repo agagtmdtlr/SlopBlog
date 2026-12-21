@@ -6,6 +6,7 @@ import { pbr, type PbrMaterial } from './pbr';
 import { HOME_LIGHTS } from './materials';
 import { wear } from './wear';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas, prefersReducedMotion } from '../../canvasArt';
 
 /**
  * 탁상 시계 곁에 놓인 투명한 물컵 (2026-12-03 사용자 요청). 자리는 배치 파일 `layout.json`의 `glass`이고 편집기에서 옮긴다 (2026-12-10 사용자 요청, 전에는 시계 그룹 안에 고정).
@@ -152,8 +153,7 @@ export function iceGeometry(): BufferGeometry {
 
 /** 얼음 속 그림: 가운데가 뿌옇고(얼 때 갇힌 공기) 가장자리는 맑으며, 잔 기포 점과 서리 결이 있다 (밝기가 요철로도 쓰인다) */
 function drawIceFrost(): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
+  const canvas = newCanvas(64);
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
   ctx.fillStyle = 'rgb(150, 160, 166)';
@@ -176,7 +176,7 @@ function drawIceFrost(): HTMLCanvasElement {
 }
 
 /** 움직임 줄이기면 얼음은 멈춘 한 자세다 */
-const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = prefersReducedMotion;
 
 /** 시각 `t`(초)의 얼음 출렁임: 위아래 높이와 컵 축을 도는 각. 0초에 0이고 `ICE.bob` 안에 있다 */
 export function iceBob(t: number): { lift: number; turn: number } {
@@ -189,8 +189,7 @@ export function iceBob(t: number): { lift: number; turn: number } {
 
 /** 바닥 접지 그늘 (가운데가 짙고 둘레로 옅어지는 고리) */
 function drawContactShadow(): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  const canvas = newCanvas(128);
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
   const shade = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);

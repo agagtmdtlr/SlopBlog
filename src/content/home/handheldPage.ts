@@ -20,6 +20,7 @@ import { createFanWind } from './fanWind';
 import { createOutsideAmbience } from './outsideAmbience';
 import { createLofiMusic } from './music';
 import { TUNED } from './handheld/tuning';
+import { newCanvas, prefersReducedMotion } from './canvasArt';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */
 const POSITION_KEY = storageKey('gameblog.handheldIndex');
@@ -234,16 +235,12 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
   stage.append(frameBox);
 
   // 액정 텍스처: 픽셀 하나를 LCD_TEXEL 칸으로 키워 격자와 그림자를 넣는다.
-  const lcd = document.createElement('canvas');
-  lcd.width = LCD_WIDTH * LCD_TEXEL;
-  lcd.height = LCD_HEIGHT * LCD_TEXEL;
+  const lcd = newCanvas(LCD_WIDTH * LCD_TEXEL, LCD_HEIGHT * LCD_TEXEL);
   const lcdContext = lcd.getContext('2d');
   const pixels = lcdContext?.createImageData(lcd.width, lcd.height);
   const background = lcdBackground(LCD_WIDTH, LCD_HEIGHT);
 
-  const scratchCanvas = document.createElement('canvas');
-  scratchCanvas.width = LCD_WIDTH;
-  scratchCanvas.height = LCD_HEIGHT;
+  const scratchCanvas = newCanvas(LCD_WIDTH, LCD_HEIGHT);
   const scratch = scratchCanvas.getContext('2d', { willReadFrequently: true });
 
   const masks = new Map<number, Uint8Array>();
@@ -276,7 +273,7 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
   let signalStart = 0;
   let signalTimer = 0;
   let viewSettled = false;
-  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduceMotion = prefersReducedMotion();
   const paintCurtain = (now: number, coverage?: number) => curtain.paint(now, coverage);
 
   const setPixel = (mask: Uint8Array, x: number, y: number, dark: boolean) => {

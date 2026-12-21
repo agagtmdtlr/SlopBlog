@@ -1,9 +1,12 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, NoColorSpace, SRGBColorSpace, Vector3 } from 'three';
+import { BufferGeometry, CanvasTexture, Group, Mesh, NoColorSpace, SRGBColorSpace } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
 import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
-import { canvasTexture } from './canvasTexture';
+import { drawnTexture } from './canvasTexture';
+import { createRandom as seeded } from '../../../../lib/math/random';
+import { atlasBoxFaces, type AtlasRect, type BoxFaces } from '../look/atlasBox';
+import { toThreeGeometry } from '../../../../lib/geometry/graphics/three';
 
 /**
  * 책상 위 포켓 다이어리 (2026-12-13 사용자 요청: "다이어리를 추가하자 그리고 그위에 연필과 지우개를 배치하자", docs/content/home/diary.md).
@@ -48,12 +51,8 @@ export function diaryCorners(): { x: number; y: number }[] {
 
 // ---- 그림 ----
 
-interface Rect {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-}
+/** 그림 한 장의 칸 (캔버스 픽셀, 왼쪽 위 기준) */
+type Rect = AtlasRect;
 
 const ATLAS = { width: 512, height: 512 } as const;
 /** 앞 표지 (표지 비율 1 : 1.4), 맨 천, 책장 옆면, 고무줄, 가름끈. 둘레 여백은 밉맵이 옆 칸으로 번지지 않게 한다 */
@@ -76,17 +75,6 @@ export const DIARY_COLORS = {
 
 /** 금박 해 숫자 (지어낸 표지 글자, 상표 없음) */
 export const DIARY_YEAR = '2026';
-
-function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** 칸을 둘레 여백까지 한 색으로 칠한다 */
 function fill(ctx: CanvasRenderingContext2D, r: Rect, color: string): void {
@@ -194,50 +182,9 @@ export function drawDiaryRoughness(ctx: CanvasRenderingContext2D): void {
 
 // ---- 모양 ----
 
-/** 판 하나: origin에서 right·up 방향 네모. 그림 칸의 왼쪽 아래가 origin, 위가 up 쪽. 바깥은 right × up */
-function face(origin: Vector3, right: Vector3, up: Vector3, rect: Rect): BufferGeometry {
-  const b = origin.clone().add(right);
-  const c = b.clone().add(up);
-  const d = origin.clone().add(up);
-  const u0 = rect.x / ATLAS.width;
-  const u1 = (rect.x + rect.w) / ATLAS.width;
-  const vTop = 1 - rect.y / ATLAS.height;
-  const vBottom = 1 - (rect.y + rect.h) / ATLAS.height;
-  const n = right.clone().cross(up).normalize();
-  const corners = [origin, b, c, origin, c, d];
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(corners.flatMap((p) => [p.x, p.y, p.z]), 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(corners.flatMap(() => [n.x, n.y, n.z]), 3));
-  geometry.setAttribute('uv', new Float32BufferAttribute([u0, vBottom, u1, vBottom, u1, vTop, u0, vBottom, u1, vTop, u0, vTop], 2));
-  return geometry;
-}
-
-/** 축 정렬 상자. 면마다 그림 칸 (없으면 그 면을 만들지 않는다) */
-interface BoxFaces {
-  readonly top?: Rect;
-  readonly bottom?: Rect;
-  readonly front?: Rect;
-  readonly back?: Rect;
-  readonly left?: Rect;
-  readonly right?: Rect;
-}
-
-function box([x0, x1]: readonly [number, number], [y0, y1]: readonly [number, number], [z0, z1]: readonly [number, number], faces: BoxFaces): BufferGeometry[] {
-  const X = (v: number) => new Vector3(v, 0, 0);
-  const Y = (v: number) => new Vector3(0, v, 0);
-  const Z = (v: number) => new Vector3(0, 0, v);
-  const w = x1 - x0;
-  const d = y1 - y0;
-  const h = z1 - z0;
-  const out: BufferGeometry[] = [];
-  if (faces.top) out.push(face(new Vector3(x0, y0, z1), X(w), Y(d), faces.top));
-  if (faces.bottom) out.push(face(new Vector3(x0, y1, z0), X(w), Y(-d), faces.bottom));
-  if (faces.front) out.push(face(new Vector3(x0, y0, z0), X(w), Z(h), faces.front));
-  if (faces.back) out.push(face(new Vector3(x1, y1, z0), X(-w), Z(h), faces.back));
-  if (faces.left) out.push(face(new Vector3(x0, y1, z0), Y(-d), Z(h), faces.left));
-  if (faces.right) out.push(face(new Vector3(x1, y0, z0), Y(d), Z(h), faces.right));
-  return out;
-}
+/** 축 정렬 상자의 면들 (`atlasBoxFaces`, 칸이 없는 면은 만들지 않는다) */
+const box = (x: readonly [number, number], y: readonly [number, number], z: readonly [number, number], faces: BoxFaces): BufferGeometry[] =>
+  atlasBoxFaces(ATLAS, x, y, z, faces).map(toThreeGeometry);
 
 /** 다이어리 한 지오메트리. 원점은 바닥 가운데 */
 export function diaryGeometry(): BufferGeometry {
@@ -283,13 +230,7 @@ export function diaryGeometry(): BufferGeometry {
 // ---- 재질 ----
 
 function atlasTexture(draw: (ctx: CanvasRenderingContext2D) => void, colorSpace: typeof SRGBColorSpace | typeof NoColorSpace): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = ATLAS.width;
-  canvas.height = ATLAS.height;
-  const ctx = canvas.getContext('2d');
-  if (ctx) draw(ctx);
-  const texture = canvasTexture(canvas, { colorSpace, anisotropy: 8 });
-  return texture;
+  return drawnTexture(ATLAS.width, ATLAS.height, draw, { colorSpace, anisotropy: 8 });
 }
 
 let atlas: { map: CanvasTexture; metalRoughMap: CanvasTexture } | null = null;

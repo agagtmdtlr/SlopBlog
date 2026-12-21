@@ -6,6 +6,7 @@ import { deskSlot, type DeskSlots } from './deskMaterials';
 import { wearFor } from './wear';
 import { paintDeskMatArt } from './deskMatArt';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 키보드 밑에 깐 긴 천 장패드 (2026-12-11 사용자 요청). 윗면에 노을 풍경 일러스트를 인쇄한 모습이다.
@@ -56,9 +57,7 @@ function roundedRect(width: number, depth: number, radius: number): Shape {
 
 /** 인쇄면 캔버스: 노을 일러스트에 박음질 띠 */
 function drawPrint(): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = CANVAS.width;
-  canvas.height = CANVAS.height;
+  const canvas = newCanvas(CANVAS.width, CANVAS.height);
   const g = canvas.getContext('2d')!;
   paintDeskMatArt(g, CANVAS.width, CANVAS.height);
   g.strokeStyle = DESK_MAT.colors.rim;

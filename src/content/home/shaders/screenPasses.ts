@@ -8,6 +8,7 @@ import { HOME_PASS_OPTIONS, HOME_TUNING, TUNED, withoutPost, withoutRetro } from
 import { DUSK } from '../handheld/graphics/duskRoom';
 import type { TitleMask } from '../handheld/graphics/titleMask';
 import { windowLightMask } from '../handheld/graphics/windowLight';
+import { prefersReducedMotion } from '../canvasArt';
 
 /**
  * 창으로 든 노을이 공기 중에 보이는 빛 상자 (책상 판 좌표, 게임기 너비 1). z는 책상 면에서 위로 잰 높이.
@@ -58,7 +59,7 @@ export function createHandheldNodeScreenPasses(
   const query = new URLSearchParams(search);
   debugControls.flag({ param: 'post', on: query.get('post') !== 'off' });
   debugControls.flag({ param: 'retro', on: query.get('retro') !== 'off' });
-  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = prefersReducedMotion();
   const passes = () => {
     const order = withoutPost(withoutRetro(TUNED.post.chain, search), search);
     for (const name of HOME_PASS_OPTIONS) HOME_TUNING.setActive(name, order.includes(name));

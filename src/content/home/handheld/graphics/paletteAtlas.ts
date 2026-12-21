@@ -1,8 +1,9 @@
-import { type CanvasTexture, NoColorSpace, SRGBColorSpace } from 'three';
+import { type BufferGeometry, type CanvasTexture, NoColorSpace, SRGBColorSpace } from 'three';
 import type { PbrOptions } from '../../../../lib/shading';
 import { canvasTexture } from './canvasTexture';
 import { HOME_LIGHTS } from './materials';
 import { pbr, type PbrMaterial } from './pbr';
+import { newCanvas } from '../../canvasArt';
 
 /** 팔레트 칸 하나: sRGB 색(16진), 거칠기, 금속성 */
 export interface Swatch {
@@ -20,6 +21,10 @@ export interface PaletteMaps {
 export interface PaletteAtlas<K extends string> {
   /** 칸 가운데의 uv (그림은 위 줄이 v 1 쪽이다: `CanvasTexture.flipY`) */
   uv(swatch: K): [number, number];
+  /** 지오메트리의 모든 uv를 한 칸 가운데로 찍는다 (그 자리에서 고친다) */
+  paint<G extends BufferGeometry>(geometry: G, swatch: K): G;
+  /** `paint`와 같고, index가 있으면 index 없는 지오메트리로 바꿔 찍는다 (합치기 좋게, 옛 지오메트리는 버린다) */
+  paintFlat(geometry: BufferGeometry, swatch: K): BufferGeometry;
   /** 색 그림과 거칠기·금속성 그림을 새로 그린다 */
   maps(): PaletteMaps;
 }
@@ -31,8 +36,7 @@ export interface PaletteAtlas<K extends string> {
 export function paletteAtlas<K extends string>(palette: Readonly<Record<K, Swatch>>, grid: number): PaletteAtlas<K> {
   const swatches = Object.keys(palette) as K[];
   const draw = (pixel: (swatch: Swatch) => string, colorSpace: typeof SRGBColorSpace | typeof NoColorSpace): CanvasTexture => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = grid;
+    const canvas = newCanvas(grid);
     const ctx = canvas.getContext('2d');
     if (ctx) {
       swatches.forEach((name, i) => {
@@ -42,10 +46,23 @@ export function paletteAtlas<K extends string>(palette: Readonly<Record<K, Swatc
     }
     return canvasTexture(canvas, { colorSpace, pixelated: true });
   };
+  const uv = (swatch: K): [number, number] => {
+    const i = swatches.indexOf(swatch);
+    return [((i % grid) + 0.5) / grid, 1 - (Math.floor(i / grid) + 0.5) / grid];
+  };
+  const paint = <G extends BufferGeometry>(geometry: G, swatch: K): G => {
+    const [u, v] = uv(swatch);
+    const attribute = geometry.attributes.uv;
+    for (let i = 0; i < attribute.count; i++) attribute.setXY(i, u, v);
+    return geometry;
+  };
   return {
-    uv(swatch) {
-      const i = swatches.indexOf(swatch);
-      return [((i % grid) + 0.5) / grid, 1 - (Math.floor(i / grid) + 0.5) / grid];
+    uv,
+    paint,
+    paintFlat(geometry, swatch) {
+      const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+      if (flat !== geometry) geometry.dispose();
+      return paint(flat, swatch);
     },
     maps: () => ({
       map: draw((s) => `#${s.color.toString(16).padStart(6, '0')}`, SRGBColorSpace),

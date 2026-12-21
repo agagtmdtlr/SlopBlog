@@ -2,7 +2,6 @@ import {
   BoxGeometry,
   type BufferGeometry,
   CanvasTexture,
-  Color,
   DataTexture,
   Group,
   LinearFilter,
@@ -27,6 +26,8 @@ import { DUSK } from './duskRoom';
 import { HOME_LIGHTS } from './materials';
 import { wearFor, type WearKind } from './wear';
 import { canvasTexture } from './canvasTexture';
+import { linearHex } from '../../../../lib/math/color';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 90년대 학생 책상 (2026-12-13 사용자 요청: 레트로 샘플 시트에서 5번을 골랐다. 전에는 화면을 덮는 호두나무 판 한 장).
@@ -78,8 +79,7 @@ export const DESK_EDGES = {
 
 /** 불투명 RGBA 픽셀을 캔버스에 올린다 */
 function pixelCanvas(size: number, pixels: Uint8ClampedArray<ArrayBuffer>): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  const canvas = newCanvas(size);
   canvas.getContext('2d')?.putImageData(new ImageData(pixels, size, size), 0, 0);
   return canvas;
 }
@@ -143,11 +143,6 @@ function planarUv(geometry: BufferGeometry, tile: number): BufferGeometry {
 
 // ---- 재질 ----
 
-const linear = (hex: number): [number, number, number] => {
-  const c = new Color(hex);
-  return [c.r, c.g, c.b];
-};
-
 export interface FinishOptions {
   readonly color?: number;
   readonly map?: Texture;
@@ -192,7 +187,7 @@ function boostedSun(boost: number): { readonly value: readonly number[] } {
 
 export function finish(o: FinishOptions): Material {
   return pbr({
-    baseColor: o.color === undefined ? [1, 1, 1] : linear(o.color),
+    baseColor: o.color === undefined ? [1, 1, 1] : linearHex(o.color),
     roughness: o.roughness,
     metallic: o.metallic,
     emissive: o.emissive instanceof Vector3 ? o.emissive : o.emissive ? [...o.emissive] : undefined,

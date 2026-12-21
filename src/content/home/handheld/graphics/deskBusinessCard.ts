@@ -1,9 +1,13 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, Vector3 } from 'three';
+import { BufferGeometry, CanvasTexture, Group, Mesh } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
 import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
-import { canvasTexture } from './canvasTexture';
+import { drawnTexture } from './canvasTexture';
+import { createRandom as seeded } from '../../../../lib/math/random';
+import { FONT_STACKS } from '../../canvasArt';
+import { atlasBox, type AtlasRect } from '../look/atlasBox';
+import { toThreeGeometry } from '../../../../lib/geometry/graphics/three';
 
 /**
  * 나무 명함꽂이에 세운 내 명함 (2026-12-13 사용자 요청·결정: 마우스와 달력 사이, 아이보리 종이, 새로 그린 픽셀 노을 마크).
@@ -45,12 +49,7 @@ export const CARD_TEXT = {
 } as const;
 
 /** 그림 한 장의 칸 (캔버스 픽셀, 왼쪽 위 기준) */
-interface Rect {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-}
+type Rect = AtlasRect;
 
 const ATLAS = { width: 1024, height: 1024 } as const;
 /** 명함 앞면: 1cm = 100px */
@@ -74,10 +73,7 @@ function solidRect(name: Solid): Rect {
   return { x: i * SOLID_SIZE * 2 + SOLID_SIZE / 2 - 2, y: SOLID_ROW + SOLID_SIZE / 2 - 2, w: 4, h: 4 };
 }
 
-const FONTS = {
-  serif: 'Georgia, "Times New Roman", Times, serif',
-  mono: '"Courier New", Courier, monospace',
-} as const;
+const FONTS = FONT_STACKS;
 
 const INK = { name: '#2b2233', line: '#6e5d70', link: '#3a3340', accent: '#e0733f' } as const;
 
@@ -100,18 +96,6 @@ export const SUNSET_MARK = [
   'wwwwwllwwwww',
 ] as const;
 const MARK_COLORS: Record<string, string> = { '.': '#4a2f6b', s: '#ffd27a', o: '#f38a4c', r: '#d9587a', w: '#2f2148', l: '#f6b46a' };
-
-/** 같은 씨앗이면 같은 수열 (그림이 늘 같다) */
-function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** 글자 사이를 벌려 쓴다 (작은 대문자 머리글) */
 function spacedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number): void {
@@ -212,61 +196,9 @@ export function drawBusinessCardAtlas(ctx: CanvasRenderingContext2D): void {
   });
 }
 
-/** 판 하나: origin에서 right·up 방향 네모. 그림 칸의 왼쪽 아래가 origin, 위가 up 쪽. 바깥은 right × up */
-function face(origin: Vector3, right: Vector3, up: Vector3, rect: Rect): BufferGeometry {
-  const a = origin;
-  const b = origin.clone().add(right);
-  const c = b.clone().add(up);
-  const d = origin.clone().add(up);
-  const u0 = rect.x / ATLAS.width;
-  const u1 = (rect.x + rect.w) / ATLAS.width;
-  const vTop = 1 - rect.y / ATLAS.height;
-  const vBottom = 1 - (rect.y + rect.h) / ATLAS.height;
-  const n = right.clone().cross(up).normalize();
-  const corners = [a, b, c, a, c, d];
-  const uvs = [
-    [u0, vBottom],
-    [u1, vBottom],
-    [u1, vTop],
-    [u0, vBottom],
-    [u1, vTop],
-    [u0, vTop],
-  ];
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(corners.flatMap((p) => [p.x, p.y, p.z]), 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(corners.flatMap(() => [n.x, n.y, n.z]), 3));
-  geometry.setAttribute('uv', new Float32BufferAttribute(uvs.flat(), 2));
-  return geometry;
-}
-
-/**
- * 상자 여섯 면: x [x0, x1], y [y0, y1], z [z0, z1]. 면마다 그림 칸.
- * 앞(−y)과 뒤(+y)·옆면은 그림 위가 +z, 윗면·밑면은 그림 위가 +y(뒤)다. 앞면은 앞에서 보면 오른쪽이 +x다.
- */
-function box(
-  [x0, x1]: readonly [number, number],
-  [y0, y1]: readonly [number, number],
-  [z0, z1]: readonly [number, number],
-  rects: { front: Rect; back: Rect; top: Rect; bottom: Rect; left: Rect; right: Rect },
-): BufferGeometry {
-  const w = x1 - x0;
-  const d = y1 - y0;
-  const h = z1 - z0;
-  const X = (s: number) => new Vector3(s, 0, 0);
-  const Y = (s: number) => new Vector3(0, s, 0);
-  const Z = (s: number) => new Vector3(0, 0, s);
-  const parts = [
-    face(new Vector3(x0, y0, z0), X(w), Z(h), rects.front),
-    face(new Vector3(x1, y1, z0), X(-w), Z(h), rects.back),
-    face(new Vector3(x0, y0, z1), X(w), Y(d), rects.top),
-    face(new Vector3(x0, y1, z0), X(w), Y(-d), rects.bottom),
-    face(new Vector3(x0, y1, z0), Y(-d), Z(h), rects.left),
-    face(new Vector3(x1, y0, z0), Y(d), Z(h), rects.right),
-  ];
-  const merged = mergeGeometries(parts);
-  for (const p of parts) p.dispose();
-  return merged;
-}
+/** 상자 여섯 면 (`atlasBox`). 면 차례는 앞 → 뒤 → 위 → 밑 → 왼쪽 → 오른쪽이다 */
+const box = (x: readonly [number, number], y: readonly [number, number], z: readonly [number, number], rects: Record<'front' | 'back' | 'top' | 'bottom' | 'left' | 'right', Rect>): BufferGeometry =>
+  toThreeGeometry(atlasBox(ATLAS, x, y, z, rects, ['front', 'back', 'top', 'bottom', 'left', 'right']));
 
 const allFaces = (rect: Rect) => ({ front: rect, back: rect, top: rect, bottom: rect, left: rect, right: rect });
 
@@ -317,13 +249,7 @@ export function businessCardFootprint(): { x: number; y: number }[] {
 // ---- 재질 ----
 
 function atlasTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = ATLAS.width;
-  canvas.height = ATLAS.height;
-  const ctx = canvas.getContext('2d');
-  if (ctx) drawBusinessCardAtlas(ctx);
-  const texture = canvasTexture(canvas, { anisotropy: 8 });
-  return texture;
+  return drawnTexture(ATLAS.width, ATLAS.height, drawBusinessCardAtlas, { anisotropy: 8 });
 }
 
 function businessCardMaterial(): PbrMaterial {

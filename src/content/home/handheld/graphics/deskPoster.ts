@@ -1,6 +1,8 @@
 import { type BufferGeometry, Group, Mesh, PlaneGeometry } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { finish, textureOf } from './studentDesk';
+import { createRandom as random } from '../../../../lib/math/random';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 모니터 뒤 벽에 붙인 영화 포스터 두 장 (2026-12-13 사용자 요청: 컴퓨터 뒤쪽 벽에 반지의 제왕이랑 슈퍼맨 영화 포스터).
@@ -76,24 +78,10 @@ export function posterGeometry(): BufferGeometry {
 
 type Ctx = CanvasRenderingContext2D;
 
-/** 시드로 정해지는 0~1 난수 */
-function random(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** 그림판과 그림 자리 (흰 여백 안쪽) */
 function sheet(): { canvas: HTMLCanvasElement; g: Ctx; W: number; H: number; art: { x: number; y: number; w: number; h: number } } {
   const [W, H] = POSTER.canvas;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  const canvas = newCanvas(W, H);
   const g = canvas.getContext('2d')!;
   g.fillStyle = '#efe6d2';
   g.fillRect(0, 0, W, H);

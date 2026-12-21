@@ -6,6 +6,7 @@ import { roundTo, viewTarget, type MainCamera } from '../cameraLayout';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { deskGroup } from './deskObjects';
 import { createDeskScene, type DeskScene } from './deskScene';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 편집기의 추상화 보기(`src/layout/`, docs/tools/abstractView.md)가 가져오는 메인 페이지 등록부. 추상화 보기는 콘텐츠 중 이 파일만 가져온다 (결정 L7).
@@ -94,8 +95,7 @@ export const ready = (): Promise<void> => usePbrBackend();
 /** 추상화 보기의 메인 페이지 장면 */
 export function createLayoutScene(): LayoutSceneView {
   const blank = () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 4;
+    const canvas = newCanvas(4);
     return canvas;
   };
   const desk: DeskScene = createDeskScene({ lcdCanvas: blank(), titleCanvas: blank(), title: '' });

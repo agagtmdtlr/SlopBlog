@@ -5,6 +5,7 @@ import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { wearFor, type WearKind } from './wear';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas, FONT_STACKS } from '../../canvasArt';
 
 /**
  * 게임기 왼쪽 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -219,9 +220,7 @@ export function drawKeycaps(keys: readonly Key[]): { canvas: HTMLCanvasElement; 
     shelf = Math.max(shelf, h);
   }
   const height = 2 ** Math.ceil(Math.log2(y + shelf + pad));
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const canvas = newCanvas(width, height);
   const ctx = canvas.getContext('2d');
   if (!ctx) return { canvas, cells };
 
@@ -270,14 +269,14 @@ export function drawKeycaps(keys: readonly Key[]): { canvas: HTMLCanvasElement; 
       const left = cell.x + CELL * 0.17;
       const top = cell.y + CELL * 0.15;
       if (single) {
-        ctx.font = `600 ${CELL * 0.34}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+        ctx.font = `600 ${CELL * 0.34}px ${FONT_STACKS.helvetica}`;
         ctx.fillText(key.legend[0], left, top);
       } else if (two) {
-        ctx.font = `600 ${CELL * 0.26}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+        ctx.font = `600 ${CELL * 0.26}px ${FONT_STACKS.helvetica}`;
         ctx.fillText(key.legend[0], left, top - CELL * 0.02);
         ctx.fillText(key.legend[1], left, top + CELL * 0.3);
       } else {
-        ctx.font = `600 ${CELL * 0.18}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+        ctx.font = `600 ${CELL * 0.18}px ${FONT_STACKS.helvetica}`;
         key.legend.forEach((line, l) => ctx.fillText(line, left, top + l * CELL * 0.22));
       }
       // 닳은 글자: 군데군데 바탕색 점으로 지운다.

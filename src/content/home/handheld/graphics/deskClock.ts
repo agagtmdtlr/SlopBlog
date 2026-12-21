@@ -6,6 +6,7 @@ import { type ClockReading, SEGMENTS, type Segment, clockReading, digitSegments,
 import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wearFor } from './wear';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 자리는 배치 파일 `layout.json`의 `clock`이고(편집기에서 옮긴다),
@@ -201,9 +202,7 @@ export function drawClockDisplay(canvas: HTMLCanvasElement, reading: ClockReadin
 
 /** 앞 책상에 번지는 붉은 빛 그림 (가운데가 밝은 타원) */
 function drawSpill(): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
+  const canvas = newCanvas(256, 128);
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
   ctx.setTransform(1, 0, 0, 0.5, 0, 0);
@@ -248,9 +247,7 @@ export function createDeskClock(floorZ: number): DeskClock {
   );
   face.add(plate);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = CANVAS.width;
-  canvas.height = CANVAS.height;
+  const canvas = newCanvas(CANVAS.width, CANVAS.height);
   const texture = canvasTexture(canvas, { anisotropy: 8 });
   const display = new Mesh(new PlaneGeometry(DISPLAY.width, DISPLAY.height), new MeshBasicMaterial({ map: texture, toneMapped: false }));
   display.name = 'clockDisplay';

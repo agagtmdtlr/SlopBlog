@@ -4,6 +4,13 @@ export type ColorSpace = 'linear' | 'srgb';
 /** sRGB 한 채널 → 선형 (three `SRGBToLinear`와 같은 식) */
 export const srgbToLinear = (c: number): number => (c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4));
 
+/** sRGB 16진 수(`0xff8800`) → 선형 r·g·b. three `new Color(hex)`의 r·g·b와 비트까지 같다 (메인 페이지 소품·공용 소품이 함께 쓴다) */
+export const linearHex = (hex: number): [number, number, number] => [
+  srgbToLinear(((hex >> 16) & 255) / 255),
+  srgbToLinear(((hex >> 8) & 255) / 255),
+  srgbToLinear((hex & 255) / 255),
+];
+
 /** 선형 한 채널 → sRGB (three `LinearToSRGB`와 같은 식) */
 export const linearToSrgb = (c: number): number => (c < 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 0.41666) - 0.055);
 

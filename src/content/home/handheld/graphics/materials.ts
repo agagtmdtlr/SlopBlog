@@ -1,4 +1,4 @@
-import { Color, type Texture } from 'three';
+import type { Texture } from 'three';
 import type { Finish, PlasticOptions } from '../../../../lib/handheld/graphics/skin';
 import { SURFACE_KINDS, type SceneLights } from '../../../../lib/shading';
 import { pbr, type PbrMaterial } from './pbr';
@@ -7,6 +7,7 @@ import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 import { wearFor } from './wear';
+import { linearHex } from '../../../../lib/math/color';
 
 /**
  * 모든 파츠가 함께 쓰는 환경 큐브 맵 (공유 uniform). 렌더러가 생긴 뒤 `handheldView`가 노을 지는 방 맵을 그려 넣는다.
@@ -71,11 +72,6 @@ export const ROOM_BOOST = {
 /** 월드 단위 1(몸체 너비)이 실제 몇 미터인지. 표면 결의 크기를 실제 기기(너비 9cm)에 맞춘다. */
 const METERS_PER_UNIT = 0.09;
 
-const linear = (hex: number): [number, number, number] => {
-  const c = new Color(hex);
-  return [c.r, c.g, c.b];
-};
-
 const SURFACE: Record<Finish, number> = {
   rough: SURFACE_KINDS.plastic,
   glossy: SURFACE_KINDS.glossyPlastic,
@@ -86,9 +82,9 @@ const SURFACE: Record<Finish, number> = {
 /** 게임기 플라스틱 재질. 공용 PBR 스타일(`lib/shading`)을 쓴다. */
 export function plastic(options: PlasticOptions): PbrMaterial {
   const finish = options.finish ?? 'flat';
-  const glow = options.glow ? linear(options.glow.color).map((v) => v * options.glow!.strength) : [0, 0, 0];
+  const glow = options.glow ? linearHex(options.glow.color).map((v) => v * options.glow!.strength) : [0, 0, 0];
   return pbr({
-    baseColor: linear(options.color),
+    baseColor: linearHex(options.color),
     roughness: options.roughness ?? 0.5,
     metallic: 0,
     emissive: glow as [number, number, number],

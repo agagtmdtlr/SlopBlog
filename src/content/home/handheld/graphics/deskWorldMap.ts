@@ -3,6 +3,8 @@ import { SURFACE_KINDS } from '../../../../lib/shading';
 import { finish, textureOf } from './studentDesk';
 import { createWorldMapDecor } from './deskWorldMapDecor';
 import { COMPASS_AT, EUROPE_REGION, HOME_DOODLE_AT, LAKES, LAND, MAP_ASPECT, MAP_LABELS, PINS, browserTimeZone, mapX, mapY, visitorPlace, wrappedMapX, type LonLat, type Region, type VisitorPlace } from './worldMap';
+import { createRandom as random } from '../../../../lib/math/random';
+import { newCanvas, FONT_STACKS } from '../../canvasArt';
 
 /**
  * 창문 아래 벽에 붙인 세계 지도 포스터 (2026-12-13 사용자 요청: 창문 아래 벽쪽에 세계 지도와 관련된 포스터).
@@ -113,24 +115,10 @@ export function worldMapRect(): { x: number; y: number; width: number; height: n
   return { x, y: 74, width, height: Math.round(width / MAP_ASPECT) };
 }
 
-/** 정해진 씨앗의 난수 (그림이 매번 같다) */
-function random(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** 포스터 그림 한 장. `timeZone`의 대표 도시에 방문자 핀을 꽂는다 (기본은 이 브라우저의 시간대) */
 export function drawWorldMapPoster(timeZone: string | undefined = browserTimeZone()): HTMLCanvasElement {
   const [W, H] = WORLD_MAP_POSTER.canvas;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  const canvas = newCanvas(W, H);
   const g = canvas.getContext('2d')!;
   const rand = random(1996);
 
@@ -332,7 +320,7 @@ function drawNeatline(g: CanvasRenderingContext2D, rect: { x: number; y: number;
 /** 손글씨 낙서 색 (빨간 사인펜) */
 const MARKER = 'rgba(206, 42, 38, 0.9)';
 /** 손글씨 글꼴: 기기에 있는 손글씨체, 없으면 필기체 (글자마다 흔들어 손으로 쓴 맛을 낸다) */
-const HANDWRITING = '"Segoe Print", "Bradley Hand", "Marker Felt", "Comic Sans MS", cursive';
+const HANDWRITING = FONT_STACKS.marker;
 
 /**
  * 주인이 사인펜으로 한국에 친 동그라미와 "I'm here!" 낙서 (2026-12-13 사용자 요청).

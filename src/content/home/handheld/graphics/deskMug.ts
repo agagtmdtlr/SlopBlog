@@ -17,6 +17,7 @@ import { homeNodeShaders, pbr, } from './pbr';
 import { wear } from './wear';
 import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas, prefersReducedMotion } from '../../canvasArt';
 
 /**
  * 키보드 앞에 놓인 커피 머그잔과 그 위로 오르는 김 (2026-12-13 사용자 요청: 커피를 채운 머그잔을 키보드 앞에, 김이 올라오는 효과).
@@ -205,9 +206,7 @@ function drawGlyph(ctx: CanvasRenderingContext2D, glyph: PrintGlyph, ox: number,
 
 /** 유약 그림: 아이보리 바탕에 옆면 문구를 검게 찍고, 맨 위 띠는 입술·안쪽 크림색이다 */
 function glazeTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = GLAZE.width;
-  canvas.height = GLAZE.height;
+  const canvas = newCanvas(GLAZE.width, GLAZE.height);
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -236,8 +235,7 @@ function glazeTexture(): CanvasTexture {
 
 /** 커피 면 그림: 가운데 짙은 블랙커피, 벽에 닿는 가장자리가 조금 밝은 갈색 고리 */
 function coffeeTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  const canvas = newCanvas(128);
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -330,7 +328,7 @@ export function mugBodyGeometry(): BufferGeometry {
 
 
 /** 움직임 줄이기면 김은 멈춘 한 장면이다 */
-const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = prefersReducedMotion;
 
 /** 커피 김 판: 원점은 판 아래 가운데(커피 면), 높이 방향이 z다. 그릴 때마다 시간을 넣고 카메라 쪽으로 돈다 */
 function createSteam(): Mesh {

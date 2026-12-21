@@ -2,6 +2,7 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Repe
 import { resourceCache, resourceKey } from '../../../../lib/resourceCache';
 import { smooth, tileNoise } from '../deskPaint';
 import { textureOf } from './studentDesk';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 커튼 면 결 (2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게). 그림 한 장(uv 0 ~ 1, 커튼에서 약 20cm)에
@@ -137,8 +138,7 @@ export function weaveTexture(source: WeaveSource = weaveField): { map: ReturnTyp
     const l = gray[i] / 255;
     sum += l <= 0.04045 ? l / 12.92 : Math.pow((l + 0.055) / 1.055, 2.4);
   }
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  const canvas = newCanvas(size);
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const image = ctx.createImageData(size, size);
