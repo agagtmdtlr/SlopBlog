@@ -78,6 +78,41 @@ export function resumeSync(ctx, { log = console.log, fetch = fetchOrigin } = {})
   return { status: 'merged', behind, committed: saves };
 }
 
+/**
+ * 원래 폴더가 main이 아닌 브랜치(PR 브랜치를 받아 둔 것 등)일 때 (docs/dev/environments.md "원래 폴더가 main이 아닐 때").
+ * main은 합치지 않는다: 내 PC에 병합 커밋이 생기면 그 브랜치를 push하는 쪽(클라우드 세션 등)과 갈라진다.
+ * 원격 같은 이름 브랜치가 앞서 있고 바꾼 파일이 없으면 빨리 감기만 한다.
+ * 결과: 'offline' | 'no-remote' | 'current' | 'moved' | 'dirty' | 'diverged'
+ */
+export function followBranch(ctx, { log = console.log, fetch = fetchOrigin } = {}) {
+  log(`원래 폴더가 main이 아닌 ${ctx.branch}에 있습니다. main은 합치지 않고 이 브랜치 그대로 엽니다`);
+  log('  PR을 편집기로 볼 때는 원래 폴더를 main에 두고 npm run demo -- <PR 번호> --edit. 다 보면 git switch main');
+  try {
+    fetch(ctx.mainRoot);
+  } catch (error) {
+    if (!(error instanceof TaskError)) throw error;
+    log('원격을 받지 못해 지금 상태로 엽니다');
+    return 'offline';
+  }
+  const remote = revParse(`origin/${ctx.branch}`, ctx.top);
+  if (!remote) return 'no-remote';
+  if (isAncestor(remote, 'HEAD', ctx.top)) return 'current';
+  if (!isAncestor('HEAD', remote, ctx.top)) {
+    log(`이 폴더의 ${ctx.branch}가 원격과 갈라져 원격 최신을 받지 않습니다`);
+    return 'diverged';
+  }
+  const dirty = dirtyFiles(ctx.top);
+  if (dirty.length > 0) {
+    log(`바꾼 파일이 있어 원격 최신을 받지 않습니다: ${dirty.join(', ')}`);
+    return 'dirty';
+  }
+  const lock = tryGit(['rev-parse', 'HEAD:package-lock.json'], ctx.top);
+  git(['merge', '--ff-only', '--quiet', remote], ctx.top);
+  log(`원격 ${ctx.branch}의 최신 커밋(${remote.slice(0, 7)})을 받았습니다`);
+  if (tryGit(['rev-parse', 'HEAD:package-lock.json'], ctx.top) !== lock) log('  의존성(package-lock.json)이 바뀌었습니다. 서버가 뜨지 않으면 npm ci');
+  return 'moved';
+}
+
 /** 원래 폴더에서 열 때: main을 origin/main으로 빨리 감는다. 실패하거나 다른 명령이 잠금을 쥐었으면 알리고 지나간다 */
 export function catchUpView(ctx, { log = console.log, fetch = fetchOrigin } = {}) {
   try {

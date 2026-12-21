@@ -10,12 +10,13 @@
 // 이 명령이 띄운 서버는 Ctrl+C로 끄고, 받은 미리 보기 자리도 그때 돌려준다.
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { findPr, runGh } from '../git/pr.mjs';
 import { TaskError, context, mainServerPort, portInUse, startTask } from '../git/task.mjs';
 import { BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, claimPreview, releasePreview, touchPreview, worktreesHome } from '../git/state.mjs';
 import { askChoice, contentChoices } from './menu.mjs';
-import { catchUpView, resumeSync } from './resume.mjs';
+import { catchUpView, followBranch, resumeSync } from './resume.mjs';
 import { SlotError, slotCommand } from './slot.mjs';
 
 /** 원래 폴더 서버 포트 (.claude/launch.json `gameblog`) */
@@ -111,6 +112,25 @@ export async function waitForPort(port, child, { timeoutMs = 60_000 } = {}) {
   fail(`${timeoutMs / 1000}초 안에 포트 ${port}에 서버가 뜨지 않았습니다`);
 }
 
+/** 원래 폴더(워크트리가 아닌 저장소 폴더)인가. main이 아닌 브랜치를 받아 둔 원래 폴더를 작업 워크트리와 가른다 */
+export function isOriginalFolder(ctx) {
+  const [a, b] = [resolve(ctx.top), resolve(ctx.mainRoot)];
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+/**
+ * 원래 폴더가 열린 PR의 브랜치에 있으면 그 PR 번호 (`npm run edit`이 PR 편집기 보기로 넘긴다, 2026-12-21 사용자 요청).
+ * 작업 워크트리, main, `--topic`, PR이 없는 브랜치, PR을 못 읽으면(gh 로그인 없음 등) null: 그때는 하던 대로 연다
+ */
+export function prToDemo(ctx, options, find = (branch) => findPr(runGh, ctx.top, branch)) {
+  if (options.topic || !ctx.branch || ctx.branch === 'main' || !isOriginalFolder(ctx)) return null;
+  try {
+    return find(ctx.branch)?.number ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** 원래 폴더에서 --topic이면 워크트리를 만들거나 찾아 그 경로를 돌려준다 */
 async function worktreeFor(ctx, topic, log) {
   const branch = `feature/${topic}`;
@@ -150,13 +170,17 @@ async function plan(options, log) {
   }
   if (result.took) log(`${result.took}의 자리를 넘겨받았습니다`);
   // 최신 main 받기 (resume.mjs). 이 워크트리 서버가 떠 있으면 열린 편집기가 옛 값을 다시 저장할 수 있어 받지 않는다.
+  // 원래 폴더가 main이 아닌 브랜치면(PR 브랜치를 받아 둔 것) main을 합치지 않고 그 브랜치의 원격 최신만 받는다 (followBranch).
+  const original = isOriginalFolder(ctx);
   if (running) log('이 워크트리 서버가 이미 떠 있어 최신 main을 받지 않습니다. 받으려면 그 서버를 Ctrl+C로 끄고 다시 엽니다');
+  else if (original) followBranch(ctx, { log });
   else resumeSync(ctx, { log });
   if (!existsSync(join(ctx.top, 'node_modules/vite/bin/vite.js'))) {
     releasePreview(ctx.dir, ctx.branch);
     fail(`이 워크트리에 node_modules가 없습니다 (의존성이 main과 다름). ${ctx.top}에서 npm ci 뒤 다시 엽니다`);
   }
-  log(`${ctx.branch} (${ctx.top}) → 저장은 이 워크트리의 tuning.json에`);
+  if (original) log(`${ctx.branch} (${ctx.top}) → 저장은 원래 폴더 파일에. main으로 돌아가기 전에 되돌리거나 이 브랜치에 커밋합니다`);
+  else log(`${ctx.branch} (${ctx.top}) → 저장은 이 워크트리의 tuning.json에`);
   return {
     port: PREVIEW_PORT,
     root: ctx.top,
@@ -184,6 +208,14 @@ async function chooseMissing(options, interactive) {
 /** 편집기를 브라우저로 연다 */
 export async function editTask({ argv = [], log = console.log, interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY) } = {}) {
   const options = parseArgs(argv);
+  // 원래 폴더가 PR 브랜치에 있으면 그 PR을 PR 보기 전용 폴더에서 편집기로 연다: main을 합치지 않고 원래 폴더도 건드리지 않는다
+  const prNumber = prToDemo(context(process.cwd()), options);
+  if (prNumber !== null) {
+    log(`원래 폴더가 PR #${prNumber}의 브랜치에 있어 PR 편집기 보기로 엽니다 (npm run demo -- ${prNumber} --edit). 원래 폴더는 그대로 두니, 다 보면 git switch main`);
+    const { demo } = await import('./demo.mjs');
+    await demo({ argv: [String(prNumber), '--edit', ...(options.open ? [] : ['--no-open'])], log });
+    return;
+  }
   await chooseMissing(options, interactive);
   const server = await plan(options, log);
   const url = editUrl(server.port, editQuery(readContents(server.root), options.id, { registered: readRegistered(server.root), mode: options.mode }));
