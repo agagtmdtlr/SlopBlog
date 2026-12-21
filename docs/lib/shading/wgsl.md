@@ -51,7 +51,8 @@ const wood = new Material(PBR_MATERIAL.name, { baseColor: [0.4, 0.25, 0.1], roug
 | `pbr` | `baseColor`(선형)·`metallic`·`roughness`·`emissive`·`opacity`·`exposure`·`sheen`·`sheenRoughness`·`translucency`·`surface`·`metersPerUnit`·`mapBump`·`normalScale`·`alphaTest`·`wearWeights`·`wearEdge`·`wearStrength`·`wearTile` | `MAP`·`MAP_BUMP`·`METAL_ROUGH_MAP`·`NORMAL_MAP`·`SURFACE`·`WEAR`·`SHEEN`·`TRANSLUCENCY`·`ALPHA_TEST`·`DOUBLE_SIDED` | `opacity` < 1이면 반투명 통·미리 곱한 알파·그림자 드리우지 않음 |
 
 - `pbr` 텍스처 자리: `map`(바탕색, sRGB)·`metalRough`(초록 거칠기·파랑 금속)·`normalMap`(glTF 꼴)·`wear`(`drawWearMap` 그림). 변형을 켜야 읽는다.
-- `pbr` 빛: 해(`frame.lightDirection`·`lightColor` × `receivedShadow`) + 판 광원 + 하늘·땅 반구 앰비언트 + `emissive`, × `exposure`, 프레임 톤 매핑 뒤 `outputFromLinear`로 낸다. 톤 매핑 없음(2)은 HDR 카메라 모듈이 노출·톤을 맡는다 (후처리 체인의 선형 타깃).
+- `pbr` 빛: 해(`frame.lightDirection`·`lightColor` × `receivedShadow`) + 판 광원 + 하늘·땅 반구 앰비언트(하늘 가림 `skyVisibility`만큼 하늘 빛, 그 절반만큼 땅 빛을 줄인다, [../render/sceneReads.md](../render/sceneReads.md) "하늘 가림") + `emissive`, × `exposure`, 프레임 톤 매핑 뒤 `outputFromLinear`로 낸다. 톤 매핑 없음(2)은 HDR 카메라 모듈이 노출·톤을 맡는다 (후처리 체인의 선형 타깃).
+- 깊이 보기(그림자·하늘 가림)에서 `ALPHA_TEST` 재질은 조각 함수 `fsDepth`로 바탕색 그림 알파를 잘라 버린다 (타입의 `depthFragment`).
 - 무늬(`SURFACE`)·해짐(`WEAR`)은 물체 자체 좌표 × 객체 크기에 붙는다 (three 길 `positionGeometry × modelScale.x`).
 
 ## 색
@@ -70,7 +71,7 @@ gpu 길 메인 패스는 캔버스를 sRGB 보기로 그린다 ([../gpu.md](../g
 
 ## TSL판과 다른 곳
 
-- 하늘 가림(`occlusion`)·해 가림 그림(`lightMask`)·화면 빛 그림자·편집기 회색 흙 보기는 아직 없다 (`coat`는 위 "콘텐츠 막"). 메인 페이지·재질 격자 콘텐츠를 옮길 때 더한다.
+- 해 가림 그림(`lightMask`)·화면 빛 그림자·편집기 회색 흙 보기는 아직 없다 (`coat`는 위 "콘텐츠 막"). 메인 페이지를 옮길 때 더한다. 하늘 가림(`occlusion`)은 재질 값이 아니라 render 층 기능(`SkyOcclusionFeature`)이 패스 묶음으로 넘긴다.
 - 재질 값을 그리기마다 읽는 공유(`pbrShareKey`·`objectFloat`)는 필요 없다: 값은 재질 uniform, 구조는 변형 키라 같은 구조는 파이프라인 하나다.
 - 알파 자르기는 조각 끝에서 버린다 (미분·`textureSample`을 고른 흐름에 두려고).
 

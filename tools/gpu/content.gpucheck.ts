@@ -16,6 +16,9 @@ import { normalize } from '../../src/lib/math/math';
 import { savedTerrain } from '../../src/content/planet/objects/terrain';
 import { TUNED as PLANET } from '../../src/content/planet/tuning';
 import { TUNED as OVERGROWN } from '../../src/content/overgrown/tuning';
+import { SPONZA_FLY, SPONZA_START, sponzaEnvironment } from '../../src/content/sponza';
+import { TUNED as SPONZA } from '../../src/content/sponza/tuning';
+import { parseGlb, withoutTextures } from '../../src/lib/gltf';
 
 
 /** 기차의 카메라·빛 (`TrainContent.render`와 같다) */
@@ -133,6 +136,56 @@ const CASES: ContentCase[] = [
     },
   },
 ];
+
+/**
+ * Sponza 모델 (리소스 `sponza/model`, 21MB라 저장소에 없다): `SPONZA_GLB`(기본 /tmp/assets/sponza.glb)에 받아 둔 것이 있으면 견준다.
+ * Node에는 그림 풀기가 없어 두 길 모두 그림을 뺀 같은 모델로 그린다 (재질 값·그림자·하늘 가림·하늘을 견준다).
+ */
+const SPONZA_GLB = await (async () => {
+  const { existsSync, readFileSync } = await import('node:fs');
+  const path = process.env.SPONZA_GLB ?? '/tmp/assets/sponza.glb';
+  if (!existsSync(path)) return null;
+  const raw = readFileSync(path);
+  return withoutTextures(parseGlb(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer));
+})();
+
+if (SPONZA_GLB) {
+  const glb = SPONZA_GLB;
+  // 시작 자리(아트리움 한쪽 끝 눈높이)와 마당 가운데에서 뚫린 지붕(하늘·해 쪽 벽)을 올려다본 자리.
+  // 천은 멈추고 후처리(블룸·HDR 카메라)는 빼고 장면만 견준다 (재질이 ACES로 누른다)
+  const spots: [name: string, at?: { position: [number, number, number]; yaw: number; pitch: number }][] = [
+    ['sponza'],
+    ['sponza-sky', { position: [2, 1.7, 0.5], yaw: -2.2, pitch: 0.75 }],
+  ];
+  for (const [name, at] of spots) {
+    CASES.push({
+      name,
+      view: () => sponzaView(at),
+      async three(graphics) {
+        const { SponzaLayer } = await import('../../src/content/sponza/graphics/sponzaLayer');
+        const { SponzaSky } = await import('../../src/content/sponza/graphics/skyDome');
+        graphics.addLayer(new SponzaSky());
+        const layer = new SponzaLayer((e) => { throw e; }, { source: glb.slice(0), cloth: false });
+        graphics.addLayer(layer);
+        await layer.ready;
+      },
+      async gpu(render) {
+        const { SponzaGpuScene } = await import('../../src/content/sponza/graphics/gpu/sponzaGpuScene');
+        const scene = new SponzaGpuScene(render, { source: async () => glb.slice(0), decode: null, cloth: false, onError: (e) => { throw e; } });
+        await scene.ready;
+        return { sync: () => scene.sync(sponzaView(at), false), dispose: () => scene.dispose() };
+      },
+    });
+  }
+}
+
+/** Sponza 시작 카메라·빛 (`SponzaContent.render`와 같다) */
+function sponzaView(at: { position: [number, number, number]; yaw: number; pitch: number } = SPONZA_START): FrameView {
+  const camera = new FlyCamera(at.position, SPONZA_FLY);
+  camera.yaw = at.yaw;
+  camera.pitch = at.pitch;
+  return { camera: camera.view(0, SPONZA.environment.fovDegrees, 120), environment: sponzaEnvironment() };
+}
 
 /** 이끼 낀 게임기의 시작 카메라·빛 (`OvergrownContent`와 같다) */
 function overgrownView(): FrameView {

@@ -1,5 +1,6 @@
-import { type BufferAttribute, DynamicDrawUsage, Matrix3, Matrix4, type Mesh, Vector3 } from 'three';
 import { createMeshCloth, flutter, gust, type MeshCloth, type WindField } from '../../../lib/cloth';
+import { Matrix4 } from '../../../lib/math/matrix4';
+import type { Vec3 } from '../../../lib/math/math';
 import type { CameraView } from '../../../runtime/frame';
 
 /**
@@ -10,6 +11,7 @@ import type { CameraView } from '../../../runtime/frame';
  * 바람은 아트리움을 가로지르는 산들바람 하나다: 방향이 천천히 돌고 세졌다 잦아들며, 천을 타고 오르는 물결로 펄럭인다.
  * 시뮬레이션은 월드 미터 단위의 천 틀(x 아트리움 쪽, y 천 폭, z 위)에서 하고 메시 자리·법선으로 되돌려 쓴다.
  * 카메라가 보는 쪽에 있고 `farthest`보다 가까운 천만 푼다 (나머지는 그 모양 그대로 멈춘다).
+ * three.js를 쓰지 않는다: 두 그리기 길(three 길 `SponzaLayer`, gpu 길 `SponzaGpuScene`)이 메시 자리·법선 배열(`ClothSurface`)을 넘긴다.
  */
 export const SPONZA_CLOTH = {
   /** glTF 재질 번호 (리소스 `sponza/model`. 이름이 없어 번호로 고른다): 1층 커튼, 2층 장식천 */
@@ -47,8 +49,19 @@ export function sponzaClothKind(material: number | undefined): SponzaClothKind |
   return null;
 }
 
+/**
+ * 천으로 움직일 메시 하나 (두 그리기 길이 넘긴다): 제 것인 자리·법선 배열(메시 좌표, 다른 메시와 나눠 쓰지 않는다),
+ * 메시의 월드 행렬(열 우선 16), 배열을 고쳐 쓴 뒤 부르는 알림(GPU에 다시 올리기)
+ */
+export interface ClothSurface {
+  readonly positions: Float32Array;
+  readonly normals: Float32Array;
+  readonly world: ArrayLike<number>;
+  written(): void;
+}
+
 interface ClothPiece {
-  readonly mesh: Mesh;
+  readonly surface: ClothSurface;
   readonly sim: MeshCloth;
   readonly wind: WindField;
   /** 천 틀 자리·법선 (시뮬레이션이 고친다)과 바람 없는 법선 */
@@ -58,10 +71,8 @@ interface ClothPiece {
   /** 천 틀 → 메시 자리: 월드 = 천 틀 축 바꿈, 메시 = 월드 역행렬 */
   readonly toMesh: Float64Array;
   readonly normalToMesh: Float64Array;
-  readonly position: BufferAttribute;
-  readonly normal: BufferAttribute;
   /** 월드 둘레 구 (보이는지 볼 때) */
-  readonly center: Vector3;
+  readonly center: Vec3;
   readonly radius: number;
   /** 첫 걸음을 늦출 프레임 수 (장마다 번갈아 걸음을 가게) */
   delay: number;
@@ -74,35 +85,33 @@ export class SponzaCloth {
   changed = false;
   private readonly pieces: ClothPiece[] = [];
 
-  add(mesh: Mesh, kind: SponzaClothKind): void {
-    const geometry = mesh.geometry;
-    const position = geometry.getAttribute('position') as BufferAttribute;
-    const normal = geometry.getAttribute('normal') as BufferAttribute;
-    if (!position?.isBufferAttribute || !normal?.isBufferAttribute || position.itemSize !== 3 || normal.itemSize !== 3) return;
-    // glTF 버퍼를 다른 메시와 나눠 쓸 수 있어 제 배열로 떼어 낸다
-    position.array = Float32Array.from(position.array as ArrayLike<number>);
-    normal.array = Float32Array.from(normal.array as ArrayLike<number>);
-    position.setUsage(DynamicDrawUsage);
-    normal.setUsage(DynamicDrawUsage);
-    const count = position.count;
-
-    mesh.updateWorldMatrix(true, false);
-    const world = mesh.matrixWorld;
-    const normalMatrix = new Matrix3().getNormalMatrix(world);
-    const p = new Vector3();
+  /**
+   * 메시 하나를 천으로 더한다. 바람에 밀려 나갈 수 있는 거리(메시 단위)를 돌려준다: 부르는 쪽이 경계 구를 그만큼 넓혀
+   * 흔들린 천이 화면 밖으로 잘려 나가지 않게 한다.
+   */
+  add(surface: ClothSurface, kind: SponzaClothKind): number {
+    const position = surface.positions;
+    const normal = surface.normals;
+    const count = position.length / 3;
+    const world = new Matrix4().fromArray(surface.world);
+    const w = world.elements;
+    const normalMatrix = normalMatrixOf(w);
     const worldPoints = new Float32Array(count * 3);
-    const box = { min: new Vector3(Infinity, Infinity, Infinity), max: new Vector3(-Infinity, -Infinity, -Infinity) };
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
     for (let k = 0; k < count; k++) {
-      p.fromBufferAttribute(position, k).applyMatrix4(world);
-      p.toArray(worldPoints, k * 3);
-      box.min.min(p);
-      box.max.max(p);
+      const p = applyPoint(w, position[k * 3], position[k * 3 + 1], position[k * 3 + 2]);
+      worldPoints.set(p, k * 3);
+      for (let c = 0; c < 3; c++) {
+        min[c] = Math.min(min[c], p[c]);
+        max[c] = Math.max(max[c], p[c]);
+      }
     }
-    const center = box.min.clone().add(box.max).multiplyScalar(0.5);
+    const center: Vec3 = [(min[0] + max[0]) * 0.5, (min[1] + max[1]) * 0.5, (min[2] + max[2]) * 0.5];
     // 천 면에 수직인 축: 수평 두 축 가운데 짧은 쪽. 앞(+x)은 아트리움 가운데(월드 원점) 쪽이다
-    const normalAxis = box.max.z - box.min.z < box.max.x - box.min.x ? 2 : 0;
+    const normalAxis = max[2] - min[2] < max[0] - min[0] ? 2 : 0;
     const widthAxis = normalAxis === 2 ? 0 : 2;
-    const sign = center.getComponent(normalAxis) > 0 ? -1 : 1;
+    const sign = center[normalAxis] > 0 ? -1 : 1;
     // 월드 → 천 틀 (x = sign × 수직 축, y = 폭 축, z = 위)
     const toFrame = new Matrix4();
     const e = toFrame.elements;
@@ -112,20 +121,19 @@ export class SponzaCloth {
     e[1 * 4 + 2] = 1;
     e[15] = 1;
     const frameToWorld = toFrame.clone().invert();
-    const toMesh = new Matrix4().copy(world).invert().multiply(frameToWorld);
-    const normalToMesh = new Matrix3().getNormalMatrix(new Matrix4().copy(world).invert()).multiply(new Matrix3().setFromMatrix4(frameToWorld));
+    const worldInverse = world.clone().invert();
+    const toMesh = worldInverse.clone().multiply(frameToWorld);
+    const normalToMesh = multiply3(normalMatrixOf(worldInverse.elements), upper3(frameToWorld.elements));
 
     const framePosition = new Float32Array(count * 3);
     const restNormal = new Float32Array(count * 3);
-    const n = new Vector3();
-    const frameNormalMatrix = new Matrix3().setFromMatrix4(toFrame).multiply(normalMatrix);
+    const frameNormalMatrix = multiply3(upper3(toFrame.elements), normalMatrix);
     let floor = Infinity;
     for (let k = 0; k < count; k++) {
-      p.fromArray(worldPoints, k * 3).applyMatrix4(toFrame);
-      p.toArray(framePosition, k * 3);
-      floor = Math.min(floor, p.z);
-      n.fromBufferAttribute(normal, k).applyMatrix3(frameNormalMatrix).normalize();
-      n.toArray(restNormal, k * 3);
+      const p = applyPoint(toFrame.elements, worldPoints[k * 3], worldPoints[k * 3 + 1], worldPoints[k * 3 + 2]);
+      framePosition.set(p, k * 3);
+      floor = Math.min(floor, p[2]);
+      restNormal.set(applyNormal(frameNormalMatrix, normal[k * 3], normal[k * 3 + 1], normal[k * 3 + 2]), k * 3);
     }
 
     const c = SPONZA_CLOTH;
@@ -145,41 +153,36 @@ export class SponzaCloth {
       step: c.step,
     });
     const seed = this.pieces.length * 1.7 + 0.4;
-    const w = c.wind;
+    const wf = c.wind;
     const wind: WindField = (_x, y, z, seconds, out) => {
       // 아트리움을 가로지르는 바람 (월드 z 몫이 천을 앞뒤로 민다, 방향이 천천히 돈다)
-      const across = Math.cos(w.turn * seconds + 0.6 * Math.sin(0.031 * seconds));
-      const v = look.speed * (w.calm + (1 - w.calm) * gust(seconds, w.gustRate)) * flutter(z, y, seconds, seed, w.turbulence, w.flutterScale);
+      const across = Math.cos(wf.turn * seconds + 0.6 * Math.sin(0.031 * seconds));
+      const v = look.speed * (wf.calm + (1 - wf.calm) * gust(seconds, wf.gustRate)) * flutter(z, y, seconds, seed, wf.turbulence, wf.flutterScale);
       const worldAcross = across * v;
-      const worldAlong = w.along * v;
+      const worldAlong = wf.along * v;
       // 월드 (along: x, across: z) → 천 틀 (x = sign × 수직 축, y = 폭 축)
       out[0] = sign * (normalAxis === 2 ? worldAcross : worldAlong);
       out[1] = widthAxis === 0 ? worldAlong : worldAcross;
       out[2] = 0;
     };
-    const size = box.max.clone().sub(box.min).length() / 2;
-    // 바람에 밀려도 화면 밖으로 잘려 나가지 않게 경계 구를 넉넉히 둔다 (메시 단위)
-    geometry.computeBoundingSphere();
-    const scale = world.getMaxScaleOnAxis() || 1;
-    if (geometry.boundingSphere) geometry.boundingSphere.radius += look.reach / scale;
+    const size = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2;
 
     this.pieces.push({
-      mesh,
+      surface,
       sim,
       wind,
       framePosition: Float32Array.from(framePosition),
       frameNormal: Float32Array.from(restNormal),
       restNormal,
       toMesh: Float64Array.from(toMesh.elements),
-      normalToMesh: Float64Array.from(normalToMesh.elements),
-      position,
-      normal,
+      normalToMesh,
       center,
       radius: size + look.reach,
       delay: this.pieces.length % 2,
     });
     this.stats.pieces++;
     this.stats.vertices += sim.moving;
+    return look.reach / (world.getMaxScaleOnAxis() || 1);
   }
 
   /** 시각(초)까지 바람에 움직인다. `camera`가 보는 쪽 천만 푼다 */
@@ -202,14 +205,64 @@ export class SponzaCloth {
   }
 }
 
+/** 열 우선 4×4의 점 변환 (아핀) */
+function applyPoint(m: ArrayLike<number>, x: number, y: number, z: number): Vec3 {
+  return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+}
+
+/** 열 우선 3×3으로 법선을 옮기고 정규화한다 */
+function applyNormal(m: ArrayLike<number>, x: number, y: number, z: number): Vec3 {
+  const ox = m[0] * x + m[3] * y + m[6] * z;
+  const oy = m[1] * x + m[4] * y + m[7] * z;
+  const oz = m[2] * x + m[5] * y + m[8] * z;
+  const len = Math.hypot(ox, oy, oz) || 1;
+  return [ox / len, oy / len, oz / len];
+}
+
+/** 4×4의 위 3×3 (열 우선 9) */
+function upper3(m: ArrayLike<number>): Float64Array {
+  return Float64Array.from([m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]]);
+}
+
+/** 3×3 곱 a · b (열 우선) */
+function multiply3(a: ArrayLike<number>, b: ArrayLike<number>): Float64Array {
+  const out = new Float64Array(9);
+  for (let col = 0; col < 3; col++) {
+    for (let row = 0; row < 3; row++) {
+      out[col * 3 + row] = a[row] * b[col * 3] + a[3 + row] * b[col * 3 + 1] + a[6 + row] * b[col * 3 + 2];
+    }
+  }
+  return out;
+}
+
+/** 4×4 월드 행렬의 법선 행렬: 위 3×3의 역전치 (three `Matrix3.getNormalMatrix`) */
+function normalMatrixOf(m: ArrayLike<number>): Float64Array {
+  const [a, b, c, d, e, f, g, h, i] = upper3(m);
+  // 열 우선 [a d g; b e h; c f i]
+  const det = a * (e * i - h * f) - d * (b * i - h * c) + g * (b * f - e * c);
+  const inv = det === 0 ? 0 : 1 / det;
+  // 역행렬의 전치 = 여인수 행렬 / det
+  return Float64Array.from([
+    (e * i - f * h) * inv,
+    (g * f - d * i) * inv,
+    (d * h - g * e) * inv,
+    (h * c - b * i) * inv,
+    (a * i - g * c) * inv,
+    (g * b - a * h) * inv,
+    (b * f - e * c) * inv,
+    (d * c - a * f) * inv,
+    (a * e - d * b) * inv,
+  ]);
+}
+
 /** 천 틀 자리·법선을 메시 속성으로 되돌려 쓴다 */
 function writeBack(piece: ClothPiece): void {
   const m = piece.toMesh;
   const r = piece.normalToMesh;
   const src = piece.framePosition;
   const srcN = piece.frameNormal;
-  const pos = piece.position.array as Float32Array;
-  const nor = piece.normal.array as Float32Array;
+  const pos = piece.surface.positions;
+  const nor = piece.surface.normals;
   for (let k = 0; k < pos.length; k += 3) {
     const x = src[k];
     const y = src[k + 1];
@@ -228,15 +281,14 @@ function writeBack(piece: ClothPiece): void {
     nor[k + 1] = oy / len;
     nor[k + 2] = oz / len;
   }
-  piece.position.needsUpdate = true;
-  piece.normal.needsUpdate = true;
+  piece.surface.written();
 }
 
 /**
  * 카메라가 보는 쪽에 구가 조금이라도 드는지. 화면 비율을 몰라 세로 시야각을 넓은 화면(가로 2.4배)까지 덮는 원뿔로 본다.
  * `farthest`보다 먼 구는 보이지 않는 것으로 친다.
  */
-export function inView(camera: CameraView, center: Vector3, radius: number, farthest = Number.POSITIVE_INFINITY): boolean {
+export function inView(camera: CameraView, center: Vec3, radius: number, farthest = Number.POSITIVE_INFINITY): boolean {
   const [px, py, pz] = camera.position;
   const [tx, ty, tz] = camera.target;
   let fx = tx - px;
@@ -246,9 +298,9 @@ export function inView(camera: CameraView, center: Vector3, radius: number, fart
   fx /= fl;
   fy /= fl;
   fz /= fl;
-  const cx = center.x - px;
-  const cy = center.y - py;
-  const cz = center.z - pz;
+  const cx = center[0] - px;
+  const cy = center[1] - py;
+  const cz = center[2] - pz;
   const distance = Math.hypot(cx, cy, cz);
   if (distance <= radius) return true;
   if (distance - radius > farthest) return false;

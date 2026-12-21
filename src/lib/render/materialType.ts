@@ -65,6 +65,11 @@ export interface MaterialType {
   readonly shader: string;
   /** 파이프라인 상태. 재질 값에 따라 바뀌면 함수로 (반환이 바뀌면 다른 파이프라인) */
   readonly state?: Partial<MaterialState> | ((material: Material) => Partial<MaterialState>);
+  /**
+   * 깊이만 그리는 보기에서 쓸 조각 함수 (보통은 조각 단계 없이 그린다): 변형 `when`을 켠 재질만 템플릿의 `entry`를 부른다
+   * (알파로 자르는 잎·천이 그림자·하늘 가림에서도 구멍을 내게, `discard`만 한다)
+   */
+  readonly depthFragment?: { readonly entry: string; readonly when: string };
 }
 
 /** 등록된 타입과 그 스키마에서 만든 uniform 레이아웃 */

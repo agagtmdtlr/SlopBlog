@@ -1,6 +1,6 @@
 import { BIND_GROUP, SEMANTICS, type VertexBufferDesc, type VertexSemantic } from '../gpu';
 import type { MaterialDefine } from '../scene';
-import { FRAME_LAYOUT, OBJECT_LAYOUT, PASS_LAYOUT } from './frameUniforms';
+import { FRAME_LAYOUT, OBJECT_LAYOUT, OCCLUSION_LAYOUT, PASS_LAYOUT, SKY_OCCLUSION_VIEWS } from './frameUniforms';
 import type { MaterialTypeEntry } from './materialType';
 import type { ShaderLibrary } from './shaderLibrary';
 
@@ -102,6 +102,44 @@ fn receivedShadow(world: vec3f, normal: vec3f) -> f32 {
 }`;
 
 /**
+ * 머리에 늘 드는 하늘 가림 읽기 (그룹 1 자리 5·6, docs/lib/render/sceneReads.md "하늘 가림", three 길 PBR `skyVisibility`와 같은 식):
+ * 하늘 쪽 방향마다 그린 깊이 그림으로 그 방향 하늘이 보이는지 보고, 면이 그 방향을 향한 만큼(법선·방향 내적) 무게를 준 평균을 낸다.
+ * 무게가 작으면(아래를 보는 면) 고른 평균으로 옮겨 간다. 결과는 세기(`params.z`)만큼 1에서 섞는다. 기능이 없으면 방향 수가 0이라 1이다.
+ */
+const SKY_OCCLUSION_HELPERS = /* wgsl */ `fn skyVisibility(world: vec3f, normal: vec3f) -> f32 {
+  let params = occlusionData.params;
+  let views = i32(params.x + 0.5);
+  if (views <= 0) {
+    return 1.0;
+  }
+  let p = vec4f(world + normal * params.y, 1.0);
+  var sum = 0.0;
+  var weight = 0.0;
+  var flatSum = 0.0;
+  var count = 0.0;
+  for (var i = 0; i < ${SKY_OCCLUSION_VIEWS}; i++) {
+    if (i >= views) {
+      break;
+    }
+    let clip = occlusionData.matrices[i] * p;
+    let ndc = clip.xyz / clip.w;
+    let uv = ndc.xy * vec2f(0.5, -0.5) + vec2f(0.5);
+    let seen = textureSampleCompareLevel(skyOcclusionMap, shadowSampler, uv, i, ndc.z - 0.002);
+    let w = max(dot(normal, occlusionData.directions[i].xyz), 0.0);
+    sum += seen * w;
+    weight += w;
+    flatSum += seen;
+    count += 1.0;
+  }
+  let even = flatSum / count;
+  var visible = even;
+  if (weight > 0.05) {
+    visible = mix(even, sum / weight, smoothstep(0.05, 0.5, weight / count));
+  }
+  return mix(1.0, visible, params.z);
+}`;
+
+/**
  * 머리에 늘 드는 출력 변환 (단계 5). 그리는 타깃이 캔버스(sRGB 형식이 아닌 8비트)면 화면 값(sRGB)을, 후처리 체인의 선형 타깃이면 선형 값을 낸다
  * (`frame.outputLinear`). 재질은 선형으로 계산한 색을 `outputFromLinear`로, sRGB로 계산한 색(툰·외곽선)을 `outputFromSrgb`로 내면
  * 두 경우 모두 화면에 같은 값이 나온다. 식은 공용 조각 `color`의 `linearToSrgb`·`srgbToLinear`와 같다 (이름이 겹치지 않게 따로 둔다).
@@ -162,6 +200,9 @@ export function assembleShader(variant: ShaderVariant): string {
     `@group(${BIND_GROUP.pass}) @binding(3) var sceneColorTexture: texture_2d<f32>;`,
     `@group(${BIND_GROUP.pass}) @binding(4) var sceneColorSampler: sampler;`,
     SCENE_COLOR_HELPERS,
+    OCCLUSION_LAYOUT.wgsl,
+    `@group(${BIND_GROUP.pass}) @binding(5) var<uniform> occlusionData: OcclusionData;`,
+    `@group(${BIND_GROUP.pass}) @binding(6) var skyOcclusionMap: texture_depth_2d_array;`,
   );
   out.push(OBJECT_LAYOUT.wgsl, `@group(${BIND_GROUP.object}) @binding(0) var<uniform> object: ObjectData;`);
   out.push(entry.layout.wgsl, `@group(${BIND_GROUP.material}) @binding(0) var<uniform> material: MaterialParams;`);
@@ -204,7 +245,7 @@ export function assembleShader(variant: ShaderVariant): string {
     const body = format ? widen(`v.${reader.semantic}`, WGSL_OF_FORMAT[format], reader.type) : reader.fallback;
     out.push(`fn ${reader.fn}(v: VertexIn) -> ${reader.type} {\n  return ${body};\n}`);
   }
-  out.push(SHADOW_HELPERS);
+  out.push(SHADOW_HELPERS, SKY_OCCLUSION_HELPERS);
   const template = variant.library ? variant.library.expand(type.shader) : type.shader;
   if (/^[ \t]*#import\b/m.test(template)) throw new Error(`${type.name}: #import를 펼칠 조각 모음이 없습니다`);
   out.push(`// --- 재질 타입 ${type.name} 템플릿 ---`, template);

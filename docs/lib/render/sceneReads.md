@@ -1,6 +1,6 @@
-# render 층 그리는 순서 값·뒷배경 읽기·환경 큐브 맵
+# render 층 그리는 순서 값·뒷배경 읽기·환경 큐브 맵·하늘 가림
 
-[render.md](../render.md)에서 나눈 문서. 콘텐츠를 옮기며(포팅 단계 6, [plans/webgpuPort.md](../../plans/webgpuPort.md)) 재질 격자([content/materials.md](../../content/materials.md))가 처음 쓴 세 기능이다. three 길의 `renderOrder`, `viewportMipTexture`, `CubeCamera` + 밉에 해당한다.
+[render.md](../render.md)에서 나눈 문서. 콘텐츠를 옮기며(포팅 단계 6, [plans/webgpuPort.md](../../plans/webgpuPort.md)) 재질 격자([content/materials.md](../../content/materials.md))가 처음 쓴 세 기능과 Sponza([content/sponza.md](../../content/sponza.md))가 처음 쓴 하늘 가림이다. three 길의 `renderOrder`, `viewportMipTexture`, `CubeCamera` + 밉, PBR `occlusion`에 해당한다.
 
 - **기준:** main `0565ce7` + 재질 격자 옮기기 (2026-12-21)
 
@@ -24,3 +24,15 @@
 - 읽는 쪽 방향: three는 면을 가로세로 모두 뒤집어 담는다. 같은 값을 읽으려면 `vec3f(-d.x, d.y, d.z)`로 찾는다 (`ENVIRONMENT_DIRECTION_WGSL`).
 - 가져오기는 `lib/render/features/environmentCube`·`lib/shading/wgsl/environment`에서 바로 한다. 색인(`lib/render`·`lib/shading/wgsl`)에 걸면 쓰지 않는 콘텐츠의 공유 덩이에도 들어가 번들이 커진다 (기차 gpu 길 +5KB gzip).
 - 방 환경(three `RoomEnvironment`)의 빛은 [shading/wgsl.md](../shading/wgsl.md) "환경 큐브 맵"의 `enableRoomEnvironment`가 넘긴다. 두 길 견주기는 `tools/gpu/environment.gpucheck.ts`(면·밉마다 평균 상대 차이 0.005 아래).
+
+## 하늘 가림
+
+`SkyOcclusionFeature`(`features/skyOcclusionFeature.ts`, three 길 PBR `occlusion`과 같은 식): 회랑 안·기둥 뒤처럼 하늘이 덜 보이는 곳의 둘레 빛(하늘·땅 반구 앰비언트)을 줄인다.
+
+1. 콘텐츠가 하늘 쪽 방향들(최대 `SKY_OCCLUSION_VIEWS` 16)과 둘레 구(`setArea({ center, radius })`), 읽는 값(`setReading(bias, strength)`: 법선 쪽으로 밀어 읽는 거리, 세기)을 준다.
+2. `prepare`: 처음 한 번(둘레를 바꾸거나 `invalidate()`면 다시) 방향마다 깊이 보기를 부탁한다. 카메라는 해 그림자와 같은 꼴이다: 둘레 가운데에서 지름만큼 물러나 반지름 0.5~3.5배 깊이, 위쪽은 `upFor`. 깊이 보기는 기본 양면(`cull: 'none'`)이다.
+3. `beforeScene`: 그린 프레임에는 층이 방향 수인 깊이 그림 묶음(`depth32float`, 한 변 기본 512)의 층마다 지우고 그린다 (`layerView(i)`). 덜 준비돼 빠진 그리기가 있으면 다음 프레임에 다시 그리고 `pending()`에 더한다. 매 프레임 패스 묶음에 넘긴다 (`passInputs.useSkyOcclusion`).
+4. 메인 패스: 그룹 1 자리 5(`OCCLUSION_LAYOUT`: 방향별 행렬·방향, `params` = 방향 수·밀기·세기)와 자리 6(`texture_depth_2d_array`, 비교 샘플러는 그림자 것)에 꽂는다. 기능이 없으면 방향 수 0인 빈 묶음이라 재질의 `skyVisibility`가 1이다.
+
+- 재질: 머리의 `skyVisibility(world, normal)`가 방향마다 하늘이 보이는지(깊이 비교, 0.002 치우침) 보고 면이 그 방향을 향한 만큼 무게를 준 평균을 낸다. 무게가 작으면 고른 평균으로 옮겨 가고, 세기만큼 1에서 섞는다. 공용 PBR은 하늘 빛을 그 몫만큼, 땅 빛은 그 절반만큼 줄인다.
+- three 길은 4×4 칸 하나짜리 그림(아틀라스)에 그린다. gpu 길은 층 묶음이라 칸 가장자리에서 옆 칸을 읽지 않는다 (둘레 밖은 비어 있어 화면은 같다).

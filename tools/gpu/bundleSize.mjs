@@ -110,6 +110,25 @@ export const PATHS = {
       'src/lib/shading/post/gpu/index.ts',
     ],
   },
+  sponza: {
+    three: [
+      'src/content/sponza/index.ts',
+      'node_modules/three/examples/jsm/capabilities/WebGL.js',
+      'src/runtime/render/renderer.ts',
+      'node_modules/three/build/three.webgpu.js',
+      'src/content/sponza/graphics/sponzaLayer.ts',
+      'src/content/sponza/graphics/skyDome.ts',
+      'src/lib/shading/post/node.ts',
+      'src/lib/shading/index.ts',
+    ],
+    gpu: [
+      'src/lib/gpu/index.ts',
+      'src/runtime/render/gpuGraphics.ts',
+      'src/content/sponza/index.ts',
+      'src/content/sponza/graphics/gpu/sponzaGpuScene.ts',
+      'src/lib/shading/post/gpu/index.ts',
+    ],
+  },
 };
 
 /** manifest에서 `roots`가 정적으로 가져오는 파일을 모두 모은다 (JS, CSS, 딸린 WASM 같은 자산) */

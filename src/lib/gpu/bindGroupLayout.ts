@@ -14,6 +14,7 @@ export type BindingKind =
   | 'read-only-storage'
   | 'texture'
   | 'texture-depth'
+  | 'texture-depth-array'
   | 'texture-cube'
   | 'texture-unfilterable'
   | 'texture-multisampled'
@@ -55,6 +56,9 @@ export function bindGroupLayoutEntry(binding: number, desc: BindingDesc): GPUBin
       break;
     case 'texture-depth':
       entry.texture = { sampleType: 'depth' };
+      break;
+    case 'texture-depth-array':
+      entry.texture = { sampleType: 'depth', viewDimension: '2d-array' };
       break;
     case 'texture-cube':
       entry.texture = { sampleType: 'float', viewDimension: 'cube' };

@@ -40,7 +40,7 @@ GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 �
 ## 자원
 
 - `GpuBuffer`: 버퍼 하나. 모자라면 두 배로 다시 만들고 `version`을 올린다 (바인드 그룹을 다시 만들 신호). 쓰는 길이는 4바이트 배수로 채운다 (홀수 개 Uint16 인덱스). `GpuContext.buffer`·`bufferWithData`로 만든다.
-- `GpuTexture`: 텍스처 하나와 모양. `resize`는 새로 만들고 `version`을 올린다. 기본 보기(`view`)를 한 번 만들어 둔다. `writeImage`(캔버스·이미지, 밉 층을 고를 수 있다), `write`(바이트).
+- `GpuTexture`: 텍스처 하나와 모양. `resize`는 새로 만들고 `version`을 올린다. 기본 보기(`view`)를 한 번 만들어 둔다. 층이 여럿인 텍스처(`layers`)는 배열 보기(`arrayView`, 셰이더 `texture_depth_2d_array` 따위, 바인딩 종류 `texture-depth-array`)와 층 하나 보기(`layerView(i)`, 층마다 그릴 때)를 따로 만들어 둔다. `writeImage`(캔버스·이미지, 밉 층을 고를 수 있다), `write`(바이트).
 - `GpuMemory`: 만든 자원의 수(꼭짓점·인덱스 = 지오메트리, 그 밖 버퍼, 텍스처)와 바이트. render 층의 GPU 짝과 그래프 풀도 모두 여기로 센다. 텍셀 바이트는 `TEXEL_BYTES` 표에서 읽는다 (새 형식은 한 줄 더한다). 브라우저가 GPU 메모리를 알려 주지 않으므로 우리가 만든 크기의 합이다.
 
 ## 그림 텍스처
