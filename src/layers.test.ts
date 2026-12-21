@@ -13,7 +13,8 @@ import { describe, expect, it } from 'vitest';
  * - 셰이더 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고, `main.ts` 말고는 아무도 편집기를 가져오지 않는다.
  *   three.js 패키지에서는 패널 UI `lil-gui`만 가져온다.
  * - 순수 WebGPU 길(포팅 계획 docs/plans/webgpuPort.md): `navigator.gpu`는 gpu 층(`lib/gpu/`)만 만지고, gpu 층은 three.js를 가져오지 않는다.
- *   scene 데이터(`lib/math`·`lib/geometry`·`lib/texture`)와 gpu 층은 서로 가져오지 않는다. `lib/geometry`(graphics/ 밖)는 DOM과 three.js를 쓰지 않는다.
+ *   scene 데이터(`lib/math`·`lib/geometry`·`lib/texture`·`lib/scene`)와 gpu 층은 서로 가져오지 않고, render 층(`lib/render`)만 둘을 잇는다.
+ *   scene 데이터는 render 층도 가져오지 않는다. `lib/geometry`(graphics/ 밖)·`lib/scene`은 DOM과 three.js를 쓰지 않고, render 층은 three.js를 쓰지 않는다.
  *   three 길의 `runtime/render/renderer.ts`(WebGPU가 있는지 보기)는 단계 8에 지울 때까지 예외다.
  * - 물리 엔진 Rapier(`@dimforge/rapier3d`)는 `lib/rapier/`에서만 가져온다 (`docs/rules.md` "컨셉"의 런타임 라이브러리 예외).
  * - 편집기의 추상화 보기(`layout/`, 개발 전용)는 `lib/`와 콘텐츠의 등록부 파일(`.../objects.ts`)만 가져오고 (결정 L7), `main.ts`만 추상화 보기를 가져온다.
@@ -71,9 +72,10 @@ describe('계층 규칙', () => {
         f.startsWith('./runtime/physics/') ||
         (f.startsWith('./lib/heightField/') && !f.includes('/graphics/')) ||
         (f.startsWith('./lib/geometry/') && !f.includes('/graphics/')) ||
+        f.startsWith('./lib/scene/') ||
         STATE_MODULES.some((m) => f.startsWith(m)),
     );
-    expect(stateFiles.length).toBeGreaterThanOrEqual(14);
+    expect(stateFiles.length).toBeGreaterThanOrEqual(20);
     for (const [file, source] of stateFiles) {
       const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
       expect(/\b(document|window|navigator|HTMLElement|requestAnimationFrame)\b/.test(code), `${file}: DOM`).toBe(false);
@@ -98,16 +100,20 @@ describe('계층 규칙', () => {
     }
   });
 
-  it('렌더링 층: scene 데이터(lib/math·lib/geometry·lib/texture)는 gpu 층을 모르고, gpu 층은 scene 데이터를 가져오지 않는다', () => {
-    // 포팅 계획 docs/plans/webgpuPort.md "렌더링 계층 구조": render 층만 둘을 잇는다. 짝 맞추기 꼴(VertexStream·GpuImageSource)은 모양으로만 맞춘다
-    const SCENE = ['./lib/math/', './lib/geometry/', './lib/texture/'];
+  it('렌더링 층: scene 데이터는 gpu·render 층을 모르고, gpu 층은 scene·render 층을 모르며, render 층만 둘을 잇는다 (three.js 없이)', () => {
+    // 포팅 계획 docs/plans/webgpuPort.md "렌더링 계층 구조". 짝 맞추기 꼴(VertexStream·GpuImageSource)은 모양으로만 맞춘다
+    const SCENE = ['./lib/math/', './lib/geometry/', './lib/texture/', './lib/scene/'];
     for (const [file, source] of files) {
       const targets = imports(source).filter((s) => s.startsWith('.')).map((s) => resolve(file, s));
       if (SCENE.some((d) => file.startsWith(d))) {
-        for (const target of targets) expect(target, `${file} → ${target}`).not.toMatch(/^\.\/lib\/gpu(\/|$)/);
+        for (const target of targets) expect(target, `${file} → ${target}`).not.toMatch(/^\.\/lib\/(gpu|render)(\/|$)/);
       }
       if (file.startsWith('./lib/gpu/')) {
-        for (const target of targets) expect(target, `${file} → ${target}`).not.toMatch(/^\.\/lib\/(geometry|texture)(\/|$)/);
+        for (const target of targets) expect(target, `${file} → ${target}`).not.toMatch(/^\.\/lib\/(geometry|texture|scene|render)(\/|$)/);
+      }
+      if (file.startsWith('./lib/render/')) {
+        expect(imports(source).some((s) => s === 'three' || s.startsWith('three/')), `${file}: three.js`).toBe(false);
+        for (const target of targets) expect(target, `${file} → ${target}`).not.toMatch(/^\.\/lib\/(profiler|shading)(\/|$)/);
       }
     }
   });

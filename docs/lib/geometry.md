@@ -7,7 +7,7 @@
 
 ## 한눈에
 
-- `Geometry`는 GPU 핸들을 갖지 않는다. 바꾸면 `version`이 오르고, render 층(단계 3)이 그 수를 보고 GPU 쪽 짝을 만들거나 다시 올린다. 그때까지 gpu 길 콘텐츠(box-stack)는 `vertexStreams`로 직접 올린다.
+- `Geometry`는 GPU 핸들을 갖지 않는다. 바꾸면 `version`이 오르고, render 층이 그 수를 보고 재질 타입이 읽는 속성만 끼운 흐름(`vertexStreams`)으로 GPU 짝을 만들거나 다시 올린다 ([render.md](render.md) "GPU 짝").
 - 빌더는 같은 값이면 three.js의 같은 이름 지오메트리와 꼭짓점·색인·재질 칸이 같다 (시험 `geometry.test.ts`가 three판과 견준다, Float32 반올림만 다르다). 그래서 콘텐츠를 옮길 때 모양은 그대로다.
 - 확장은 등록으로 한다: 새 종류는 `registerGeometryKind`, 새 속성은 이름 하나(표준 의미 밖은 콘텐츠가 정한 이름).
 - DOM과 three.js를 쓰지 않는다 (`graphics/three.ts`만 three를 가져온다). gpu 층도 가져오지 않는다: 둘이 만나는 꼴(`VertexStream`)은 모양으로만 맞춘다 (`src/layers.test.ts`).
@@ -32,7 +32,7 @@
 
 ## 데이터 구조
 
-- **속성 지도:** `attributes`는 이름 → `GeometryAttribute`다. 표준 의미 여덟(`position normal uv tangent color uv1 skinIndex skinWeight`)은 셰이더 자리가 정해져 있다 ([gpu.md](gpu.md) "꼭짓점 레이아웃"). three와 같은 이름이라 짝 맞추기가 이름을 바꾸지 않는다. 콘텐츠만의 속성(`aSeed` 같은 이름)도 같은 지도에 담고, 그 셰이더 자리는 재질 템플릿이 정한다 (단계 3·4). 인스턴스 속성은 지오메트리가 아니라 인스턴스 묶음이 갖는다 (단계 3).
+- **속성 지도:** `attributes`는 이름 → `GeometryAttribute`다. 표준 의미 여덟(`position normal uv tangent color uv1 skinIndex skinWeight`)은 셰이더 자리가 정해져 있다 ([gpu.md](gpu.md) "꼭짓점 레이아웃"). three와 같은 이름이라 짝 맞추기가 이름을 바꾸지 않는다. 콘텐츠만의 속성(`aSeed` 같은 이름)도 같은 지도에 담고, 그 셰이더 자리는 재질 템플릿이 정한다 (단계 4, 그런 속성을 쓰는 콘텐츠를 옮길 때). 인스턴스 속성은 지오메트리가 아니라 인스턴스 묶음(`InstanceSet`, [scene.md](scene.md))이 갖는다.
 - **속성:** 보통 제 배열을 혼자 쓴다. 끼워 넣은 배열에서 왔으면 `stride`·`offset`이 수 단위로 자리를 가리킨다 (`interleaved`, 풀려면 `compact()`). 형식 이름(`float32x3`, `unorm8x4`…)은 배열 종류 × 칸 수 × 정규화로 정해진다. WebGPU에 없는 조합(8·16비트 칸 1·3)은 만들 때 막는다.
 - **색인:** `Uint16Array`, 65,535 넘게 가리키면 `Uint32Array` (`makeIndex`, `indexFormat`). 없으면 삼각형마다 꼭짓점 셋.
 - **재질 칸:** `groups`의 `{ start, count, material }`은 색인(없으면 꼭짓점) 범위와 재질 번호다. 상자는 면 여섯, 원기둥은 옆·위·아래, 돌출은 뚜껑·옆.
@@ -93,7 +93,7 @@
 
 ## 함정·한계
 
-- 셰이더 자리가 정해진 것은 표준 의미뿐이다. 콘텐츠만의 속성을 gpu 길로 그리려면 재질 템플릿이 자리를 정해야 한다 (단계 3·4). 지금 `VertexLayout`은 표준 의미만 받는다.
+- 셰이더 자리가 정해진 것은 표준 의미뿐이다. 콘텐츠만의 속성을 gpu 길로 그리려면 재질 템플릿이 자리를 정해야 한다 (단계 4). 지금 `VertexLayout`은 표준 의미만 받는다.
 - 다면체·둥근 상자·돌출은 색인이 없다 (three와 같다). 그리기 호출 수는 같지만 꼭짓점이 많다. 필요하면 `mergeVertices`.
 - `extrudePath`로 돌출하면 모서리 깎기는 꺼진다 (three와 같다).
 - `CurvePath.getPoint`는 t가 1을 조금 넘으면 three처럼 `null` 대신 끝점을 준다.

@@ -12,7 +12,7 @@ import { GpuTimestamps, type GpuTimingState } from './timestamps';
 
 /**
  * gpu 층의 창구 (docs/lib/gpu.md): 장치(`GpuBackend`) 위에 자원 만들기, 캐시 넷(샘플러·셰이더 모듈·바인드 그룹 레이아웃·파이프라인),
- * 메모리 표, 그리기 세기, 타임스탬프를 한데 둔다. render 층(단계 3)과 지금의 gpu 길 콘텐츠는 이것만 받는다.
+ * 메모리 표, 그리기 세기, 타임스탬프를 한데 둔다. render 층(`lib/render`)과 직접 그리는 gpu 길 콘텐츠는 이것만 받는다.
  *
  * 프로파일러(`lib/profiler`)가 읽는 모양(`GpuLayerProfiledRenderer`)을 그대로 갖췄다: `isGpuLayer`, `info.memory`,
  * `resetFrameStats`·`frameTotals`(그리기 세기), `setGpuTimeListener`·`gpuTimeState`(타임스탬프). gpu 층은 프로파일러를 가져오지 않는다.

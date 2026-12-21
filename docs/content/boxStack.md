@@ -20,8 +20,8 @@
 | 상자 크기, 피라미드 층 수, 기둥 높이·거리, 색, 하늘·해, 시야각 | `tuning.json` (편집기 페이지 "쌓기", "색", "하늘과 빛") |
 | 쌓는 배치 계산, 공 수·크기·빠르기·밀도, 마찰 | `world.ts` |
 | 키, 카메라 시작 자리, 물리 간격 | `index.ts` |
-| 인스턴싱 그리기, 상자 색 고르기 | `graphics/boxStackLayer.ts` (three 길), `graphics/gpu/boxStackGpuView.ts` (gpu 길) |
-| gpu 길의 툰 식 | `graphics/gpu/toon.wgsl` (모양은 공용 지오메트리 `lib/geometry`의 상자·구·판, [lib/geometry.md](../lib/geometry.md)) |
+| 인스턴싱 그리기, 상자 색 고르기 | `graphics/boxStackLayer.ts` (three 길), `graphics/gpu/boxStackGpuScene.ts` (gpu 길: scene 데이터 바닥 메시·상자·공 인스턴스 묶음, [lib/scene.md](../lib/scene.md)) |
+| gpu 길의 툰 식 | 재질 타입 `graphics/gpu/toonMaterial.ts`(값 스키마) + 템플릿 `toon.wgsl` ([lib/render.md](../lib/render.md) "재질 타입"). 모양은 공용 지오메트리 `lib/geometry`의 상자·구·판 ([lib/geometry.md](../lib/geometry.md)) |
 
 ## 함정
 
@@ -29,4 +29,4 @@
 - 다시 쌓기는 세계를 통째로 새로 만들고 옛 세계를 `dispose`한다. 상자 수가 바뀌면 층이 인스턴스 메시를 새로 만든다.
 - 공용 툰 스타일은 그림자를 받지 않는다. 상자 그림자는 없다.
 - 실행 틀의 three.js 렌더러와 툰 TSL판(`createToonNodeMaterial`)으로 그린다 ([engine/rendering.md](../engine/rendering.md)).
-- WebGPU 포팅 단계 0의 시험 씬이라 두 길로 그린다 (2026-12-21, [plans/webgpuPort.md](../plans/webgpuPort.md)). `?content=box-stack&engine=gpu`면 순수 WebGPU 길(`graphics/gpu/`, 같은 툰 식의 WGSL판, [lib/gpu.md](../lib/gpu.md)). 놀이(`BoxStackPlay`)는 두 길이 같이 쓰고, 고른 길의 그림 코드만 `preload`로 받는다. 툰 값을 바꾸면 두 길을 함께 고친다.
+- WebGPU 포팅 단계 0의 시험 씬이라 두 길로 그린다 (2026-12-21, [plans/webgpuPort.md](../plans/webgpuPort.md)). `?content=box-stack&engine=gpu`면 순수 WebGPU 길(`graphics/gpu/`, 같은 툰 식의 WGSL판). 단계 3부터 render 층 창구에 장면을 더하고 실행 틀이 그려, 두 길이 같은 꼴(`SceneBoxStack`: 그림 쪽 `sync` + `render`)이다 ([lib/render.md](../lib/render.md)). 놀이(`BoxStackPlay`)는 두 길이 같이 쓰고, 고른 길의 그림 코드만 `preload`로 받는다. 툰 값을 바꾸면 두 길을 함께 고친다.

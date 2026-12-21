@@ -34,7 +34,7 @@ export function makeIndex(indices: ArrayLike<number>, vertexCount?: number): Ind
 
 /**
  * 지오메트리: 꼭짓점 속성 지도(이름 → `GeometryAttribute`), 색인, 재질 칸, 경계 (docs/lib/geometry.md, 계획 "핵심 객체"의 scene 층).
- * GPU 핸들을 갖지 않는 순수 데이터다. 바꾸면 `version`이 오르고, render 층이 그 수를 보고 GPU 쪽 짝을 만들거나 다시 올린다 (단계 3).
+ * GPU 핸들을 갖지 않는 순수 데이터다. 바꾸면 `version`이 오르고, render 층이 그 수를 보고 GPU 쪽 짝을 만들거나 다시 올린다 (`lib/render`의 `GeometryBuffers`).
  * 경계 상자·구는 처음 물을 때 계산해 `version`이 바뀔 때까지 둔다.
  * 고치는 도우미(`translate`·`rotateX`·`applyMatrix4`·`computeVertexNormals`…)는 three.js `BufferGeometry`와 같은 이름·같은 식이다 (MIT, 결정 N5).
  * GPU와 DOM에 의존하지 않는다.

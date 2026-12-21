@@ -51,7 +51,7 @@
 - sRGB 변환은 렌더러 출력에서 한 번 한다. 렌더러 톤 매핑은 끄고(`NoToneMapping`), 빛을 선형으로 계산하는 셰이더(PBR)가 공용 톤 매핑 함수(`acesFilm`·`agxFilm`)로 한다. sRGB로 계산하는 셰이더(툰·외곽선)는 `srgbToLinear`로 낸다 (W2).
 - 그림자는 층이 `prepare`에서 빛 쪽 깊이 타깃을 직접 그리고 TSL 비교 샘플로 읽는다. 렌더러 그림자(`shadowMap`)는 쓰지 않는다 (W4, 2026-12-14 사용자 요청).
 - three.js 버전을 올리면 [engine/rendering.md](engine/rendering.md)의 "함정·한계"를 다시 확인한다.
-- **포팅 공존 기간의 예외** (2026-12-21 사용자 결정, [plans/webgpuPort.md](plans/webgpuPort.md)): three.js에서 순수 WebGPU로 옮기는 동안 gpu 길(`lib/gpu/`, `?engine=gpu`)은 WebGPU를 직접 부르고 셰이더를 WGSL(`*.wgsl`)로 쓴다. `navigator.gpu`는 `lib/gpu/`만 만지고 gpu 층은 three.js를 가져오지 않는다 (`src/layers.test.ts`). 옮기지 않은 콘텐츠는 위 규칙대로 three 길에 둔다. 단계 8에서 three를 지울 때 이 절을 고쳐 쓴다.
+- **포팅 공존 기간의 예외** (2026-12-21 사용자 결정, [plans/webgpuPort.md](plans/webgpuPort.md)): three.js에서 순수 WebGPU로 옮기는 동안 gpu 길(`lib/gpu/`, `?engine=gpu`)은 WebGPU를 직접 부르고 셰이더를 WGSL(`*.wgsl`)로 쓴다. `navigator.gpu`는 `lib/gpu/`만 만지고 gpu 층은 three.js를 가져오지 않는다. scene 데이터(`lib/scene` 등)와 gpu 층은 서로 모르고 render 층(`lib/render`)만 둘을 잇는다 (`src/layers.test.ts`). 옮기지 않은 콘텐츠는 위 규칙대로 three 길에 둔다. 단계 8에서 three를 지울 때 이 절을 고쳐 쓴다.
 
 ## 공용 셰이더
 

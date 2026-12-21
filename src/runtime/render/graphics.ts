@@ -1,5 +1,6 @@
 import type { Object3D } from 'three';
 import type { GpuContext } from '../../lib/gpu';
+import type { RenderContext } from '../../lib/render';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { NodeScreenPass } from '../../lib/shading/post/node/types';
 import type { FrameView } from '../frame';
@@ -53,9 +54,15 @@ export interface Graphics {
   readonly webgpu: WebGPURenderer | null;
   /**
    * 순수 WebGPU 길(`RuntimeContext.engine === 'gpu'`)의 gpu 층 창구 (`lib/gpu`의 `GpuContext`, docs/lib/gpu.md). three 길과 그래픽 없이 연 콘텐츠에서는 `null`.
-   * 이 길에서는 층·후처리를 등록하지 않고 콘텐츠가 `draw`에서 이것으로 그린다 (단계 3에서 `RenderContext`가 잇는다).
+   * 장치를 다시 얻으면 바뀌므로 붙잡아 두지 않는다. 보통 콘텐츠는 이것 대신 `renderContext`로 그린다.
    */
   readonly gpu: GpuContext | null;
+  /**
+   * 순수 WebGPU 길의 render 층 창구 (`lib/render`의 `RenderContext`, docs/lib/render.md): 재질 타입 등록, 장면 더하기, 기능 켜기.
+   * 콘텐츠가 장면을 더하고 `render`에서 카메라·빛(`FrameView`)을 돌려주면 실행 틀이 이것으로 그린다 (three 길의 `addLayer`와 같은 자리).
+   * 장치를 잃었다 다시 얻어도 그대로 이어 그린다. three 길과 그래픽 없이 연 콘텐츠에서는 `null`.
+   */
+  readonly renderContext: RenderContext | null;
 }
 
 /** 콘텐츠가 실행 틀에 바라는 렌더러 (`ContentDefinition.graphics`). 렌더러를 만들 때 한 번 읽는다 */

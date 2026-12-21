@@ -131,6 +131,7 @@ export class Renderer implements Graphics {
 
   /** three 길에는 순수 WebGPU 장치가 없다 */
   readonly gpu = null;
+  readonly renderContext = null;
 
   /** 지금까지 보낸 GPU 일이 끝나면 풀린다 (첫 프레임 시간 재기). WebGL2 대체에서는 바로 풀린다 */
   idle(): Promise<void> {
