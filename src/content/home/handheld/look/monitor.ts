@@ -23,6 +23,9 @@ export const MONITOR = {
   glow: { width: 8, depth: 6, base: [0.03, 0.045, 0.08] as const },
 } as const;
 
+/** 보이는 화면 가운데 (미터, 그룹 좌표 = Blender 좌표, 유리 곡면의 가운데 쯤). 화면 빛 자리이고, 앞쪽은 그룹 −y다 */
+export const MONITOR_SCREEN_CENTER = [0, -0.03, 0.289] as const;
+
 /**
  * 뒤 몸통 윗면 (미터, 그룹 좌표): 앞·뒤 끝의 y, 그곳의 윗면 높이 z와 반폭. `tools/blender/crtMonitor.py`의 `back` 몸통(`TUBE_*`)과 맞춘다.
  * 위에 태엽 양철 로봇(`deskRobot.ts`)이 서고, 테스트가 로봇 자리를 이것으로 잰다

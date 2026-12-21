@@ -23,13 +23,14 @@ export interface HomeUnlitSpec {
   readonly label?: string;
 }
 
-/** 공용 빛 안 받는 재질 타입 이름 (`lib/render/unlitMaterial.ts`의 `UNLIT_MATERIAL`, 셰이더 글을 three 길 번들에 넣지 않으려고 이름만 쓴다) */
-const UNLIT_TYPE = 'unlit';
+/** 메인 방 빛 안 받는 재질 타입 이름 (gpu 길 `graphics/gpu/homeTypes.ts`의 `HOME_UNLIT_TYPE`, 셰이더 글을 three 길 번들에 넣지 않으려고 이름만 둔다) */
+export const HOME_UNLIT_MATERIAL = 'home.unlit';
 
 export function homeUnlitMaterial(spec: HomeUnlitSpec): Material {
-  const material = new Material(UNLIT_TYPE, {}, spec.label ?? 'home-unlit');
+  const material = new Material(HOME_UNLIT_MATERIAL, {}, spec.label ?? 'home-unlit');
   material.userData.homeUnlit = spec;
   if (spec.opacity !== undefined) material.set('opacity', spec.opacity);
+  if (spec.toneMapped === false) material.set('toneMapped', 0);
   if (spec.map) material.setTexture('map', spec.map).define('MAP', true);
   syncHomeUnlitMaterial(material);
   return material;

@@ -1,0 +1,232 @@
+import { TextureUsage, type GpuContext, type GpuTexture } from '../../../../../lib/gpu';
+import type { Vec3 } from '../../../../../lib/math';
+import { ShadowFeature, type RenderContext } from '../../../../../lib/render';
+import { Material, Mesh, Scene, SceneLights, type Node } from '../../../../../lib/scene';
+import { installShading } from '../../../../../lib/shading/wgsl';
+import { resourceCache } from '../../../../../lib/resourceCache';
+import type { CameraView, FrameView } from '../../../../../runtime/frame';
+import { drawSunsetSky } from '../../../sunsetSky';
+import type { MainCamera } from '../../cameraLayout';
+import { CEILING_LIGHT_AREA, CEILING_LIGHT_CENTER } from '../../look/ceilingLight';
+import { DUSK_SKY_SIZE } from '../../look/duskEnvironment';
+import { deskSceneNodes, type DeskSceneNodes } from '../../look/deskNodes';
+import { HOME_LIGHT_MASK, HOME_ROOM, SUN_ON_DESK } from '../../look/homeLights';
+import { HOME_WEAR_REF, syncHomeSceneMaterial } from '../../look/homeSceneMaterial';
+import { syncHomeUnlitMaterial } from '../../look/homeUnlit';
+import type { SteamUniforms } from '../../look/mug';
+import { MONITOR, MONITOR_SCREEN_CENTER } from '../../look/monitor';
+import { WINDOW } from '../../look/room';
+import { shadowTriangles, WINDOW_MASK_SIZE, drawWindowHole } from '../../look/windowMask';
+import { POSE } from '../../layout';
+import { runPaintJob, wearJob } from '../../paintJobs';
+import { TUNED } from '../../tuning';
+import { enableCurtainMask, type CurtainMaskGpu } from './curtainMask';
+import { enableDuskEnvironment } from './duskEnvironment';
+import { enableScreenShadow, type ScreenShadowGpu } from './screenShadow';
+import { HOME_TYPES } from './homeTypes';
+import { WindowMaskFeature } from './windowMaskFeature';
+
+/**
+ * 메인 방의 gpu 길 장면 (`?engine=gpu`, docs/plans/webgpuPort/homePort.md H5): three 없는 장면 트리(`look/deskNodes.ts`) 한 벌을 render 층으로 그린다.
+ * 빛은 three 길 광원 묶음(`graphics/materials.ts`의 `HOME_LIGHTS`)과 같은 값이다: 노을 창빛(해)과 그 그림자, 창빛 가림 그림(커튼 그늘 포함),
+ * 노을 방 환경 큐브 맵, 모니터 화면 빛 둘과 천장 등(판 광원)과 화면 빛 그림자, 커튼 비침 가림 그림, 해진 느낌 그림.
+ * 아직 없는 것 (H5b~H7): glTF 모델(게임기·모니터·이어폰·가디건), 소품 움직임과 카메라 조작, 화면 그림(CRT·로파이), 창밖 풍경, 후처리, 고르기·편집기.
+ */
+export class HomeGpuScene {
+  readonly scene = new Scene('home');
+  readonly nodes: DeskSceneNodes;
+  private readonly lights = new SceneLights();
+  private readonly shadow = new ShadowFeature({ size: SUN_SHADOW.size, depthBias: 0, slopeBias: 0, redraw: 'changed', cull: 'none' });
+  private readonly windowMask: WindowMaskFeature;
+  private readonly screenShadow: ScreenShadowGpu;
+  private readonly curtainMask: CurtainMaskGpu;
+  private readonly materials: Material[] = [];
+  private readonly wear: GpuTexture;
+  private readonly deskUp: Vec3;
+
+  constructor(
+    private readonly render: RenderContext,
+    title: string,
+  ) {
+    installShading(render);
+    for (const type of HOME_TYPES) render.materials.register(type);
+    this.nodes = deskSceneNodes(title);
+    this.scene.add(this.nodes.root);
+    this.nodes.root.updateWorld();
+    this.deskUp = normalized(this.nodes.root.worldMatrix.transformDirection([0, 0, 1]));
+    this.collectMaterials(this.nodes.root);
+
+    // 해: 판 좌표의 해 쪽(`SUN_ON_DESK`)을 판 기울기만큼 돌린 월드 방향, 색은 튜닝 `windowSun` (three 길 `DUSK`)
+    this.lights.setAmbient(DUSK_AMBIENT.sky, DUSK_AMBIENT.ground, this.deskUp);
+    this.lights.setShadow({ center: [0, 0, 0], radius: SUN_SHADOW.radius, distance: SUN_SHADOW.distance, bias: SUN_SHADOW.bias, normalBias: SUN_SHADOW.normalBias });
+    render.lights = this.lights;
+    render.enable(this.shadow);
+
+    // 창빛 가림 그림: 창 구멍 캔버스 위에 커튼·창짝 그늘 층을 곱하고 흐린다 (three 길 `windowLightMask`와 같은 크기·흐림)
+    const hole = drawWindowHole(WINDOW_MASK_SIZE, WINDOW.blur * Math.SQRT2, false);
+    this.windowMask = new WindowMaskFeature(HOME_LIGHT_MASK, render.textures, { size: WINDOW_MASK.size, hole, blurPixels: (WINDOW.blur * WINDOW_MASK.size) / WINDOW_MASK_SIZE });
+    this.windowMask.setTriangles(shadowTriangles(null, null));
+    render.enable(this.windowMask);
+
+    // 노을 방 환경 큐브 맵 (반사띠 판은 게임기 액정 자리를 쓰므로 모델을 잇는 H5b에서 더한다)
+    enableDuskEnvironment(render, drawSunsetSky(DUSK_SKY_SIZE, DUSK_SKY_SIZE), null);
+    this.screenShadow = enableScreenShadow(render);
+    this.curtainMask = enableCurtainMask(render);
+    this.wear = wearTexture(render.gpu);
+    render.textures.set(WEAR_REF, this.wear);
+    render.addScene(this.scene);
+    this.applyLights();
+  }
+
+  /** 소품 재질을 모은다 (그리는 동안 바뀌는 값을 프레임마다 다시 넣는다) */
+  private collectMaterials(root: Node): void {
+    const seen = new Set<Material>();
+    root.traverse((node) => {
+      if (node instanceof Mesh && !seen.has(node.material)) {
+        seen.add(node.material);
+        this.materials.push(node.material);
+      }
+    });
+  }
+
+  /** 튜닝으로 바뀌는 빛: 해 색, 방 빛 세기, 화면 빛·천장 등 판 광원 */
+  private applyLights(): void {
+    const sun = TUNED.windowSun;
+    this.lights.setSun(SUN_WORLD, [sun.color[0] * sun.intensity, sun.color[1] * sun.intensity, sun.color[2] * sun.intensity]);
+    HOME_ROOM.intensity.value = sun.room;
+    this.lights.setPanels(this.panelLights(), TUNED.screenLight.size);
+  }
+
+  /**
+   * 판 광원: 모니터 화면 둘(화면 가운데·앞쪽, 화면 그림 평균색 × 세기)과 천장 등 (three 길 `placeScreenLights`).
+   * 화면 그림은 아직 gpu 길에 없어(H6) 화면 평균색 대신 꺼진 화면의 옅은 빛(`SCREEN_IDLE`)을 쓴다. 화면 빛 그림자 카메라도 같은 자리에 둔다
+   */
+  private panelLights(): { position: Vec3; normal: Vec3; color: Vec3 }[] {
+    const out: { position: Vec3; normal: Vec3; color: Vec3 }[] = [];
+    const monitors = this.nodes.objects.filter((o) => o.instance.kind === 'monitor').slice(0, 2);
+    const scale = MONITOR.scale;
+    for (const monitor of monitors) {
+      const world = monitor.instance.node.worldMatrix;
+      const position = world.transformPoint([MONITOR_SCREEN_CENTER[0] * scale, MONITOR_SCREEN_CENTER[1] * scale, MONITOR_SCREEN_CENTER[2] * scale]);
+      const normal = normalized(world.transformDirection([0, -1, 0]));
+      const k = TUNED.screenLight.intensity;
+      this.screenShadow.place(out.length, position, normal, this.deskUp);
+      out.push({ position, normal, color: [SCREEN_IDLE[0] * k, SCREEN_IDLE[1] * k, SCREEN_IDLE[2] * k] });
+    }
+    this.screenShadow.setCount(out.length);
+    const lamp = TUNED.ceilingLight;
+    const glow = this.nodes.ceilingLight.glow.value;
+    for (let c = 0; c < 3; c++) glow[c] = lamp.color[c] * (lamp.intensity / CEILING_LIGHT_AREA);
+    if (lamp.intensity > 0) {
+      // 천장 등은 방 무리 안에 있다 (자리 `CEILING_LIGHT_CENTER`는 방 좌표)
+      const parent = this.nodes.ceilingLight.root.parent ?? this.nodes.root;
+      const center = CEILING_LIGHT_CENTER;
+      out.push({
+        position: parent.worldMatrix.transformPoint([center.x, center.y, center.z]),
+        normal: normalized(parent.worldMatrix.transformDirection([0, 0, -1])),
+        color: [lamp.color[0] * lamp.intensity, lamp.color[1] * lamp.intensity, lamp.color[2] * lamp.intensity],
+      });
+    }
+    return out;
+  }
+
+  /** 프레임마다 (초): 커튼이 바람에 흔들리면 창빛 가림 그림의 커튼 그늘을 다시 그리고, 커튼 뒤 그림·바뀌는 재질 값을 따라간다 */
+  update(seconds: number): void {
+    const shadows = this.nodes.room.curtain.update(seconds);
+    if (shadows) this.windowMask.setTriangles(shadowTriangles(shadows, null));
+    this.curtainMask.update(seconds);
+    this.applyLights();
+    for (const material of this.materials) syncMaterial(material);
+  }
+
+  /** 메인 카메라 (튜닝 `camera`, three 길 `handheldView`의 `resize`와 같다: 위쪽은 책상 면 법선, 가장자리 여유 `overscan`만큼 당긴다) */
+  view(): FrameView {
+    return { camera: mainCamera(TUNED.camera as unknown as MainCamera, this.deskUp, 1 + TUNED.handheldCamera.overscan), environment: ENVIRONMENT };
+  }
+
+  dispose(): void {
+    this.curtainMask.dispose();
+    this.wear.destroy();
+    this.render.textures.delete(WEAR_REF);
+  }
+}
+
+/** 노을 창빛 그림자 (three 길 `sunShadow.ts`): 그림 한 변, 덮는 둘레 반지름(맞춘 범위 한 변 최대 34의 반), 빛 카메라 거리, 비교 여유 */
+const SUN_SHADOW = { size: 2048, radius: 17, distance: 30, bias: 0.003 / 34, normalBias: 0.006 } as const;
+/** 창빛 가림 그림 크기 (three 길 `windowLight.ts`의 `GPU_SIZE`) */
+const WINDOW_MASK = { size: 1024 } as const;
+/** 환경 맵을 넣기 전의 하늘·땅 반구 앰비언트 (three 길 `DUSK.skyColor`·`groundColor`) */
+const DUSK_AMBIENT = { sky: [0.12, 0.09, 0.12] as Vec3, ground: [0.05, 0.035, 0.035] as Vec3 } as const;
+/** 화면 그림이 없을 때의 화면 평균색 (선형, 꺼진 CRT의 푸른 바탕빛, `MONITOR.glow.base`) */
+const SCREEN_IDLE: Vec3 = [MONITOR.glow.base[0], MONITOR.glow.base[1], MONITOR.glow.base[2]];
+/** 해진 느낌 그림 이름표 (`homeSceneMaterial.ts`) */
+const WEAR_REF = HOME_WEAR_REF;
+/** 빛 묶음이 있어 쓰지 않는 환경 값 (실행 틀 약속 꼴) */
+const ENVIRONMENT: FrameView['environment'] = {
+  lightDirection: [0, 1, 0],
+  lightColor: [0, 0, 0],
+  skyColor: DUSK_AMBIENT.sky,
+  groundColor: DUSK_AMBIENT.ground,
+  background: [0, 0, 0],
+};
+
+/** 해 방향 (월드): 판 좌표를 x축으로 −`tiltX` 돌린다 */
+const SUN_WORLD: Vec3 = (() => {
+  const [x, y, z] = SUN_ON_DESK;
+  const c = Math.cos(-POSE.tiltX);
+  const s = Math.sin(-POSE.tiltX);
+  return [x, y * c - z * s, y * s + z * c];
+})();
+
+function normalized(v: Vec3): Vec3 {
+  const length = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / length, v[1] / length, v[2] / length];
+}
+
+/** 그리는 동안 바뀌는 재질 값을 지금 값으로 (소품 PBR, 빛 안 받는 재질, 커피 김) */
+function syncMaterial(material: Material): void {
+  syncHomeSceneMaterial(material);
+  syncHomeUnlitMaterial(material);
+  const steam = material.userData.homeSteam as SteamUniforms | undefined;
+  if (steam) {
+    material.set('time', steam.uTime.value).set('rise', steam.uRise.value).set('sway', steam.uSway.value).set('opacity', steam.uOpacity.value);
+    material.set('color', steam.uColor.value);
+  }
+}
+
+/** 카메라 (three `zoom`은 세로 시야를 tan으로 나눈다) */
+function mainCamera(main: MainCamera, up: Vec3, zoom: number): CameraView {
+  const fov = (main.fovY * Math.PI) / 180;
+  return { position: [...main.position], target: [...main.target], up, fovY: 2 * Math.atan(Math.tan(fov / 2) / zoom), near: 0.1, far: 400 };
+}
+
+/** 모든 소품이 함께 쓰는 해진 느낌 그림 (512², three 길 `wear.ts`와 같은 그림·저장본). 밉맵은 상자 거르기로 줄인다 */
+function wearTexture(gpu: GpuContext): GpuTexture {
+  const job = wearJob();
+  const cache = resourceCache();
+  const bytes = cache.bytes(job, () => cache.takeMade(job, Uint8Array) ?? (runPaintJob(job) as Uint8Array));
+  return mippedTexture(gpu, bytes, job.size, 'home wear');
+}
+
+/** RGBA 바이트 한 장과 상자 거르기 밉맵 (선형 값) */
+function mippedTexture(gpu: GpuContext, bytes: Uint8Array, size: number, label: string): GpuTexture {
+  const levels = Math.floor(Math.log2(size)) + 1;
+  const texture = gpu.texture({ width: size, height: size, format: 'rgba8unorm', mipLevelCount: levels, usage: TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST, label });
+  let level = bytes;
+  let width = size;
+  for (let mip = 0; mip < levels; mip++) {
+    texture.write(level, width * 4, 0, mip);
+    if (width === 1) break;
+    const half = width >> 1;
+    const next = new Uint8Array(half * half * 4);
+    for (let y = 0; y < half; y++)
+      for (let x = 0; x < half; x++)
+        for (let c = 0; c < 4; c++) {
+          const a = (y * 2 * width + x * 2) * 4 + c;
+          next[(y * half + x) * 4 + c] = (level[a] + level[a + 4] + level[a + width * 4] + level[a + width * 4 + 4] + 2) >> 2;
+        }
+    level = next;
+    width = half;
+  }
+  return texture;
+}

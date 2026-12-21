@@ -24,7 +24,7 @@ import { homeMaterial } from './homeMaterial';
 import { homeMaterialSpec, type HomeMaterialSpec } from '../look/homeMaterial';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import type { HandheldControl } from './handheldModel';
-import { MONITOR, MONITOR_TOP } from '../look/monitor';
+import { MONITOR, MONITOR_SCREEN_CENTER, MONITOR_TOP } from '../look/monitor';
 import { SCREEN_SAMPLE, averageLinearColor } from './screenLight';
 import { drawPlayButton, playButtonAt } from '../playButton';
 import { TUNED } from '../tuning';
@@ -49,8 +49,8 @@ export { MONITOR, MONITOR_TOP };
  */
 /** 모델 모양 (미터, 그룹 좌표 = Blender 좌표). `tools/blender/crtMonitor.py`의 치수와 맞춘다 */
 const SHAPE = {
-  /** 보이는 화면 가운데 (유리 곡면의 가운데 쯤) */
-  screenCenter: [0, -0.03, 0.289],
+  /** 보이는 화면 가운데 (`look/monitor.ts`의 `MONITOR_SCREEN_CENTER`) */
+  screenCenter: MONITOR_SCREEN_CENTER,
   /** 구도 윤곽용 꼭짓점: 앞 베젤 네 귀, 뒤 몸통 네 귀, 받침 네 귀 */
   outline: [
     ...[-1, 1].flatMap((sx) => [0.075, 0.445].map((z) => [sx * 0.2025, -0.0325, z])),

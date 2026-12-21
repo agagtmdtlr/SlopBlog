@@ -8,116 +8,15 @@
  *
  * 날짜는 고정한다 (달력·폰·시계 그림이 날짜를 그린다). 튜닝 값을 바꾸면 지문도 바뀌므로 CI 시험이 아니라 손으로 견주는 도구다.
  */
-import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { installFakeDom } from './fakeDom';
 
 // ---- 고정 시각 ----
 vi.useFakeTimers({ now: new Date('2026-12-21T19:30:00+09:00'), toFake: ['Date', 'performance'] });
 
-// ---- 그림 기록기 (2D 컨텍스트 흉내) ----
-let canvasSerial = 0;
-const canvasLog = new Map<object, string[]>();
-
-function recordingContext(canvas: { width: number; height: number; log: string[] }) {
-  const log = canvas.log;
-  const state: Record<string, unknown> = { font: '10px sans-serif', fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1 };
-  const gradient = (kind: string, args: unknown[]) => {
-    const id = `${kind}(${args.join(',')})`;
-    const stops: string[] = [];
-    return { addColorStop: (o: number, c: string) => stops.push(`${o}:${c}`), toString: () => `${id}[${stops.join(' ')}]` };
-  };
-  return new Proxy(state, {
-    get(target, key) {
-      if (key === 'canvas') return canvas;
-      if (key === 'measureText') return (text: string) => ({ width: String(text).length * 7, actualBoundingBoxAscent: 7, actualBoundingBoxDescent: 2 });
-      if (key === 'createLinearGradient' || key === 'createRadialGradient' || key === 'createConicGradient')
-        return (...args: unknown[]) => gradient(String(key), args);
-      if (key === 'createPattern') return (image: { log?: string[] }) => ({ toString: () => `pattern(${image?.log ? hash(image.log.join('\n')) : '?'})` });
-      if (key === 'getImageData' || key === 'createImageData') {
-        return (...args: number[]) => {
-          const w = key === 'getImageData' ? args[2] : args[0];
-          const h = key === 'getImageData' ? args[3] : args[1];
-          log.push(`${String(key)}(${args.join(',')})`);
-          return { width: w, height: h, data: new Uint8ClampedArray(Math.max(0, w * h * 4)) };
-        };
-      }
-      if (key === 'putImageData') return (data: { data: Uint8ClampedArray }, ...rest: number[]) => log.push(`putImageData(${hash(data.data)},${rest.join(',')})`);
-      if (key === 'drawImage') return (image: { log?: string[] }, ...rest: number[]) => log.push(`drawImage(${image?.log ? hash(image.log.join('\n')) : '?'},${rest.join(',')})`);
-      if (key === 'getTransform') return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
-      if (key === 'isPointInPath') return () => false;
-      if (typeof key === 'string' && key in target) return target[key];
-      if (typeof key === 'symbol') return undefined;
-      return (...args: unknown[]) => {
-        log.push(`${key}(${args.map(String).join(',')})`);
-      };
-    },
-    set(target, key, value) {
-      target[key as string] = value;
-      log.push(`${String(key)}=${String(value)}`);
-      return true;
-    },
-  });
-}
-
-function fakeCanvas(width = 300, height = 150) {
-  const canvas = {
-    serial: canvasSerial++,
-    log: [] as string[],
-    width,
-    height,
-    style: {},
-    getContext: () => ctx,
-    addEventListener() {},
-    removeEventListener() {},
-    toDataURL: () => 'data:,',
-    transferToImageBitmap: () => ({}),
-  };
-  // 크기 고침도 그림을 지운다
-  const sized = new Proxy(canvas, {
-    set(target, key, value) {
-      (target as Record<string, unknown>)[key as string] = value;
-      if (key === 'width' || key === 'height') target.log.push(`${String(key)}=${value}`);
-      return true;
-    },
-  });
-  const ctx = recordingContext(sized);
-  canvasLog.set(sized, canvas.log);
-  return sized;
-}
-
-vi.stubGlobal('document', {
-  createElement: (tag: string) => (tag === 'canvas' ? fakeCanvas() : { style: {}, appendChild() {}, setAttribute() {} }),
-  fonts: { load: async () => [], check: () => true, ready: Promise.resolve() },
-  body: { appendChild() {} },
-});
-vi.stubGlobal('OffscreenCanvas', function (this: unknown, w: number, h: number) {
-  return fakeCanvas(w, h);
-} as unknown as typeof OffscreenCanvas);
-vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-vi.stubGlobal('window', globalThis);
-vi.stubGlobal('Image', function (this: Record<string, unknown>) {
-  this.addEventListener = () => {};
-  this.decode = () => new Promise(() => {});
-} as unknown as typeof Image);
-vi.stubGlobal(
-  'Path2D',
-  function (this: object, from?: { toString(): string }) {
-    const log: string[] = from ? [`from(${String(from)})`] : [];
-    return new Proxy(this, {
-      get(_t, key) {
-        if (key === 'toString') return () => `path(${hash(log.join(';'))})`;
-        if (typeof key === 'symbol') return undefined;
-        return (...args: unknown[]) => log.push(`${String(key)}(${args.map(String).join(',')})`);
-      },
-    });
-  } as unknown as typeof Path2D,
-);
-vi.stubGlobal('fetch', () => new Promise(() => {}));
-vi.stubGlobal('ImageData', function (this: Record<string, unknown>, data: Uint8ClampedArray | number, w: number, h?: number) {
-  if (typeof data === 'number') return { width: data, height: w, data: new Uint8ClampedArray(data * w * 4) };
-  return { data, width: w, height: h ?? data.length / 4 / w };
-} as unknown as typeof ImageData);
+// ---- 그림 기록기와 DOM 흉내 (`fakeDom.ts`) ----
+const { canvasLog, fakeCanvas, hash } = installFakeDom();
 
 // ---- PBR 재질 옵션 기록 ----
 // 옵션은 장면을 다 지은 뒤에 뜬다 (재질을 짓는 때가 달라도 다 지은 모습이 같으면 같다: 그림을 나중에 칠하는 달력 따위)
@@ -137,12 +36,6 @@ vi.mock('../../src/lib/shading/node', async (load) => {
   };
 });
 
-function hash(value: string | ArrayBufferView): string {
-  const h = createHash('sha1');
-  if (typeof value === 'string') h.update(value);
-  else h.update(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
-  return h.digest('hex').slice(0, 12);
-}
 
 /** 재질 옵션을 순서 고정 문자열로 (텍스처는 그림 지문, 공유 uniform은 처음 본 차례 번호와 지금 값) */
 const sharedIds = new WeakMap<object, number>();
