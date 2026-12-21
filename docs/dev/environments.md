@@ -18,6 +18,7 @@
 | 빌드 미리 보기 | 배포본과 같은 빌드 | `npm run build` 뒤 앱: `preview_start {name: "gameblog-production"}` | `localhost:4173` | 없음 |
 | 빌드 보기 | 원래 폴더(반영 전 편집기 값 포함)를 배포본과 같은 빌드로 | 바로가기 `GameBlog 빌드 보기`(아래 "빌드 보기"), `npm run view` | `localhost:4173` | 없음, 편집기 없음 |
 | PR 보기 | 열린 PR을 병합 전에 보기 | 바로가기 `GameBlog PR 보기`(아래 "PR 보기"), `npm run demo -- [PR 번호]` | `localhost:4173` | 없음, 편집기 없음 |
+| PR 편집기 보기 | 열린 PR을 편집기로 보기 | `npm run demo -- [PR 번호] --edit`, PR 보기 창에서 E | `localhost:25181` | 전용 폴더에만 (다음 PR을 열 때 덮인다), 반영 없음 |
 | 리소스 시험 자리 | 그림·모델·영상을 고쳐 볼 때 | `npm run assets:status`, 확정 `assets:promote` | 개발 서버 `/__assets/…` | 로컬 → 확정하면 R2 + `assets/manifest.json` |
 
 자세히: 편집기 [../tools/editor.md](../tools/editor.md), 추상화 보기 [../tools/abstractView.md](../tools/abstractView.md), 리소스 [../tools/assets.md](../tools/assets.md), R2 [../tools/r2.md](../tools/r2.md), 테스트 명령 [../overview.md](../overview.md).
@@ -30,6 +31,7 @@
 | 25174 | 원래 폴더 서버 하나 더 (`gameblog-dev-alt`) | `.claude/launch.json` |
 | 25180 | 미리 보기 자리 하나 (`preview`, M8) | `state.mjs`의 `PREVIEW_PORT` |
 | 4173 | 빌드 미리 보기 (`gameblog-production`), PR 보기, 빌드 보기 | `.claude/launch.json`, `demo.mjs`의 `DEMO_PORT` |
+| 25181 | PR 편집기 보기 (개발 서버) | `demo.mjs`의 `DEMO_EDIT_PORT` |
 
 - 25000번대는 Windows 동적 포트 범위 밖이라 예약되지 않는다 ([workflow/preview.md](workflow/preview.md) "포트 예약"). 4173은 R2 CORS 정책에 들어 있어 옮기지 않는다.
 - `vite.config.ts`에는 포트가 없다. 인자 없이 `npm run dev`만 치면 vite 기본 5173으로 뜬다. 앱 실행 설정이나 `npm run edit`를 쓴다.
@@ -51,10 +53,11 @@
 
 ## PR 보기 (바로가기 `GameBlog PR 보기`)
 
-열린 PR을 편집기 없이, 배포본과 같은 빌드로 본다 (`tools/dev/demo.mjs`, 2026-12-16 사용자 요청). 원래 폴더를 PR 브랜치로 바꾸지 않아도 된다.
+열린 PR을 배포본과 같은 빌드로 보거나, 아래 "편집기 보기"로 편집기를 열어 본다 (`tools/dev/demo.mjs`, 2026-12-16·2026-12-21 사용자 요청). 원래 폴더를 PR 브랜치로 바꾸지 않아도 된다.
 
 - **쓰기:** 더블클릭 → 묻지 않고 가장 최근에 바뀐 열린 PR(초안 포함)을 받아 빌드하고 `localhost:4173`을 연다. PR이 콘텐츠 하나를 바꿨으면 그 콘텐츠를 바로 열고(메인 페이지 목록에 아직 없는 새 콘텐츠 포함), 없거나 여럿이면 메인 페이지를 연다. 주소는 모두 창에 적는다. 터미널에서는 `npm run demo -- 188`처럼 번호를 준다.
-- **바꾸기:** 창에서 Enter는 같은 PR의 최신 커밋 다시 받기, PR 번호 + Enter는 그 PR로 바꾸기. 창을 닫으면 서버가 꺼진다.
+- **바꾸기:** 창에서 Enter는 같은 PR의 최신 커밋 다시 받기, PR 번호 + Enter는 그 PR로 바꾸기, E + Enter는 빌드 보기와 편집기 보기 바꾸기. 창을 닫으면 서버가 꺼진다.
+- **편집기 보기:** `npm run demo -- 238 --edit`이나 창의 E. 빌드 대신 같은 전용 폴더에서 개발 서버(25181)를 띄워 편집기(`?edit`, PR이 바꾼 콘텐츠면 `?content=<id>&edit`)로 연다 (2026-12-21 사용자 요청). 원래 폴더를 PR 브랜치로 바꾸지 않고, main도 합치지 않는다. 그 폴더에서 저장한 값은 다음 PR을 열 때 덮이고 **main에 반영**은 나오지 않는다 (브랜치 없는 폴더). PR이 main과 부딪히면 창에 알리기만 한다: 푸는 것은 PR을 맡은 세션이다.
 - **자리:** PR 커밋을 전용 폴더 `D:\AgentD\GameBlog-demo`(브랜치 없는 워크트리)에 꺼내 거기서 빌드한다. 원래 폴더·작업 워크트리·미리 보기 자리는 건드리지 않는다. 이 폴더는 도구 것이라 안에서 고친 것은 다음 실행 때 덮인다. 의존성이 main과 다른 PR이면 그 폴더에 `npm ci`를 한다.
 - **보이는 것:** PR 브랜치의 최신 커밋 그대로다. main과 합친 꼴이 아니다. 리소스는 R2에서 받으므로 확정 안 한 시험 자리 파일은 나오지 않는다.
 - 포트는 R2 CORS 때문에 4173만 쓴다. 이미 PR 보기 창이 있으면 그 화면을 열고, 다른 서버가 쓰면 알리고 멈춘다.
@@ -103,6 +106,10 @@
 
 - 받은 main에서 `package-lock.json`이 달라져 정션이 떼어지면 서버를 띄우지 않고 그 워크트리에서 `npm ci`를 하라고 알린다.
 - 원래 폴더에서 열 때는 `catchUpView`가 main을 `origin/main`으로 빨리 감고 반영 안 한 값은 값 단위로 합쳐 남긴다 ([../tools/editor/publish.md](../tools/editor/publish.md)). 잠금이 잡혀 있거나 같은 값이 갈렸으면 알리고 그대로 연다. 편집기의 **최신 받기**나 반영에서 다시 맞춘다.
+
+## 원래 폴더가 main이 아닐 때
+
+원래 폴더를 PR 브랜치 같은 다른 브랜치로 바꾼 채 `npm run edit`을 치면 main을 합치지 않는다 (`resume.mjs`의 `followBranch`, 2026-12-21 사용자 요청). 그 브랜치는 클라우드 세션 등이 push하는 원격 브랜치라, 내 PC에 병합 커밋이 생기면 원격과 갈라진다. 원격 같은 이름 브랜치가 앞서 있고 바꾼 파일이 없을 때만 빨리 감아 받고, 갈라졌거나 바꾼 파일이 있으면 알리고 그대로 연다. 창에 PR은 `npm run demo -- <번호> --edit`로 보고, 다 보면 `git switch main`으로 돌아가라고 적는다. 여기서 저장한 값은 원래 폴더 파일에 남으니 main으로 돌아가기 전에 되돌린다.
 
 ## 저장과 배포에서 알 것
 

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TaskError, context, startTask } from '../git/task.mjs';
-import { SAVE_MESSAGE, catchUpView, isSaveFile, resumeSync, splitDirty } from './resume.mjs';
+import { SAVE_MESSAGE, catchUpView, followBranch, isSaveFile, resumeSync, splitDirty } from './resume.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'resume-')));
 const remote = join(base, 'remote.git');
@@ -146,5 +146,40 @@ describe('이어서 열 때 최신 main 받기', { timeout: 60_000 }, () => {
     expect(catchUpView(ctxOf(mainRoot), { log: (line) => lines.push(line) })).toBe('conflict');
     expect(lines.join()).toMatch(/page\.a/);
     expect(read(mainRoot, tuning)).toBe(values(2, 3));
+  });
+});
+
+describe('원래 폴더가 PR 브랜치에 있을 때', { timeout: 60_000 }, () => {
+  it('main은 합치지 않고, 원격 같은 브랜치의 최신만 빨리 감아 받는다', () => {
+    const original = join(base, 'original-pr');
+    git(['switch', '-q', '-c', 'claude/pr', 'origin/main'], elsewhere);
+    commit(elsewhere, 'src/lib/pr.ts', 'pr one\n');
+    git(['push', '-q', '-u', 'origin', 'claude/pr'], elsewhere);
+    git(['clone', '-q', '-c', 'core.autocrlf=false', '-b', 'claude/pr', remote, original], base);
+    const ctx = ctxOf(original);
+    const lines = [];
+    expect(followBranch(ctx, { log: (line) => lines.push(line) })).toBe('current');
+    expect(lines.join()).toMatch(/main은 합치지 않고/);
+    expect(lines.join()).not.toMatch(/task:sync/);
+
+    // 세션이 PR 브랜치에 push하고, main도 다른 곳에서 움직였다
+    commit(elsewhere, 'src/lib/pr.ts', 'pr two\n');
+    git(['push', '-q', 'origin', 'claude/pr'], elsewhere);
+    git(['switch', '-q', 'main'], elsewhere);
+    landElsewhere('src/lib/main-only.ts', 'main\n');
+    expect(followBranch(ctx, { log: quiet })).toBe('moved');
+    expect(read(original, 'src/lib/pr.ts')).toBe('pr two\n');
+    expect(existsSync(join(original, 'src/lib/main-only.ts'))).toBe(false);
+    expect(git(['rev-parse', 'HEAD'], original)).toBe(git(['rev-parse', 'origin/claude/pr'], original));
+
+    // 바꾼 파일이 있으면 받지 않는다
+    git(['switch', '-q', 'claude/pr'], elsewhere);
+    git(['pull', '-q', '--ff-only'], elsewhere);
+    commit(elsewhere, 'src/lib/pr.ts', 'pr three\n');
+    git(['push', '-q', 'origin', 'claude/pr'], elsewhere);
+    git(['switch', '-q', 'main'], elsewhere);
+    write(original, tuning, 'local\n');
+    expect(followBranch(ctx, { log: quiet })).toBe('dirty');
+    expect(read(original, 'src/lib/pr.ts')).toBe('pr two\n');
   });
 });

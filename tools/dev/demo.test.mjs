@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DemoError, changedContents, demoChoices, demoRoot, firstQuery, parseDemoArgs, pickPr, readCommand } from './demo.mjs';
+import { DEMO_EDIT_PORT, DEMO_PORT, DemoError, changedContents, demoChoices, demoRoot, firstQuery, isModeToggle, parseDemoArgs, pickPr, portOf, readCommand } from './demo.mjs';
 
 const pr = (number, updatedAt, isCrossRepository = false) => ({ number, title: `PR ${number}`, updatedAt, isCrossRepository });
 
@@ -14,9 +14,10 @@ describe('PR 보기 원클릭 실행기', () => {
     expect(() => pickPr([])).toThrow('열린 PR이 없습니다');
   });
 
-  it('인자는 PR 번호와 --no-open만 받는다', () => {
-    expect(parseDemoArgs([])).toEqual({ number: null, open: true });
-    expect(parseDemoArgs(['#188', '--no-open'])).toEqual({ number: 188, open: false });
+  it('인자는 PR 번호, --edit, --no-open만 받는다', () => {
+    expect(parseDemoArgs([])).toEqual({ number: null, open: true, edit: false });
+    expect(parseDemoArgs(['#188', '--no-open'])).toEqual({ number: 188, open: false, edit: false });
+    expect(parseDemoArgs(['238', '--edit'])).toEqual({ number: 238, open: true, edit: true });
     expect(() => parseDemoArgs(['meadow'])).toThrow(DemoError);
   });
 
@@ -24,6 +25,16 @@ describe('PR 보기 원클릭 실행기', () => {
     expect(readCommand('', 188)).toBe(188);
     expect(readCommand(' #12 ', 188)).toBe(12);
     expect(readCommand('abc', 188)).toBeNull();
+  });
+
+  it('창의 E는 빌드 보기와 편집기 보기를 바꾼다. 편집기 보기는 빌드 미리 보기와 다른 포트다', () => {
+    expect(isModeToggle(' e ')).toBe(true);
+    expect(isModeToggle('E')).toBe(true);
+    expect(isModeToggle('edit')).toBe(false);
+    expect(readCommand('e', 188)).toBeNull();
+    expect(portOf(false)).toBe(DEMO_PORT);
+    expect(portOf(true)).toBe(DEMO_EDIT_PORT);
+    expect(DEMO_EDIT_PORT).not.toBe(25180);
   });
 
   it('PR이 바꾼 콘텐츠만 주소로 알린다 (메인 페이지와 등록부에 없는 것은 뺀다)', () => {
@@ -36,6 +47,8 @@ describe('PR 보기 원클릭 실행기', () => {
     expect(firstQuery(['materials'])).toBe('?content=materials');
     expect(firstQuery([])).toBe('');
     expect(firstQuery(['meadow', 'train'])).toBe('');
+    expect(firstQuery(['materials'], true)).toBe('?content=materials&edit');
+    expect(firstQuery([], true)).toBe('?edit');
   });
 
   it('전용 폴더는 원래 폴더 옆에 둔다', () => {

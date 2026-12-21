@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EditError, editQuery, editUrl, parseArgs, registeredContents, sceneContents } from './edit.mjs';
+import { EditError, editQuery, editUrl, isOriginalFolder, parseArgs, registeredContents, sceneContents } from './edit.mjs';
 
 const contents = [
   { open: { content: 'meadow' } },
@@ -10,6 +10,11 @@ const contents = [
 ];
 
 describe('편집기 한 줄 실행기', () => {
+  it('원래 폴더와 작업 워크트리를 가른다 (PR 브랜치를 받아 둔 원래 폴더는 main을 합치지 않는다)', () => {
+    expect(isOriginalFolder({ top: join('D:', 'GameBlog'), mainRoot: join('D:', 'GameBlog') })).toBe(true);
+    expect(isOriginalFolder({ top: join('D:', 'GameBlog-wt', 'x'), mainRoot: join('D:', 'GameBlog') })).toBe(false);
+  });
+
   it('인자를 읽는다: 콘텐츠 이름, --topic, --no-open', () => {
     expect(parseArgs([])).toEqual({ id: null, topic: null, open: true, mode: null });
     expect(parseArgs(['meadow', '--topic', 'grass', '--no-open'])).toEqual({ id: 'meadow', topic: 'grass', open: false, mode: null });

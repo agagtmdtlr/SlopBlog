@@ -10,12 +10,12 @@
 // 이 명령이 띄운 서버는 Ctrl+C로 끄고, 받은 미리 보기 자리도 그때 돌려준다.
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TaskError, context, mainServerPort, portInUse, startTask } from '../git/task.mjs';
 import { BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, claimPreview, releasePreview, touchPreview, worktreesHome } from '../git/state.mjs';
 import { askChoice, contentChoices } from './menu.mjs';
-import { catchUpView, resumeSync } from './resume.mjs';
+import { catchUpView, followBranch, resumeSync } from './resume.mjs';
 import { SlotError, slotCommand } from './slot.mjs';
 
 /** 원래 폴더 서버 포트 (.claude/launch.json `gameblog`) */
@@ -111,6 +111,12 @@ export async function waitForPort(port, child, { timeoutMs = 60_000 } = {}) {
   fail(`${timeoutMs / 1000}초 안에 포트 ${port}에 서버가 뜨지 않았습니다`);
 }
 
+/** 원래 폴더(워크트리가 아닌 저장소 폴더)인가. main이 아닌 브랜치를 받아 둔 원래 폴더를 작업 워크트리와 가른다 */
+export function isOriginalFolder(ctx) {
+  const [a, b] = [resolve(ctx.top), resolve(ctx.mainRoot)];
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
 /** 원래 폴더에서 --topic이면 워크트리를 만들거나 찾아 그 경로를 돌려준다 */
 async function worktreeFor(ctx, topic, log) {
   const branch = `feature/${topic}`;
@@ -150,13 +156,17 @@ async function plan(options, log) {
   }
   if (result.took) log(`${result.took}의 자리를 넘겨받았습니다`);
   // 최신 main 받기 (resume.mjs). 이 워크트리 서버가 떠 있으면 열린 편집기가 옛 값을 다시 저장할 수 있어 받지 않는다.
+  // 원래 폴더가 main이 아닌 브랜치면(PR 브랜치를 받아 둔 것) main을 합치지 않고 그 브랜치의 원격 최신만 받는다 (followBranch).
+  const original = isOriginalFolder(ctx);
   if (running) log('이 워크트리 서버가 이미 떠 있어 최신 main을 받지 않습니다. 받으려면 그 서버를 Ctrl+C로 끄고 다시 엽니다');
+  else if (original) followBranch(ctx, { log });
   else resumeSync(ctx, { log });
   if (!existsSync(join(ctx.top, 'node_modules/vite/bin/vite.js'))) {
     releasePreview(ctx.dir, ctx.branch);
     fail(`이 워크트리에 node_modules가 없습니다 (의존성이 main과 다름). ${ctx.top}에서 npm ci 뒤 다시 엽니다`);
   }
-  log(`${ctx.branch} (${ctx.top}) → 저장은 이 워크트리의 tuning.json에`);
+  if (original) log(`${ctx.branch} (${ctx.top}) → 저장은 원래 폴더 파일에. main으로 돌아가기 전에 되돌리거나 이 브랜치에 커밋합니다`);
+  else log(`${ctx.branch} (${ctx.top}) → 저장은 이 워크트리의 tuning.json에`);
   return {
     port: PREVIEW_PORT,
     root: ctx.top,
