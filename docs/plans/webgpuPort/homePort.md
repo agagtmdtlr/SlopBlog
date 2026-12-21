@@ -26,7 +26,7 @@
 | H1 | 재질 값 묶음 한 벌 (정리 C): 소품마다 따로 있던 재질 감싸개를 묶음 하나로, 캔버스·값 그림을 three 없는 텍스처로 | #265 |
 | H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF. 소품이 많아 여러 PR로 나눈다 (H2a 거울과 아틀라스 상자 소품 넷 #266, H2b 책상·의자·팔레트 #267, H2c 정적 소품 다섯 #268, H2d 움직이는 소품 다섯 #269, H2e 시계·달력·전화 #270, H2f 음악 기기·본체·키보드·마우스 #271, H2g 벽 포스터·디스크·멀티탭 #272, H2h 모니터 스티커·천장 등 #273. 방·창·창밖은 H3, 커튼은 H4) | #266~#273 |
 | H3 | 방 구성: 책상 장면 트리·배치(`deskScene`·`spawnLayout`)를 scene 데이터로, 공간 표(정리 9) 하나로. H3a 공간 표 #274, H3b 방 벽·창·하늘 판 #275, H3c 장면 트리 | H3c 이 PR |
-| H4 | 조명·그림자: 해 그림자·창 가림·화면 빛·천장 등·커튼 (그림자 공통 코드, 정리 6). H4a 공용 PBR에 빛 배율·환경 맵·창빛 가림 변형 #277, H4b 창빛 가림 그림 #278, H4c 노을 방 환경 #279, H4d 화면 빛 그림자, H4e 커튼 | H4d 이 PR |
+| H4 | 조명·그림자: 해 그림자·창 가림·화면 빛·천장 등·커튼 (그림자 공통 코드, 정리 6). H4a 공용 PBR에 빛 배율·환경 맵·창빛 가림 변형 #277, H4b 창빛 가림 그림 #278, H4c 노을 방 환경 #279, H4d 화면 빛 그림자 #280, H4e 커튼 | H4e 이 PR |
 | H5 | gpu 그리기: 메인 페이지 보기(`handheldView`)의 gpu 짝, 정적 묶기, `?engine=gpu` | |
 | H6 | 후처리 체인: ssao·빛줄기·제목 카드·레트로·필름 느낌 | |
 | H7 | 고르기·편집기 잇기, 문서 정리 | |
@@ -45,7 +45,7 @@
 
 scene 짝 `homeSceneMaterial(spec)`(`look/`)은 scene `Material`(공용 PBR 타입 `pbr`)을 짓고, 그림이 있으면 그 변형(`MAP`·`MAP_BUMP`·`METAL_ROUGH_MAP`·`NORMAL_MAP`·`SURFACE`·`WEAR`·`SHEEN`·`ALPHA_TEST`·`DOUBLE_SIDED`)을 켠다. 바뀌는 색은 `syncHomeSceneMaterial`이 다시 넣는다. 방 빛·해 배율과 해진 느낌 그림(이름표 `home.wear`)·세기는 광원 묶음이 gpu 길에 들어올 때(H4·H5) 잇는다.
 
-아직 묶음 밖인 것: 커튼(움직이는 천의 창 가림·비침, H4), 직접 짠 TSL 셰이더(창밖·먼지·김·CRT, H4~H6).
+아직 묶음 밖인 것: 직접 짠 TSL 셰이더(창밖·먼지·김·CRT, H4~H6).
 
 ## 소품 모양
 
@@ -121,3 +121,5 @@ node tools/gpu/homeFingerprintDiff.mjs /tmp/main.json /tmp/pr.json
 **H4c 노을 방 환경.** 환경 큐브 맵의 노을 방 값(벽·천장·바닥 색, 창 밝기, 노을빛 자국, 반사띠 판 자리 `reflectionStripFrame`)을 three 없는 `look/duskEnvironment.ts`로 옮겨 three 길(`graphics/duskRoom.ts`)도 그 값으로 짓는다. gpu 길은 같은 방을 광선으로 찾는 밝기 식(`duskEnvironmentWgsl`)을 `EnvironmentCubeFeature`로 굽고(창 하늘 그림은 새 `images` 옵션으로 넘긴다) 이름표 `HOME_ENVIRONMENT`에 단다. 두 길 큐브는 면·밉마다 평균 상대 차이 1% 안이다 (`tools/gpu/duskEnvironment.gpucheck.ts`, 크기 32에서 0번 밉 0.009: 판 가장자리 픽셀). three 길 화면은 그대로다.
 
 **H4d 화면 빛 그림자.** render 층에 판 광원 그림자 기능 `PanelShadowFeature`를 더했다 (패스 묶음 자리 7·8, 머리의 `panelShadow`, 공용 PBR `pbrPanels`가 판마다 곱한다, [../../lib/render/sceneReads.md](../../lib/render/sceneReads.md) "판 광원 그림자"). 하늘 가림의 층 깊이 패스를 `LayeredDepthPass`로 꺼내 같이 쓴다. 메인 방 화면 빛 그림자의 카메라 값과 놓는 셈은 three 없는 `look/screenShadow.ts`로 옮겨 three 길도 그 값으로 놓는다 (같은 점이 같은 그림 자리에 맺힌다, `screenShadow.test.ts`). gpu 길은 판과 바닥 사이 상자로 그림자를 확인했다 (`tools/gpu/panelShadow.gpucheck.ts`). 움직이는 동안의 소품을 빼는 판단(three 길 `ShadowCasterTracker`)은 그리기 길을 잇는 H5에서 `invalidate`로 맞춘다. three 길 화면은 그대로다.
+
+**H4e 커튼.** 커튼 자락의 모양·바람·재질(`graphics/deskCurtain.ts`)과 면 결(`curtainWeave.ts`)을 three 없는 `look/curtain.ts`·`look/curtainWeave.ts`로 옮겨 방 노드에 단다 ([../../content/home/curtain.md](../../content/home/curtain.md) "두 길"). 소품 재질 값 묶음에 비침·커튼 가림 그림(이름표 `HOME_CURTAIN_MASK`, gpu 길 `graphics/gpu/curtainMask.ts`)·바뀌는 노멀 세기를 더했고, 공용 PBR WGSL판에 uv로 읽는 해짐(`wearUvScale`, three 길 `wear.uvScale`)을 더했다. three 길은 전에 늘려 둔 경계 구 대신 꼭짓점을 고칠 때마다 경계 구를 다시 잰다 (커튼 고운 격자 약 5천 점). 지문은 main과 같다. gpu 길은 `tools/gpu/curtain.gpucheck.ts`로 비침과 흔든 모양 다시 올리기를 봤다.

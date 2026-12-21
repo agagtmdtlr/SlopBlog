@@ -1,5 +1,5 @@
 import { Material, TextureRef } from '../../../../lib/scene';
-import { HOME_ENVIRONMENT, HOME_LIGHT_MASK, HOME_ROOM, windowMaskMatrix } from './homeLights';
+import { HOME_CURTAIN_MASK, HOME_ENVIRONMENT, HOME_LIGHT_MASK, HOME_ROOM, windowMaskMatrix } from './homeLights';
 import { WEAR_PROFILES, type HomeMaterialSpec, type LiveNumber, type LiveRgb, type Rgb, type WearProfile } from './homeMaterial';
 
 /**
@@ -28,7 +28,6 @@ export function homeSceneMaterial(spec: HomeMaterialSpec): Material {
   if (spec.exposure !== undefined) material.set('exposure', spec.exposure);
   if (spec.opacity !== undefined) material.set('opacity', spec.opacity);
   if (spec.metersPerUnit !== undefined) material.set('metersPerUnit', spec.metersPerUnit);
-  if (spec.normalScale !== undefined) material.set('normalScale', spec.normalScale);
   if (spec.sheenRoughness !== undefined) material.set('sheenRoughness', spec.sheenRoughness);
   if (spec.map) {
     material.setTexture('map', spec.map).define('MAP', true);
@@ -43,14 +42,16 @@ export function homeSceneMaterial(spec: HomeMaterialSpec): Material {
     material.set('wearWeights', profile.weights);
     if (profile.edge !== undefined) material.set('wearEdge', profile.edge);
     if (profile.tile !== undefined) material.set('wearTile', profile.tile);
+    if (profile.uvScale !== undefined) material.set('wearUvScale', profile.uvScale);
     material.setTexture('wear', wearRef).define('WEAR', true);
   }
   if (spec.sheen) material.set('sheen', spec.sheen).define('SHEEN', true);
+  if (spec.translucency) material.set('translucency', spec.translucency).define('TRANSLUCENCY', true);
   if (spec.alphaTest) material.set('alphaTest', spec.alphaTest).define('ALPHA_TEST', true);
   if (spec.doubleSided) material.define('DOUBLE_SIDED', true);
   // 메인 방 빛 (`homeLights.ts`): 해 배율, 창빛 가림 그림, 방 환경 맵. 그림은 gpu 길 보기가 이름표에 단다
   if (spec.sunBoost !== undefined) material.set('lightScale', spec.sunBoost);
-  material.setTexture('lightMask', HOME_LIGHT_MASK).set('lightMaskMatrix', MASK_MATRIX).define('LIGHT_MASK', true);
+  material.setTexture('lightMask', spec.lightMask === 'curtain' ? HOME_CURTAIN_MASK : HOME_LIGHT_MASK).set('lightMaskMatrix', MASK_MATRIX).define('LIGHT_MASK', true);
   material.setTexture('env', HOME_ENVIRONMENT).define('ENV_MAP', true);
   syncHomeSceneMaterial(material);
   return material;
@@ -62,6 +63,7 @@ export function syncHomeSceneMaterial(material: Material): void {
   if (!spec) return;
   if (spec.baseColor) material.set('baseColor', rgb(spec.baseColor));
   if (spec.emissive) material.set('emissive', rgb(spec.emissive));
+  if (spec.normalScale !== undefined) material.set('normalScale', typeof spec.normalScale === 'number' ? spec.normalScale : spec.normalScale.value);
   // 방 빛 세기 × 소품 배율 (three 길 `boostedRoomIntensity`와 같다)
   const boost = spec.roomBoost === undefined ? 1 : typeof spec.roomBoost === 'number' ? spec.roomBoost : spec.roomBoost.value;
   material.set('envIntensity', HOME_ROOM.intensity.value * boost);

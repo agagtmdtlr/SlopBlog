@@ -116,10 +116,15 @@ export interface HomeMaterialSpec {
   /** 금속성·거칠기 그림 (선형, glTF 규약) */
   readonly metalRoughMap?: HomeTexture | null;
   readonly normalMap?: HomeTexture | null;
-  readonly normalScale?: number;
+  /** 노멀 맵 세기 (바뀌는 값이면 그리기마다 따른다: 튜닝 uniform) */
+  readonly normalScale?: number | LiveNumber;
   /** 천의 보풀 광택 (선형 RGB) */
   readonly sheen?: Rgb;
   readonly sheenRoughness?: number;
+  /** 뒤에서 든 빛이 배어 나오는 몫 (선형 RGB, 얇은 천) */
+  readonly translucency?: Rgb;
+  /** 직사광 가림 그림: 기본 창빛 가림 그림(`window`), 커튼은 커튼 뒤 창 구멍 그림(`curtain`, `homeLights.ts`의 `HOME_CURTAIN_MASK`) */
+  readonly lightMask?: 'window' | 'curtain';
   /** 1보다 작으면 반투명 */
   readonly opacity?: number;
   /** 그림 알파가 이보다 작은 곳은 버린다 */

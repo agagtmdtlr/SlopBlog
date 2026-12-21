@@ -7,6 +7,7 @@ import { pbr, pbrSlotted, type PbrMaterial } from './pbr';
 import { HOME_LIGHTS } from './materials';
 import { DUSK } from './duskRoom';
 import { wear } from './wear';
+import { curtainLightMask } from './windowLight';
 
 /**
  * 소품 재질 값 묶음(`look/homeMaterial.ts`) → three 길 재질 (공용 PBR TSL판, docs/plans/webgpuPort/homePort.md "재질 묶음").
@@ -32,6 +33,8 @@ export function homeMaterial(spec: HomeMaterialSpec): PbrMaterial {
     normalScale: spec.normalScale,
     sheen: spec.sheen ? [...spec.sheen] : undefined,
     sheenRoughness: spec.sheenRoughness,
+    translucency: spec.translucency ? [...spec.translucency] : undefined,
+    lightMask: spec.lightMask === 'curtain' ? curtainLightMask() : undefined,
     opacity: spec.opacity,
     alphaTest: spec.alphaTest,
     side: spec.doubleSided ? DoubleSide : undefined,

@@ -105,6 +105,8 @@ export const PBR_MATERIAL: MaterialType = {
     { name: 'wearStrength', type: 'f32', default: d.wearStrength },
     /** 해짐 그림 한 칸의 크기 (미터) */
     { name: 'wearTile', type: 'f32', default: d.wearTile },
+    /** 0보다 크면 해짐 그림을 세 축 대신 uv × 이 값으로 읽는다 (정점이 옮겨 다니는 천: 흔적이 천에 붙어 다닌다, three 길 `wear.uvScale`) */
+    { name: 'wearUvScale', type: 'f32', default: 0 },
     /** 해를 받는 배율 (해 색에 곱한다, three 길 `lightColor` 덮어쓰기) */
     { name: 'lightScale', type: 'f32', default: 1 },
     /** 환경 맵 세기와 가장 흐린 밉 단계. ENV_MAP 변형을 켜야 읽는다 */

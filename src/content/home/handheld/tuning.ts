@@ -260,7 +260,7 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
-    // 창가 커튼의 면 결 노멀 맵 (`graphics/curtainWeave.ts`, 2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게).
+    // 창가 커튼의 면 결 노멀 맵 (`look/curtainWeave.ts`, 2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게).
     curtain: {
       label: '커튼',
       params: {

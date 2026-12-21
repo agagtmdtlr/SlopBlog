@@ -101,8 +101,14 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     n = surfaceBump(n, world, pattern.height, pattern.bump / material.metersPerUnit);
   }
   if (WEAR) {
-    let q = input.localPosition * material.metersPerUnit / material.wearTile;
-    let wearSample = wearTriplanar(wearTexture, wearSampler, q, input.localNormal);
+    var wearSample: vec4f;
+    if (material.wearUvScale > 0.0) {
+      // 정점이 옮겨 다니는 천은 uv로 읽어 흔적이 천에 붙어 다니게 한다
+      wearSample = textureSample(wearTexture, wearSampler, input.uv * material.wearUvScale);
+    } else {
+      let q = input.localPosition * material.metersPerUnit / material.wearTile;
+      wearSample = wearTriplanar(wearTexture, wearSampler, q, input.localNormal);
+    }
     let edge = wearEdge(geometryNormal, world, material.metersPerUnit, wearSample);
     roughness = wearRoughness(roughness, wearSample, material.wearWeights, material.wearEdge, edge, material.wearStrength);
   }

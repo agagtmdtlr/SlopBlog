@@ -8,7 +8,7 @@
 ## 한눈에
 
 - 2026-12-14 사용자 요청("cloth sin cloth mesh 공용 모듈로 빼고 sponza 씬에도 천 메쉬에 시뮬레이션을 적용하자")으로 메인 페이지 커튼의 천 시뮬레이션(`curtainCloth.ts`)을 공용으로 뺐다. 메인 커튼 움직임은 옮기기 전과 비트까지 같다 (Node에서 0·2·5·9.5초 자리·법선 비교).
-- three.js와 DOM에 의존하지 않는다. 쓰는 곳: 메인 페이지 커튼 `content/home/handheld/graphics/deskCurtain.ts`([home.md](../content/home.md) "방"), Sponza 천 `content/sponza/graphics/sponzaCloth.ts`([sponza.md](../content/sponza.md)).
+- three.js와 DOM에 의존하지 않는다. 쓰는 곳: 메인 페이지 커튼 `content/home/handheld/look/curtain.ts`([home.md](../content/home.md) "방"), Sponza 천 `content/sponza/graphics/sponzaCloth.ts`([sponza.md](../content/sponza.md)).
 
 ## 파일
 
