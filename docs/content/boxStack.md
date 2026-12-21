@@ -21,7 +21,7 @@
 | 쌓는 배치 계산, 공 수·크기·빠르기·밀도, 마찰 | `world.ts` |
 | 키, 카메라 시작 자리, 물리 간격 | `index.ts` |
 | 인스턴싱 그리기, 상자 색 고르기 | `graphics/boxStackLayer.ts` (three 길), `graphics/gpu/boxStackGpuView.ts` (gpu 길) |
-| gpu 길의 툰 식, 모양 | `graphics/gpu/toon.wgsl`, `graphics/gpu/shapes.ts` |
+| gpu 길의 툰 식 | `graphics/gpu/toon.wgsl` (모양은 공용 지오메트리 `lib/geometry`의 상자·구·판, [lib/geometry.md](../lib/geometry.md)) |
 
 ## 함정
 

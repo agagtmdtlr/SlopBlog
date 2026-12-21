@@ -14,14 +14,15 @@ import {
   type GpuPipeline,
   type GpuRenderPass,
   type PipelineDesc,
+  type VertexBufferDesc,
 } from '../../../../lib/gpu';
-import { mat4LookAt, mat4Multiply, mat4PerspectiveZO, normalize, type Quat, type Vec3 } from '../../../../lib/math/math';
+import { boxGeometry, planeGeometry, sphereGeometry, type Geometry } from '../../../../lib/geometry';
+import { Matrix4, normalize, type Quat, type Vec3 } from '../../../../lib/math';
 import { loadTrace, profiler, READY_MARK } from '../../../../lib/profiler';
 import type { FrameView } from '../../../../runtime/frame';
 import { TOON_DEFAULTS } from '../../../../lib/shading/styles/toon/toonMaterial';
 import { TUNED } from '../../tuning';
 import { BALL_COUNT, GROUND_HALF_SIZE, type BoxStackWorld } from '../../world';
-import { boxShape, groundShape, SHAPE_STRIDE, sphereShape, type Shape } from './shapes';
 import toonSource from './toon.wgsl?raw';
 
 const BOX_COLORS = ['boxA', 'boxB', 'boxC'] as const;
@@ -46,32 +47,26 @@ const TOON_LAYOUT = new UniformLayout('Toon', [
 const BODY_TOON = { shadeEdges: [0.55, 0.15], shadeLevels: [1, 0.8, 0.62], rim: 0.2 } as const;
 const GROUND_TOON = { shadeEdges: TOON_DEFAULTS.shadeEdges, shadeLevels: TOON_DEFAULTS.shadeLevels, rim: 0 } as const;
 
-/** 꼭짓점: 모양 버퍼(자리·법선)와 인스턴스 버퍼(모델 행렬·색) */
-const VERTEX_LAYOUT = new VertexLayout([
-  {
-    stride: SHAPE_STRIDE * 4,
-    attributes: [
-      { semantic: 'position', format: 'float32x3' },
-      { semantic: 'normal', format: 'float32x3' },
-    ],
-  },
-  {
-    stepMode: 'instance',
-    stride: INSTANCE_FLOATS * 4,
-    attributes: [
-      { semantic: 'instanceMatrix', format: 'float32x4' },
-      { semantic: 'instanceColor', format: 'float32x3' },
-    ],
-  },
-]);
+/** 모양에서 셰이더가 읽는 속성: 자리·법선을 끼워 넣은 흐름 하나 (UV는 올리지 않는다) */
+const SHAPE_STREAMS = [['position', 'normal']] as const;
+
+/** 인스턴스 버퍼(모델 행렬·색) */
+const INSTANCE_BUFFER: VertexBufferDesc = {
+  stepMode: 'instance',
+  stride: INSTANCE_FLOATS * 4,
+  attributes: [
+    { semantic: 'instanceMatrix', format: 'float32x4' },
+    { semantic: 'instanceColor', format: 'float32x3' },
+  ],
+};
 
 const UNIFORM_GROUP: BindGroupLayoutDesc = [{ kind: 'uniform' }];
 
-/** 툰 파이프라인 하나: 프레임·(빈) 패스·재질 그룹, MSAA 4, 깊이 */
-const pipelineDesc = (format: GPUTextureFormat): PipelineDesc => ({
+/** 툰 파이프라인 하나: 프레임·(빈) 패스·재질 그룹, MSAA 4, 깊이. 꼭짓점 레이아웃은 모양 흐름 + 인스턴스 */
+const pipelineDesc = (format: GPUTextureFormat, vertexLayout: VertexLayout): PipelineDesc => ({
   label: 'box-stack toon',
   code: `${FRAME_LAYOUT.wgsl}\n\n${TOON_LAYOUT.wgsl}\n\n${toonSource}`,
-  vertexLayout: VERTEX_LAYOUT,
+  vertexLayout,
   bindGroups: [UNIFORM_GROUP, EMPTY_GROUP, UNIFORM_GROUP],
   targets: [{ format }],
   depth: { format: DEPTH_FORMAT, write: true, compare: 'less' },
@@ -84,6 +79,9 @@ interface ShapeBuffers {
   readonly vertices: GpuBuffer;
   readonly indices: GpuBuffer;
   readonly indexCount: number;
+  readonly indexFormat: GPUIndexFormat;
+  /** 흐름의 꼴 (꼭짓점 레이아웃) */
+  readonly stream: VertexBufferDesc;
 }
 
 /** 파이프라인이 준비된 뒤 만드는 바인드 그룹 */
@@ -100,6 +98,7 @@ interface Groups {
  * 단계 1부터 gpu 층(`GpuContext`)의 캐시·레이아웃·프레임으로 그린다: 파이프라인은 `PipelineCache`가 비동기로 만들고
  * (준비되기 전 프레임은 배경색만), uniform은 스키마(`UniformLayout`)에서 struct 글과 값 자리를 얻으며, 그리기는 세는 패스(`GpuRenderPass`)로 한다.
  * 처음 다 그린 프레임의 GPU 일이 끝나면 로딩 끝(`ready`)을 찍는다 (`?profile`의 LOAD 줄로 three 길과 견준다).
+ * 단계 2부터 모양은 공용 지오메트리(`lib/geometry`의 상자·구·판, three 빌더와 같은 꼭짓점)이고, 꼭짓점 레이아웃은 그 흐름에서 얻는다.
  * 재질 등록·그리기 목록은 단계 3의 틀로 옮긴다.
  */
 export class BoxStackGpuView {
@@ -122,6 +121,10 @@ export class BoxStackGpuView {
   private readonly groundData = new Float32Array(INSTANCE_FLOATS);
   private drawnOnce = false;
   private disposed = false;
+  private readonly projection = new Matrix4();
+  private readonly view = new Matrix4();
+  private readonly viewProjection = new Matrix4();
+  private readonly matrix = new Float32Array(16);
 
   constructor(
     private readonly gpu: GpuContext,
@@ -138,13 +141,15 @@ export class BoxStackGpuView {
     this.boxInstances = gpu.buffer(BufferUsage.VERTEX, 128 * INSTANCE_FLOATS * 4, 'box-stack boxes');
     this.ballInstances = gpu.buffer(BufferUsage.VERTEX, BALL_COUNT * INSTANCE_FLOATS * 4, 'box-stack balls');
     this.groundInstance = gpu.buffer(BufferUsage.VERTEX, INSTANCE_FLOATS * 4, 'box-stack ground');
-    this.cube = this.upload(boxShape(1), 'cube');
-    this.sphere = this.upload(sphereShape(1, 24, 16), 'sphere');
-    this.ground = this.upload(groundShape(GROUND_HALF_SIZE * 2), 'ground');
+    // three 길과 같은 모양: BoxGeometry(1, 1, 1), SphereGeometry(1, 24, 16), 눕힌 PlaneGeometry
+    this.cube = this.upload(boxGeometry(), 'cube');
+    this.sphere = this.upload(sphereGeometry({ widthSegments: 24, heightSegments: 16 }), 'sphere');
+    this.ground = this.upload(planeGeometry({ width: GROUND_HALF_SIZE * 2, height: GROUND_HALF_SIZE * 2 }).rotateX(-Math.PI / 2), 'ground');
+    const vertexLayout = new VertexLayout([this.cube.stream, INSTANCE_BUFFER]);
     // 바닥은 제자리(단위 행렬)
     this.groundData.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     void loadTrace
-      .time('gpu:pipeline', () => gpu.pipelines.ready(pipelineDesc(gpu.format)))
+      .time('gpu:pipeline', () => gpu.pipelines.ready(pipelineDesc(gpu.format, vertexLayout)))
       .then((pipeline) => {
         if (this.disposed) return;
         this.groups = this.makeGroups(pipeline);
@@ -213,18 +218,24 @@ export class BoxStackGpuView {
     };
   }
 
-  private upload(shape: Shape, name: string): ShapeBuffers {
+  /** 지오메트리를 자리·법선 흐름 하나와 색인으로 올린다 (단계 3에서 render 층이 지오메트리 `version`을 보고 맡는다) */
+  private upload(geometry: Geometry, name: string): ShapeBuffers {
+    const [stream] = geometry.vertexStreams(SHAPE_STREAMS);
+    const index = geometry.index!;
     return {
-      vertices: this.gpu.bufferWithData(BufferUsage.VERTEX, shape.vertices, `box-stack ${name} vertices`),
-      indices: this.gpu.bufferWithData(BufferUsage.INDEX, shape.indices, `box-stack ${name} indices`),
-      indexCount: shape.indices.length,
+      vertices: this.gpu.bufferWithData(BufferUsage.VERTEX, stream.data, `box-stack ${name} vertices`),
+      indices: this.gpu.bufferWithData(BufferUsage.INDEX, index, `box-stack ${name} indices`),
+      indexCount: index.length,
+      indexFormat: geometry.indexFormat,
+      stream: { stride: stream.stride, attributes: stream.attributes },
     };
   }
 
   private writeFrame(view: FrameView): void {
     const camera = view.camera;
-    const projection = mat4PerspectiveZO(camera.fovY, this.gpu.aspect, camera.near, camera.far);
-    this.frame.set('viewProjection', mat4Multiply(projection, mat4LookAt(camera.position, camera.target, camera.up)));
+    this.projection.makePerspective(camera.fovY, this.gpu.aspect, camera.near, camera.far);
+    this.view.makeView(camera.position, camera.target, camera.up);
+    this.frame.set('viewProjection', this.viewProjection.multiplyMatrices(this.projection, this.view).toArray(this.matrix));
     this.frame.set('cameraPosition', camera.position);
     this.frame.set('lightDirection', normalize(view.environment.lightDirection));
     this.frame.flush(this.frameUniform);
@@ -267,32 +278,13 @@ function drawShape(pass: GpuRenderPass, shape: ShapeBuffers, instances: GpuBuffe
   if (count === 0) return;
   pass.setVertexBuffer(0, shape.vertices.gpu);
   pass.setVertexBuffer(1, instances.gpu);
-  pass.setIndexBuffer(shape.indices.gpu, 'uint16');
+  pass.setIndexBuffer(shape.indices.gpu, shape.indexFormat);
   pass.drawIndexed(shape.indexCount, count);
 }
 
-/** 이동·회전·고른 크기의 모델 행렬(열 우선)과 색을 `out[offset…]`에 쓴다. 프레임마다 배열을 만들지 않으려고 `mat4FromTRS`를 펼쳤다 */
+/** 이동·회전·고른 크기의 모델 행렬(열 우선)과 색을 `out[offset…]`에 쓴다 (프레임마다 배열을 만들지 않는다) */
 function writeInstance(out: Float32Array, offset: number, t: Vec3, q: Quat, s: number, color: readonly number[]): void {
-  const [x, y, z, w] = q;
-  const xx = x * x, yy = y * y, zz = z * z;
-  const xy = x * y, xz = x * z, yz = y * z;
-  const wx = w * x, wy = w * y, wz = w * z;
-  out[offset] = (1 - 2 * (yy + zz)) * s;
-  out[offset + 1] = 2 * (xy + wz) * s;
-  out[offset + 2] = 2 * (xz - wy) * s;
-  out[offset + 3] = 0;
-  out[offset + 4] = 2 * (xy - wz) * s;
-  out[offset + 5] = (1 - 2 * (xx + zz)) * s;
-  out[offset + 6] = 2 * (yz + wx) * s;
-  out[offset + 7] = 0;
-  out[offset + 8] = 2 * (xz + wy) * s;
-  out[offset + 9] = 2 * (yz - wx) * s;
-  out[offset + 10] = (1 - 2 * (xx + yy)) * s;
-  out[offset + 11] = 0;
-  out[offset + 12] = t[0];
-  out[offset + 13] = t[1];
-  out[offset + 14] = t[2];
-  out[offset + 15] = 1;
+  Matrix4.writeComposed(out, offset, t, q, s);
   out[offset + 16] = color[0];
   out[offset + 17] = color[1];
   out[offset + 18] = color[2];

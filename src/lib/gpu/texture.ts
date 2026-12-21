@@ -118,9 +118,11 @@ export class GpuTexture {
     return true;
   }
 
-  /** 캔버스·이미지를 0번 밉·0번 층에 올린다 (텍스처에 `COPY_DST`·`RENDER_ATTACHMENT`가 있어야 한다) */
-  writeImage(source: GPUCopyExternalImageSource, flipY = false): void {
-    this.owner.device.queue.copyExternalImageToTexture({ source, flipY }, { texture: this.texture }, { width: this.width, height: this.height });
+  /** 캔버스·이미지를 `mipLevel`번 밉·0번 층에 올린다 (그 밉 크기여야 한다. 텍스처에 `COPY_DST`·`RENDER_ATTACHMENT`가 있어야 한다) */
+  writeImage(source: GPUCopyExternalImageSource, flipY = false, mipLevel = 0): void {
+    const width = Math.max(1, this.width >> mipLevel);
+    const height = Math.max(1, this.height >> mipLevel);
+    this.owner.device.queue.copyExternalImageToTexture({ source, flipY }, { texture: this.texture, mipLevel }, { width, height });
   }
 
   /** 바이트를 0번 밉에 올린다. `bytesPerRow`는 한 줄 바이트 */

@@ -40,8 +40,16 @@ GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 �
 ## 자원
 
 - `GpuBuffer`: 버퍼 하나. 모자라면 두 배로 다시 만들고 `version`을 올린다 (바인드 그룹을 다시 만들 신호). 쓰는 길이는 4바이트 배수로 채운다 (홀수 개 Uint16 인덱스). `GpuContext.buffer`·`bufferWithData`로 만든다.
-- `GpuTexture`: 텍스처 하나와 모양. `resize`는 새로 만들고 `version`을 올린다. 기본 보기(`view`)를 한 번 만들어 둔다. `writeImage`(캔버스·이미지), `write`(바이트).
+- `GpuTexture`: 텍스처 하나와 모양. `resize`는 새로 만들고 `version`을 올린다. 기본 보기(`view`)를 한 번 만들어 둔다. `writeImage`(캔버스·이미지, 밉 층을 고를 수 있다), `write`(바이트).
 - `GpuMemory`: 만든 자원의 수(꼭짓점·인덱스 = 지오메트리, 그 밖 버퍼, 텍스처)와 바이트. 텍셀 바이트는 `TEXEL_BYTES` 표에서 읽는다 (새 형식은 한 줄 더한다). 브라우저가 GPU 메모리를 알려 주지 않으므로 우리가 만든 크기의 합이다.
+
+## 그림 텍스처
+
+`GpuImageTexture(owner, source)`는 그림 텍스처 하나를 GPU에 둔다 (단계 2). `source`는 `GpuImageSource` 꼴(그림·색 공간·밉·위아래 뒤집기·`version`)이고 scene 층 `ImageTexture`([texture.md](texture.md))가 그 꼴을 그대로 갖는다. gpu 층은 그 층을 가져오지 않는다.
+
+- 처음에 올리고, `update()`가 `version`이 바뀐 것만 다시 올린다 (프레임마다 불러도 된다). 크기가 바뀌면 새로 만들고 제 `version`을 올린다 (바인드 그룹을 다시 만들 신호).
+- 형식: sRGB 그림은 `rgba8unorm-srgb`(셰이더가 선형으로 읽는다), 값 그림은 `rgba8unorm`.
+- 밉은 CPU에서 2D 캔버스로 한 단계씩 줄여 층마다 올린다 (`canvasDownscale`, 시험은 줄이기를 바꿔 끼운다). GPU로 밉을 만드는 패스는 렌더 그래프가 생기면(단계 3·4) 볼 수 있다.
 
 ## 캐시
 
