@@ -1,0 +1,346 @@
+import { describe, expect, it } from 'vitest';
+import { TextureUsage } from '../gpu';
+import { boxGeometry, planeGeometry } from '../geometry';
+import { InstanceSet, Material, Mesh, Scene } from '../scene';
+import {
+  assembleShader,
+  MaterialRegistry,
+  POOL_EVICT_FRAMES,
+  RenderContext,
+  RenderGraph,
+  RenderQueue,
+  UNLIT_MATERIAL,
+  type MaterialType,
+  type RenderFeature,
+  type RenderPass,
+} from '.';
+import { fakeGpu, flush } from './testing/fakeGpu';
+
+/** 실행 틀 약속 타입(`runtime/frame`)은 lib 시험이 가져오지 않는다 (계층 규칙) */
+const VIEW: Parameters<RenderContext['render']>[0] = {
+  camera: { position: [0, 2, 10], target: [0, 0, 0], up: [0, 1, 0], fovY: Math.PI / 3, near: 0.1, far: 100 },
+  environment: { lightDirection: [0, 2, 0], lightColor: [1, 1, 1], skyColor: [0.5, 0.6, 0.7], groundColor: [0.2, 0.2, 0.2], background: [0.1, 0.2, 0.3] },
+};
+
+const TOON: MaterialType = {
+  name: 'test.toon',
+  params: [
+    { name: 'color', type: 'vec3f', default: [1, 1, 1] },
+    { name: 'rim', type: 'f32' },
+  ],
+  vertex: ['position', 'normal'],
+  defines: ['FOG'],
+  shader: '@vertex fn vs(v: VertexIn) -> @builtin(position) vec4f { return vec4f(0.0); }\n@fragment fn fs() -> @location(0) vec4f { return vec4f(1.0); }',
+};
+
+describe('재질 타입 등록부', () => {
+  it('같은 객체는 다시 등록해도 되고, 같은 이름의 다른 정의는 막는다. 콘텐츠를 바꾸면 기본 타입만 남는다', () => {
+    const registry = new MaterialRegistry();
+    registry.register(UNLIT_MATERIAL, true);
+    const entry = registry.register(TOON);
+    expect(registry.register(TOON)).toBe(entry);
+    expect(() => registry.register({ ...TOON })).toThrow(/이미 다른 정의/);
+    expect(entry.layout.has('rim')).toBe(true);
+    registry.resetContent();
+    expect(registry.names).toEqual(['unlit']);
+    expect(() => registry.entry('test.toon')).toThrow(/등록되지 않았습니다 \(등록: unlit\)/);
+  });
+
+  it('이름·변형·진입점을 검사한다', () => {
+    const registry = new MaterialRegistry();
+    expect(() => registry.register({ ...TOON, name: 'Bad Name' })).toThrow(/이름/);
+    expect(() => registry.register({ ...TOON, defines: ['fog'] })).toThrow(/대문자/);
+    expect(() => registry.register({ ...TOON, shader: '@vertex fn vs() {}' })).toThrow(/@fragment/);
+  });
+});
+
+describe('셰이더 조립', () => {
+  const registry = new MaterialRegistry();
+  const entry = registry.register({ ...TOON, textures: [{ name: 'base' }] });
+  const geometryStream = { stride: 24, attributes: [{ semantic: 'position', format: 'float32x3' }, { semantic: 'normal', format: 'float32x3', offset: 12 }] } as const;
+  const instanceStream = {
+    stepMode: 'instance',
+    stride: 76,
+    attributes: [{ semantic: 'instanceMatrix', format: 'float32x4', offset: 0 }, { semantic: 'instanceColor', format: 'float32x3', offset: 64 }],
+  } as const;
+
+  it('꼭짓점 레이아웃에서 VertexIn과 읽기 함수를, 변형에서 const를 만든다', () => {
+    const code = assembleShader({ entry, streams: [geometryStream, instanceStream], defines: [['FOG', true]] });
+    expect(code).toContain('@location(0) position: vec3f,');
+    expect(code).toContain('@location(11) instanceMatrix3: vec4f,');
+    expect(code).toContain('@location(12) instanceColor: vec3f,');
+    expect(code).toContain('return object.world * mat4x4f(v.instanceMatrix0, v.instanceMatrix1, v.instanceMatrix2, v.instanceMatrix3);');
+    expect(code).toContain('const FOG = true;');
+    expect(code).toContain('const INSTANCED = true;');
+    expect(code).toContain('@group(2) @binding(1) var baseTexture: texture_2d<f32>;');
+    expect(code).toContain('@group(3) @binding(0) var<uniform> object: ObjectData;');
+    // 없는 속성은 기본값
+    expect(code).toMatch(/fn vertexUv\(v: VertexIn\) -> vec2f \{\n {2}return vec2f\(0\.0\);/);
+  });
+
+  it('인스턴싱이 아니면 객체 행렬만, 켜지 않은 변형은 false, 등록하지 않은 변형은 막는다', () => {
+    const code = assembleShader({ entry, streams: [geometryStream], defines: [] });
+    expect(code).toContain('return object.world;');
+    expect(code).toContain('const FOG = false;');
+    expect(code).toContain('return vec3f(1.0);');
+    expect(() => assembleShader({ entry, streams: [geometryStream], defines: [['SHADOW', true]] })).toThrow(/등록하지 않은 변형/);
+  });
+});
+
+/** 그래프 시험용 패스: 밝힌 대로 읽고 쓰며, 돈 차례를 적는다 */
+function pass(name: string, ran: string[], setup: RenderPass['setup']): RenderPass {
+  return { name, setup, execute: () => ran.push(name) };
+}
+
+describe('렌더 그래프', () => {
+  it('읽는 패스는 쓰는 패스 뒤에 돌고, 결과가 밖으로 닿지 않는 패스는 건너뛴다', () => {
+    const { gpu } = fakeGpu();
+    const graph = new RenderGraph(gpu);
+    const ran: string[] = [];
+    let color!: ReturnType<RenderGraph['importTexture']>;
+    const handles: Record<string, ReturnType<RenderGraph['importTexture']>> = {};
+    // 앞에 더한 후처리가 뒤에 더한 장면의 타깃을 읽는다 → 장면이 먼저
+    graph.addPass(pass('scene', ran, (b) => {
+      color = b.create({ label: 'hdr', format: 'rgba16float' });
+      handles.hdr = color;
+    }));
+    graph.addPass(pass('unused', ran, (b) => void b.create({ label: 'debug', format: 'rgba8unorm' })));
+    graph.addPass(pass('tonemap', ran, (b) => {
+      b.read(handles.hdr);
+      b.write(b.canvas);
+    }));
+    expect(graph.plan()).toEqual({ order: ['scene', 'tonemap'], culled: ['unused'] });
+    graph.execute(gpu.beginFrame());
+    expect(ran).toEqual(['scene', 'tonemap']);
+  });
+
+  it('차례를 더한 순서와 다르게도 정하고, 고리와 쓰기 전 읽기를 막는다', () => {
+    const { gpu } = fakeGpu();
+    const graph = new RenderGraph(gpu);
+    const shadow = gpu.texture({ width: 64, height: 64, format: 'depth32float', usage: TextureUsage.RENDER_ATTACHMENT, label: 'shadow' });
+    const imported = graph.importTexture(shadow, 'shadow');
+    const ran: string[] = [];
+    graph.addPass(pass('main', ran, (b) => {
+      b.read(imported);
+      b.write(b.canvas);
+    }));
+    graph.addPass(pass('shadow', ran, (b) => void b.write(imported)));
+    expect(graph.plan().order).toEqual(['shadow', 'main']);
+    graph.endFrame();
+    const orphan = new RenderGraph(gpu);
+    let handle!: ReturnType<RenderGraph['importTexture']>;
+    orphan.addPass(pass('a', ran, (b) => {
+      handle = b.create({ label: 'a', format: 'rgba8unorm' });
+      b.write(b.canvas);
+    }));
+    orphan.addPass(pass('b', ran, (b) => {
+      b.read(handle);
+      b.write(b.canvas);
+    }));
+    // a가 쓴 뒤 b가 읽고, 둘 다 캔버스를 쓴다 (캔버스 쓰기 차례는 더한 차례)
+    expect(orphan.plan().order).toEqual(['a', 'b']);
+  });
+
+  it('임시 타깃은 모양이 같으면 풀에서 다시 빌린다: 같은 프레임의 겹치지 않는 쓰임과 다음 프레임', () => {
+    const fake = fakeGpu();
+    const graph = new RenderGraph(fake.gpu);
+    const frame = () => {
+      const ran: string[] = [];
+      const h: Record<string, ReturnType<RenderGraph['importTexture']>> = {};
+      graph.addPass(pass('a', ran, (b) => void (h.a = b.create({ label: 'a', format: 'rgba8unorm' }))));
+      graph.addPass(pass('b', ran, (b) => {
+        b.read(h.a);
+        h.b = b.create({ label: 'b', format: 'rgba8unorm' });
+      }));
+      graph.addPass(pass('c', ran, (b) => {
+        b.read(h.b);
+        h.c = b.create({ label: 'c', format: 'rgba8unorm' });
+      }));
+      graph.addPass(pass('out', ran, (b) => {
+        b.read(h.c);
+        b.write(b.canvas);
+      }));
+      graph.execute(fake.gpu.beginFrame());
+    };
+    frame();
+    // a는 b 뒤에 풀로 돌아가 c가 다시 쓴다: 셋이 아니라 둘
+    expect(graph.poolSize).toBe(2);
+    const created = fake.textures().created;
+    frame();
+    expect(fake.textures().created).toBe(created);
+    for (let i = 0; i <= POOL_EVICT_FRAMES; i++) graph.endFrame();
+    expect(graph.poolSize).toBe(0);
+  });
+});
+
+describe('그리기 목록', () => {
+  it('불투명은 파이프라인·재질로 묶고 앞→뒤, 반투명은 뒤→앞', () => {
+    const queue = new RenderQueue();
+    const pipeline = (id: number) => ({ id }) as never;
+    const material = (id: number) => ({ id }) as never;
+    const add = (name: string, bucket: 'opaque' | 'transparent', p: number, m: number, distance: number) => {
+      const item = queue.push();
+      Object.assign(item, { pipeline: pipeline(p), material: material(m), bucket, distance, geometry: { name } });
+    };
+    add('glass far', 'transparent', 1, 1, 50);
+    add('rock near', 'opaque', 2, 1, 1);
+    add('box far', 'opaque', 1, 1, 40);
+    add('glass near', 'transparent', 1, 1, 5);
+    add('box near', 'opaque', 1, 1, 2);
+    const names = [...queue.sort(0.1, 100)].map((i) => (queue.item(i).geometry as unknown as { name: string }).name);
+    expect(names).toEqual(['box near', 'box far', 'rock near', 'glass far', 'glass near']);
+  });
+});
+
+/** 장면 하나: 바닥 메시 + 상자 인스턴스 묶음 */
+function testScene() {
+  const scene = new Scene('test');
+  const groundMaterial = new Material('test.toon', { color: [0.3, 0.5, 0.2] });
+  const ground = new Mesh(planeGeometry({ width: 10, height: 10 }).rotateX(-Math.PI / 2), groundMaterial, 'ground');
+  const boxes = new InstanceSet(boxGeometry(), new Material('test.toon', { rim: 0.2 }), ['instanceMatrix', 'instanceColor'], 4, 'boxes');
+  boxes.setCount(3);
+  for (let i = 0; i < 3; i++) boxes.setMatrix(i, [i, 0.5, 0], [0, 0, 0, 1], 1).setColor(i, [1, 0, 0]);
+  scene.add(ground, boxes);
+  return { scene, ground, boxes, groundMaterial };
+}
+
+const countOf = (calls: string[], prefix: string) => calls.filter((c) => c.startsWith(prefix)).length;
+
+describe('RenderContext: 장면 → 그리기', () => {
+  it('파이프라인이 준비되기 전에는 건너뛰고, 준비되면 메시·인스턴스를 동적 오프셋으로 그린다', async () => {
+    const fake = fakeGpu();
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    render.materials.register(TOON);
+    const { scene } = testScene();
+    render.addScene(scene);
+    const ready = render.pipelinesReady();
+    const first = render.render(VIEW);
+    expect(first).toMatchObject({ draws: 0, pending: 2 });
+    await flush();
+    fake.calls.length = 0;
+    const second = render.render(VIEW);
+    expect(second).toMatchObject({ draws: 2, pending: 0, failed: 0 });
+    await ready;
+    expect(fake.calls).toContain('drawIndexed 6x1');
+    expect(fake.calls).toContain('drawIndexed 36x3');
+    expect(fake.calls.filter((c) => c.startsWith('setBindGroup 3'))).toEqual(expect.arrayContaining(['setBindGroup 3 @0', 'setBindGroup 3 @256']));
+    expect(errors).toEqual([]);
+    expect(render.viewProjection()).toHaveLength(16);
+  });
+
+  it('바뀐 것만 다시 올린다: 지오메트리 version, 재질 값, 인스턴스', async () => {
+    const fake = fakeGpu();
+    const render = new RenderContext(fake.gpu);
+    render.materials.register(TOON);
+    const { scene, ground, boxes, groundMaterial } = testScene();
+    render.addScene(scene);
+    render.render(VIEW);
+    await flush();
+    render.render(VIEW);
+    fake.calls.length = 0;
+    render.render(VIEW);
+    // 프레임 uniform과 객체 칸만 올린다
+    expect(countOf(fake.calls, 'createBuffer')).toBe(0);
+    expect(countOf(fake.calls, 'writeBuffer')).toBe(2);
+    fake.calls.length = 0;
+    groundMaterial.set('color', [1, 1, 1]);
+    boxes.setColor(0, [0, 1, 0]);
+    ground.geometry.markChanged();
+    render.render(VIEW);
+    expect(fake.calls.filter((c) => c.startsWith('createBuffer'))).toEqual([expect.stringMatching(/vertices/), expect.stringMatching(/indices/)]);
+    expect(countOf(fake.calls, 'writeBuffer')).toBeGreaterThanOrEqual(5);
+  });
+
+  it('화면 밖 메시는 고르고, 꺼진 노드는 그리지 않는다', async () => {
+    const fake = fakeGpu();
+    const render = new RenderContext(fake.gpu);
+    render.materials.register(TOON);
+    const { scene, ground, boxes } = testScene();
+    render.addScene(scene);
+    ground.setPosition(0, 0, 50);
+    boxes.visible = false;
+    render.render(VIEW);
+    await flush();
+    expect(render.render(VIEW)).toMatchObject({ draws: 0, culled: 1 });
+  });
+
+  it('오류는 한 번만 알리고 건너뛴다: 없는 재질 타입, 스키마에 없는 값, 셰이더 컴파일 실패', async () => {
+    const fake = fakeGpu();
+    const errors: string[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push((e as Error).message) });
+    render.materials.register(TOON);
+    const scene = new Scene();
+    scene.add(new Mesh(boxGeometry(), new Material('nope')), new Mesh(boxGeometry(), new Material('test.toon', { roughness: 1 })));
+    render.addScene(scene);
+    render.render(VIEW);
+    render.render(VIEW);
+    expect(errors).toEqual([expect.stringMatching(/nope이 등록되지 않았습니다/), expect.stringMatching(/없는 값입니다: roughness/)]);
+
+    const broken = fakeGpu();
+    broken.failShader('test.toon');
+    const brokenErrors: string[] = [];
+    const other = new RenderContext(broken.gpu, { onError: (e) => brokenErrors.push((e as Error).message) });
+    other.materials.register(TOON);
+    other.addScene(testScene().scene);
+    other.render(VIEW);
+    await flush();
+    expect(other.render(VIEW)).toMatchObject({ draws: 0, failed: 2 });
+    other.render(VIEW);
+    expect(brokenErrors).toEqual(['셰이더 오류 (test.toon)']);
+    expect(countOf(broken.calls, 'pipeline')).toBe(2);
+  });
+
+  it('장치를 다시 얻으면 GPU 짝만 새로 만들고 장면·재질 타입·기능은 그대로 이어 그린다', async () => {
+    const first = fakeGpu();
+    const render = new RenderContext(first.gpu);
+    render.materials.register(TOON);
+    const log: string[] = [];
+    const feature: RenderFeature = {
+      name: 'probe',
+      attach: (gpu) => log.push(`attach ${gpu === first.gpu ? 'first' : 'second'}`),
+      afterScene: () => log.push('after'),
+      detach: () => log.push('detach'),
+    };
+    render.enable(feature);
+    render.addScene(testScene().scene);
+    render.render(VIEW);
+    await flush();
+    expect(render.render(VIEW).draws).toBe(2);
+    first.lose();
+    expect(render.render(VIEW).draws).toBe(0);
+    const second = fakeGpu();
+    render.attach(second.gpu);
+    render.render(VIEW);
+    await flush();
+    expect(render.render(VIEW).draws).toBe(2);
+    expect(countOf(second.calls, 'pipeline')).toBe(2);
+    expect(log).toEqual(['attach first', 'after', 'after', 'detach', 'attach second', 'after', 'after']);
+  });
+
+  it('콘텐츠를 바꾸면 장면·기능·콘텐츠 재질 타입을 비운다', () => {
+    const fake = fakeGpu();
+    const render = new RenderContext(fake.gpu);
+    render.materials.register(TOON);
+    render.addScene(new Scene());
+    render.enable({ name: 'x' });
+    render.reset();
+    expect(render.scenes).toEqual([]);
+    expect(render.feature('x')).toBeUndefined();
+    expect(render.materials.names).toEqual(['unlit']);
+    expect(() => render.setScreenPasses([{}])).toThrow(/단계 5/);
+  });
+
+  it('메인 패스는 MSAA 색에 그려 캔버스로 푼다', async () => {
+    const fake = fakeGpu();
+    const render = new RenderContext(fake.gpu);
+    render.addScene(new Scene().add(new Mesh(boxGeometry(), new Material('unlit'))));
+    render.render(VIEW);
+    await flush();
+    fake.calls.length = 0;
+    render.render(VIEW);
+    expect(fake.calls).toContain('beginRenderPass scene msaa color');
+    expect(fake.calls.at(-1)).toBe('submit');
+  });
+});
+

@@ -28,7 +28,7 @@ export const canvasDownscale: MipDownscaler = (source, width, height) => {
 /**
  * 그림 텍스처 하나를 GPU에 둔다 (docs/lib/gpu.md "그림 텍스처"). 처음에 올리고, `update()`가 `version`이 바뀐 것을 보고 다시 올린다
  * (크기가 바뀌었으면 새로 만들고 `version`이 올라 바인드 그룹을 다시 만들 신호가 된다).
- * 밉은 CPU에서 캔버스로 줄여 층마다 올린다 (GPU 밉 만들기 패스는 렌더 그래프가 생기면 단계 3·4에서 볼 수 있다).
+ * 밉은 CPU에서 캔버스로 줄여 층마다 올린다 (GPU 밉 만들기 패스는 렌더 그래프 위에서 단계 4에 볼 수 있다).
  * 형식: sRGB 그림은 `rgba8unorm-srgb`(셰이더가 선형으로 읽는다), 값 그림은 `rgba8unorm`.
  */
 export class GpuImageTexture {

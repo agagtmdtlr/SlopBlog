@@ -1,6 +1,6 @@
 # three.js → 순수 WebGPU 포팅 계획
 
-- **상태:** 진행 중. 결정 N1~N10은 2026-12-21 사용자가 추천대로 정했다 ("추천대로 진행"). 단계 0·1 끝 ([webgpuPort/results.md](webgpuPort/results.md)).
+- **상태:** 진행 중. 결정 N1~N10은 2026-12-21 사용자가 추천대로 정했다 ("추천대로 진행"). 단계 0~3 끝 ([webgpuPort/results.md](webgpuPort/results.md)).
 - **원본:** 계획 검토 문서(Claude Doc, 2026-12-21)를 옮겼다. 고칠 때는 이 파일을 고친다.
 - **규칙:** [rules.md](../rules.md)의 "three.js"(공존 기간 예외), 구현은 [lib/gpu.md](../lib/gpu.md)
 
@@ -172,4 +172,4 @@ gpu         GpuDevice · GpuBuffer · GpuTexture · PipelineCache   (navigator.g
 
 ## 단계 결과
 
-단계마다 잰 숫자와 판단은 [webgpuPort/results.md](webgpuPort/results.md)에 둔다 (단계 0 시험·측정, 단계 1 `gpu` 층, 단계 2 수학·지오메트리).
+단계마다 잰 숫자와 판단은 [webgpuPort/results.md](webgpuPort/results.md)에 둔다 (단계 0 시험·측정, 단계 1 `gpu` 층, 단계 2 수학·지오메트리, 단계 3 `render`·`scene` 틀).

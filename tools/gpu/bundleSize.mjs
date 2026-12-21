@@ -22,7 +22,7 @@ export const PATHS = {
       'src/lib/shading/post/node/chain.ts',
       'src/content/box-stack/graphics/boxStackLayer.ts',
     ],
-    gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/box-stack/index.ts', 'src/content/box-stack/graphics/gpu/boxStackGpuView.ts'],
+    gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/box-stack/index.ts', 'src/content/box-stack/graphics/gpu/boxStackGpuScene.ts'],
   },
 };
 

@@ -58,7 +58,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 
 `runtime/app.ts`의 `App`.
 
-- `await App.create(canvas, definition)`: 첫 콘텐츠의 `graphics`(`GraphicsOptions`)대로 렌더러를 한 번 만들고 원시 입력(`createDomInput`)을 잇는다. WebGPU도 WebGL2도 없거나 렌더러를 만들지 못하면 실패 안내(`ui/notice.ts`, `#screen`에 단추 없이)를 띄우고 `null`. `optional`이면 안내 없이 `NoGraphics`(그리지 않음, `webgpu`는 `null`)로 연다. WebGPU 장치 손실과 `ctx.onError`도 같은 안내를 띄우고 고리를 멈춘다 (gpu 길의 장치 손실은 따로 "그래픽 장치와 연결이 끊겼습니다", [lib/gpu.md](../lib/gpu.md) "장치 손실").
+- `await App.create(canvas, definition)`: 첫 콘텐츠의 `graphics`(`GraphicsOptions`)대로 렌더러를 한 번 만들고 원시 입력(`createDomInput`)을 잇는다. WebGPU도 WebGL2도 없거나 렌더러를 만들지 못하면 실패 안내(`ui/notice.ts`, `#screen`에 단추 없이)를 띄우고 `null`. `optional`이면 안내 없이 `NoGraphics`(그리지 않음, `webgpu`는 `null`)로 연다. WebGPU 장치 손실과 `ctx.onError`도 같은 안내를 띄우고 고리를 멈춘다 (gpu 길의 장치 손실은 먼저 장치를 다시 얻어 이어 그리고, 못 하면 "그래픽 장치와 연결이 끊겼습니다", [lib/render.md](../lib/render.md) "장치 손실").
 - `main.ts`가 캔버스를 고른다: 씬은 페이지 전체의 `#game`, 메인 페이지는 새로 만든 캔버스(제 무대 안에 둔다).
 - **시계:** `FixedStepper`, 기본 `DEFAULT_FIXED_STEP_SECONDS` = 1/120초, 한 프레임 상한 `MAX_FRAME_SECONDS` = 0.1초(넘는 시간은 버린다). 콘텐츠가 `ctx.clock.setFixedStep(초)`로 바꾸고, 콘텐츠를 바꾸면 기본값으로 돌아간다. 느린 박자는 간격을 늦추지 말고 `physics/ticker.ts`의 `Ticker`로 고정 걸음을 센다 (`advance(dt)`가 찬 박자 수, `progress`가 다음 박자까지 비율).
 - **놀이 상태와 입력:** `PlaySession` 하나를 콘텐츠를 바꿔도 계속 쓴다. 실행 틀의 구독이 가장 먼저라, `playing`·`paused`로 갈 때 모듈보다 앞서 `input.clear()`하고 `playing`이면 캔버스에 포커스를 준다. 탭이 가려지면(`visibilitychange`) 멈춘다.
@@ -122,7 +122,8 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 | `setScreenPasses(passes)` | 화면 전체 후처리 모듈(`lib/shading/post`)을 순서대로. 빈 배열이면 끈다. 빠진 모듈과 콘텐츠를 바꿀 때의 모듈은 렌더러가 `dispose`한다 ([lib/screenPass.md](../lib/screenPass.md)) |
 | `canvas`, `viewProjection()` | 편집기 창구: 그리는 캔버스와 지난 프레임의 투영 × 뷰 행렬(열 우선 16개, 그리기 전 `null`) ([tools/editor.md](../tools/editor.md)) |
 | `webgpu` | 직접 그리는 콘텐츠용 `WebGPURenderer`. `NoGraphics`·gpu 길이면 `null` |
-| `gpu` | gpu 길(`?engine=gpu`)의 장치 `GpuDevice` ([lib/gpu.md](../lib/gpu.md)). 이 길은 `GpuGraphics`라 층·후처리 등록이 없고 콘텐츠가 `draw`에서 그린다. three 길이면 `null` |
+| `gpu` | gpu 길(`?engine=gpu`)의 gpu 층 창구 `GpuContext` ([lib/gpu.md](../lib/gpu.md)). 장치를 다시 얻으면 바뀐다. three 길이면 `null` |
+| `renderContext` | gpu 길의 render 층 창구 `RenderContext` ([lib/render.md](../lib/render.md)): 재질 타입 등록, `addScene`, 기능 켜기. 콘텐츠가 장면을 더하고 `render`에서 `FrameView`를 돌려주면 실행 틀이 그린다. three 길이면 `null` |
 
 ### 카메라와 빛
 

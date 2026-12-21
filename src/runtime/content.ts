@@ -27,7 +27,8 @@ export interface RuntimeContext {
   readonly graphics: Graphics;
   /**
    * 이번에 그리는 길 (`ContentDefinition.engines`와 주소 `?engine=`으로 실행 틀이 고른다, docs/plans/webgpuPort.md N6).
-   * `gpu`면 `graphics.gpu`에 장치가 있고 층·후처리 등록은 쓰지 않는다: 콘텐츠가 `draw`로 직접 그린다.
+   * `gpu`면 three 층·후처리 등록은 쓰지 않고, render 층 창구 `graphics.renderContext`에 장면을 더한 뒤 `render`에서 카메라·빛을 돌려준다
+   * (단계 3, docs/lib/render.md). 직접 그리려면 `graphics.gpu`와 `draw`를 쓰지만, 그때는 장치를 잃으면 이어 그리지 못한다.
    */
   readonly engine: Engine;
   /** 원시 입력 (키·포인터·터치). 조작 모듈이 읽는다 */

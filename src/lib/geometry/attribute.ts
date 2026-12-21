@@ -3,8 +3,8 @@ export type AttributeArray = Float32Array | Uint8Array | Int8Array | Uint16Array
 
 /**
  * 표준 꼭짓점 의미. 셰이더 자리가 정해져 있다 (gpu 층 `SEMANTICS`, docs/lib/gpu.md "꼭짓점 레이아웃").
- * 콘텐츠만의 속성(`aSeed` 같은 이름)도 같은 지도에 담고, 그 자리는 재질 템플릿이 정한다 (단계 3·4).
- * 인스턴스 속성(`instanceMatrix`…)은 지오메트리가 아니라 인스턴스 묶음이 갖는다 (단계 3).
+ * 콘텐츠만의 속성(`aSeed` 같은 이름)도 같은 지도에 담고, 그 자리는 재질 템플릿이 정한다 (단계 4).
+ * 인스턴스 속성(`instanceMatrix`…)은 지오메트리가 아니라 인스턴스 묶음(`lib/scene`의 `InstanceSet`)이 갖는다.
  */
 export type GeometrySemantic = 'position' | 'normal' | 'uv' | 'tangent' | 'color' | 'uv1' | 'skinIndex' | 'skinWeight';
 

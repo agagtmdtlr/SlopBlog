@@ -10,7 +10,7 @@
 | [rules.md](rules.md) | 지켜야 할 규칙: 컨셉, 구조, 플레이 기록, three.js, 공용 셰이더, 캐릭터, 리소스, 병렬 작업, 문서, 완료 조건 |
 | [plans/assetGuard.md](plans/assetGuard.md) | 진행 중 계획: 리소스 git 유입 막기 (결정 G1~G5 대기) |
 | [plans/progressiveLoad.md](plans/progressiveLoad.md) | 진행 중 계획: 메인 페이지 점진 공개로 휴대폰 로딩 5초 ((b) 1단/2단 구현됨, 나머지 결정 대기) |
-| [plans/webgpuPort.md](plans/webgpuPort.md) | 진행 중 계획: three.js → 순수 WebGPU 포팅 (네 층 gpu·render·scene·콘텐츠, 단계 0~8, 결정 N1~N10 정해짐, 단계 0·1 결과) |
+| [plans/webgpuPort.md](plans/webgpuPort.md) | 진행 중 계획: three.js → 순수 WebGPU 포팅 (네 층 gpu·render·scene·콘텐츠, 단계 0~8, 결정 N1~N10 정해짐, 단계 0~3 결과) |
 | [plans/materialStyles.md](plans/materialStyles.md) | 진행 중 계획: 9가지 스타일 재질(반투명·네온·CRT·툰 등) 구현 방안, 레이어 분해, 용어집 (결정 X1~X4 정해짐, 첫 판은 재질 격자) |
 
 ## 개발 흐름
@@ -30,6 +30,8 @@
 | 입력과 조작 | 키보드·마우스(PC 전용), `WalkFlyControls`, 일시 정지 화면 | [engine/input.md](engine/input.md) |
 | three.js 렌더러 | `runtime/render/`, `Graphics`, `RenderLayer`, three.js와 우리 코드의 경계, 셰이더 규약, 색공간, 브라우저 확인 | [engine/rendering.md](engine/rendering.md) |
 | 순수 WebGPU 길 | `lib/gpu/`, `GpuContext`·`PipelineCache`·`VertexLayout`·`UniformLayout`·정렬 키·`GpuFrame`, `?engine=gpu`, 번들 표 `tools/gpu` | [lib/gpu.md](lib/gpu.md) |
+| render 층 | `lib/render/`, `RenderContext`·`MaterialType`·셰이더 조립·`RenderQueue`·`RenderGraph`·`RenderFeature`, 장치 손실 뒤 이어 그리기 | [lib/render.md](lib/render.md) |
+| scene 층 | `lib/scene/`, `Node`·`Scene`·`Mesh`·`InstanceSet`·`Material`·`Camera`, `version`·`userData` | [lib/scene.md](lib/scene.md) |
 | 지오메트리 | `lib/geometry/`, `Geometry`·`vertexStreams`, three와 같은 빌더 18종, 곡선·`Shape`, `mergeGeometries`, 종류 등록부 | [lib/geometry.md](lib/geometry.md) |
 | 수학 | `lib/math/`, `Vec3`·`Quat`·`Mat4` 튜플, `Matrix4`·`Euler`·`Color`·`Box3`·`Ray`·`Frustum`, 깊이 범위 | [lib/math.md](lib/math.md) |
 | 그림 텍스처 | `lib/texture/`, `ImageTexture`·`CanvasTexture`, 설정 pixelated·mipmaps·repeat, gpu 올리기 `GpuImageTexture` | [lib/texture.md](lib/texture.md) |

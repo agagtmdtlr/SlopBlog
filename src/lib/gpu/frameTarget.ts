@@ -11,7 +11,7 @@ export const DEPTH_FORMAT: GPUTextureFormat = 'depth24plus';
 
 /**
  * 캔버스에 그리는 메인 패스의 타깃: MSAA 색 텍스처와 깊이 텍스처를 캔버스 크기에 맞춰 두고, 패스 끝에 캔버스로 풀어 낸다.
- * 크기가 바뀌면 다음 `begin`에서 다시 만든다. 단계 3의 렌더 그래프가 임시 타깃 풀과 함께 이 일을 맡는다 (docs/plans/webgpuPort.md "데이터 구조").
+ * 크기가 바뀌면 다음 `begin`에서 다시 만든다. render 층은 렌더 그래프의 `ScenePass`(임시 타깃 풀)로 이 일을 하고, 이것은 직접 그리는 길에 남았다.
  */
 export class FrameTarget {
   private color: GpuTexture | null = null;
