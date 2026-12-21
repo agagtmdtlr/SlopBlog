@@ -4,34 +4,24 @@
 // (three 길은 srgbToLinear로 낸 뒤 렌더러가 다시 sRGB로 바꿔 같은 값이 된다, 결정 W2).
 // 단계 4에서 공용 조각(lib/shading/wgsl/)으로 옮긴다.
 
-struct Frame {
-  viewProjection: mat4x4f,
-  cameraPosition: vec4f,
-  // 표면에서 해를 향하는 단위 벡터
-  lightDirection: vec4f,
-}
+// uniform struct `Frame`·`Toon`은 스키마(`boxStackGpuView.ts`의 `FRAME_LAYOUT`·`TOON_LAYOUT`)에서 만든 글을 이 앞에 붙인다 (gpu 층 `UniformLayout`).
+// Frame: viewProjection, cameraPosition, lightDirection(표면에서 해를 향하는 단위 벡터)
+// Toon: shadeEdges(밝음 시작, 중간 시작), rim, shadeLevels(밝음, 중간, 어두움)
 
-struct Toon {
-  // (밝음 시작, 중간 시작)
-  shadeEdges: vec2f,
-  rim: f32,
-  _pad: f32,
-  // (밝음, 중간, 어두움)
-  shadeLevels: vec4f,
-}
-
+// 바인드 그룹 자리는 gpu 층 규칙(BIND_GROUP): 0 프레임, 1 패스(이 씬은 비움), 2 재질
 @group(0) @binding(0) var<uniform> frame: Frame;
-@group(1) @binding(0) var<uniform> toon: Toon;
+@group(2) @binding(0) var<uniform> toon: Toon;
 
+// 자리는 gpu 층의 꼭짓점 의미 표(SEMANTICS): position 0, normal 1, instanceMatrix 8~11, instanceColor 12
 struct VertexIn {
   @location(0) position: vec3f,
   @location(1) normal: vec3f,
   // 인스턴스: 모델 행렬 네 열과 바탕색(sRGB)
-  @location(2) model0: vec4f,
-  @location(3) model1: vec4f,
-  @location(4) model2: vec4f,
-  @location(5) model3: vec4f,
-  @location(6) color: vec3f,
+  @location(8) model0: vec4f,
+  @location(9) model1: vec4f,
+  @location(10) model2: vec4f,
+  @location(11) model3: vec4f,
+  @location(12) color: vec3f,
 }
 
 struct VertexOut {
@@ -65,9 +55,9 @@ fn toonRim(n: vec3f, toCamera: vec3f, ndl: f32, edge: f32, minLight: f32) -> f32
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let n = normalize(input.normal);
-  let ndl = dot(n, frame.lightDirection.xyz);
-  var shaded = input.color * toonShade(ndl, toon.shadeEdges, toon.shadeLevels.xyz);
-  let toCamera = normalize(frame.cameraPosition.xyz - input.world);
+  let ndl = dot(n, frame.lightDirection);
+  var shaded = input.color * toonShade(ndl, toon.shadeEdges, toon.shadeLevels);
+  let toCamera = normalize(frame.cameraPosition - input.world);
   shaded = mix(shaded, vec3f(1.0), toonRim(n, toCamera, ndl, 0.72, 0.2) * toon.rim);
   return vec4f(shaded, 1.0);
 }

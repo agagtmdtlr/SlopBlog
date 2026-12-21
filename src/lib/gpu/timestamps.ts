@@ -1,0 +1,151 @@
+import { BufferUsage, MapMode } from './flags';
+
+/** 한 프레임에 잴 수 있는 렌더 패스 수. 넘는 패스는 재지 않는다 (값이 실제보다 작다) */
+export const MAX_TIMED_PASSES = 16;
+/** 결과를 기다리는 프레임 수. 다 차면 그 프레임은 재지 않는다 (읽기가 끝없이 쌓이지 않게) */
+export const MAX_PENDING_READS = 4;
+
+/** GPU 시간 측정 상태 (프로파일러 GPU 줄). 프로파일러의 WebGL 측정기(`GpuTimerState`)와 같은 낱말이다 */
+export type GpuTimingState = 'measuring' | 'unsupported' | 'lost';
+
+/** 풀린 타임스탬프(나노초, 패스마다 시작·끝 한 쌍)에서 패스 시간을 더한다. 끝이 시작보다 앞인 쌍(재지 못한 패스)은 뺀다 */
+export function sumPassNanoseconds(values: BigUint64Array, pairs: number): number {
+  let total = 0n;
+  for (let i = 0; i < pairs; i++) {
+    const begin = values[i * 2];
+    const end = values[i * 2 + 1];
+    if (end > begin) total += end - begin;
+  }
+  return Number(total);
+}
+
+interface Readback {
+  readonly buffer: GPUBuffer;
+  busy: boolean;
+}
+
+/**
+ * WebGPU 타임스탬프로 한 프레임의 GPU 시간을 잰다 (docs/lib/gpu.md "재기", 장치에 `timestamp-query`가 있을 때만).
+ * 프레임(`GpuFrame`)이 패스를 열 때마다 `passWrites`로 시작·끝 자리를 받아 서술자에 넣고, 보내기 전에 `resolve`로 풀어 읽기 버퍼에 옮긴다.
+ * 보낸 뒤 `submitted`가 읽기 버퍼를 비동기로 열어(`mapAsync`) 패스 시간의 합을 `listener(ms)`로 넘긴다. 결과는 몇 프레임 늦게 온다.
+ * 브라우저가 정밀도를 낮출 수 있다 (Chrome 기본 100µs 단위).
+ */
+export class GpuTimestamps {
+  private querySet: GPUQuerySet | null = null;
+  private resolveBuffer: GPUBuffer | null = null;
+  private readonly readbacks: Readback[] = [];
+  private listener: ((ms: number) => void) | null = null;
+  private lost = false;
+  /** 이번 프레임에 쓰는 읽기 버퍼 (재지 않는 프레임이면 `null`) */
+  private current: Readback | null = null;
+  private passes = 0;
+
+  constructor(
+    private readonly device: GPUDevice,
+    readonly supported: boolean,
+  ) {}
+
+  get state(): GpuTimingState {
+    if (this.lost) return 'lost';
+    return this.supported ? 'measuring' : 'unsupported';
+  }
+
+  /** 재기를 켠다 (`null`이면 끈다). 켤 수 있으면 `true` */
+  setListener(listener: ((ms: number) => void) | null): boolean {
+    this.listener = listener;
+    return this.supported && !this.lost;
+  }
+
+  /** 프레임 처음. 잴 수 있으면 빈 읽기 버퍼를 맡는다 */
+  beginFrame(): void {
+    // 보내지 않고 버린 앞 프레임의 읽기 버퍼는 돌려놓는다
+    if (this.current) this.current.busy = false;
+    this.current = null;
+    this.passes = 0;
+    if (!this.listener || !this.supported || this.lost) return;
+    const free = this.readbacks.find((r) => !r.busy) ?? this.makeReadback();
+    if (!free) return;
+    free.busy = true;
+    this.current = free;
+  }
+
+  /** 렌더 패스 하나의 타임스탬프 자리. 재지 않으면 `undefined` */
+  passWrites(): GPURenderPassTimestampWrites | undefined {
+    if (!this.current || this.passes >= MAX_TIMED_PASSES) return undefined;
+    const index = this.passes++;
+    return { querySet: this.ensureQuerySet(), beginningOfPassWriteIndex: index * 2, endOfPassWriteIndex: index * 2 + 1 };
+  }
+
+  /** 보내기 직전, 같은 명령 묶음 끝에 풀기·옮기기를 넣는다 */
+  resolve(encoder: GPUCommandEncoder): void {
+    const current = this.current;
+    if (!current) return;
+    if (this.passes === 0) {
+      current.busy = false;
+      this.current = null;
+      return;
+    }
+    const count = this.passes * 2;
+    encoder.resolveQuerySet(this.querySet!, 0, count, this.ensureResolveBuffer(), 0);
+    encoder.copyBufferToBuffer(this.resolveBuffer!, 0, current.buffer, 0, count * 8);
+  }
+
+  /** 보낸 뒤. 읽기 버퍼를 열어 결과를 넘긴다 */
+  submitted(): void {
+    const current = this.current;
+    const pairs = this.passes;
+    this.current = null;
+    if (!current) return;
+    current.buffer
+      .mapAsync(MapMode.READ, 0, pairs * 16)
+      .then(() => {
+        const values = new BigUint64Array(current.buffer.getMappedRange(0, pairs * 16).slice(0));
+        current.buffer.unmap();
+        const ns = sumPassNanoseconds(values, pairs);
+        if (ns > 0) this.listener?.(ns / 1e6);
+      })
+      .catch(() => {
+        // 장치를 잃으면 열기가 실패한다
+      })
+      .finally(() => {
+        current.busy = false;
+      });
+  }
+
+  /** 장치를 잃었을 때 */
+  markLost(): void {
+    this.lost = true;
+    this.current = null;
+  }
+
+  destroy(): void {
+    this.querySet?.destroy();
+    this.resolveBuffer?.destroy();
+    for (const r of this.readbacks) r.buffer.destroy();
+    this.readbacks.length = 0;
+    this.querySet = null;
+    this.resolveBuffer = null;
+  }
+
+  private ensureQuerySet(): GPUQuerySet {
+    return (this.querySet ??= this.device.createQuerySet({ type: 'timestamp', count: MAX_TIMED_PASSES * 2, label: 'gpu timestamps' }));
+  }
+
+  private ensureResolveBuffer(): GPUBuffer {
+    return (this.resolveBuffer ??= this.device.createBuffer({
+      size: MAX_TIMED_PASSES * 16,
+      usage: BufferUsage.QUERY_RESOLVE | BufferUsage.COPY_SRC,
+      label: 'gpu timestamps resolve',
+    }));
+  }
+
+  private makeReadback(): Readback | null {
+    if (this.readbacks.length >= MAX_PENDING_READS) return null;
+    const readback = {
+      buffer: this.device.createBuffer({ size: MAX_TIMED_PASSES * 16, usage: BufferUsage.MAP_READ | BufferUsage.COPY_DST, label: 'gpu timestamps read' }),
+      busy: false,
+    };
+    this.readbacks.push(readback);
+    return readback;
+  }
+}

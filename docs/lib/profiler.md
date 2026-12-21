@@ -59,7 +59,7 @@ GEOM vtx 3.6M  tri 1.2M
 | 자리 | 하는 일 |
 |---|---|
 | `meter.ts` | `FrameMeter`: 프레임 시각으로 0.25초마다 FPS·평균·최대를 낸다. 1초보다 긴 틈(탭을 가렸다 돌아옴)은 버린다. `formatFrameStats` |
-| `profiler.ts` | `Profiler`: 실행 틀이 넣는 시간과 렌더러 세기를 모아 `collect(frame)`로 `ProfileStats`를 낸다. 시계·CPU 부담·힙 읽기를 생성자로 받는다(테스트가 가짜를 넣음). `ProfiledRenderer`는 `WebGLRenderer`에서 쓰는 것만 적은 모습이다 (three.js를 가져오지 않는다). `formatProfileLines` |
+| `profiler.ts` | `Profiler`: 실행 틀이 넣는 시간과 렌더러 세기를 모아 `collect(frame)`로 `ProfileStats`를 낸다. 시계·CPU 부담·힙 읽기를 생성자로 받는다(테스트가 가짜를 넣음). `ProfiledRenderer`는 `WebGLRenderer`·`WebGPURenderer`·gpu 층(`GpuLayerProfiledRenderer`, 순수 WebGPU 길 [gpu.md](gpu.md) "재기")에서 쓰는 것만 적은 모습이다 (three.js도 gpu 층도 가져오지 않는다). `formatProfileLines` |
 | `gpuSampler.ts` | `GpuSampler`: 확장이 없을 때 1초(`SAMPLE_INTERVAL_MS`)에 한 프레임 GPU를 비워 아래·위 어림(`GpuSample`)을 낸다. 마지막 표본 넷의 평균. 기다린 시간은 `takeStall()`로 꺼내 CPU 시간에서 뺀다 |
 | `gpuTimer.ts` | `GpuTimer`: 시간 쿼리를 프레임마다 열고 닫는다. 기다리는 쿼리는 넷까지. 상태 `measuring`·`unsupported`·`lost`(되찾으면 확장을 다시 켬) |
 | `drawCounter.ts` | `DrawCounter`: 컨텍스트의 그리기 함수와 `WEBGL_multi_draw`를 감싸 프레임마다 호출·인스턴스·정점·도형을 센다 (`DrawTotals`). `primitivesOf` |
@@ -123,7 +123,7 @@ GEOM vtx 3.6M  tri 1.2M
 - 프레임 수는 콘텐츠 그리기 고리와 따로 rAF를 돌려 화면 갱신 빠르기를 잰다 (콘텐츠가 그리기를 건너뛰어도 그대로). CPU·GPU 시간은 실행 틀 프레임에서 잰다.
 - 페이지마다 프로파일러가 하나다. 메인 페이지가 연 콘텐츠는 콘텐츠 틀 안에서 `main.ts`가 다시 돌아 제 표시를 갖고, 그동안 메인 페이지 표시는 숨는다 (`.has-content-frame`).
 - 기본 표시(한 줄, 버전 포함)는 콘텐츠의 왼쪽 위 버튼과 겹치지 않는다. 자세한 표시는 그 버튼과 디버그 패널을 덮지만 누르기는 막지 않는다.
-- 그리기 세기는 실행 틀 프레임 처음에 지우고 끝에 모은다 (여러 번 그려도 전체). WebGL은 `renderer.info`를 건드리지 않고 WebGPU는 `info`를 읽는다 ([engine/rendering.md](../engine/rendering.md) "렌더러 설정").
+- 그리기 세기는 실행 틀 프레임 처음에 지우고 끝에 모은다 (여러 번 그려도 전체). WebGL은 `renderer.info`를 건드리지 않고 WebGPU는 `info`를 읽는다 ([engine/rendering.md](../engine/rendering.md) "렌더러 설정"). gpu 층은 `resetFrameStats`로 지우고 `frameTotals`를 읽으며, MEM 줄에 바이트 합(`gpu N MB`)을 더한다.
 - GPU 시간 쿼리(TIME_ELAPSED)는 한 번에 하나만 열 수 있다. 콘텐츠나 다른 모듈이 같은 쿼리를 쓰면 안 된다. 필요하면 이 모듈의 `GpuTimer`를 같이 쓰도록 키운다.
 - DOM 요소라 캔버스 `toDataURL`로 찍는 미리 보기 그림([content/home.md](../content/home.md) "미리 보기 최신화")에는 들지 않는다.
 - 작업 브랜치 개발 서버에서는 기억 열쇠에 브랜치 이름 공간이 붙는다 ([save.md](save.md) "저장소 이름 공간").

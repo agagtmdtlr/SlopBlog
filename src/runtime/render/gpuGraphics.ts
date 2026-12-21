@@ -1,15 +1,15 @@
-import type { GpuDevice } from '../../lib/gpu';
+import type { GpuContext } from '../../lib/gpu';
 import type { Graphics } from './graphics';
 
 /**
  * 순수 WebGPU 길의 그래픽 창구 (`?engine=gpu`, docs/plans/webgpuPort.md). three.js를 가져오지 않는다.
- * 단계 0판: 장치(`gpu`)만 열어 주고, 콘텐츠가 `draw`에서 그린다. 층·후처리 등록(three 객체를 받는 창구)은 이 길에 없어
+ * gpu 층 창구(`gpu`, 단계 1의 `GpuContext`)만 열어 주고, 콘텐츠가 `draw`에서 그린다. 층·후처리 등록(three 객체를 받는 창구)은 이 길에 없어
  * 부르면 예외를 던진다. 콘텐츠에 여는 창구(`RenderContext`)는 단계 3에서 이 자리를 잇는다.
  */
 export class GpuGraphics implements Graphics {
   readonly webgpu = null;
 
-  constructor(readonly gpu: GpuDevice) {}
+  constructor(readonly gpu: GpuContext) {}
 
   get canvas(): HTMLCanvasElement {
     return this.gpu.canvas;

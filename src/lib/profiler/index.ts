@@ -9,6 +9,7 @@ export {
   type GpuState,
   type ProfileStats,
   type ProfiledRenderer,
+  type GpuLayerProfiledRenderer,
   type RendererStats,
 } from './profiler';
 export { DrawCounter, primitivesOf, type DrawTotals } from './drawCounter';
