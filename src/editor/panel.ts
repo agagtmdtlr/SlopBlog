@@ -16,6 +16,7 @@ import { RENDER_MODE_LABELS, RENDER_MODES, renderModePages, type EditRenderModes
 import { applyLookValues, parseLookCopy } from '../lib/lookPanel/overrides';
 import { storageKey } from '../lib/storage/namespace';
 import { AssetSection, putLocalAsset } from './assetsSection';
+import { NewSceneForm } from './newScene';
 import { ObjectsView } from './objectsView';
 import { SculptView } from './sculptView';
 import { UndoHistory, type UndoChange } from './undo';
@@ -214,6 +215,8 @@ export class EditorPanel {
   private readonly bar = el('div', 'te-bar');
   private readonly sceneRow = el('span', 'te-scenes');
   private readonly sceneSelect = el('select', 'te-scene');
+  /** 새 씬 만들기 (docs/content/scenes.md). 씬 메뉴가 있을 때만 */
+  private newScene: NewSceneForm | null = null;
   /** 저장 안 한 셰이더 값이 있을 때 씬을 바꾸면 어떻게 할지 묻는 줄 */
   private readonly leaveRow = el('div', 'te-leave');
   /** 씬을 바꾸느라 페이지를 떠나는 중 (반영 안 한 파일은 그대로 남으므로 묻지 않는다) */
@@ -410,7 +413,7 @@ export class EditorPanel {
     // 바닥은 늘 보이는 한 줄과 상태 글뿐이다. 부딪힘·최신 받기는 생길 때만, 서랍은 ⋯로 연다 (docs/tools/editor.md "패널 배치")
     this.foot.append(this.conflictBox, this.behindRow, this.drawer, this.footBar, this.status);
 
-    this.root.append(el('div', 'te-resizer'), this.bar, this.leaveRow, this.modes, this.viewNote, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.sculpt.root, this.foot);
+    this.root.append(el('div', 'te-resizer'), this.bar, ...(this.newScene ? [this.newScene.root] : []), this.leaveRow, this.modes, this.viewNote, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.sculpt.root, this.foot);
     this.renderModes();
     this.setView('graphics');
     void this.loadInfo();
@@ -438,6 +441,20 @@ export class EditorPanel {
     this.sceneSelect.value = this.contentId ?? '';
     this.sceneSelect.addEventListener('change', () => void this.chooseScene(this.sceneSelect.value));
     this.sceneRow.append(this.sceneSelect);
+    if (scenes.length === 0) return;
+    // 새 씬: 만들면 메뉴에 넣고 그 씬으로 옮긴다 (저장 안 한 값이 있으면 옮기기 전에 묻는다)
+    const form = new NewSceneForm(
+      scenes.map((scene) => scene.id),
+      (id) => {
+        form.close();
+        this.sceneSelect.append(option({ id, title: id }));
+        this.sceneSelect.value = id;
+        void this.chooseScene(id);
+      },
+    );
+    this.newScene = form;
+    const add = button('te-action te-new-scene-open', '＋ 새 씬', '이 편집기에서 빈 씬을 새로 만든다 (씬 파일 하나, main에 반영으로 올린다)', () => (form.isOpen ? form.close() : form.open()));
+    this.sceneRow.append(add);
   }
 
   /** 더 보기 서랍을 열고 닫는다 */

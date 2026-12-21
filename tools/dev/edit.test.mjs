@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { EditError, editQuery, editUrl, parseArgs, registeredContents } from './edit.mjs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { EditError, editQuery, editUrl, parseArgs, registeredContents, sceneContents } from './edit.mjs';
 
 const contents = [
   { open: { content: 'meadow' } },
@@ -41,5 +43,20 @@ describe('편집기 한 줄 실행기', () => {
     expect(ids).toContain('planet');
     expect(ids).toContain('giant-hand');
     expect(ids).toContain('home');
+  });
+
+  it('편집기에서 만든 씬도 연다 (씬 파일이 있는 폴더만)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'edit-scenes-'));
+    try {
+      expect(sceneContents(root)).toEqual([]);
+      for (const id of ['tiny-garden', 'attic']) {
+        mkdirSync(join(root, 'src/content/scenes', id), { recursive: true });
+        writeFileSync(join(root, 'src/content/scenes', id, 'scene.json'), '{}');
+      }
+      mkdirSync(join(root, 'src/content/scenes/empty'), { recursive: true });
+      expect(sceneContents(root)).toEqual(['attic', 'tiny-garden']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

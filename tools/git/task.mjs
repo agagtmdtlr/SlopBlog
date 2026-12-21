@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { branchAssetsPending, pruneBranchAssets } from '../assets/cli.mjs';
 import { assetHome } from '../assets/paths.mjs';
 import { contentFolders } from '../test/projects.mjs';
-import { isEditorValueFile } from '../tuning/save.mjs';
+import { SCENE_FILE, isEditorValueFile } from '../tuning/save.mjs';
 import { TARGETS, addPromote, effectiveRun, overlaySlugs, pendingPromotes, promoteOverlay, readOverlay, removeOverlay, setRun } from './overlay.mjs';
 import { contentsToRefresh, testPlan } from './scope.mjs';
 import { hotspotNotes, rankingLines } from './hotspots.mjs';
@@ -81,6 +81,10 @@ export const dirtyFiles = (cwd, { untracked = true } = {}) => {
   const out = git(['status', '--porcelain', ...(untracked ? [] : ['--untracked-files=no'])], cwd);
   return out === '' ? [] : out.split('\n').map((line) => line.slice(3).replace(/^"|"$/g, '').split(' -> ').pop());
 };
+
+/** 편집기에서 새로 만들어 git이 아직 모르는 씬 파일 (docs/content/scenes.md). 다른 새 파일은 담지 않는다 */
+export const newSceneFiles = (cwd) =>
+  (tryGit(['ls-files', '--others', '--exclude-standard', '--', 'src/content/scenes'], cwd) ?? '').split('\n').filter((file) => SCENE_FILE.test(file));
 
 /** origin을 받는다 */
 export function fetchOrigin(mainRoot) {
@@ -708,7 +712,7 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
   const line = deployLine(deploy(mainRoot));
   if (line) log(line);
   // 원래 폴더 편집기가 저장만 하고 아직 반영하지 않은 값 파일 (M22). 세션이 고친 것이 아니므로 건드리지 않는다
-  const unpublished = dirtyFiles(mainRoot, { untracked: false }).filter(isEditorValueFile);
+  const unpublished = [...dirtyFiles(mainRoot, { untracked: false }).filter(isEditorValueFile), ...newSceneFiles(mainRoot)];
   if (unpublished.length > 0) log(`편집기 반영 대기 (원래 폴더, 사용자가 편집기의 "main에 반영"으로 넣는다. 세션은 건드리지 않는다): ${unpublished.join(', ')}`);
   const owner = readPreview(dir);
   if (!owner) log(`미리 보기 자리 (${PREVIEW_PORT}): 비었음`);

@@ -58,6 +58,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 
 패널 맨 위 **씬** 메뉴에서 고르면 그 씬의 편집기가 바로 열린다 (2026-12-17 사용자 요청). 메인 페이지, 메인 페이지 목록의 콘텐츠(같은 제목), 아직 목록에 없는 등록 콘텐츠(`train` 등, id로) 차례다 (`state.ts`의 `sceneChoices`). 편집기는 콘텐츠를 가져오지 않으므로 등록부(`CONTENT_IDS`)와 `contents.json`은 `main.ts`가 넘긴다. 새 콘텐츠는 등록하면 저절로 나온다.
 
+- **＋ 새 씬:** 씬 메뉴 옆 단추로 이름과 제목을 넣으면 빈 씬(씬 파일 하나)을 만들고 그 씬으로 옮긴다 ([content/scenes.md](../content/scenes.md)).
 - 실행 틀은 한 페이지에 콘텐츠 하나라 페이지를 새로 연다 (`?content=<id>&edit`). 패널 폭과 그리는 방식은 이어지고, 실행 취소 기록은 비워진다. 메인 페이지가 띄운 틀 안이면 바깥 페이지를 옮긴다.
 - 자리·카메라는 저장하고 간다. 저장 안 한 셰이더 값이 있으면 **저장하고 이동 | 버리고 이동 | 취소**를 묻는다. 반영 안 한 값 파일은 폴더에 남으므로 씬을 바꿀 때는 묻지 않는다.
 
@@ -99,11 +100,12 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `src/editor/panel.ts` | 패널(`EditorPanel`): 모드 탭, 머리줄, 값 칸(lil-gui, D4), 목록 값, 저장 줄, 편의 기능, 실행 취소, 자동 저장 |
 | `src/editor/objectsView.ts`, `freeCamera.ts` | 오브젝트 모드, 자유 카메라 조작 |
 | `src/editor/sculptView.ts` | 지형 탭: 붓, 붓 원, 획 되돌리기, 지형 파일 자동 저장 ([editor/sculpt.md](editor/sculpt.md)) |
+| `src/editor/newScene.ts` | 씬 메뉴 아래 새 씬 줄 (`NewSceneForm`, [content/scenes.md](../content/scenes.md)) |
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |
 | `src/editor/editor.css` | 나눈 화면, 패널, ⚙ |
 | `src/lib/tuning/` | `schema.ts`(값 종류·검사), `tuning.ts`(`Tuning`), `index.ts`(`defineTuning`·등록부), `apply.ts`(`applyValues`), `look.ts`(룩 목록), `soundPreview.ts`(소리 미리 듣기 등록부) |
 | `src/lib/editable/` | 편집 장면 등록부, 고르기·자리·카메라 계산, 렌더 모드(`RENDER_MODES`·`renderModePages`). `graphics/rayPicker.ts`는 콘텐츠가 쓰는 광선 고르기(three.js), `pixelPicker.ts`는 그 계획(`planPickPass`), `debugView.ts`·`debugPlan.ts`는 렌더 모드 그리기와 그 계획 |
-| `tools/tuning/save.mjs`, `vitePlugin.mjs` | 저장 경로와 검사 (`tuning.json`·`layout.json`·`terrain.json`), 개발 서버에 붙이기·HMR 건너뛰기 (`vite.config.ts`) |
+| `tools/tuning/save.mjs`, `vitePlugin.mjs` | 저장 경로와 검사 (`tuning.json`·`layout.json`·`terrain.json`·씬 파일 `scene.json`), 새 씬 만들기 `/__scene/create`, 개발 서버에 붙이기·HMR 건너뛰기 (`vite.config.ts`) |
 | `tools/tuning/publish.mjs`, `mergeValues.mjs` | 반영·최신 받기, 값 단위 병합 |
 | `tools/dev/edit.mjs`, `menu.mjs` | `npm run edit` 실행기, 번호 메뉴 |
 
