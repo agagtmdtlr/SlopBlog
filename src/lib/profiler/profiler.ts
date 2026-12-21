@@ -35,10 +35,31 @@ export interface WebGpuProfiledRenderer {
   resolveTimestampsAsync(type?: 'render'): Promise<number | undefined>;
 }
 
-export type ProfiledRenderer = WebGlProfiledRenderer | WebGpuProfiledRenderer;
+/**
+ * 순수 WebGPU 길의 gpu 층(`lib/gpu`의 `GpuContext`)에서 프로파일러가 읽는 것 (docs/lib/gpu.md "재기").
+ * 그리기 세기는 gpu 층의 렌더 패스가 센 값(인스턴스·정점 수까지), GPU 시간은 타임스탬프 쿼리(장치에 `timestamp-query`가 있을 때만),
+ * 메모리는 우리가 만든 버퍼·텍스처의 수와 바이트다. WebGL 함수를 감싸 재는 것(GPU 대기, WebGL 호출 시간)은 없다.
+ */
+export interface GpuLayerProfiledRenderer {
+  readonly isGpuLayer: true;
+  readonly info: {
+    readonly memory: { readonly geometries: number; readonly textures: number; readonly bytes: number };
+  };
+  /** 실행 틀 프레임 처음에 이번 프레임 세기를 지운다 */
+  resetFrameStats(): void;
+  readonly frameTotals: Readonly<DrawTotals>;
+  /** GPU 시간(ms)을 받을 곳을 정한다. 잴 수 있으면 `true` */
+  setGpuTimeListener(listener: ((ms: number) => void) | null): boolean;
+  readonly gpuTimeState: GpuTimerState;
+}
+
+export type ProfiledRenderer = WebGlProfiledRenderer | WebGpuProfiledRenderer | GpuLayerProfiledRenderer;
 
 const isWebGpu = (renderer: ProfiledRenderer): renderer is WebGpuProfiledRenderer =>
   (renderer as Partial<WebGpuProfiledRenderer>).isWebGPURenderer === true;
+
+const isGpuLayer = (renderer: ProfiledRenderer): renderer is GpuLayerProfiledRenderer =>
+  (renderer as Partial<GpuLayerProfiledRenderer>).isGpuLayer === true;
 
 /**
  * 그리기 세기. 호출·정점·도형 수는 실행 틀 한 프레임의 평균(`DrawTotals`, 인스턴스 수를 곱함),
@@ -47,6 +68,8 @@ const isWebGpu = (renderer: ProfiledRenderer): renderer is WebGpuProfiledRendere
 export interface RendererStats extends Readonly<DrawTotals> {
   readonly geometries: number;
   readonly textures: number;
+  /** 만든 버퍼·텍스처의 바이트 합 (gpu 층만 안다, 아니면 없음) */
+  readonly gpuBytes?: number;
 }
 
 /**
@@ -180,6 +203,7 @@ export class Profiler {
 
   /** 실행 틀이 렌더러를 만든 뒤 한 번 부른다. 렌더러 없이 연 콘텐츠는 `null`. */
   attach(renderer: ProfiledRenderer | null): void {
+    if (this.renderer && isGpuLayer(this.renderer)) this.renderer.setGpuTimeListener(null);
     this.gpuTimer?.dispose();
     this.gpuTimer = null;
     this.webgpuTiming = false;
@@ -210,6 +234,10 @@ export class Profiler {
   private prepareRenderer(): void {
     const renderer = this.renderer;
     if (!renderer) return;
+    if (isGpuLayer(renderer)) {
+      renderer.setGpuTimeListener((ms) => this.gpu.add(ms));
+      return;
+    }
     if (isWebGpu(renderer)) {
       this.webgpuTiming = (renderer.backend as { trackTimestamp?: boolean }).trackTimestamp === true;
       return;
@@ -312,6 +340,7 @@ export class Profiler {
     this.draws.reset();
     // WebGPU 렌더러는 애니메이션 고리(`setAnimationLoop`)를 쓸 때만 세기를 저절로 지우므로 프레임마다 지운다
     if (this.renderer && isWebGpu(this.renderer)) this.renderer.info.reset();
+    if (this.renderer && isGpuLayer(this.renderer)) this.renderer.resetFrameStats();
     this.waits.reset();
     this.gpuStart = null;
     this.gpuEnd = null;
@@ -387,7 +416,7 @@ export class Profiler {
       this.updateWork.add(Math.max(0, gs.at - start - gs.wait));
       this.sendWork.add(Math.max(0, ge.at - gs.at - stall - (ge.wait - gs.wait)));
       const sum = this.drawSum as Record<keyof DrawTotals, number>;
-      const frame = (isWebGpu(renderer) ? webgpuTotals(renderer) : this.draws.totals) as Record<keyof DrawTotals, number>;
+      const frame = (isGpuLayer(renderer) ? renderer.frameTotals : isWebGpu(renderer) ? webgpuTotals(renderer) : this.draws.totals) as Record<keyof DrawTotals, number>;
       for (const key of Object.keys(sum) as (keyof DrawTotals)[]) sum[key] += frame[key];
       this.renderedFrames++;
     }
@@ -427,6 +456,7 @@ export class Profiler {
         points: sum.points / frames,
         geometries: renderer.info.memory.geometries,
         textures: renderer.info.memory.textures,
+        ...(isGpuLayer(renderer) ? { gpuBytes: renderer.info.memory.bytes } : {}),
       };
     }
     this.drawSum = { calls: 0, instancedCalls: 0, instances: 0, vertices: 0, triangles: 0, lines: 0, points: 0 };
@@ -478,6 +508,7 @@ export class Profiler {
   private gpuState(): GpuState {
     if (!this.detailed) return 'off';
     if (!this.renderer) return 'none';
+    if (isGpuLayer(this.renderer)) return this.renderer.gpuTimeState;
     if (isWebGpu(this.renderer)) return this.webgpuTiming ? 'measuring' : 'unsupported';
     if (this.gpuTimer?.state === 'lost') return 'lost';
     if (this.sampling) return 'estimating';
@@ -485,6 +516,7 @@ export class Profiler {
   }
 
   dispose(): void {
+    if (this.renderer && isGpuLayer(this.renderer)) this.renderer.setGpuTimeListener(null);
     this.gpuTimer?.dispose();
     this.gpuTimer = null;
     this.gpuSampler = null;
@@ -525,7 +557,8 @@ export function formatProfileLines(stats: ProfileStats): string[] {
   const r = stats.renderer;
   const missing = stats.gpuState === 'none' ? 'n/a' : '--';
   const heap = stats.jsHeap ? `JS ${Math.round(stats.jsHeap.usedMB)} / ${Math.round(stats.jsHeap.limitMB)} MB` : 'JS n/a';
-  const mem = r ? `${heap}  geo ${r.geometries}  tex ${r.textures}` : heap;
+  const gpuMem = r?.gpuBytes !== undefined ? `  gpu ${(r.gpuBytes / 1048576).toFixed(1)} MB` : '';
+  const mem = r ? `${heap}  geo ${r.geometries}  tex ${r.textures}${gpuMem}` : heap;
   const draw = r ? `${count(r.calls)}  inst ${count(r.instancedCalls)} (${count(r.instances)})` : missing;
   const geomParts = r ? [`vtx ${count(r.vertices)}`, `tri ${count(r.triangles)}`] : [missing];
   if (r && r.lines >= 0.5) geomParts.push(`line ${count(r.lines)}`);

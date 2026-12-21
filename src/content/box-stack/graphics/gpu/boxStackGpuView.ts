@@ -1,4 +1,20 @@
-import { BufferUsage, DEPTH_FORMAT, FrameTarget, GpuBuffer, MSAA_SAMPLES, type GpuDevice } from '../../../../lib/gpu';
+import {
+  BIND_GROUP,
+  BufferUsage,
+  DEPTH_FORMAT,
+  EMPTY_GROUP,
+  FrameTarget,
+  MSAA_SAMPLES,
+  UniformBlock,
+  UniformLayout,
+  VertexLayout,
+  type BindGroupLayoutDesc,
+  type GpuBuffer,
+  type GpuContext,
+  type GpuPipeline,
+  type GpuRenderPass,
+  type PipelineDesc,
+} from '../../../../lib/gpu';
 import { mat4LookAt, mat4Multiply, mat4PerspectiveZO, normalize, type Quat, type Vec3 } from '../../../../lib/math/math';
 import { loadTrace, profiler, READY_MARK } from '../../../../lib/profiler';
 import type { FrameView } from '../../../../runtime/frame';
@@ -11,74 +27,131 @@ import toonSource from './toon.wgsl?raw';
 const BOX_COLORS = ['boxA', 'boxB', 'boxC'] as const;
 /** 인스턴스 하나의 수 개수: 모델 행렬 16 + 바탕색 3 + 맞춤 1 */
 const INSTANCE_FLOATS = 20;
-/** `Frame` uniform: 투영×뷰 16 + 카메라 자리 4 + 빛 방향 4 */
-const FRAME_FLOATS = 24;
-/** `Toon` uniform: 경계 2 + rim 1 + 맞춤 1 + 밝기 4 */
-const TOON_FLOATS = 8;
+
+/** 프레임 uniform 스키마 (gpu 층 `UniformLayout`이 WGSL struct 글과 바이트 위치를 만든다) */
+const FRAME_LAYOUT = new UniformLayout('Frame', [
+  { name: 'viewProjection', type: 'mat4x4f' },
+  { name: 'cameraPosition', type: 'vec3f' },
+  { name: 'lightDirection', type: 'vec3f' },
+]);
+
+/** 툰 재질 uniform 스키마 */
+const TOON_LAYOUT = new UniformLayout('Toon', [
+  { name: 'shadeEdges', type: 'vec2f' },
+  { name: 'rim', type: 'f32' },
+  { name: 'shadeLevels', type: 'vec3f' },
+]);
 
 /** 상자·공 툰 값 (three 길 `BoxStackLayer`와 같다). 바닥은 툰 기본값에 rim 0 */
 const BODY_TOON = { shadeEdges: [0.55, 0.15], shadeLevels: [1, 0.8, 0.62], rim: 0.2 } as const;
 const GROUND_TOON = { shadeEdges: TOON_DEFAULTS.shadeEdges, shadeLevels: TOON_DEFAULTS.shadeLevels, rim: 0 } as const;
 
+/** 꼭짓점: 모양 버퍼(자리·법선)와 인스턴스 버퍼(모델 행렬·색) */
+const VERTEX_LAYOUT = new VertexLayout([
+  {
+    stride: SHAPE_STRIDE * 4,
+    attributes: [
+      { semantic: 'position', format: 'float32x3' },
+      { semantic: 'normal', format: 'float32x3' },
+    ],
+  },
+  {
+    stepMode: 'instance',
+    stride: INSTANCE_FLOATS * 4,
+    attributes: [
+      { semantic: 'instanceMatrix', format: 'float32x4' },
+      { semantic: 'instanceColor', format: 'float32x3' },
+    ],
+  },
+]);
+
+const UNIFORM_GROUP: BindGroupLayoutDesc = [{ kind: 'uniform' }];
+
+/** 툰 파이프라인 하나: 프레임·(빈) 패스·재질 그룹, MSAA 4, 깊이 */
+const pipelineDesc = (format: GPUTextureFormat): PipelineDesc => ({
+  label: 'box-stack toon',
+  code: `${FRAME_LAYOUT.wgsl}\n\n${TOON_LAYOUT.wgsl}\n\n${toonSource}`,
+  vertexLayout: VERTEX_LAYOUT,
+  bindGroups: [UNIFORM_GROUP, EMPTY_GROUP, UNIFORM_GROUP],
+  targets: [{ format }],
+  depth: { format: DEPTH_FORMAT, write: true, compare: 'less' },
+  cull: 'back',
+  samples: MSAA_SAMPLES,
+});
+
 /** GPU에 올린 모양 하나 */
 interface ShapeBuffers {
-  readonly vertices: GPUBuffer;
-  readonly indices: GPUBuffer;
+  readonly vertices: GpuBuffer;
+  readonly indices: GpuBuffer;
   readonly indexCount: number;
 }
 
+/** 파이프라인이 준비된 뒤 만드는 바인드 그룹 */
+interface Groups {
+  readonly frame: GPUBindGroup;
+  readonly pass: GPUBindGroup;
+  readonly body: GPUBindGroup;
+  readonly ground: GPUBindGroup;
+}
+
 /**
- * 상자 쌓기를 순수 WebGPU로 그린다 (`?engine=gpu`, 단계 0 시험, docs/plans/webgpuPort.md). three 길의 `BoxStackLayer`와 같은 장면이다:
+ * 상자 쌓기를 순수 WebGPU로 그린다 (`?engine=gpu`, docs/plans/webgpuPort.md). three 길의 `BoxStackLayer`와 같은 장면이다:
  * 상자·공은 인스턴싱, 바닥은 판 하나, 공용 툰 식(`toon.wgsl`). 파이프라인 하나, 그리기 셋, MSAA 4.
- * 파이프라인은 비동기로 만들고(`createRenderPipelineAsync`), 준비되기 전 프레임은 배경색만 칠한다.
+ * 단계 1부터 gpu 층(`GpuContext`)의 캐시·레이아웃·프레임으로 그린다: 파이프라인은 `PipelineCache`가 비동기로 만들고
+ * (준비되기 전 프레임은 배경색만), uniform은 스키마(`UniformLayout`)에서 struct 글과 값 자리를 얻으며, 그리기는 세는 패스(`GpuRenderPass`)로 한다.
  * 처음 다 그린 프레임의 GPU 일이 끝나면 로딩 끝(`ready`)을 찍는다 (`?profile`의 LOAD 줄로 three 길과 견준다).
- * 단계 0판이라 틀(재질 등록·그리기 목록·렌더 그래프) 없이 한 파일에 둔다. 단계 3에서 그 틀 위로 옮긴다.
+ * 재질 등록·그리기 목록은 단계 3의 틀로 옮긴다.
  */
 export class BoxStackGpuView {
-  private readonly device: GPUDevice;
   private readonly target: FrameTarget;
+  private readonly frame = new UniformBlock(FRAME_LAYOUT);
+  private readonly bodyToon = new UniformBlock(TOON_LAYOUT);
+  private readonly groundToon = new UniformBlock(TOON_LAYOUT);
   private readonly frameUniform: GpuBuffer;
-  private readonly bodyToon: GpuBuffer;
-  private readonly groundToon: GpuBuffer;
+  private readonly bodyUniform: GpuBuffer;
+  private readonly groundUniform: GpuBuffer;
   private readonly boxInstances: GpuBuffer;
   private readonly ballInstances: GpuBuffer;
   private readonly groundInstance: GpuBuffer;
   private readonly cube: ShapeBuffers;
   private readonly sphere: ShapeBuffers;
   private readonly ground: ShapeBuffers;
-  private pipeline: GPURenderPipeline | null = null;
-  private frameGroup: GPUBindGroup | null = null;
-  private bodyGroup: GPUBindGroup | null = null;
-  private groundGroup: GPUBindGroup | null = null;
-  private readonly frameData = new Float32Array(FRAME_FLOATS);
+  private pipeline: GpuPipeline | null = null;
+  private groups: Groups | null = null;
   private instanceData = new Float32Array(0);
   private readonly groundData = new Float32Array(INSTANCE_FLOATS);
   private drawnOnce = false;
   private disposed = false;
 
   constructor(
-    private readonly gpu: GpuDevice,
+    private readonly gpu: GpuContext,
     onError: (error: unknown) => void,
   ) {
-    const device = (this.device = gpu.device);
     this.target = new FrameTarget(gpu);
-    this.frameUniform = new GpuBuffer(device, BufferUsage.UNIFORM, FRAME_FLOATS * 4, 'box-stack frame');
-    this.bodyToon = new GpuBuffer(device, BufferUsage.UNIFORM, TOON_FLOATS * 4, 'box-stack toon body');
-    this.groundToon = new GpuBuffer(device, BufferUsage.UNIFORM, TOON_FLOATS * 4, 'box-stack toon ground');
-    this.bodyToon.write(toonValues(BODY_TOON));
-    this.groundToon.write(toonValues(GROUND_TOON));
-    this.boxInstances = new GpuBuffer(device, BufferUsage.VERTEX, 128 * INSTANCE_FLOATS * 4, 'box-stack boxes');
-    this.ballInstances = new GpuBuffer(device, BufferUsage.VERTEX, BALL_COUNT * INSTANCE_FLOATS * 4, 'box-stack balls');
-    this.groundInstance = new GpuBuffer(device, BufferUsage.VERTEX, INSTANCE_FLOATS * 4, 'box-stack ground');
-    this.cube = this.upload(boxShape(1));
-    this.sphere = this.upload(sphereShape(1, 24, 16));
-    this.ground = this.upload(groundShape(GROUND_HALF_SIZE * 2));
+    this.frameUniform = gpu.buffer(BufferUsage.UNIFORM, FRAME_LAYOUT.size, 'box-stack frame');
+    this.bodyUniform = gpu.buffer(BufferUsage.UNIFORM, TOON_LAYOUT.size, 'box-stack toon body');
+    this.groundUniform = gpu.buffer(BufferUsage.UNIFORM, TOON_LAYOUT.size, 'box-stack toon ground');
+    setToon(this.bodyToon, BODY_TOON);
+    setToon(this.groundToon, GROUND_TOON);
+    this.bodyToon.flush(this.bodyUniform);
+    this.groundToon.flush(this.groundUniform);
+    this.boxInstances = gpu.buffer(BufferUsage.VERTEX, 128 * INSTANCE_FLOATS * 4, 'box-stack boxes');
+    this.ballInstances = gpu.buffer(BufferUsage.VERTEX, BALL_COUNT * INSTANCE_FLOATS * 4, 'box-stack balls');
+    this.groundInstance = gpu.buffer(BufferUsage.VERTEX, INSTANCE_FLOATS * 4, 'box-stack ground');
+    this.cube = this.upload(boxShape(1), 'cube');
+    this.sphere = this.upload(sphereShape(1, 24, 16), 'sphere');
+    this.ground = this.upload(groundShape(GROUND_HALF_SIZE * 2), 'ground');
     // 바닥은 제자리(단위 행렬)
     this.groundData.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     void loadTrace
-      .time('gpu:pipeline', () => this.createPipeline())
+      .time('gpu:pipeline', () => gpu.pipelines.ready(pipelineDesc(gpu.format)))
+      .then((pipeline) => {
+        if (this.disposed) return;
+        this.groups = this.makeGroups(pipeline);
+        this.pipeline = pipeline;
+      })
       .catch((error: unknown) => {
-        if (!this.disposed) onError(error);
+        if (!this.disposed && !gpu.isLost) onError(error);
       });
   }
 
@@ -86,30 +159,31 @@ export class BoxStackGpuView {
   draw(world: BoxStackWorld, alpha: number, view: FrameView): void {
     if (this.disposed || this.gpu.isLost) return;
     this.gpu.resizeToDisplay();
-    const ready = this.pipeline !== null;
+    const pipeline = this.pipeline;
+    const groups = this.groups;
     let boxes = 0;
     let balls = 0;
     profiler.time('prep', () => {
-      if (!ready) return;
+      if (!pipeline) return;
       this.writeFrame(view);
       [boxes, balls] = this.writeInstances(world, alpha);
     });
     profiler.time('scene', () => {
-      const encoder = this.device.createCommandEncoder();
-      const pass = this.target.begin(encoder, view.environment.background);
-      if (ready) {
-        pass.setPipeline(this.pipeline!);
-        pass.setBindGroup(0, this.frameGroup!);
-        pass.setBindGroup(1, this.groundGroup!);
-        this.drawShape(pass, this.ground, this.groundInstance.gpu, 0, 1);
-        pass.setBindGroup(1, this.bodyGroup!);
-        this.drawShape(pass, this.cube, this.boxInstances.gpu, 0, boxes);
-        this.drawShape(pass, this.sphere, this.ballInstances.gpu, 0, balls);
+      const frame = this.gpu.beginFrame();
+      const pass = this.target.begin(frame, view.environment.background);
+      if (pipeline && groups) {
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(BIND_GROUP.frame, groups.frame);
+        pass.setBindGroup(BIND_GROUP.pass, groups.pass);
+        pass.setBindGroup(BIND_GROUP.material, groups.ground);
+        drawShape(pass, this.ground, this.groundInstance, 1);
+        pass.setBindGroup(BIND_GROUP.material, groups.body);
+        drawShape(pass, this.cube, this.boxInstances, boxes);
+        drawShape(pass, this.sphere, this.ballInstances, balls);
       }
-      pass.end();
-      this.device.queue.submit([encoder.finish()]);
+      frame.submit();
     });
-    if (ready && !this.drawnOnce) {
+    if (pipeline && !this.drawnOnce) {
       this.drawnOnce = true;
       void this.gpu.idle().then(() => {
         if (Number.isNaN(loadTrace.readyAt)) loadTrace.mark(READY_MARK);
@@ -120,84 +194,41 @@ export class BoxStackGpuView {
   dispose(): void {
     this.disposed = true;
     this.target.dispose();
-    for (const buffer of [this.frameUniform, this.bodyToon, this.groundToon, this.boxInstances, this.ballInstances, this.groundInstance]) buffer.destroy();
+    for (const buffer of [this.frameUniform, this.bodyUniform, this.groundUniform, this.boxInstances, this.ballInstances, this.groundInstance]) buffer.destroy();
     for (const shape of [this.cube, this.sphere, this.ground]) {
       shape.vertices.destroy();
       shape.indices.destroy();
     }
   }
 
-  private async createPipeline(): Promise<void> {
-    const module = this.device.createShaderModule({ code: toonSource, label: 'box-stack toon' });
-    const pipeline = await this.device.createRenderPipelineAsync({
-      label: 'box-stack toon',
-      layout: 'auto',
-      vertex: {
-        module,
-        entryPoint: 'vs',
-        buffers: [
-          {
-            arrayStride: SHAPE_STRIDE * 4,
-            attributes: [
-              { shaderLocation: 0, offset: 0, format: 'float32x3' },
-              { shaderLocation: 1, offset: 12, format: 'float32x3' },
-            ],
-          },
-          {
-            arrayStride: INSTANCE_FLOATS * 4,
-            stepMode: 'instance',
-            attributes: [
-              { shaderLocation: 2, offset: 0, format: 'float32x4' },
-              { shaderLocation: 3, offset: 16, format: 'float32x4' },
-              { shaderLocation: 4, offset: 32, format: 'float32x4' },
-              { shaderLocation: 5, offset: 48, format: 'float32x4' },
-              { shaderLocation: 6, offset: 64, format: 'float32x3' },
-            ],
-          },
-        ],
-      },
-      fragment: { module, entryPoint: 'fs', targets: [{ format: this.gpu.format }] },
-      primitive: { topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw' },
-      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
-      multisample: { count: MSAA_SAMPLES },
-    });
-    if (this.disposed) return;
-    const group = (index: number, buffer: GpuBuffer) =>
-      this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(index), entries: [{ binding: 0, resource: { buffer: buffer.gpu } }] });
-    this.frameGroup = group(0, this.frameUniform);
-    this.bodyGroup = group(1, this.bodyToon);
-    this.groundGroup = group(1, this.groundToon);
-    this.pipeline = pipeline;
-  }
-
-  private upload(shape: Shape): ShapeBuffers {
-    const make = (data: Float32Array | Uint16Array, usage: GPUBufferUsageFlags) => {
-      // 크기는 4바이트 배수여야 한다 (Uint16 인덱스가 홀수 개일 때)
-      const buffer = this.device.createBuffer({ size: Math.ceil(data.byteLength / 4) * 4, usage, mappedAtCreation: true });
-      new (data.constructor as Float32ArrayConstructor | Uint16ArrayConstructor)(buffer.getMappedRange()).set(data);
-      buffer.unmap();
-      return buffer;
+  private makeGroups(pipeline: GpuPipeline): Groups {
+    const device = this.gpu.device;
+    const uniform = (index: number, buffer: GpuBuffer, label: string) =>
+      device.createBindGroup({ layout: pipeline.bindGroupLayouts[index], entries: [{ binding: 0, resource: { buffer: buffer.gpu } }], label });
+    return {
+      frame: uniform(BIND_GROUP.frame, this.frameUniform, 'box-stack frame'),
+      pass: this.gpu.bindGroupLayouts.emptyGroup(),
+      body: uniform(BIND_GROUP.material, this.bodyUniform, 'box-stack toon body'),
+      ground: uniform(BIND_GROUP.material, this.groundUniform, 'box-stack toon ground'),
     };
-    return { vertices: make(shape.vertices, BufferUsage.VERTEX), indices: make(shape.indices, BufferUsage.INDEX), indexCount: shape.indices.length };
   }
 
-  private drawShape(pass: GPURenderPassEncoder, shape: ShapeBuffers, instances: GPUBuffer, first: number, count: number): void {
-    if (count === 0) return;
-    pass.setVertexBuffer(0, shape.vertices);
-    pass.setVertexBuffer(1, instances);
-    pass.setIndexBuffer(shape.indices, 'uint16');
-    pass.drawIndexed(shape.indexCount, count, 0, 0, first);
+  private upload(shape: Shape, name: string): ShapeBuffers {
+    return {
+      vertices: this.gpu.bufferWithData(BufferUsage.VERTEX, shape.vertices, `box-stack ${name} vertices`),
+      indices: this.gpu.bufferWithData(BufferUsage.INDEX, shape.indices, `box-stack ${name} indices`),
+      indexCount: shape.indices.length,
+    };
   }
 
   private writeFrame(view: FrameView): void {
     const camera = view.camera;
     const projection = mat4PerspectiveZO(camera.fovY, this.gpu.aspect, camera.near, camera.far);
-    this.frameData.set(mat4Multiply(projection, mat4LookAt(camera.position, camera.target, camera.up)), 0);
-    this.frameData.set(camera.position, 16);
-    this.frameData.set(normalize(view.environment.lightDirection), 20);
-    this.frameUniform.write(this.frameData);
-    const ground = TUNED.look.ground;
-    this.groundData.set(ground, 16);
+    this.frame.set('viewProjection', mat4Multiply(projection, mat4LookAt(camera.position, camera.target, camera.up)));
+    this.frame.set('cameraPosition', camera.position);
+    this.frame.set('lightDirection', normalize(view.environment.lightDirection));
+    this.frame.flush(this.frameUniform);
+    this.groundData.set(TUNED.look.ground, 16);
     this.groundInstance.write(this.groundData);
   }
 
@@ -224,9 +255,20 @@ export class BoxStackGpuView {
   }
 }
 
-/** `Toon` uniform 값 */
-function toonValues(toon: { shadeEdges: readonly number[]; shadeLevels: readonly number[]; rim: number }): Float32Array {
-  return new Float32Array([toon.shadeEdges[0], toon.shadeEdges[1], toon.rim, 0, toon.shadeLevels[0], toon.shadeLevels[1], toon.shadeLevels[2], 0]);
+/** 툰 값을 uniform 한 벌에 넣는다 */
+function setToon(block: UniformBlock, toon: { shadeEdges: readonly number[]; shadeLevels: readonly number[]; rim: number }): void {
+  block.set('shadeEdges', toon.shadeEdges);
+  block.set('rim', toon.rim);
+  block.set('shadeLevels', toon.shadeLevels);
+}
+
+/** 모양 하나를 인스턴스 `count`개로 그린다 */
+function drawShape(pass: GpuRenderPass, shape: ShapeBuffers, instances: GpuBuffer, count: number): void {
+  if (count === 0) return;
+  pass.setVertexBuffer(0, shape.vertices.gpu);
+  pass.setVertexBuffer(1, instances.gpu);
+  pass.setIndexBuffer(shape.indices.gpu, 'uint16');
+  pass.drawIndexed(shape.indexCount, count);
 }
 
 /** 이동·회전·고른 크기의 모델 행렬(열 우선)과 색을 `out[offset…]`에 쓴다. 프레임마다 배열을 만들지 않으려고 `mat4FromTRS`를 펼쳤다 */

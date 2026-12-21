@@ -50,7 +50,7 @@ export class App {
     let graphics: Graphics | null = null;
     let three: Renderer | null = null;
     if (engine === 'gpu') {
-      graphics = await App.createGpuGraphics(canvas, options, onFailure);
+      graphics = await App.createGpuGraphics(canvas, options, () => app?.showDeviceLost());
       if (!graphics) {
         if (!definition.engines?.includes('three')) {
           showNotice('그래픽을 초기화하지 못했습니다', '브라우저를 새로 고쳐 주세요.');
@@ -72,22 +72,22 @@ export class App {
   }
 
   /** 순수 WebGPU 길의 장치. 얻지 못하면 `null` (부르는 쪽이 three 길로 간다) */
-  private static async createGpuGraphics(canvas: HTMLCanvasElement, options: GraphicsOptions, onFailure: () => void): Promise<GpuGraphics | null> {
+  private static async createGpuGraphics(canvas: HTMLCanvasElement, options: GraphicsOptions, onLost: () => void): Promise<GpuGraphics | null> {
     try {
       // gpu 층은 이 길을 고를 때만 받는다 (three 길의 번들에 넣지 않는다)
-      const [{ GpuDevice }, { GpuGraphics }] = await Promise.all([import('../lib/gpu'), import('./render/gpuGraphics')]);
+      const [{ GpuContext, GpuDevice }, { GpuGraphics }] = await Promise.all([import('../lib/gpu'), import('./render/gpuGraphics')]);
       const device = await loadTrace.time('gpu:device', () =>
         GpuDevice.create(canvas, {
           powerPreference: options.powerPreference === 'default' ? undefined : (options.powerPreference ?? 'high-performance'),
           onLost: (message) => {
             console.error(`WebGPU 장치를 잃었습니다 (gpu 길): ${message}`);
-            onFailure();
+            onLost();
           },
         }),
       );
       console.info('렌더러: WebGPU (gpu 길)');
-      loadTrace.setInfo('backend', 'WebGPU gpu 길');
-      return new GpuGraphics(device);
+      loadTrace.setInfo('backend', `WebGPU gpu 길${device.features.has('timestamp-query') ? '' : ' (타임스탬프 없음)'}`);
+      return new GpuGraphics(new GpuContext(device));
     } catch (error) {
       console.error(error);
       return null;
@@ -129,8 +129,8 @@ export class App {
     this.graphics = graphics;
     this.three = three;
     this.engine = engine;
-    // 공용 프로파일러가 그리기 호출 수와 GPU 시간을 이 렌더러에서 읽는다 (docs/lib/profiler.md). gpu 길은 단계 1에서 붙인다.
-    profiler.attach(three ? three.three : null);
+    // 공용 프로파일러가 그리기 호출 수와 GPU 시간을 이 렌더러에서 읽는다 (docs/lib/profiler.md). gpu 길은 gpu 층 창구를 읽는다 (docs/lib/gpu.md "재기").
+    profiler.attach(three ? three.three : graphics.gpu);
     this.input = createDomInput(canvas);
     // 시작·멈춤 때 쌓인 입력을 버린다. 실행 틀의 구독이 먼저라 모듈(화면·조작)보다 앞서 돈다.
     this.session.subscribe((phase) => {
@@ -213,6 +213,16 @@ export class App {
   private showGraphicsFailure(): void {
     this.running = false;
     showNotice('그래픽을 초기화하지 못했습니다', '브라우저를 새로 고쳐 주세요.');
+  }
+
+  /**
+   * gpu 길의 장치를 잃었을 때 (드라이버 재시작, 탭이 오래 가려짐, GPU를 너무 오래 붙잡음). 그 장치로는 더 그릴 수 없어 고리를 멈추고 알린다.
+   * 장치를 다시 얻어 이어 그리기는 단계 3의 틀(장면 데이터와 GPU 자원이 나뉜 뒤)에서 한다 (docs/lib/gpu.md "장치 손실").
+   */
+  private showDeviceLost(): void {
+    this.running = false;
+    loadTrace.setInfo('gpu', '장치를 잃음');
+    showNotice('그래픽 장치와 연결이 끊겼습니다', '새로 고치면 다시 그립니다. 되풀이되면 주소의 engine=gpu를 engine=three로 바꿔 여세요.');
   }
 
   private frame(now: number): void {

@@ -58,7 +58,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 
 `runtime/app.ts`의 `App`.
 
-- `await App.create(canvas, definition)`: 첫 콘텐츠의 `graphics`(`GraphicsOptions`)대로 렌더러를 한 번 만들고 원시 입력(`createDomInput`)을 잇는다. WebGPU도 WebGL2도 없거나 렌더러를 만들지 못하면 실패 안내(`ui/notice.ts`, `#screen`에 단추 없이)를 띄우고 `null`. `optional`이면 안내 없이 `NoGraphics`(그리지 않음, `webgpu`는 `null`)로 연다. WebGPU 장치 손실과 `ctx.onError`도 같은 안내를 띄우고 고리를 멈춘다.
+- `await App.create(canvas, definition)`: 첫 콘텐츠의 `graphics`(`GraphicsOptions`)대로 렌더러를 한 번 만들고 원시 입력(`createDomInput`)을 잇는다. WebGPU도 WebGL2도 없거나 렌더러를 만들지 못하면 실패 안내(`ui/notice.ts`, `#screen`에 단추 없이)를 띄우고 `null`. `optional`이면 안내 없이 `NoGraphics`(그리지 않음, `webgpu`는 `null`)로 연다. WebGPU 장치 손실과 `ctx.onError`도 같은 안내를 띄우고 고리를 멈춘다 (gpu 길의 장치 손실은 따로 "그래픽 장치와 연결이 끊겼습니다", [lib/gpu.md](../lib/gpu.md) "장치 손실").
 - `main.ts`가 캔버스를 고른다: 씬은 페이지 전체의 `#game`, 메인 페이지는 새로 만든 캔버스(제 무대 안에 둔다).
 - **시계:** `FixedStepper`, 기본 `DEFAULT_FIXED_STEP_SECONDS` = 1/120초, 한 프레임 상한 `MAX_FRAME_SECONDS` = 0.1초(넘는 시간은 버린다). 콘텐츠가 `ctx.clock.setFixedStep(초)`로 바꾸고, 콘텐츠를 바꾸면 기본값으로 돌아간다. 느린 박자는 간격을 늦추지 말고 `physics/ticker.ts`의 `Ticker`로 고정 걸음을 센다 (`advance(dt)`가 찬 박자 수, `progress`가 다음 박자까지 비율).
 - **놀이 상태와 입력:** `PlaySession` 하나를 콘텐츠를 바꿔도 계속 쓴다. 실행 틀의 구독이 가장 먼저라, `playing`·`paused`로 갈 때 모듈보다 앞서 `input.clear()`하고 `playing`이면 캔버스에 포커스를 준다. 탭이 가려지면(`visibilitychange`) 멈춘다.

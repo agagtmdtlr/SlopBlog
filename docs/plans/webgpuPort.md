@@ -1,6 +1,6 @@
 # three.js → 순수 WebGPU 포팅 계획
 
-- **상태:** 진행 중. 결정 N1~N10은 2026-12-21 사용자가 추천대로 정했다 ("추천대로 진행"). 단계 0 끝 (아래 "단계 0 결과").
+- **상태:** 진행 중. 결정 N1~N10은 2026-12-21 사용자가 추천대로 정했다 ("추천대로 진행"). 단계 0·1 끝 ([webgpuPort/results.md](webgpuPort/results.md)).
 - **원본:** 계획 검토 문서(Claude Doc, 2026-12-21)를 옮겼다. 고칠 때는 이 파일을 고친다.
 - **규칙:** [rules.md](../rules.md)의 "three.js"(공존 기간 예외), 구현은 [lib/gpu.md](../lib/gpu.md)
 
@@ -170,23 +170,6 @@ gpu         GpuDevice · GpuBuffer · GpuTexture · PipelineCache   (navigator.g
 
 확인은 단계마다 같다: `npm test`·`npm run build`, 바꾼 곳의 픽셀 시험, 프로파일러(CPU·GPU 밀리초, 그리기 호출, 메모리)와 LOAD 줄 전후 비교, 번들 크기 표 한 줄. 배포 뒤에는 PR에 적힌 버전에서 `?engine=three`와 `?engine=gpu`를 번갈아 열어 보시면 된다.
 
-## 단계 0 결과
+## 단계 결과
 
-box-stack을 두 길로 그린다: `?content=box-stack`(three 길), `?content=box-stack&engine=gpu`(gpu 길, [lib/gpu.md](../lib/gpu.md)). 같은 툰 식, MSAA 4, 그리기 셋(바닥·상자·공)이다.
-
-**번들 (클라우드에서 잼, 2026-12-21, `node tools/gpu/bundleSize.mjs`).** box-stack을 열 때 받는 JS·CSS:
-
-| 길 | 원본 | gzip | 차이 |
-|---|---|---|---|
-| three (단계 0 전) | 1,539.0KB | 415.5KB | |
-| three (단계 0 뒤) | 1,543.5KB | 417.8KB | +2.3KB gzip (길 고르기·preload) |
-| gpu | 417.9KB | 107.3KB | three 길보다 310KB gzip 적다 |
-
-물리 엔진 WASM(원본 3,010KB, gzip 1,148KB)은 두 길이 같아 표에서 뺐다. 단계 0에서 실행 틀이 three.js를 정적으로 가져오지 않게 했다 (three 길만 받는다). 메인 페이지는 전처럼 미리 받는다.
-
-**코드 줄 수.** three 길의 box-stack 전용 그리기 코드는 108줄(`boxStackLayer.ts`, 공용 툰 TSL과 실행 틀 렌더러는 따로)이다. gpu 길은 687줄: gpu 층 253줄(공용), box-stack 그리기 401줄(뷰 258·모양 70·WGSL 73), 실행 틀 창구 33줄. 틀이 없어 콘텐츠가 파이프라인·버퍼를 직접 다룬 탓이다. 단계 2(모양 → `lib/geometry`)와 단계 3(재질 등록·그리기 목록)에서 콘텐츠 몫을 three판 수준으로 줄이는 것이 목표다.
-
-**첫 프레임 시간.** 클라우드는 실제 WebGPU 화면을 오래 못 보므로(헤드리스 Chromium) 재지 않았다. 배포 버전에서 두 주소를 번갈아 열고 디버그 패널 LOAD 줄의 `ready`(첫 프레임을 GPU가 끝낸 때)와 `@ready … net`(받은 바이트)을 견준다. gpu 길은 `gpu:device`·`gpu:pipeline`, three 길은 `renderer:init`·`three/webgpu 내려받기`가 그 안의 큰 단계다.
-
-**판단 (N1).** 번들은 확연히 작고, 줄 수는 틀이 생기기 전이라 크다. 첫 프레임은 사용자 기기 측정을 기다린다. 확연히 나빠진 숫자가 없어 단계 1로 간다. 기기에서 gpu 길 `ready`가 three 길보다 확연히 늦으면 단계 1 전에 다시 논의한다.
-
+단계마다 잰 숫자와 판단은 [webgpuPort/results.md](webgpuPort/results.md)에 둔다 (단계 0 시험·측정, 단계 1 `gpu` 층).

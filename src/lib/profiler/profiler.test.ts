@@ -428,3 +428,61 @@ describe('Profiler (WebGPU 렌더러)', () => {
     expect(stats.gpu).toEqual({ averageMs: 3.25, worstMs: 4, totalMs: 13, samples: 4 });
   });
 });
+
+describe('Profiler와 gpu 층 (순수 WebGPU 길)', () => {
+  /** gpu 층 `GpuContext`가 프로파일러에 내주는 모양만 흉내 낸다 */
+  function fakeGpuLayer(supported: boolean) {
+    const totals = { calls: 0, instancedCalls: 0, instances: 0, vertices: 0, triangles: 0, lines: 0, points: 0 };
+    let listener: ((ms: number) => void) | null = null;
+    const renderer: ProfiledRenderer = {
+      isGpuLayer: true,
+      info: { memory: { geometries: 6, textures: 2, bytes: 3 * 1048576 } },
+      resetFrameStats: () => Object.assign(totals, { calls: 0, instancedCalls: 0, instances: 0, vertices: 0, triangles: 0 }),
+      frameTotals: totals,
+      setGpuTimeListener: (next) => {
+        listener = next;
+        return supported;
+      },
+      gpuTimeState: supported ? 'measuring' : 'unsupported',
+    };
+    return { renderer, totals, emit: (ms: number) => listener?.(ms), listening: () => listener !== null };
+  }
+
+  it('그리기 세기·메모리 바이트·타임스탬프 GPU 시간을 읽는다', () => {
+    let now = 0;
+    const profiler = new Profiler(() => now, () => () => {}, () => null);
+    const layer = fakeGpuLayer(true);
+    profiler.attach(layer.renderer);
+    expect(layer.listening()).toBe(false);
+    profiler.enable();
+    expect(layer.listening()).toBe(true);
+    for (let i = 0; i < 2; i++) {
+      profiler.beginFrame();
+      profiler.beginGpu();
+      Object.assign(layer.totals, { calls: 3, instancedCalls: 2, instances: 40, vertices: 1500, triangles: 500 });
+      profiler.endGpu();
+      now += 5;
+      profiler.endFrame();
+    }
+    layer.emit(2);
+    layer.emit(4);
+    const stats = profiler.collect(FRAME);
+    expect(stats.renderer).toEqual({ calls: 3, instancedCalls: 2, instances: 40, vertices: 1500, triangles: 500, lines: 0, points: 0, geometries: 6, textures: 2, gpuBytes: 3 * 1048576 });
+    expect(stats.gpuState).toBe('measuring');
+    expect(stats.gpu).toEqual({ averageMs: 3, worstMs: 4, totalMs: 6, samples: 2 });
+    const lines = formatProfileLines(stats);
+    expect(lines).toContain('GPU  3.0 ms (max 4.0)');
+    expect(lines.find((l) => l.startsWith('MEM'))).toBe('MEM  JS n/a  geo 6  tex 2  gpu 3.0 MB');
+    expect(lines).toContain('DRAW 3  inst 2 (40)');
+    // 다른 렌더러로 바꾸면 듣기를 그만둔다
+    profiler.attach(null);
+    expect(layer.listening()).toBe(false);
+  });
+
+  it('타임스탬프가 없는 장치면 GPU를 n/a로 둔다', () => {
+    const profiler = new Profiler(() => 0, () => () => {}, () => null);
+    profiler.attach(fakeGpuLayer(false).renderer);
+    profiler.enable();
+    expect(profiler.collect(FRAME).gpuState).toBe('unsupported');
+  });
+});

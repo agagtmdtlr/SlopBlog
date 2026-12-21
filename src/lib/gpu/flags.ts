@@ -1,5 +1,5 @@
 /**
- * WebGPU 쓰임 표시 값 (명세의 `GPUBufferUsage`·`GPUTextureUsage`와 같은 수). TypeScript DOM 정의에 상수가 없고,
+ * WebGPU 쓰임 표시 값 (명세의 `GPUBufferUsage`·`GPUTextureUsage`·`GPUShaderStage`·`GPUMapMode`와 같은 수). TypeScript DOM 정의에 상수가 없고,
  * 전역에 기대지 않아 GPU 없는 테스트에서도 읽힌다.
  */
 export const BufferUsage = {
@@ -21,4 +21,15 @@ export const TextureUsage = {
   TEXTURE_BINDING: 0x4,
   STORAGE_BINDING: 0x8,
   RENDER_ATTACHMENT: 0x10,
+} as const;
+
+export const ShaderStage = {
+  VERTEX: 0x1,
+  FRAGMENT: 0x2,
+  COMPUTE: 0x4,
+} as const;
+
+export const MapMode = {
+  READ: 0x1,
+  WRITE: 0x2,
 } as const;

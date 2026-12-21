@@ -1,44 +1,102 @@
 # 순수 WebGPU 길 (`lib/gpu/`)
 
-three.js 없이 WebGPU를 직접 부르는 gpu 층과, 그것으로 그리는 길(`?engine=gpu`). 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 0판이다.
+three.js 없이 WebGPU를 직접 부르는 gpu 층과, 그것으로 그리는 길(`?engine=gpu`). 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 1판이다 (단계 0은 시험 씬만 그렸다).
 
-- **기준:** main `37f1fb9` + 단계 0 (2026-12-21)
+- **기준:** main `d43b664` + 단계 1 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "three.js"(포팅 공존 기간의 예외), "구조"
 
 ## 한눈에
 
-- 길은 콘텐츠 단위로 고른다 (결정 N6). 콘텐츠가 `ContentDefinition.engines`에 그릴 수 있는 길을 적고(첫 값이 기본), 주소 `?engine=three|gpu`가 고른다 (`runtime/engine.ts`의 `chooseEngine`). WebGPU가 없거나 장치를 얻지 못하면 three 길로 간다 (N2 (c)).
-- gpu 길이면 실행 틀(`runtime/app.ts`)이 `GpuDevice`를 만들고 그래픽 창구로 `GpuGraphics`(`runtime/render/gpuGraphics.ts`)를 연다. three.js는 받지 않는다. 층·후처리 등록이 없어 콘텐츠가 `draw`에서 `graphics.gpu`로 그린다.
+- 길은 콘텐츠 단위로 고른다 (결정 N6). 콘텐츠가 `ContentDefinition.engines`에 그릴 수 있는 길을 적고(첫 값이 기본), 주소 `?engine=three|gpu`가 고른다 (`runtime/engine.ts`의 `chooseEngine`). WebGPU가 없거나 장치를 얻지 못하면 three 길로 간다 (N2).
+- gpu 길이면 실행 틀(`runtime/app.ts`)이 `GpuDevice`를 만들고 그 위에 gpu 층 창구 `GpuContext`를 세워 `GpuGraphics.gpu`로 연다. three.js는 받지 않는다. 층·후처리 등록이 없어 콘텐츠가 `draw`에서 `graphics.gpu`로 그린다 (단계 3에서 `RenderContext`가 잇는다).
 - 콘텐츠는 `preload(engine)`으로 고른 길의 그림 코드만 받는다 (box-stack: `graphics/boxStackLayer.ts` 또는 `graphics/gpu/`).
-- 지금 gpu 길로 그리는 콘텐츠: box-stack (단계 0).
+- 지금 gpu 길로 그리는 콘텐츠: box-stack.
 
-## 파일
+## 층과 객체
+
+`navigator.gpu`는 `device.ts`(와 `available.ts`)만 만지고, 이 폴더는 three.js도 프로파일러도 가져오지 않는다 (`src/layers.test.ts`). 위 층(render 층, 지금은 gpu 길 콘텐츠)은 `GpuContext` 하나만 받는다.
+
+```
+GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 세기, 타임스탬프, beginFrame
+  ├ backend: GpuBackend ← GpuDevice (어댑터·장치·캔버스, 기능, 장치 손실)
+  ├ SamplerCache · ShaderModuleCache · BindGroupLayoutCache · PipelineCache
+  ├ GpuMemory · GpuDrawStats · GpuTimestamps
+  └ beginFrame() → GpuFrame (인코더 하나) → beginRenderPass() → GpuRenderPass (세는 패스)
+값(GPU 없이 도는 데이터): VertexLayout · PipelineDesc/pipelineKey · UniformLayout/UniformBlock · 정렬 키 · textureBytes
+```
 
 | 파일 | 하는 일 |
 |---|---|
-| `device.ts` | `GpuDevice`: 어댑터·장치·캔버스 컨텍스트(`getPreferredCanvasFormat`, 불투명), 장치 손실 알림(`onLost`), 캔버스를 화면 × 기기 픽셀 비율(최대 2)에 맞추기, `idle()`(보낸 일이 끝날 때) |
-| `available.ts` | `gpuAvailable()`: 실행 틀이 길을 고를 때 이것만 가져온다 |
-| `buffer.ts` | `GpuBuffer`: 버퍼 하나, 모자라면 두 배로 다시 만들고 `version`을 올린다. `alignTo` |
-| `frameTarget.ts` | `FrameTarget`: 메인 패스의 MSAA 4 색·`depth24plus` 깊이를 캔버스 크기에 맞춰 두고 패스 끝에 캔버스로 푼다 |
-| `flags.ts` | `BufferUsage`·`TextureUsage` 값 (TypeScript DOM 정의에 상수가 없다) |
+| `backend.ts` | `GpuBackend`: 위 층이 보는 장치 인터페이스. 구현은 `GpuDevice` 하나 (WebGL2는 계획에 없다, N2) |
+| `device.ts` | `GpuDevice`: 어댑터·장치·캔버스 컨텍스트(불투명), 있으면 `timestamp-query`를 켠다(`features`), 장치 손실 알림(`onLost`, 여럿 들을 수 있다), 캔버스를 화면 × 기기 픽셀 비율(최대 2)에 맞추기, `idle()` |
+| `context.ts` | `GpuContext`: 창구. 장치를 잃으면 캐시를 비운다. 프로파일러가 읽는 모양을 갖췄다 (아래 "재기") |
+| `buffer.ts`·`texture.ts`·`memory.ts` | 자원과 메모리 표 (아래 "자원") |
+| `sampler.ts`·`shader.ts`·`bindGroupLayout.ts`·`pipeline.ts` | 캐시 넷 (아래 "캐시") |
+| `vertexLayout.ts`·`uniformLayout.ts`·`sortKey.ts` | 데이터 구조 (아래 "꼭짓점 레이아웃", "uniform 레이아웃", "정렬 키") |
+| `frame.ts`·`renderPass.ts`·`stats.ts`·`timestamps.ts` | 프레임과 재기 (아래 "프레임") |
+| `frameTarget.ts` | `FrameTarget`: 메인 패스의 MSAA 4 색·`depth24plus` 깊이를 캔버스 크기에 맞춰 두고 캔버스로 푼다 (단계 3의 렌더 그래프가 맡을 일) |
+| `hash.ts`·`flags.ts`·`available.ts` | FNV-1a 해시, 쓰임 표시 상수(DOM 정의에 없어서), `gpuAvailable()` |
 
-`navigator.gpu`는 이 폴더만 만지고, 이 폴더는 three.js를 가져오지 않는다 (`src/layers.test.ts`).
+## 자원
+
+- `GpuBuffer`: 버퍼 하나. 모자라면 두 배로 다시 만들고 `version`을 올린다 (바인드 그룹을 다시 만들 신호). 쓰는 길이는 4바이트 배수로 채운다 (홀수 개 Uint16 인덱스). `GpuContext.buffer`·`bufferWithData`로 만든다.
+- `GpuTexture`: 텍스처 하나와 모양. `resize`는 새로 만들고 `version`을 올린다. 기본 보기(`view`)를 한 번 만들어 둔다. `writeImage`(캔버스·이미지), `write`(바이트).
+- `GpuMemory`: 만든 자원의 수(꼭짓점·인덱스 = 지오메트리, 그 밖 버퍼, 텍스처)와 바이트. 텍셀 바이트는 `TEXEL_BYTES` 표에서 읽는다 (새 형식은 한 줄 더한다). 브라우저가 GPU 메모리를 알려 주지 않으므로 우리가 만든 크기의 합이다.
+
+## 캐시
+
+- `ShaderModuleCache`: WGSL 글 → 모듈. 글이 그대로 키다 (결정 N3). 컴파일 오류는 `getCompilationInfo`로 줄·칸을 받아 알린다.
+- `BindGroupLayoutCache`: 그룹 레이아웃을 키로 나눠 쓴다. 파이프라인은 `layout: 'auto'`를 쓰지 않는다: auto 레이아웃은 그 파이프라인 전용이라 프레임 그룹 같은 공용 그룹을 다른 파이프라인에 꽂을 수 없다. 그룹 자리는 `BIND_GROUP` (0 프레임, 1 패스, 2 재질, 3 객체)이고, 쓰지 않는 자리에는 `emptyGroup()`을 꽂는다.
+- `PipelineCache`: `PipelineDesc` → `GpuPipeline`. 키(`pipelineKey`)는 셰이더 해시·진입점 · 꼭짓점 레이아웃 해시 · 타깃 형식/섞기 · 깊이 · 컬링 · 기본형 · MSAA 수 · 그룹 레이아웃이다. 이름(`label`)은 키에 들지 않는다. `get`은 없으면 만들기를 맡기고 `null`(그 그리기를 건너뛴다), `ready`·`prewarm`은 약속을 준다. 만들기는 비동기이고 맡긴 차례대로 한 번에 4개까지 돈다. `id`는 만든 차례의 작은 수(12비트까지)로 정렬 키에 들어간다.
+- `SamplerCache`: 모양(`SamplerDesc`, 기본값을 채워 견준다) → 샘플러. 자주 쓰는 모양은 `SAMPLERS`.
+
+## 꼭짓점 레이아웃
+
+`VertexLayout`은 버퍼 몇 개와 속성의 형식만 모은 값이다. 속성은 의미(`semantic`)로 부르고, 의미마다 셰이더 자리가 정해져 있다 (`SEMANTICS`): position 0, normal 1, uv 2, tangent 3, color 4, uv1 5, skinIndex 6, skinWeight 7, instanceMatrix 8~11(열마다 하나), instanceColor 12, instanceData 13. 위치(`offset`)를 빼면 앞 속성 뒤에 붙인다. 버퍼 8개·속성 16개 한도와 자리 겹침을 만들 때 막는다. `key`·`hash`가 파이프라인 키에 들어간다.
+
+## uniform 레이아웃
+
+- `UniformLayout(struct 이름, 스키마)`: 스키마 `{ name, type, default? }`에서 WGSL 정렬 규칙대로 바이트 위치와 `struct` 글(`wgsl`)을 만든다. 크기는 16바이트 배수. 형: `f32 i32 u32 vec2f vec3f vec4f mat3x3f mat4x4f` (배열은 아직 없다).
+- `UniformBlock(layout)`: 값 한 벌. `Float32Array` 하나에 이름으로 쓰고(`set`), 바뀐 바이트 범위만 `flush`로 올린다. 같은 값이면 올리지 않고 `version`도 그대로다. `mat3x3f`는 9개를 받아 열마다 빈 칸을 둔다.
+- 셰이더는 struct 글을 앞에 붙여 이름으로 읽는다 (box-stack `toon.wgsl`). 튜닝·편집기도 같은 이름을 쓴다 (단계 3~4).
+
+## 정렬 키
+
+`writeSortKey`가 64비트 키를 32비트 둘로 `Uint32Array`에 쓴다. 통(불투명·잘라내기·반투명·덧그리기)이 먼저, 그다음 패스. 불투명은 파이프라인 → 재질 → 깊이(앞→뒤), 반투명은 깊이(뒤→앞) → 파이프라인 → 재질이다. 깊이는 `depthBits`(near~far를 24비트). `sortDraws`가 그리기 번호를 키 차례로 늘어놓는다 (같으면 넣은 차례). render 층의 `RenderQueue`(단계 3)가 쓴다.
+
+## 프레임
+
+- `GpuContext.beginFrame()` → `GpuFrame`: 명령 인코더 하나. 그리는 프레임마다 하나 만들고 `submit()`으로 한 번 보낸다.
+- `frame.beginRenderPass(desc)` → `GpuRenderPass`: 타임스탬프 자리를 서술자에 넣고 패스를 감싼다. 같은 파이프라인·바인드 그룹·꼭짓점 버퍼를 다시 꽂으면 건너뛰고, 그리기마다 호출·인스턴스·정점·삼각형(선·점)을 센다 (기본형은 파이프라인이 안다). 감싸지 않은 일은 `pass.encoder`로 한다.
+- `FrameTarget.begin(frame, 지우기 색)`이 메인 패스를 연다.
 
 ## 색과 깊이
 
 - 캔버스 형식(`bgra8unorm` 등)은 sRGB가 아니다. sRGB로 계산하는 셰이더(툰)는 값을 그대로 내고, 지우기 색 `Environment.background`(sRGB)도 그대로 넣는다. three 길(W2: 선형으로 내고 렌더러가 sRGB로)과 화면 값이 같다.
-- 투영은 깊이 0~1(`lib/math`의 `mat4PerspectiveZO`). GL판 `mat4Perspective`와 x·y가 같다.
-- 앞면은 반시계, `cullMode: 'back'` (three `FrontSide`와 같다).
+- 투영은 깊이 0~1(`lib/math`의 `mat4PerspectiveZO`). 앞면은 반시계, `cullMode: 'back'` (three `FrontSide`와 같다).
 
 ## 재기
 
-- 디버그 패널의 CPU 줄과 구간 `prep`·`scene`은 두 길이 같다. GPU 시간·그리기 호출 수는 gpu 길에 아직 없다 (단계 1에서 타임스탬프와 함께).
-- LOAD 줄: gpu 길은 `gpu:device`, `gpu:pipeline`, `content:preload(id)`, 처음 다 그린 프레임을 GPU가 끝내면 `ready` ([loadTrace.md](loadTrace.md)).
+`GpuContext`는 프로파일러의 `GpuLayerProfiledRenderer` 모양이라 실행 틀이 `profiler.attach(graphics.gpu)`로 붙인다 ([profiler.md](profiler.md)). 디버그 패널 줄이 three 길과 같은 꼴로 나온다:
+
+| 줄 | gpu 길에서 |
+|---|---|
+| GPU | 타임스탬프 쿼리로 잰 패스 시간의 합 (`GpuTimestamps`). 장치에 `timestamp-query`가 없으면 `n/a`, 잃으면 `lost`. 한 프레임 16패스까지, 결과는 몇 프레임 늦게 오고 읽기가 4프레임 밀리면 그 프레임은 건너뛴다. Chrome은 100µs 단위로 거칠게 준다 |
+| DRAW·GEOM | `GpuRenderPass`가 센 값. 인스턴싱 호출·인스턴스·정점 수까지 정확하다 (three WebGPU 길은 인스턴스·정점을 세지 않는다) |
+| MEM | `geo`(꼭짓점·인덱스 버퍼 수) `tex` 뒤에 `gpu N MB`(만든 버퍼·텍스처 바이트 합)를 더한다 |
+| CPU·구간 | 두 길이 같다 (`prep`·`scene`) |
+
+- LOAD 줄: `gpu:device`, `gpu:pipeline`, `content:preload(id)`, 처음 다 그린 프레임을 GPU가 끝내면 `ready` ([loadTrace.md](loadTrace.md)). `backend` 정보에 타임스탬프가 없으면 적는다.
 - 번들 표: `npx vite build --manifest --outDir <폴더> --emptyOutDir` 뒤 `node tools/gpu/bundleSize.mjs <폴더>`. 콘텐츠를 옮길 때마다 `PATHS`에 길의 뿌리를 더한다.
+
+## 장치 손실
+
+장치를 잃으면(드라이버 재시작, 탭이 오래 가려짐, GPU를 너무 오래 붙잡음) `GpuDevice`가 듣는 곳에 알리고, `GpuContext`는 캐시를 비우고 `isLost`가 된다. 실행 틀은 고리를 멈추고 "그래픽 장치와 연결이 끊겼습니다" 안내를 띄운다 (새로 고침, 되풀이되면 `engine=three`). 장치를 다시 얻어 이어 그리기는 장면 데이터와 GPU 자원이 나뉜 단계 3의 틀에서 한다: `scene`의 `version`을 보고 GPU 짝을 다시 만들면 된다.
 
 ## 함정·한계
 
-- 파이프라인은 비동기(`createRenderPipelineAsync`)라 준비되기 전 몇 프레임은 배경색만 칠한다.
-- 헤드리스 Chromium(클라우드)은 몇 초 뒤 장치를 잃는다. 실제 화면·성능은 로컬과 휴대폰에서 본다.
-- 단계 0판은 틀(재질 등록·그리기 목록·렌더 그래프)이 없어 콘텐츠가 파이프라인·버퍼를 직접 다룬다. 단계 1~3에서 계획의 객체(`PipelineCache`·`MaterialType`·`RenderQueue`·`RenderGraph`·`RenderContext`)로 옮긴다.
+- 파이프라인은 비동기라 준비되기 전 몇 프레임은 배경색만 칠한다.
+- 헤드리스 Chromium(클라우드)은 몇 초 뒤 장치를 잃는다. 실제 화면·성능·WGSL 컴파일은 로컬과 휴대폰에서 본다. 단위 시험은 가짜 장치로 GPU 없이 돈다 (`gpu.test.ts`).
+- GPU 시간은 `GpuFrame` 하나를 보낼 때마다 한 값이다. 한 프레임에 여러 번 보내면 프레임 값이 나뉘어 들어간다.
+- 재질 등록·그리기 목록·렌더 그래프는 아직 없다 (단계 3). box-stack은 파이프라인 하나·그리기 셋을 손으로 꽂는다.
 - 편집기의 고르기·렌더 모드·추상화 보기는 three 길만 된다 (단계 7).
