@@ -42,6 +42,8 @@ const READERS: readonly { semantic: VertexSemantic; fn: string; type: string; fa
   { semantic: 'uv1', fn: 'vertexUv1', type: 'vec2f', fallback: 'vec2f(0.0)' },
   { semantic: 'tangent', fn: 'vertexTangent', type: 'vec4f', fallback: 'vec4f(1.0, 0.0, 0.0, 1.0)' },
   { semantic: 'color', fn: 'vertexColor', type: 'vec4f', fallback: 'vec4f(1.0)' },
+  { semantic: 'instanceTag', fn: 'instanceTag', type: 'vec2f', fallback: 'vec2f(0.0)' },
+  { semantic: 'instanceData1', fn: 'instanceData1', type: 'vec4f', fallback: 'vec4f(0.0)' },
 ];
 
 /** 쓸 형으로 넓힌다 (색 vec3 → vec4) */

@@ -15,7 +15,9 @@ export type VertexSemantic =
   | 'skinWeight'
   | 'instanceMatrix'
   | 'instanceColor'
-  | 'instanceData';
+  | 'instanceData'
+  | 'instanceTag'
+  | 'instanceData1';
 
 /** 의미의 자리와 차지하는 자리 수 (행렬은 열마다 하나) */
 export const SEMANTICS: Readonly<Record<VertexSemantic, { readonly location: number; readonly span?: number }>> = {
@@ -30,6 +32,10 @@ export const SEMANTICS: Readonly<Record<VertexSemantic, { readonly location: num
   instanceMatrix: { location: 8, span: 4 },
   instanceColor: { location: 12 },
   instanceData: { location: 13 },
+  /** 인스턴스 자유 값 둘 (번호·묶은 색처럼 정수를 담아도 된다: f32는 2^24까지 정확하다) */
+  instanceTag: { location: 14 },
+  /** 인스턴스 자유 값 넷, 둘째 */
+  instanceData1: { location: 15 },
 };
 
 /** 꼭짓점 형식 한 개의 바이트 */

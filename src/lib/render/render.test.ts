@@ -81,6 +81,15 @@ describe('셰이더 조립', () => {
     expect(code).toMatch(/fn vertexUv\(v: VertexIn\) -> vec2f \{\n {2}return vec2f\(0\.0\);/);
   });
 
+  it('자유 값 인스턴스 속성은 자리 14·15에 두고 읽기 함수를 만든다 (없으면 0)', () => {
+    const free = { stepMode: 'instance', stride: 24, attributes: [{ semantic: 'instanceTag', format: 'float32x2', offset: 0 }, { semantic: 'instanceData1', format: 'float32x4', offset: 8 }] } as const;
+    const code = assembleShader({ entry, streams: [geometryStream, free], defines: [] });
+    expect(code).toContain('@location(14) instanceTag: vec2f,');
+    expect(code).toContain('@location(15) instanceData1: vec4f,');
+    expect(code).toContain('fn instanceTag(v: VertexIn) -> vec2f {\n  return v.instanceTag;');
+    expect(assembleShader({ entry, streams: [geometryStream], defines: [] })).toContain('fn instanceData1(v: VertexIn) -> vec4f {\n  return vec4f(0.0);');
+  });
+
   it('인스턴싱이 아니면 객체 행렬만, 켜지 않은 변형은 false, 등록하지 않은 변형은 막는다', () => {
     const code = assembleShader({ entry, streams: [geometryStream], defines: [] });
     expect(code).toContain('return object.world;');

@@ -70,7 +70,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 - 변형 `const` (타입의 `defines` 모두, 그리고 `INSTANCED`·`INSTANCE_COLOR`(인스턴스 색이 있다)·`DEPTH_PASS`(깊이만 그리는 보기)).
 - 해 그림자 읽기 `sunShadow(world, normal)`·`receivedShadow(world, normal)` (노드의 `receiveShadow`가 거짓이면 1).
 - 꼭짓점 레이아웃에서 만든 `struct VertexIn` (자리는 gpu 층 의미 표, 인스턴스 행렬은 `instanceMatrix0`~`3`, `instanceIndex`).
-- 읽기 함수: `modelMatrix(v)`(객체 × 인스턴스 행렬), `normalMatrix(v)`, `instanceColor(v)`(없으면 1), `instanceData(v)`, `vertexNormal`·`vertexUv`·`vertexUv1`·`vertexTangent`·`vertexColor` (없으면 기본값). 그래서 템플릿 하나가 인스턴싱 여부와 지오메트리 속성에 상관없이 컴파일된다.
+- 읽기 함수: `modelMatrix(v)`(객체 × 인스턴스 행렬), `normalMatrix(v)`, `instanceColor(v)`(없으면 1), `instanceData(v)`·`instanceData1(v)`(vec4)·`instanceTag(v)`(vec2, 없으면 0), `vertexNormal`·`vertexUv`·`vertexUv1`·`vertexTangent`·`vertexColor` (없으면 기본값). 그래서 템플릿 하나가 인스턴싱 여부와 지오메트리 속성에 상관없이 컴파일된다.
 
 템플릿은 `@vertex fn vs(v: VertexIn)`와 `@fragment fn fs(…)`만 두면 된다 (예: `lib/shading/wgsl/toonMaterial.wgsl`).
 

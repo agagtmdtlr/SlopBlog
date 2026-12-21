@@ -60,7 +60,7 @@ GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 �
 
 ## 꼭짓점 레이아웃
 
-`VertexLayout`은 버퍼 몇 개와 속성의 형식만 모은 값이다. 속성은 의미(`semantic`)로 부르고, 의미마다 셰이더 자리가 정해져 있다 (`SEMANTICS`): position 0, normal 1, uv 2, tangent 3, color 4, uv1 5, skinIndex 6, skinWeight 7, instanceMatrix 8~11(열마다 하나), instanceColor 12, instanceData 13. 위치(`offset`)를 빼면 앞 속성 뒤에 붙인다. 버퍼 8개·속성 16개 한도와 자리 겹침을 만들 때 막는다. `key`·`hash`가 파이프라인 키에 들어간다.
+`VertexLayout`은 버퍼 몇 개와 속성의 형식만 모은 값이다. 속성은 의미(`semantic`)로 부르고, 의미마다 셰이더 자리가 정해져 있다 (`SEMANTICS`): position 0, normal 1, uv 2, tangent 3, color 4, uv1 5, skinIndex 6, skinWeight 7, instanceMatrix 8~11(열마다 하나), instanceColor 12, instanceData 13, instanceTag 14, instanceData1 15. 위치(`offset`)를 빼면 앞 속성 뒤에 붙인다. 버퍼 8개·속성 16개 한도와 자리 겹침을 만들 때 막는다. `key`·`hash`가 파이프라인 키에 들어간다.
 
 ## uniform 레이아웃
 
