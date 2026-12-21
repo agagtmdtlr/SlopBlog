@@ -31,8 +31,8 @@
     "dustGlow": 0.3
   },
   "ceilingLight": {
-    "intensity": 30,
-    "color": [1, 0.52, 0.22]
+    "intensity": 200,
+    "color": [0.8713671191987972, 0.6514056374198242, 0.47353149614800955]
   },
   "robotEyes": {
     "glow": 1,
