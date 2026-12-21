@@ -41,8 +41,7 @@ export const PROP_LINEAR = {
   lamp: linearColor(PROP_COLORS.lamp),
 } as const;
 
-/** 종류마다 바꿀 수 있는 색 부분의 거칠기 (바위만 더 거칠다) */
-export const ACCENT_ROUGHNESS: Readonly<Record<PropKind, number>> = { house: 0.8, lighthouse: 0.8, pine: 0.8, roundTree: 0.8, rock: 0.9 };
+export { ACCENT_ROUGHNESS } from '..';
 
 /** 낮은 폴리곤 조각: 면마다 법선을 따로 두고 (색인 없는 도형) 자리를 옮긴다 */
 function flatPiece(geometry: BufferGeometry, x = 0, y = 0, z = 0): BufferGeometry {

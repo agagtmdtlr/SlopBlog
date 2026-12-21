@@ -1,5 +1,8 @@
-import { PROP_COLORS, PROP_INFO, ROCK_SEED_MAX, hexRgb, pickIndex, type PropKind } from '../props';
+import { ACCENT_ROUGHNESS, PROP_INFO, ROCK_SEED_MAX, hexRgb, type PropKind } from '../props';
 import type { IntParam, NumberParam, PageStore, Param, PoseParam, ShaderPage, Value } from '../tuning';
+import { DEFAULT_MATERIAL, isMaterialId, materialsPage, nextMaterialId, readSceneMaterials, type SceneMaterial } from './materials';
+
+export * from './materials';
 
 /**
  * 편집기에서 만드는 씬의 파일 (docs/content/scenes.md, 2026-12-21 사용자 결정: 씬은 데이터 파일 하나).
@@ -8,8 +11,8 @@ import type { IntParam, NumberParam, PageStore, Param, PoseParam, ShaderPage, Va
  * three.js·DOM·엔진을 가져오지 않는다 (`lib/tuning`의 타입만).
  */
 
-/** 파일 꼴 버전. 꼴을 바꾸면 올리고 읽을 때 옮긴다 */
-export const SCENE_FILE_VERSION = 1;
+/** 파일 꼴 버전. 꼴을 바꾸면 올리고 읽을 때 옮긴다 (1 → 2: 오브젝트의 색·거칠기·금속성을 재질 목록으로, `migrateV1`) */
+export const SCENE_FILE_VERSION = 2;
 /** 씬 파일이 놓이는 폴더 (저장소 기준) */
 export const SCENES_FOLDER = 'src/content/scenes';
 /** 씬 id: 주소 `?content=<id>`에 그대로 쓰는 꼴 (콘텐츠 등록부와 같다). 길이 2~32 */
@@ -69,6 +72,7 @@ export type SceneGround = SectionValues<'ground'>;
 
 /** 씬 튜닝 페이지 (묶음마다 하나, 칸의 꼴이 값의 타입이 된다)와 오브젝트 페이지(오브젝트 id마다 자세 값 하나) */
 export type ScenePages = { [S in SceneSectionId]: Omit<ShaderPage, 'params'> & { params: (typeof SECTIONS)[S]['params'] } } & {
+  materials: Omit<ShaderPage, 'params'> & { params: Record<string, Param> };
   objects: Omit<ShaderPage, 'params'> & { params: Record<string, PoseParam> };
   properties: Omit<ShaderPage, 'params'> & { params: Record<string, Param> };
 };
@@ -76,7 +80,7 @@ export type ScenePages = { [S in SceneSectionId]: Omit<ShaderPage, 'params'> & {
 /** 도형마다의 모양 값 칸: 둘레 면 수 (적으면 각진 모양) */
 const sides = (fallback: number): IntParam => ({ type: 'int', default: fallback, min: 3, max: 64, label: '둘레 면 수', help: '적으면 각진 모양이 된다', apply: 'rebuild' });
 
-/** 공용 소품 하나의 종류 칸 (`lib/props`): 밑동이 자리이고(들어 올리지 않는다), 색은 바꿀 수 있는 한 색(`accent`)이다 */
+/** 공용 소품 하나의 종류 칸 (`lib/props`): 밑동이 자리이고(들어 올리지 않는다), 재질은 바꿀 수 있는 한 부분(`accent`)에 입힌다 */
 const prop = <P extends Record<string, NumberParam | IntParam>>(kind: PropKind, params: P) =>
   ({ label: PROP_INFO[kind].label, color: hexRgb(PROP_INFO[kind].accent), lift: 0, params, group: '공용 소품', prop: true }) as const;
 
@@ -134,6 +138,15 @@ export const kindGroup = (kind: SceneShape): string => ('group' in SCENE_SHAPES[
 /** 공용 소품 종류인지 */
 export const isPropShape = (kind: SceneShape): kind is SceneShape & PropKind => 'prop' in SCENE_SHAPES[kind];
 
+/**
+ * 공용 소품 종류의 제 색 재질 (2026-12-21 사용자 결정: 소품은 종류마다 제 색 재질 한 벌을 함께 쓴다). 그 종류를 처음 더할 때 만든다.
+ * 이름은 "작은 집 지붕" 같은 꼴이다
+ */
+export function propMaterial(kind: PropKind): SceneMaterial {
+  const info = PROP_INFO[kind];
+  return { id: `prop-${kindSlug(kind)}`, label: `${info.label} ${info.accentLabel.replace(/ ?색$/, '') || '색'}`, color: hexRgb(info.accent), roughness: ACCENT_ROUGHNESS[kind], metalness: 0 };
+}
+
 export type SceneShape = keyof typeof SCENE_SHAPES;
 export const isSceneShape = (kind: unknown): kind is SceneShape => typeof kind === 'string' && Object.hasOwn(SCENE_SHAPES, kind);
 
@@ -176,20 +189,18 @@ export interface SceneObject {
   /** 편집기 목록 이름. 없으면 종류 이름과 번호 */
   label?: string;
   kind: SceneShape;
-  /** `[x, y, z, rx, ry, rz, sx, sy, sz]`: 월드 자리(가운데), 돌린 각(°, XYZ 차례), 축마다 크기 */
+  /** `[x, y, z, rx, ry, rz, sx, sy, sz]`: 월드 자리(가운데, 공용 소품은 밑동), 돌린 각(°, XYZ 차례), 축마다 크기 */
   pose: number[];
-  /** 바탕색 (sRGB 0~1) */
-  color: [number, number, number];
-  roughness: number;
-  metalness: number;
+  /** 쓰는 재질 id (`materials`). 목록에 없으면 기본 재질로 그린다 */
+  material: string;
   /** 도형마다의 모양 값 (`SCENE_SHAPES[kind].params`, 빠진 것은 기본값). 모양 값이 없는 도형이면 빈 객체 */
   shape: Record<string, number>;
 }
 
-/** 오브젝트 하나를 읽는다 (빠진 색·거칠기·금속성은 종류의 기본값). 틀리면 `where`를 적어 예외 */
+/** 오브젝트 하나를 읽는다 (빠진 재질은 기본 재질). 틀리면 `where`를 적어 예외 */
 export function readSceneObject(raw: unknown, where: string): SceneObject {
   if (!isObject(raw)) throw new Error(`${where}: 객체여야 한다`);
-  const extra = Object.keys(raw).filter((key) => !['id', 'label', 'kind', 'pose', 'color', 'roughness', 'metalness', 'shape'].includes(key));
+  const extra = Object.keys(raw).filter((key) => !['id', 'label', 'kind', 'pose', 'material', 'shape'].includes(key));
   if (extra.length > 0) throw new Error(`${where}: 모르는 값 (${extra.join(', ')})`);
   const { id, label, kind } = raw;
   if (typeof id !== 'string' || id.length > 40 || !OBJECT_ID.test(id)) throw new Error(`${where}.id: 영문 소문자로 시작하는 40자 안의 이름이어야 한다`);
@@ -202,24 +213,45 @@ export function readSceneObject(raw: unknown, where: string): SceneObject {
     pose.length === 9 &&
     pose.every((n, i) => typeof n === 'number' && Number.isFinite(n) && (i < 3 ? Math.abs(n) <= POSE_PARAM.extent : i < 6 ? n > -180 - 1e-9 && n <= 180 : n >= lo && n <= hi));
   if (!poseOk) throw new Error(`${where}.pose: 수 9개 [x, y, z, rx, ry, rz, sx, sy, sz] (자리 ±${POSE_PARAM.extent}, 각 -180~180°, 크기 ${lo}~${hi})여야 한다`);
-  const shape = SCENE_SHAPES[kind];
-  const color = raw.color ?? [...shape.color];
-  if (!Array.isArray(color) || color.length !== 3 || !color.every((c) => typeof c === 'number' && c >= 0 && c <= 1)) throw new Error(`${where}.color: 0~1의 수 3개여야 한다`);
-  const unit = (key: 'roughness' | 'metalness', fallback: number): number => {
-    const value = raw[key] ?? fallback;
-    if (typeof value !== 'number' || !(value >= 0 && value <= 1)) throw new Error(`${where}.${key}: 0~1의 수여야 한다`);
-    return value;
-  };
+  const material = raw.material ?? DEFAULT_MATERIAL;
+  if (!isMaterialId(material)) throw new Error(`${where}.material: 재질 id여야 한다`);
   return {
     id,
     ...(label !== undefined ? { label } : {}),
     kind,
     pose: [...(pose as number[])],
-    color: [...color] as [number, number, number],
-    roughness: unit('roughness', 0.6),
-    metalness: unit('metalness', 0),
+    material,
     shape: readShape(kind, raw.shape, `${where}.shape`),
   };
+}
+
+/**
+ * 1판 파일(오브젝트마다 색·거칠기·금속성)을 2판 꼴로 옮긴다: 기본 재질 하나에, 값이 다른 오브젝트마다 재질을 하나씩 만들고
+ * (같은 값끼리는 한 재질) 오브젝트가 그 재질을 가리킨다. 보이는 모습은 그대로다
+ */
+export function migrateV1(data: Record<string, unknown>): Record<string, unknown> {
+  const materials: SceneMaterial[] = [];
+  const byLook = new Map<string, string>();
+  const objects = (Array.isArray(data.objects) ? data.objects : []).map((raw: unknown, i) => {
+    if (!isObject(raw)) return raw;
+    const { color, roughness, metalness, ...rest } = raw;
+    const kind = isSceneShape(raw.kind) ? raw.kind : 'box';
+    const look = {
+      color: Array.isArray(color) ? ([...color] as [number, number, number]) : ([...SCENE_SHAPES[kind].color] as [number, number, number]),
+      roughness: typeof roughness === 'number' ? roughness : 0.6,
+      metalness: typeof metalness === 'number' ? metalness : 0,
+    };
+    const key = JSON.stringify(look);
+    let id = byLook.get(key);
+    if (!id) {
+      id = nextMaterialId([DEFAULT_MATERIAL, ...materials.map((m) => m.id)]);
+      const name = typeof raw.label === 'string' && raw.label.trim() ? raw.label.trim() : `${SCENE_SHAPES[kind].label} ${i + 1}`;
+      materials.push({ id, label: `${name} 재질`.slice(0, 40), ...look });
+      byLook.set(key, id);
+    }
+    return { ...rest, material: id };
+  });
+  return { ...data, version: SCENE_FILE_VERSION, materials: [{ id: DEFAULT_MATERIAL, label: '기본 재질', color: [0.8, 0.8, 0.8], roughness: 0.6, metalness: 0 }, ...materials], objects };
 }
 
 /** 오브젝트 목록을 읽는다 (id가 겹치면 예외) */
@@ -236,19 +268,22 @@ function readSceneObjects(raw: unknown): SceneObject[] {
 }
 
 /** 오브젝트의 편집기 이름 */
-export const objectLabel = (object: Pick<SceneObject, 'id' | 'label' | 'kind'>): string => object.label ?? `${SCENE_SHAPES[object.kind].label} ${object.id.replace(/^[a-z]+-?/, '') || object.id}`;
+export const objectLabel = (object: Pick<SceneObject, 'id' | 'label' | 'kind'>): string => object.label ?? `${SCENE_SHAPES[object.kind].label} ${/-(\d+)$/.exec(object.id)?.[1] ?? object.id}`;
 
-/** 새 오브젝트: 종류의 기본 색, 바닥 위 `at`(없으면 가운데)에 한 칸 크기로. 작은 집 지붕은 id로 세 색 중 하나 */
-export function newSceneObject(kind: SceneShape, id: string, at: readonly [number, number, number] = [0, 0, 0]): SceneObject {
+/** 종류 이름의 id 꼴 (`roundTree` → `round-tree`, id는 소문자·하이픈만 받는다) */
+const kindSlug = (kind: SceneShape): string => kind.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+/** 새 오브젝트: 바닥 위 `at`(없으면 가운데)에 한 칸 크기로, 기본 재질(또는 `material`)을 쓴다 */
+export function newSceneObject(kind: SceneShape, id: string, at: readonly [number, number, number] = [0, 0, 0], material: string = DEFAULT_MATERIAL): SceneObject {
   const shape = SCENE_SHAPES[kind];
-  const color = kind === 'house' ? hexRgb(PROP_COLORS.roofs[pickIndex(id, PROP_COLORS.roofs.length)]) : [...shape.color];
-  return { id, kind, pose: [at[0], at[1] + shape.lift, at[2], 0, 0, 0, 1, 1, 1], color: color as [number, number, number], roughness: 0.6, metalness: 0, shape: shapeDefaults(kind) };
+  return { id, kind, pose: [at[0], at[1] + shape.lift, at[2], 0, 0, 0, 1, 1, 1], material, shape: shapeDefaults(kind) };
 }
 
 /** 종류에서 겹치지 않는 새 id (예: `box-3`) */
 export function nextObjectId(kind: SceneShape, taken: Iterable<string>): string {
   const used = new Set(taken);
-  for (let n = 1; ; n++) if (!used.has(`${kind}-${n}`)) return `${kind}-${n}`;
+  const slug = kindSlug(kind);
+  for (let n = 1; ; n++) if (!used.has(`${slug}-${n}`)) return `${slug}-${n}`;
 }
 
 /**
@@ -276,7 +311,7 @@ export class SceneObjectBook {
   }
 }
 
-/** 속성 칸의 키 (`<오브젝트 id>:<속성>`). 속성은 이름·색·거칠기·금속성과 도형의 모양 값이다 */
+/** 속성 칸의 키 (`<오브젝트 id>:<속성>`). 속성은 이름·재질과 도형의 모양 값이다 */
 export const propertyKey = (id: string, name: string): string => `${id}:${name}`;
 
 /** 속성 칸 키를 나눈다. 꼴이 아니면 `null` */
@@ -286,23 +321,17 @@ export function splitPropertyKey(key: string): { id: string; name: string } | nu
 }
 
 /** 모든 도형에 있는 속성 (모양 값 앞) */
-const BASE_PROPERTIES = ['label', 'color', 'roughness', 'metalness'] as const;
+const BASE_PROPERTIES = ['label', 'material'] as const;
 
 /**
- * 오브젝트 하나의 속성 칸 (3단계, docs/content/scenes.md "속성"): 이름, 색, 거칠기, 금속성, 도형의 모양 값.
- * 기본값은 그 오브젝트의 지금 값이다 (편집기의 ⌂ 처음 값이 더한 때나 연 때로 돌아간다)
+ * 오브젝트 하나의 속성 칸 (docs/content/scenes.md "속성"): 이름, 쓰는 재질(재질 id, 편집기는 고르기로 보인다), 도형의 모양 값.
+ * 색·거칠기·금속성은 재질에 있다 ("재질"). 기본값은 그 오브젝트의 지금 값이다 (편집기의 ⌂ 처음 값이 더한 때나 연 때로 돌아간다)
  */
 export function propertyParams(object: SceneObject): Record<string, Param> {
-  // 공용 소품은 한 색(지붕·잎 등)만 바꾸고 거칠기·금속성은 소품이 정한 대로다
-  const prop = isPropShape(object.kind);
   const params: Record<string, Param> = {
     [propertyKey(object.id, 'label')]: { type: 'text', default: object.label ?? '', maxLength: SCENE_TITLE_MAX, label: '이름', help: '편집기 목록에 보일 이름. 비우면 종류 이름과 번호' },
-    [propertyKey(object.id, 'color')]: { type: 'color', default: [...object.color], space: 'srgb', label: prop ? PROP_INFO[object.kind as PropKind].accentLabel : '색' },
+    [propertyKey(object.id, 'material')]: { type: 'text', default: object.material, maxLength: 40, label: '재질', help: isPropShape(object.kind) ? `${PROP_INFO[object.kind as PropKind].accentLabel}에 입힌다` : '이 메쉬가 쓰는 재질' },
   };
-  if (!prop) {
-    params[propertyKey(object.id, 'roughness')] = { type: 'number', default: object.roughness, min: 0, max: 1, step: 0.01, label: '거칠기', help: '0이면 매끈하게 비치고 1이면 고르게 흩어진다' };
-    params[propertyKey(object.id, 'metalness')] = { type: 'number', default: object.metalness, min: 0, max: 1, step: 0.01, label: '금속성', help: '1이면 쇠처럼 색이 비침에 실린다' };
-  }
   for (const [name, param] of Object.entries(shapeParams(object.kind))) params[propertyKey(object.id, name)] = { ...param, default: object.shape[name] };
   return params;
 }
@@ -319,8 +348,7 @@ export function propertyValues(object: SceneObject): Record<string, Value> {
 
 function propertyOf(object: SceneObject, name: string): Value {
   if (name === 'label') return object.label ?? '';
-  if (name === 'color') return [...object.color];
-  if (name === 'roughness' || name === 'metalness') return object[name];
+  if (name === 'material') return object.material;
   return object.shape[name];
 }
 
@@ -332,9 +360,8 @@ export function withProperty(object: SceneObject, name: string, value: unknown):
     const text = value.trim();
     return text ? { ...rest, label: text } : rest;
   }
-  if (name === 'color') return Array.isArray(value) && value.length === 3 ? { ...object, color: [...value] as [number, number, number] } : object;
+  if (name === 'material') return isMaterialId(value) ? { ...object, material: value } : object;
   if (typeof value !== 'number') return object;
-  if (name === 'roughness' || name === 'metalness') return { ...object, [name]: value };
   if (!Object.hasOwn(shapeParams(object.kind), name)) return object;
   return { ...object, shape: { ...object.shape, [name]: value } };
 }
@@ -363,6 +390,8 @@ export interface SceneFile {
   camera: SceneCamera;
   light: SceneLight;
   ground: SceneGround;
+  /** 재질 (기본 재질이 늘 있다) */
+  materials: SceneMaterial[];
   /** 놓인 오브젝트 (목록 차례) */
   objects: SceneObject[];
 }
@@ -404,12 +433,16 @@ function readSection<S extends SceneSectionId>(id: S, raw: unknown): SectionValu
 const copyDefault = (param: Param): unknown => (Array.isArray(param.default) ? [...param.default] : param.default);
 
 /** 씬 파일을 검사해 읽는다. 잘못되면 어느 값인지 적어 예외 */
-export function readSceneFile(data: unknown): SceneFile {
-  if (!isObject(data)) throw new Error('씬 파일: 객체여야 한다');
-  if (data.version !== SCENE_FILE_VERSION) throw new Error(`씬 파일 version: ${SCENE_FILE_VERSION}이어야 한다`);
+export function readSceneFile(raw: unknown): SceneFile {
+  if (!isObject(raw)) throw new Error('씬 파일: 객체여야 한다');
+  if (raw.version !== 1 && raw.version !== SCENE_FILE_VERSION) throw new Error(`씬 파일 version: 1이나 ${SCENE_FILE_VERSION}이어야 한다`);
+  const data = raw.version === 1 ? migrateV1(raw) : raw;
   const title = data.title;
   if (typeof title !== 'string' || title.trim() === '' || title.length > SCENE_TITLE_MAX) throw new Error(`씬 파일 title: 1~${SCENE_TITLE_MAX}자 글이어야 한다`);
-  const objects = readSceneObjects(data.objects ?? []);
+  const materials = readSceneMaterials(data.materials);
+  // 목록에 없는 재질을 가리키면 (손으로 고치거나 합치다 빠진 것) 기본 재질로 읽는다
+  const known = new Set(materials.map((m) => m.id));
+  const objects = readSceneObjects(data.objects ?? []).map((o) => (known.has(o.material) ? o : { ...o, material: DEFAULT_MATERIAL }));
   const [px, py, pz] = readSection('camera', data.camera).position;
   const [tx, ty, tz] = readSection('camera', data.camera).target;
   if (px === tx && py === ty && pz === tz) throw new Error('씬 파일 camera: position과 target이 같은 점이다');
@@ -419,6 +452,7 @@ export function readSceneFile(data: unknown): SceneFile {
     camera: readSection('camera', data.camera),
     light: readSection('light', data.light),
     ground: readSection('ground', data.ground),
+    materials,
     objects,
   };
 }
@@ -472,7 +506,7 @@ export function scenePages(scene: SceneFile, file: string, book: SceneObjectBook
     } satisfies PageStore,
     params: Object.fromEntries(scene.objects.map((o) => [o.id, poseParam(o)])),
   } as ScenePages['objects'];
-  // 속성: 오브젝트마다 이름·색·거칠기·금속성·모양 값 칸 (`<id>:<속성>`). 오브젝트 페이지 뒤에 써서 놓인 오브젝트에 값을 얹는다
+  // 속성: 오브젝트마다 이름·재질·모양 값 칸 (`<id>:<속성>`). 오브젝트 페이지 뒤에 써서 놓인 오브젝트에 값을 얹는다
   const properties = {
     label: '오브젝트 속성',
     kind: 'objects',
@@ -488,7 +522,9 @@ export function scenePages(scene: SceneFile, file: string, book: SceneObjectBook
     } satisfies PageStore,
     params: Object.fromEntries(scene.objects.flatMap((o) => Object.entries(propertyParams(o)))),
   } as ScenePages['properties'];
-  return { camera: page('camera'), light: page('light'), ground: page('ground'), objects, properties };
+  // 재질: 재질마다 이름·색·거칠기·금속성 칸. 오브젝트 페이지 앞에 쓴다
+  const materials = materialsPage(scene.materials, file, scene, readSceneFile) as ScenePages['materials'];
+  return { camera: page('camera'), light: page('light'), ground: page('ground'), materials, objects, properties };
 }
 
 /** 씬의 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md) */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SceneObjectBook, propertyKey, propertyParams, isSceneId, newSceneFile, newSceneObject, nextObjectId, readSceneFile, readSceneObject, sceneFilePath, scenePages } from '.';
+import { DEFAULT_MATERIAL, SCENE_FILE_VERSION, SceneObjectBook, materialKey, propertyKey, propertyParams, isSceneId, newSceneFile, newSceneObject, nextObjectId, readSceneFile, readSceneObject, sceneFilePath, scenePages } from '.';
 
 describe('씬 파일 (lib/sceneFile)', () => {
   it('새 씬은 바닥·해·하늘색·카메라를 갖춘 빈 씬이다', () => {
@@ -13,7 +13,7 @@ describe('씬 파일 (lib/sceneFile)', () => {
 
   it('틀린 값은 어느 값인지 적어 멈춘다', () => {
     const scene = newSceneFile('정원');
-    expect(() => readSceneFile({ ...scene, version: 2 })).toThrow(/version/);
+    expect(() => readSceneFile({ ...scene, version: 3 })).toThrow(/version/);
     expect(() => readSceneFile({ ...scene, title: '' })).toThrow(/title/);
     expect(() => readSceneFile({ ...scene, light: { ...scene.light, sunIntensity: -1 } })).toThrow(/light\.sunIntensity/);
     expect(() => readSceneFile({ ...scene, ground: { ...scene.ground, color: [2, 0, 0] } })).toThrow(/ground\.color/);
@@ -46,16 +46,20 @@ describe('씬 파일 (lib/sceneFile)', () => {
     for (const id of ['a', 'Garden', '1a', 'a_b', 'a--b', '-a', 'a-', 'a'.repeat(33), 3]) expect(isSceneId(id), String(id)).toBe(false);
   });
 
-  it('오브젝트는 종류·자세를 보고, 빠진 색·거칠기·금속성은 종류의 기본값이다', () => {
+  it('오브젝트는 종류·자세·재질을 보고, 빠진 재질은 기본 재질이다', () => {
     const object = readSceneObject({ id: 'box-1', kind: 'box', pose: [0, 0.5, 0, 0, 45, 0, 1, 2, 1] }, 'o');
     expect(object).toEqual({ ...newSceneObject('box', 'box-1'), pose: [0, 0.5, 0, 0, 45, 0, 1, 2, 1] });
     expect(() => readSceneObject({ id: 'Box', kind: 'box', pose: object.pose }, 'o')).toThrow(/o\.id/);
     expect(() => readSceneObject({ id: 'a', kind: 'teapot', pose: object.pose }, 'o')).toThrow(/o\.kind/);
     expect(() => readSceneObject({ id: 'a', kind: 'box', pose: [0, 0, 0] }, 'o')).toThrow(/o\.pose/);
     expect(() => readSceneObject({ id: 'a', kind: 'box', pose: [0, 0, 0, 0, 0, 0, 0, 1, 1] }, 'o')).toThrow(/o\.pose/);
-    expect(() => readSceneObject({ id: 'a', kind: 'box', pose: object.pose, color: [2, 0, 0] }, 'o')).toThrow(/o\.color/);
+    expect(object.material).toBe(DEFAULT_MATERIAL);
+    expect(() => readSceneObject({ id: 'a', kind: 'box', pose: object.pose, color: [1, 0, 0] }, 'o')).toThrow(/모르는 값/);
+    expect(() => readSceneObject({ id: 'a', kind: 'box', pose: object.pose, material: 'Gold' }, 'o')).toThrow(/o\.material/);
     expect(() => readSceneFile({ ...newSceneFile('x'), objects: [object, object] })).toThrow(/겹친다/);
     expect(nextObjectId('box', ['box-1', 'box-3'])).toBe('box-2');
+    // 종류 이름의 대문자는 id에서 하이픈이 된다 (id는 소문자만)
+    expect(nextObjectId('roundTree', [])).toBe('round-tree-1');
   });
 
   it('오브젝트 페이지는 id마다 자세 칸이고, 저장할 때 종류·색과 합친다 (뺀 것은 빠진다)', () => {
@@ -81,23 +85,55 @@ describe('씬 파일 (lib/sceneFile)', () => {
     expect(() => readSceneObject({ id: 'b', kind: 'box', pose, shape: { sides: 6 } }, 'o')).toThrow(/없는 값/);
   });
 
-  it('속성 페이지는 오브젝트마다 이름·색·거칠기·금속성·모양 값 칸이고, 저장할 때 놓인 오브젝트에 얹는다', () => {
+  it('속성 페이지는 오브젝트마다 이름·재질·모양 값 칸이고, 저장할 때 놓인 오브젝트에 얹는다', () => {
     const torus = newSceneObject('torus', 'torus-1');
     const scene = readSceneFile({ ...newSceneFile('정원'), objects: [newSceneObject('box', 'box-1'), torus] });
     const pages = scenePages(scene, sceneFilePath('garden'));
     expect(pages.properties.kind).toBe('objects');
-    expect(Object.keys(propertyParams(torus))).toEqual(['label', 'color', 'roughness', 'metalness', 'thickness', 'sides'].map((name) => propertyKey('torus-1', name)));
+    expect(Object.keys(propertyParams(torus))).toEqual(['label', 'material', 'thickness', 'sides'].map((name) => propertyKey('torus-1', name)));
     expect(pages.properties.store!.saved[propertyKey('torus-1', 'thickness')]).toBe(0.15);
     const values = {
       ...pages.properties.store!.saved,
       [propertyKey('box-1', 'label')]: ' 벽 ',
-      [propertyKey('torus-1', 'metalness')]: 1,
       [propertyKey('torus-1', 'sides')]: 8,
     } as Record<string, never>;
     const out = pages.properties.store!.write(values, scene) as typeof scene;
     expect(out.objects[0]).toEqual({ ...newSceneObject('box', 'box-1'), label: '벽', shape: undefined } as never);
     expect(out.objects[0]).not.toHaveProperty('shape');
-    expect(out.objects[1]).toMatchObject({ metalness: 1, shape: { thickness: 0.15, sides: 8 } });
-    expect(() => pages.properties.store!.write({ ...values, [propertyKey('torus-1', 'roughness')]: 3 } as Record<string, never>, scene)).toThrow(/roughness/);
+    expect(out.objects[1]).toMatchObject({ material: DEFAULT_MATERIAL, shape: { thickness: 0.15, sides: 8 } });
+    expect(() => pages.properties.store!.write({ ...values, [propertyKey('torus-1', 'sides')]: 2 } as Record<string, never>, scene)).toThrow(/sides/);
   });
+
+  it('재질은 목록에 두고 기본 재질이 늘 있다. 목록에 없는 재질을 가리키면 기본 재질로 읽는다', () => {
+    const scene = newSceneFile('정원');
+    expect(scene.version).toBe(SCENE_FILE_VERSION);
+    expect(scene.materials.map((m) => m.id)).toEqual([DEFAULT_MATERIAL]);
+    const box = { ...newSceneObject('box', 'box-1'), material: 'gone' };
+    expect(readSceneFile({ ...scene, objects: [box] }).objects[0].material).toBe(DEFAULT_MATERIAL);
+    expect(readSceneFile({ ...scene, materials: [] }).materials.map((m) => m.id)).toEqual([DEFAULT_MATERIAL]);
+    expect(() => readSceneFile({ ...scene, materials: [{ id: 'a', label: '', color: [1, 1, 1], roughness: 0, metalness: 0 }] })).toThrow(/materials\[0\]\.label/);
+    const pages = scenePages(scene, sceneFilePath('garden'));
+    expect(pages.materials.kind).toBe('objects');
+    const out = pages.materials.store!.write({ ...pages.materials.store!.saved, [materialKey(DEFAULT_MATERIAL, 'roughness')]: 0.2 } as Record<string, never>, scene) as typeof scene;
+    expect(out.materials[0].roughness).toBe(0.2);
+  });
+
+  it('1판 파일은 오브젝트마다 적힌 색을 재질로 옮겨 읽는다 (같은 값은 한 재질)', () => {
+    const pose = newSceneObject('box', 'a').pose;
+    const v1 = {
+      version: 1,
+      title: '옛 씬',
+      objects: [
+        { id: 'a', kind: 'box', pose, color: [1, 0, 0], roughness: 0.3, metalness: 0 },
+        { id: 'b', kind: 'box', pose, color: [1, 0, 0], roughness: 0.3, metalness: 0 },
+        { id: 'c', label: '공', kind: 'sphere', pose },
+      ],
+    };
+    const read = readSceneFile(v1);
+    expect(read.version).toBe(SCENE_FILE_VERSION);
+    expect(read.materials.map((m) => m.id)).toEqual([DEFAULT_MATERIAL, 'material-1', 'material-2']);
+    expect(read.materials[1]).toMatchObject({ color: [1, 0, 0], roughness: 0.3 });
+    expect(read.materials[2].label).toBe('공 재질');
+    expect(read.objects.map((o) => o.material)).toEqual(['material-1', 'material-1', 'material-2']);
+});
 });

@@ -18,8 +18,8 @@ import {
 } from 'three';
 import { poseMatrix, type Bounds } from '../../../lib/editable';
 import { RayPicker } from '../../../lib/editable/graphics/rayPicker';
-import { ACCENT_ROUGHNESS, PropShapes, type BuiltProp } from '../../../lib/props/graphics/propShapes';
-import { PROP_SCALE, isPropShape, type SceneObject, type SceneShape } from '../../../lib/sceneFile';
+import { PropShapes, type BuiltProp } from '../../../lib/props/graphics/propShapes';
+import { DEFAULT_MATERIAL, PROP_SCALE, defaultMaterial, isPropShape, type SceneMaterial, type SceneObject, type SceneShape } from '../../../lib/sceneFile';
 import type { SceneLights } from '../../../lib/shading';
 import { createPbrNodeMaterial } from '../../../lib/shading/node';
 import type { FrameView } from '../../../runtime/frame';
@@ -68,13 +68,19 @@ const shapeKey = (kind: SceneShape, shape: Readonly<Record<string, number>>): st
 /** 놓인 오브젝트 하나의 그림. 자세 행렬은 `root`에 두고, 그 아래 기본 도형 메시 하나나 공용 소품 무리(`PROP_SCALE`로 줄인)가 있다 */
 interface ObjectMesh {
   readonly root: Group;
-  readonly material: Material;
+  /** 쓰는 재질 id (`materials`) */
+  material: string;
   /** 쓰는 모양의 열쇠 (기본 도형은 `shapes`의 열쇠, 공용 소품은 모양 값) */
   shape: string;
   /** 기본 도형의 메시 (공용 소품이면 없다) */
   mesh?: Mesh;
   /** 공용 소품의 지은 무리 */
   prop?: BuiltProp;
+}
+
+/** 씬 재질 하나의 그림 재질. 여러 메쉬가 함께 쓰고, 값은 uniform이라 바꾸면 바로 따른다 */
+interface MaterialEntry {
+  readonly material: Material;
   readonly color: Vector3;
   readonly roughness: { value: number };
   readonly metalness: { value: number };
@@ -83,7 +89,7 @@ interface ObjectMesh {
 /**
  * 씬의 바닥·오브젝트와 빛 (docs/content/scenes.md). 재질은 공용 PBR이고 빛은 장면 광원 묶음(`SceneLights`) 하나로 받는다.
  * 묶음 안의 `Vector3`를 프레임마다 실행기가 낸 빛으로 고쳐 넣으므로 편집기에서 빛을 바꾸면 바로 따른다.
- * 오브젝트는 도형마다 모양 하나를 함께 쓰고, 재질은 오브젝트마다 하나다 (색·거칠기·금속성이 저마다 다르다).
+ * 오브젝트는 도형마다 모양 하나를 함께 쓰고, 재질은 씬 재질마다 하나를 그 재질을 쓰는 메쉬가 함께 쓴다 (docs/content/scenes.md "재질").
  */
 export class SceneLayer implements RenderLayer {
   readonly object = new Group();
@@ -102,6 +108,7 @@ export class SceneLayer implements RenderLayer {
   private readonly ground = new Mesh(this.plane, this.groundMaterial);
   private readonly objects = new Group();
   private readonly meshes = new Map<string, ObjectMesh>();
+  private readonly materials = new Map<string, MaterialEntry>();
   /** 모양 열쇠 → 모양과 그 모양을 쓰는 오브젝트 수 (아무도 안 쓰면 버린다) */
   private readonly shapes = new Map<string, { geometry: BufferGeometry; users: number }>();
   private readonly props: PropShapes;
@@ -116,19 +123,46 @@ export class SceneLayer implements RenderLayer {
     this.object.add(this.ground, this.objects);
   }
 
+  /** 씬 재질을 만들거나 값을 고친다 (쓰는 메쉬가 바로 따른다) */
+  setMaterial(look: SceneMaterial): void {
+    const found = this.materials.get(look.id);
+    if (found) {
+      found.color.set(...srgbToLinear(look.color));
+      found.roughness.value = look.roughness;
+      found.metalness.value = look.metalness;
+      return;
+    }
+    const color = new Vector3(...srgbToLinear(look.color));
+    const roughness = { value: look.roughness };
+    const metalness = { value: look.metalness };
+    const material = createPbrNodeMaterial({ lights: this.lights, baseColor: color, roughness, metallic: metalness });
+    this.materials.set(look.id, { material, color, roughness, metalness });
+  }
+
+  /** 씬 재질을 버린다 (쓰는 메쉬가 없을 때만 부른다) */
+  removeMaterial(id: string): void {
+    const found = this.materials.get(id);
+    if (!found || id === DEFAULT_MATERIAL) return;
+    found.material.dispose();
+    this.materials.delete(id);
+  }
+
+  /** 그 id의 재질. 아직 없으면 기본 재질 (없으면 처음 값으로 만든다) */
+  private materialOf(id: string): Material {
+    const found = this.materials.get(id) ?? this.materials.get(DEFAULT_MATERIAL);
+    if (found) return found.material;
+    this.setMaterial(defaultMaterial());
+    return this.materials.get(DEFAULT_MATERIAL)!.material;
+  }
+
   /** 오브젝트를 더한다 (같은 id가 있으면 바꾼다) */
   addObject(object: SceneObject): void {
     this.removeObject(object.id);
     const key = shapeKey(object.kind, object.shape);
-    const color = new Vector3(...srgbToLinear(object.color));
-    const prop = isPropShape(object.kind);
-    const roughness = { value: prop ? ACCENT_ROUGHNESS[object.kind as keyof typeof ACCENT_ROUGHNESS] : object.roughness };
-    const metalness = { value: prop ? 0 : object.metalness };
-    const material = createPbrNodeMaterial({ lights: this.lights, baseColor: color, roughness, metallic: metalness });
     const root = new Group();
     root.name = `scene-object-${object.id}`;
     root.matrixAutoUpdate = false;
-    const entry: ObjectMesh = { root, material, shape: key, color, roughness, metalness };
+    const entry: ObjectMesh = { root, material: object.material, shape: key };
     this.fillShape(entry, object);
     this.meshes.set(object.id, entry);
     this.objects.add(root);
@@ -137,14 +171,15 @@ export class SceneLayer implements RenderLayer {
 
   /** 모양을 `root` 아래에 넣는다 (기본 도형은 함께 쓰는 모양의 메시, 공용 소품은 새로 지은 무리) */
   private fillShape(entry: ObjectMesh, object: SceneObject): void {
+    const material = this.materialOf(entry.material);
     if (isPropShape(object.kind)) {
-      const prop = this.props.build(object.kind, entry.material, object.shape.seed ?? 1);
+      const prop = this.props.build(object.kind, material, object.shape.seed ?? 1);
       prop.group.scale.setScalar(PROP_SCALE);
       entry.root.add(prop.group);
       entry.prop = prop;
       return;
     }
-    const mesh = new Mesh(this.takeShape(entry.shape, object), entry.material);
+    const mesh = new Mesh(this.takeShape(entry.shape, object), material);
     entry.root.add(mesh);
     entry.mesh = mesh;
   }
@@ -168,7 +203,6 @@ export class SceneLayer implements RenderLayer {
     if (!found) return;
     this.objects.remove(found.root);
     this.clearShape(found, found.shape);
-    found.material.dispose();
     this.meshes.delete(id);
   }
 
@@ -180,19 +214,20 @@ export class SceneLayer implements RenderLayer {
     found.root.matrixWorldNeedsUpdate = true;
   }
 
-  /** 색·거칠기·금속성은 값만 바꾸고, 모양 값이 바뀌었으면 모양을 바꿔 낀다 */
+  /** 쓰는 재질이나 모양 값이 바뀌었으면 바꿔 낀다 (기본 도형은 재질만 갈아 끼우고, 공용 소품·모양 값은 다시 짓는다) */
   setLook(object: SceneObject): void {
     const found = this.meshes.get(object.id);
     if (!found) return;
-    found.color.set(...srgbToLinear(object.color));
-    if (!isPropShape(object.kind)) {
-      found.roughness.value = object.roughness;
-      found.metalness.value = object.metalness;
-    }
     const key = shapeKey(object.kind, object.shape);
-    if (key === found.shape) return;
+    if (key === found.shape && object.material === found.material) return;
+    if (key === found.shape && found.mesh) {
+      found.material = object.material;
+      found.mesh.material = this.materialOf(object.material);
+      return;
+    }
     const old = found.shape;
     found.shape = key;
+    found.material = object.material;
     this.clearShape(found, old);
     this.fillShape(found, object);
   }
@@ -267,6 +302,7 @@ export class SceneLayer implements RenderLayer {
   dispose(): void {
     for (const id of [...this.meshes.keys()]) this.removeObject(id);
     for (const { geometry } of this.shapes.values()) geometry.dispose();
+    for (const { material } of this.materials.values()) material.dispose();
     this.props.dispose();
     this.plane.dispose();
     this.groundMaterial.dispose();
