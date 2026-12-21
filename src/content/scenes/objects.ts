@@ -1,6 +1,7 @@
 import type { Bounds, EditableObject, EditAction, EditMaterials, EditObjectList, Vec3 } from '../../lib/editable';
 import {
   DEFAULT_MATERIAL,
+  MODEL_MATERIAL,
   SCENE_OBJECT_MAX,
   SCENE_SHAPES,
   MATERIAL_MAX,
@@ -12,6 +13,7 @@ import {
   materialIdsOf,
   materialParams,
   materialValues,
+  newModelObject,
   newSceneObject,
   nextMaterialId,
   nextObjectId,
@@ -29,6 +31,7 @@ import {
   type SceneObjectBook,
   type SceneShape,
 } from '../../lib/sceneFile';
+import { assetIdsOfKind } from '../../lib/assets/assetUrl';
 import { MATERIAL_PRESETS } from '../../lib/shading/materialPresets';
 import type { SceneTuning } from '.';
 
@@ -45,6 +48,9 @@ export interface SceneObjectView {
   removeMaterial(id: string): void;
   bounds(id: string): Bounds | null;
 }
+
+/** "＋ 추가" 목록에서 모델 파일 종류의 값 (`model:<리소스 이름>`) */
+const MODEL_KIND = 'model:';
 
 /** 복제한 것을 옆으로 비켜 놓는 거리 (월드) */
 const DUPLICATE_OFFSET = 0.5;
@@ -67,6 +73,8 @@ export class SceneObjects {
     private readonly view: SceneObjectView,
     /** 오브젝트·재질 목록이나 이름, 재질을 쓰는 메쉬가 바뀌었을 때 (편집기 목록을 다시 그린다) */
     private readonly onListChanged: () => void = () => {},
+    /** 더할 수 있는 모델 파일의 리소스 이름 (기본: 리소스 목록의 모델) */
+    private readonly models: () => readonly string[] = () => assetIdsOfKind('model'),
   ) {
     for (const id of this.materialIds()) view.setMaterial(this.materialOf(id));
     for (const id of this.ids()) view.addObject(this.objectOf(id));
@@ -104,10 +112,10 @@ export class SceneObjects {
 
   /** 오브젝트 하나의 지금 값 (자세·속성) */
   objectOf(id: string): SceneObject {
-    const kind = this.book.kind(id);
-    if (!kind) throw new Error(`모르는 오브젝트 ${id}`);
+    const fresh = this.book.fresh(id);
+    if (!fresh) throw new Error(`모르는 오브젝트 ${id}`);
     const pose = (this.tuning.values.objects as Record<string, number[]>)[id];
-    return withProperties({ ...newSceneObject(kind, id), pose: [...pose] }, this.tuning.values.properties as Record<string, unknown>);
+    return withProperties({ ...fresh, pose: [...pose] }, this.tuning.values.properties as Record<string, unknown>);
   }
 
   /** 재질 하나의 지금 값 */
@@ -137,7 +145,13 @@ export class SceneObjects {
         bounds: () => this.view.bounds(id),
         pose: { page: 'objects', key: id },
         properties,
-        material: { page: 'properties', key: materialKey, label: params[materialKey].help ?? '재질' },
+        material: {
+          page: 'properties',
+          key: materialKey,
+          label: params[materialKey].help ?? '재질',
+          // 모델 파일은 모델에 든 재질(그림 포함)도 고를 수 있다
+          ...(object.kind === 'model' ? { extra: [{ id: MODEL_MATERIAL, label: '모델에 든 재질' }] } : {}),
+        },
       };
     });
   }
@@ -211,9 +225,19 @@ export class SceneObjects {
   /** 편집기의 더하기·복제·빼기 창구. `center()`는 새 오브젝트를 놓을 바닥 점이다 */
   list(center: () => Vec3): EditObjectList {
     return {
-      kinds: (Object.keys(SCENE_SHAPES) as SceneShape[]).map((id) => ({ id, label: SCENE_SHAPES[id].label, group: kindGroup(id) })),
+      kinds: [
+        ...(Object.keys(SCENE_SHAPES) as SceneShape[]).filter((id) => id !== 'model').map((id) => ({ id, label: SCENE_SHAPES[id].label, group: kindGroup(id) })),
+        ...this.models().map((asset) => ({ id: `${MODEL_KIND}${asset}`, label: asset, group: kindGroup('model') })),
+      ],
       add: (kind, at) => {
-        if (!isSceneShape(kind) || this.full()) return null;
+        if (this.full()) return null;
+        // 모델 파일: 모델에 든 재질로 시작한다
+        if (kind.startsWith(MODEL_KIND)) {
+          const asset = kind.slice(MODEL_KIND.length);
+          if (!this.models().includes(asset)) return null;
+          return this.placed(newModelObject(asset, nextObjectId('model', this.book.ids()), at ?? center()), `모델 ${asset} 더하기`);
+        }
+        if (!isSceneShape(kind) || kind === 'model') return null;
         // 기본 도형은 기본 재질, 공용 소품은 그 종류의 제 색 재질 (없으면 이때 만든다)
         const own = isPropShape(kind) ? propMaterial(kind) : null;
         const object = newSceneObject(kind, nextObjectId(kind, this.book.ids()), at ?? center(), own?.id ?? DEFAULT_MATERIAL);

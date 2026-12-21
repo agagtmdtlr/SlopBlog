@@ -1,6 +1,6 @@
 import { ACCENT_ROUGHNESS, PROP_INFO, ROCK_SEED_MAX, hexRgb, type PropKind } from '../props';
 import type { IntParam, NumberParam, PageStore, Param, PoseParam, ShaderPage, Value } from '../tuning';
-import { DEFAULT_MATERIAL, isMaterialId, materialsPage, nextMaterialId, readSceneMaterials, type SceneMaterial } from './materials';
+import { DEFAULT_MATERIAL, MODEL_MATERIAL, isMaterialId, materialsPage, nextMaterialId, readSceneMaterials, type SceneMaterial } from './materials';
 
 export * from './materials';
 
@@ -124,10 +124,16 @@ export const SCENE_SHAPES = {
   rock: prop('rock', {
     seed: { type: 'int', default: 1, min: 0, max: ROCK_SEED_MAX, label: '모양 씨앗', help: '바꾸면 다른 모양의 바위가 된다', apply: 'rebuild' },
   }),
+  // 모델 파일 (6단계): 어느 리소스인지는 오브젝트의 `asset`(리소스 이름, `assets/manifest.json`의 모델)에 있다. 가장 긴 변이 한 칸이 되게 맞추고 밑동이 자리다
+  model: { label: '모델 파일', color: [1, 1, 1], lift: 0, params: {}, group: '모델 파일', model: true },
 } as const satisfies Record<
   string,
-  { label: string; color: readonly [number, number, number]; lift: number; params: Record<string, NumberParam | IntParam>; group?: string; prop?: true }
+  { label: string; color: readonly [number, number, number]; lift: number; params: Record<string, NumberParam | IntParam>; group?: string; prop?: true; model?: true }
 >;
+
+/** 리소스 이름 꼴 (`lib/assets`의 `ASSET_ID_PATTERN`과 같다) */
+const ASSET_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
+export const isAssetName = (asset: unknown): asset is string => typeof asset === 'string' && asset.length <= 80 && ASSET_ID.test(asset);
 
 /** 공용 소품 한 칸의 월드 크기 (작은 집이 약 1.5, 기본 도형 한 칸이 1) */
 export const PROP_SCALE = 0.5;
@@ -184,6 +190,8 @@ export const POSE_PARAM: Omit<PoseParam, 'label' | 'default'> = { type: 'pose', 
 
 /** 놓인 오브젝트 하나 */
 export interface SceneObject {
+  /** 모델 파일의 리소스 이름 (종류가 `model`일 때만, 예: `handheld/crt-monitor`) */
+  asset?: string;
   /** 씬 안에서 유일. 튜닝·편집기 키라 바꾸지 않는다 */
   id: string;
   /** 편집기 목록 이름. 없으면 종류 이름과 번호 */
@@ -200,7 +208,7 @@ export interface SceneObject {
 /** 오브젝트 하나를 읽는다 (빠진 재질은 기본 재질). 틀리면 `where`를 적어 예외 */
 export function readSceneObject(raw: unknown, where: string): SceneObject {
   if (!isObject(raw)) throw new Error(`${where}: 객체여야 한다`);
-  const extra = Object.keys(raw).filter((key) => !['id', 'label', 'kind', 'pose', 'material', 'shape'].includes(key));
+  const extra = Object.keys(raw).filter((key) => !['id', 'label', 'kind', 'asset', 'pose', 'material', 'shape'].includes(key));
   if (extra.length > 0) throw new Error(`${where}: 모르는 값 (${extra.join(', ')})`);
   const { id, label, kind } = raw;
   if (typeof id !== 'string' || id.length > 40 || !OBJECT_ID.test(id)) throw new Error(`${where}.id: 영문 소문자로 시작하는 40자 안의 이름이어야 한다`);
@@ -213,9 +221,13 @@ export function readSceneObject(raw: unknown, where: string): SceneObject {
     pose.length === 9 &&
     pose.every((n, i) => typeof n === 'number' && Number.isFinite(n) && (i < 3 ? Math.abs(n) <= POSE_PARAM.extent : i < 6 ? n > -180 - 1e-9 && n <= 180 : n >= lo && n <= hi));
   if (!poseOk) throw new Error(`${where}.pose: 수 9개 [x, y, z, rx, ry, rz, sx, sy, sz] (자리 ±${POSE_PARAM.extent}, 각 -180~180°, 크기 ${lo}~${hi})여야 한다`);
-  const material = raw.material ?? DEFAULT_MATERIAL;
+  const asset = raw.asset;
+  if (kind === 'model' && !isAssetName(asset)) throw new Error(`${where}.asset: 모델 파일의 리소스 이름이어야 한다`);
+  if (kind !== 'model' && asset !== undefined) throw new Error(`${where}.asset: 모델 파일(kind model)에만 둔다`);
+  const material = raw.material ?? (kind === 'model' ? MODEL_MATERIAL : DEFAULT_MATERIAL);
   if (!isMaterialId(material)) throw new Error(`${where}.material: 재질 id여야 한다`);
   return {
+    ...(kind === 'model' ? { asset: asset as string } : {}),
     id,
     ...(label !== undefined ? { label } : {}),
     kind,
@@ -268,16 +280,20 @@ function readSceneObjects(raw: unknown): SceneObject[] {
 }
 
 /** 오브젝트의 편집기 이름 */
-export const objectLabel = (object: Pick<SceneObject, 'id' | 'label' | 'kind'>): string => object.label ?? `${SCENE_SHAPES[object.kind].label} ${/-(\d+)$/.exec(object.id)?.[1] ?? object.id}`;
+export const objectLabel = (object: Pick<SceneObject, 'id' | 'label' | 'kind' | 'asset'>): string =>
+  object.label ?? `${object.kind === 'model' && object.asset ? object.asset : SCENE_SHAPES[object.kind].label} ${/-(\d+)$/.exec(object.id)?.[1] ?? object.id}`;
 
 /** 종류 이름의 id 꼴 (`roundTree` → `round-tree`, id는 소문자·하이픈만 받는다) */
 const kindSlug = (kind: SceneShape): string => kind.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
 /** 새 오브젝트: 바닥 위 `at`(없으면 가운데)에 한 칸 크기로, 기본 재질(또는 `material`)을 쓴다 */
-export function newSceneObject(kind: SceneShape, id: string, at: readonly [number, number, number] = [0, 0, 0], material: string = DEFAULT_MATERIAL): SceneObject {
+export function newSceneObject(kind: SceneShape, id: string, at: readonly [number, number, number] = [0, 0, 0], material: string = DEFAULT_MATERIAL, asset?: string): SceneObject {
   const shape = SCENE_SHAPES[kind];
-  return { id, kind, pose: [at[0], at[1] + shape.lift, at[2], 0, 0, 0, 1, 1, 1], material, shape: shapeDefaults(kind) };
+  return { ...(asset !== undefined ? { asset } : {}), id, kind, pose: [at[0], at[1] + shape.lift, at[2], 0, 0, 0, 1, 1, 1], material, shape: shapeDefaults(kind) };
 }
+
+/** 새 모델 파일 오브젝트: 모델에 든 재질을 쓴다 (2026-12-21: 모델은 그림이 든 제 재질로 시작하고 씬 재질로 바꿀 수 있다) */
+export const newModelObject = (asset: string, id: string, at?: readonly [number, number, number]): SceneObject => newSceneObject('model', id, at, MODEL_MATERIAL, asset);
 
 /** 종류에서 겹치지 않는 새 id (예: `box-3`) */
 export function nextObjectId(kind: SceneShape, taken: Iterable<string>): string {
@@ -292,17 +308,32 @@ export function nextObjectId(kind: SceneShape, taken: Iterable<string>): string 
  */
 export class SceneObjectBook {
   private readonly kinds = new Map<string, SceneShape>();
+  private readonly assets = new Map<string, string>();
 
-  constructor(objects: readonly Pick<SceneObject, 'id' | 'kind'>[] = []) {
+  constructor(objects: readonly Pick<SceneObject, 'id' | 'kind' | 'asset'>[] = []) {
     for (const object of objects) this.put(object);
   }
 
-  put({ id, kind }: Pick<SceneObject, 'id' | 'kind'>): void {
+  put({ id, kind, asset }: Pick<SceneObject, 'id' | 'kind' | 'asset'>): void {
     this.kinds.set(id, kind);
+    if (asset !== undefined) this.assets.set(id, asset);
   }
 
   kind(id: string): SceneShape | undefined {
     return this.kinds.get(id);
+  }
+
+  /** 모델 파일의 리소스 이름 (모델이 아니면 없다) */
+  asset(id: string): string | undefined {
+    return this.assets.get(id);
+  }
+
+  /** 그 id의 새 오브젝트 (종류·리소스 이름, 처음 자세·속성) */
+  fresh(id: string): SceneObject | undefined {
+    const kind = this.kinds.get(id);
+    if (!kind) return undefined;
+    const asset = this.assets.get(id);
+    return kind === 'model' && asset ? newModelObject(asset, id) : newSceneObject(kind, id);
   }
 
   /** 아는 id 전부 (뺀 것도) */
@@ -330,7 +361,13 @@ const BASE_PROPERTIES = ['label', 'material'] as const;
 export function propertyParams(object: SceneObject): Record<string, Param> {
   const params: Record<string, Param> = {
     [propertyKey(object.id, 'label')]: { type: 'text', default: object.label ?? '', maxLength: SCENE_TITLE_MAX, label: '이름', help: '편집기 목록에 보일 이름. 비우면 종류 이름과 번호' },
-    [propertyKey(object.id, 'material')]: { type: 'text', default: object.material, maxLength: 40, label: '재질', help: isPropShape(object.kind) ? `${PROP_INFO[object.kind as PropKind].accentLabel}에 입힌다` : '이 메쉬가 쓰는 재질' },
+    [propertyKey(object.id, 'material')]: {
+      type: 'text',
+      default: object.material,
+      maxLength: 40,
+      label: '재질',
+      help: isPropShape(object.kind) ? `${PROP_INFO[object.kind as PropKind].accentLabel}에 입힌다` : object.kind === 'model' ? '모델의 모든 면에 입힌다 (모델에 든 재질이면 그림을 그대로 쓴다)' : '이 메쉬가 쓰는 재질',
+    },
   };
   for (const [name, param] of Object.entries(shapeParams(object.kind))) params[propertyKey(object.id, name)] = { ...param, default: object.shape[name] };
   return params;
@@ -442,7 +479,9 @@ export function readSceneFile(raw: unknown): SceneFile {
   const materials = readSceneMaterials(data.materials);
   // 목록에 없는 재질을 가리키면 (손으로 고치거나 합치다 빠진 것) 기본 재질로 읽는다
   const known = new Set(materials.map((m) => m.id));
-  const objects = readSceneObjects(data.objects ?? []).map((o) => (known.has(o.material) ? o : { ...o, material: DEFAULT_MATERIAL }));
+  const objects = readSceneObjects(data.objects ?? []).map((o) =>
+    known.has(o.material) || (o.kind === 'model' && o.material === MODEL_MATERIAL) ? o : { ...o, material: DEFAULT_MATERIAL },
+  );
   const [px, py, pz] = readSection('camera', data.camera).position;
   const [tx, ty, tz] = readSection('camera', data.camera).target;
   if (px === tx && py === ty && pz === tz) throw new Error('씬 파일 camera: position과 target이 같은 점이다');
@@ -495,9 +534,9 @@ export function scenePages(scene: SceneFile, file: string, book: SceneObjectBook
         const list = Object.keys(values).map((id): SceneObject => {
           const pose = [...(values[id] as number[])];
           const old = before.get(id);
-          const kind = book.kind(id);
-          if (!kind) throw new Error(`모르는 오브젝트 ${id}`);
-          return old && old.kind === kind ? { ...readSceneObject(old, `오브젝트 ${id}`), pose } : { ...newSceneObject(kind, id), pose };
+          const fresh = book.fresh(id);
+          if (!fresh) throw new Error(`모르는 오브젝트 ${id}`);
+          return old && old.kind === fresh.kind ? { ...readSceneObject(old, `오브젝트 ${id}`), pose } : { ...fresh, pose };
         });
         const out = { ...data, objects: list.map(fileObject) };
         readSceneFile(out);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MATERIAL, SCENE_FILE_VERSION, SceneObjectBook, materialKey, propertyKey, propertyParams, isSceneId, newSceneFile, newSceneObject, nextObjectId, readSceneFile, readSceneObject, sceneFilePath, scenePages } from '.';
+import { DEFAULT_MATERIAL, MODEL_MATERIAL, SCENE_FILE_VERSION, newModelObject, objectLabel, SceneObjectBook, materialKey, propertyKey, propertyParams, isSceneId, newSceneFile, newSceneObject, nextObjectId, readSceneFile, readSceneObject, sceneFilePath, scenePages } from '.';
 
 describe('씬 파일 (lib/sceneFile)', () => {
   it('새 씬은 바닥·해·하늘색·카메라를 갖춘 빈 씬이다', () => {
@@ -102,6 +102,21 @@ describe('씬 파일 (lib/sceneFile)', () => {
     expect(out.objects[0]).not.toHaveProperty('shape');
     expect(out.objects[1]).toMatchObject({ material: DEFAULT_MATERIAL, shape: { thickness: 0.15, sides: 8 } });
     expect(() => pages.properties.store!.write({ ...values, [propertyKey('torus-1', 'sides')]: 2 } as Record<string, never>, scene)).toThrow(/sides/);
+  });
+
+  it('모델 파일은 리소스 이름을 갖고, 처음에는 모델에 든 재질이며 저장해도 그대로다', () => {
+    const pose = [0, 0, 0, 0, 0, 0, 1, 1, 1];
+    const model = readSceneObject({ id: 'model-1', kind: 'model', asset: 'handheld/crt-monitor', pose }, 'o');
+    expect(model).toEqual(newModelObject('handheld/crt-monitor', 'model-1'));
+    expect(model.material).toBe(MODEL_MATERIAL);
+    expect(objectLabel(model)).toContain('handheld/crt-monitor');
+    expect(() => readSceneObject({ id: 'model-1', kind: 'model', pose }, 'o')).toThrow(/o\.asset/);
+    expect(() => readSceneObject({ id: 'box-1', kind: 'box', asset: 'sausage/chair', pose }, 'o')).toThrow(/o\.asset/);
+    const scene = readSceneFile({ ...newSceneFile('모델'), objects: [model, { ...newSceneObject('box', 'box-1'), material: MODEL_MATERIAL }] });
+    // 모델에 든 재질은 모델만 쓴다 (기본 도형이 가리키면 기본 재질)
+    expect(scene.objects.map((o) => o.material)).toEqual([MODEL_MATERIAL, DEFAULT_MATERIAL]);
+    expect(scene.materials.map((m) => m.id)).not.toContain(MODEL_MATERIAL);
+    expect(() => readSceneFile({ ...newSceneFile('모델'), materials: [{ id: MODEL_MATERIAL, label: 'x', color: [1, 1, 1], roughness: 0.5, metalness: 0 }] })).toThrow(/모델에 든 재질/);
   });
 
   it('재질은 목록에 두고 기본 재질이 늘 있다. 목록에 없는 재질을 가리키면 기본 재질로 읽는다', () => {

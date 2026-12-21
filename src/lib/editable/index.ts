@@ -66,7 +66,10 @@ export interface EditableObject {
    * 쓰는 재질 칸 (편집기에서 만든 씬의 메쉬, docs/content/scenes.md "재질"): 값이 재질 id인 튜닝 글 칸. 장면의 `materials`에서 고르고
    * 그 재질의 값을 함께 고친다. `label`은 칸 옆 도움말이다
    */
-  readonly material?: EditableProperty;
+  readonly material?: EditableProperty & {
+    /** 재질 목록 밖에서 더 고를 수 있는 것 (모델 파일의 "모델에 든 재질"). 값 칸이 없다 */
+    readonly extra?: readonly { readonly id: string; readonly label: string }[];
+  };
 }
 
 /**

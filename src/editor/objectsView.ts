@@ -1073,6 +1073,11 @@ export class ObjectsView {
     wrap.append(el('p', 'te-object-group', '재질'));
     const select = el('select', 'te-place-field');
     select.title = link.label;
+    for (const extra of link.extra ?? []) {
+      const option = el('option', undefined, extra.label);
+      option.value = extra.id;
+      select.append(option);
+    }
     for (const material of list) {
       const option = el('option', undefined, `${material.label} (메쉬 ${material.users})`);
       option.value = material.id;
@@ -1081,7 +1086,8 @@ export class ObjectsView {
     select.value = current;
     select.addEventListener('change', () => {
       tuning.set(link.page, link.key, select.value);
-      this.setStatus(`${object.label}: 재질을 ${list.find((m) => m.id === select.value)?.label ?? select.value}(으)로 바꿨다.`);
+      const name = list.find((m) => m.id === select.value)?.label ?? link.extra?.find((m) => m.id === select.value)?.label ?? select.value;
+      this.setStatus(`${object.label}: 재질을 ${name}(으)로 바꿨다.`);
     });
     const choose = el('label', 'te-place-label te-property');
     choose.append(el('span', undefined, '쓰는 재질'), select);
@@ -1134,7 +1140,12 @@ export class ObjectsView {
       this.propertyFields.push({ page: field.page, key: field.key, ...made });
     }
     const users = mine?.users ?? 0;
-    wrap.append(el('p', 'te-chain-help', users > 1 ? `이 재질을 메쉬 ${users}개가 함께 쓴다. 값을 바꾸면 모두 바뀐다.` : '이 재질을 이 메쉬만 쓴다.'));
+    const note = !mine
+      ? '모델 파일에 든 재질(그림 포함)을 그대로 쓴다. 씬 재질을 고르면 모든 면에 그 재질을 입힌다.'
+      : users > 1
+        ? `이 재질을 메쉬 ${users}개가 함께 쓴다. 값을 바꾸면 모두 바뀐다.`
+        : '이 재질을 이 메쉬만 쓴다.';
+    wrap.append(el('p', 'te-chain-help', note));
     this.syncProperties();
     return wrap;
   }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_MATERIAL,
+  MODEL_MATERIAL,
   SceneObjectBook,
   materialKey,
   newSceneFile,
@@ -212,5 +213,47 @@ describe('공용 소품 더하기', () => {
     expect(saved.objects.map((o) => o.kind)).toEqual(['house', 'roundTree', 'rock']);
     expect(saved.objects[2].shape).toEqual({ seed: 7 });
     expect(saved.materials.map((m) => m.id)).toEqual([DEFAULT_MATERIAL, 'prop-house', 'prop-round-tree', 'prop-rock']);
+  });
+});
+
+describe('모델 파일 더하기', () => {
+  it('목록에 리소스의 모델이 있고, 더하면 모델에 든 재질로 시작하며 씬 재질로 바꾸고 되돌릴 수 있다', () => {
+    const scene = readSceneFile(JSON.parse(JSON.stringify(newSceneFile('모델 시험'))));
+    const book = new SceneObjectBook(scene.objects);
+    const tuning: SceneTuning = defineTuning('models-test', sceneFilePath('models-test'), scenePages(scene, sceneFilePath('models-test'), book), {});
+    const looks = new Map<string, SceneObject>();
+    const view: SceneObjectView = {
+      addObject: (o) => looks.set(o.id, o),
+      removeObject: (o) => looks.delete(o),
+      setPose: () => {},
+      setLook: (o) => looks.set(o.id, o),
+      setMaterial: () => {},
+      removeMaterial: () => {},
+      bounds: () => null,
+    };
+    const objects = new SceneObjects(tuning, book, view, () => {}, () => ['sausage/chair']);
+    const list = objects.list(() => [1, 0, 1]);
+    expect(list.kinds.filter((k) => k.group === '모델 파일').map((k) => k.id)).toEqual(['model:sausage/chair']);
+    expect(list.kinds.map((k) => k.id)).not.toContain('model');
+    expect(list.add('model:not-listed')).toBeNull();
+    const added = list.add('model:sausage/chair')!;
+    const model = looks.get(added.id)!;
+    expect(model).toMatchObject({ kind: 'model', asset: 'sausage/chair', material: MODEL_MATERIAL });
+    expect(objects.materialIds()).toEqual([DEFAULT_MATERIAL]);
+    const editable = objects.editables().find((e) => e.id === added.id)!;
+    expect(editable.material?.extra).toEqual([{ id: MODEL_MATERIAL, label: '모델에 든 재질' }]);
+    tuning.set('properties', propertyKey(added.id, 'material'), DEFAULT_MATERIAL);
+    expect(looks.get(added.id)?.material).toBe(DEFAULT_MATERIAL);
+    tuning.set('properties', propertyKey(added.id, 'material'), MODEL_MATERIAL);
+    expect(looks.get(added.id)?.material).toBe(MODEL_MATERIAL);
+    const copy = list.duplicate(added.id)!;
+    expect(looks.get(copy.id)).toMatchObject({ kind: 'model', asset: 'sausage/chair', material: MODEL_MATERIAL });
+    const saved = readSceneFile(tuning.saveFiles('stored')[0].values);
+    expect(saved.objects.map((o) => [o.kind, o.asset, o.material])).toEqual([
+      ['model', 'sausage/chair', MODEL_MATERIAL],
+      ['model', 'sausage/chair', MODEL_MATERIAL],
+    ]);
+    added.action.undo();
+    expect(looks.has(added.id)).toBe(false);
   });
 });
