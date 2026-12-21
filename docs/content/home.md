@@ -31,7 +31,7 @@
 |---|---|
 | `index.ts`, `handheldPage.ts` | 콘텐츠 정의 / 목록 순서, 미리 보기 불러오기, 액정, 로딩 진행, 입력, 접근성 링크, 4:3 틀 |
 | `contents.json`, `previewMedia.ts` | 콘텐츠 목록 / 미리 보기 주소 (R2라 CORS로 받아야 픽셀을 읽는다) |
-| `drawnPreviews.ts`, `boxStackPreview.ts` | 그림 없이 코드로 그린 미리 보기 ([home/drawnPreview.md](home/drawnPreview.md)) |
+| `drawnPreviews.ts`, `boxStackPreview.ts`, `planetPreview.ts` | 그림 없이 코드로 그린 미리 보기 ([home/drawnPreview.md](home/drawnPreview.md)) |
 | `lcdDither.ts`, `handheld/lcdPaint.ts` | 미리 보기 → 160 × 144 디더링 → 올리브 초록 액정 텍스처 |
 | `bootCover.ts`, `sunsetSky.ts`, `titleCardStyle.ts`, `staticScreen.ts` | 로딩 화면(노을 표지)과 돌아올 때의 노이즈 전환 / 노을 하늘 그림 / 제목 카드 글·글꼴 (모두 three.js 없이) |
 | `music.ts` | 배경 음악: 스피커로 켜고 끄기, 서서히 키우기·줄이기, 반복 잇기 ([home/sound.md](home/sound.md)) |
