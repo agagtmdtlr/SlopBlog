@@ -16,6 +16,7 @@ import { RENDER_MODE_LABELS, RENDER_MODES, renderModePages, type EditRenderModes
 import { applyLookValues, parseLookCopy } from '../lib/lookPanel/overrides';
 import { storageKey } from '../lib/storage/namespace';
 import { AssetSection, putLocalAsset } from './assetsSection';
+import { NewSceneForm } from './newScene';
 import { ObjectsView } from './objectsView';
 import { SculptView } from './sculptView';
 import { UndoHistory, type UndoChange } from './undo';
@@ -207,6 +208,8 @@ export class EditorPanel {
   // 모드, 오브젝트 고르기, 실행 취소 (docs/tools/editor.md)
   private readonly sceneRow = el('label', 'te-scenes', '씬');
   private readonly sceneSelect = el('select', 'te-scene');
+  /** 새 씬 만들기 (docs/content/scenes.md). 씬 메뉴가 있을 때만 */
+  private newScene: NewSceneForm | null = null;
   /** 저장 안 한 셰이더 값이 있을 때 씬을 바꾸면 어떻게 할지 묻는 줄 */
   private readonly leaveRow = el('div', 'te-leave');
   /** 씬을 바꾸느라 페이지를 떠나는 중 (반영 안 한 파일은 그대로 남으므로 묻지 않는다) */
@@ -387,7 +390,7 @@ export class EditorPanel {
     this.autoSaveNote.hidden = true;
     this.foot.append(actions, this.autoSaveNote, this.conflictBox, this.behindRow, this.publishRow, tools, presets, this.lookPaste, this.assets.root, this.status);
 
-    this.root.append(el('div', 'te-resizer'), this.sceneRow, this.leaveRow, this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.sculpt.root, this.foot);
+    this.root.append(el('div', 'te-resizer'), this.sceneRow, ...(this.newScene ? [this.newScene.root] : []), this.leaveRow, this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.sculpt.root, this.foot);
     this.renderModes();
     this.setView('graphics');
     void this.loadInfo();
@@ -414,6 +417,20 @@ export class EditorPanel {
     this.sceneSelect.value = this.contentId ?? '';
     this.sceneSelect.addEventListener('change', () => void this.chooseScene(this.sceneSelect.value));
     this.sceneRow.append(this.sceneSelect);
+    if (scenes.length === 0) return;
+    // 새 씬: 만들면 메뉴에 넣고 그 씬으로 옮긴다 (저장 안 한 값이 있으면 옮기기 전에 묻는다)
+    const form = new NewSceneForm(
+      scenes.map((scene) => scene.id),
+      (id) => {
+        form.close();
+        this.sceneSelect.append(option({ id, title: id }));
+        this.sceneSelect.value = id;
+        void this.chooseScene(id);
+      },
+    );
+    this.newScene = form;
+    const add = button('te-action te-new-scene-open', '＋ 새 씬', '이 편집기에서 빈 씬을 새로 만든다 (씬 파일 하나, main에 반영으로 올린다)', () => (form.isOpen ? form.close() : form.open()));
+    this.sceneRow.append(add);
   }
 
   /** 고른 씬으로 옮긴다. 자리·카메라는 저장하고 가고, 저장 안 한 셰이더 값이 있으면 먼저 묻는다 */

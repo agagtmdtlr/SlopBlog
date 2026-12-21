@@ -749,3 +749,49 @@
 .te-sculpt-seed[hidden] {
   display: none;
 }
+
+/* 새 씬 만들기 (docs/content/scenes.md) */
+.te .te-new-scene-open {
+  flex: none;
+  height: 30px;
+  padding: 0 8px;
+}
+
+.te-new-scene {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 10px 0;
+  padding: 8px;
+  border: 1px solid var(--te-line);
+  border-radius: 4px;
+}
+
+.te-new-scene label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--te-dim);
+}
+
+.te-new-scene input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  color: var(--te-text);
+}
+
+.te-new-scene-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--te-dim);
+  overflow-wrap: anywhere;
+}
+
+.te-new-scene[hidden] {
+  display: none;
+}
+
+.te-new-scene-note.te-error {
+  color: var(--te-error);
+}

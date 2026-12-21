@@ -9,7 +9,7 @@
 // 서버를 띄우기 전에 최신 main을 받는다 (원래 폴더는 main 빨리 감기, 워크트리는 `resume.mjs`).
 // 이 명령이 띄운 서버는 Ctrl+C로 끄고, 받은 미리 보기 자리도 그때 돌려준다.
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TaskError, context, mainServerPort, portInUse, startTask } from '../git/task.mjs';
@@ -63,9 +63,9 @@ export function editQuery(contents, id, { registered = [], mode = null } = {}) {
   return `?content=${id}&edit${tab}`;
 }
 
-/** 등록부(`src/content/index.ts`의 `CONTENT_LOADERS`)의 콘텐츠 id. 메인 페이지 목록에 아직 없는 콘텐츠도 편집기로 연다 */
+/** 등록부(`src/content/index.ts`의 `BUILT_IN_LOADERS`)의 콘텐츠 id. 메인 페이지 목록에 아직 없는 콘텐츠도 편집기로 연다 */
 export function registeredContents(source) {
-  const block = /CONTENT_LOADERS[^{]*\{([\s\S]*?)\n\};/.exec(source)?.[1] ?? '';
+  const block = /(?:BUILT_IN_LOADERS|CONTENT_LOADERS)[^{]*\{([\s\S]*?)\n\};/.exec(source)?.[1] ?? '';
   return [...block.matchAll(/^\s*'?([a-z0-9-]+)'?\s*:\s*\(\)\s*=>/gm)].map((match) => match[1]);
 }
 
@@ -77,7 +77,17 @@ function readContents(root) {
 
 function readRegistered(root) {
   const file = join(root, 'src/content/index.ts');
-  return existsSync(file) ? registeredContents(readFileSync(file, 'utf8')) : [];
+  return existsSync(file) ? [...registeredContents(readFileSync(file, 'utf8')), ...sceneContents(root)] : [];
+}
+
+/** 편집기에서 만든 씬 (`src/content/scenes/<id>/scene.json`, docs/content/scenes.md) */
+export function sceneContents(root) {
+  const folder = join(root, 'src/content/scenes');
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(folder, entry.name, 'scene.json')))
+    .map((entry) => entry.name)
+    .sort();
 }
 
 /** 브라우저로 주소 열기. 셸을 거치지 않아 주소의 &가 깨지지 않는다 */

@@ -1,8 +1,9 @@
 // 튜닝 저장 (docs/tools/editor.md). 개발 서버의 편집기가 보낸 값을 콘텐츠 폴더의 tuning.json에 쓴다.
 // 경로는 src/content/<이름>/tuning.json, 한 단계 아래 src/content/<이름>/<이름>/tuning.json(메인 페이지의 home/handheld, 구체 들판의 spheres/holo)과
 // 콘텐츠의 배치 파일 src/content/(home/)<이름>/layout.json(lib/sceneObjects, docs/lib/sceneObjects.md), 지형 높이 파일 src/content/<이름>/terrain.json
-// (lib/heightField, docs/lib/heightField.md)만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+// (lib/heightField, docs/lib/heightField.md), 편집기에서 만든 씬 파일 src/content/scenes/<id>/scene.json(lib/sceneFile, docs/content/scenes.md)만 받고,
+// 로컬 페이지가 보낸 JSON 요청만 받는다. 새 씬은 /__scene/create로 폴더와 씬 파일을 만든다 (이미 있는 콘텐츠·씬 이름은 받지 않는다).
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { mergeValues } from './mergeValues.mjs';
@@ -12,14 +13,17 @@ export const INFO_PATH = '/__tuning/info';
 export const PENDING_PATH = '/__tuning/pending';
 export const PUBLISH_PATH = '/__tuning/publish';
 export const SYNC_PATH = '/__tuning/sync';
+export const SCENE_CREATE_PATH = '/__scene/create';
 /** 콘텐츠 폴더나 그 한 단계 아래 폴더의 튜닝 파일 (`src/content/home/handheld/`, `src/content/spheres/holo/` 같은 것) */
 export const TUNING_FILE = /^src\/content\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)?\/tuning\.json$/;
 /** 콘텐츠의 배치 파일 (`lib/sceneObjects`, 행성 `layout.json` 같은 것). 편집기는 이미 있는 파일만 고쳐 쓴다 */
 export const LAYOUT_FILE = /^src\/content\/(home\/)?[A-Za-z0-9_-]+\/layout\.json$/;
 /** 콘텐츠의 지형 높이 파일 (`lib/heightField`의 `TerrainFile`, 행성 `terrain.json`). 편집기 지형 탭이 쓰고, 이미 있는 파일만 고쳐 쓴다 */
 export const TERRAIN_FILE = /^src\/content\/[A-Za-z0-9_-]+\/terrain\.json$/;
-/** 편집기가 저장하고 "main에 반영"이 올리는 값 파일인가 (튜닝·배치·지형) */
-export const isEditorValueFile = (file) => TUNING_FILE.test(file) || LAYOUT_FILE.test(file) || TERRAIN_FILE.test(file);
+/** 편집기에서 만든 씬 파일 (`lib/sceneFile`). 편집기가 새로 만들고(`createScene`), 저장은 이미 있는 파일만 고쳐 쓴다. 반영은 새 파일도 올린다 */
+export const SCENE_FILE = /^src\/content\/scenes\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*\/scene\.json$/;
+/** 편집기가 저장하고 "main에 반영"이 올리는 값 파일인가 (튜닝·배치·지형·씬) */
+export const isEditorValueFile = (file) => TUNING_FILE.test(file) || LAYOUT_FILE.test(file) || TERRAIN_FILE.test(file) || SCENE_FILE.test(file);
 const MAX_BODY = 1024 * 1024;
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -33,6 +37,7 @@ export function tuningTarget(root, file) {
   if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`콘텐츠 폴더가 없다: ${file}`);
   if (LAYOUT_FILE.test(file) && !existsSync(target)) throw new Error(`배치 파일이 없다: ${file}`);
   if (TERRAIN_FILE.test(file) && !existsSync(target)) throw new Error(`지형 파일이 없다: ${file}`);
+  if (SCENE_FILE.test(file) && !existsSync(target)) throw new Error(`씬 파일이 없다: ${file}`);
   return target;
 }
 
@@ -103,7 +108,34 @@ function terrainFaceFits(format, text, bytes) {
 }
 
 /** 값 파일 하나의 저장 꼴 (튜닝·배치·지형) */
-export const formatValueFile = (file, values) => (LAYOUT_FILE.test(file) ? formatLayout(values) : TERRAIN_FILE.test(file) ? formatTerrain(values) : formatTuning(values));
+export const formatValueFile = (file, values) =>
+  LAYOUT_FILE.test(file) ? formatLayout(values) : TERRAIN_FILE.test(file) ? formatTerrain(values) : SCENE_FILE.test(file) ? formatScene(values) : formatTuning(values);
+
+/** 씬 파일 꼴: 배치 파일과 같은 JSON 꼴. 버전·제목·`objects` 배열만 본다 (나머지 검사는 편집기가 보내기 전에 `lib/sceneFile`이 한다) */
+export function formatScene(scene) {
+  if (!isObject(scene)) throw new Error('씬이 객체가 아니다');
+  if (scene.version !== 1) throw new Error(`씬 파일 형식이 틀렸다: ${JSON.stringify(scene.version)}`);
+  if (typeof scene.title !== 'string' || scene.title.trim() === '' || scene.title.length > 40) throw new Error('씬 제목은 1~40자 글이다');
+  if (!Array.isArray(scene.objects)) throw new Error('씬 objects가 배열이 아니다');
+  return formatLayout(scene);
+}
+
+/** 새 씬 id 꼴 (`lib/sceneFile`의 `isSceneId`와 같다) */
+const SCENE_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/**
+ * 새 씬 폴더와 씬 파일을 만든다. 내용(`scene`)은 편집기가 `lib/sceneFile`의 `newSceneFile`로 만들어 보낸다.
+ * 이미 있는 콘텐츠 폴더(`src/content/<id>`)·씬 폴더와 같은 이름, 편집기가 넘긴 등록된 콘텐츠 id(`taken`)는 받지 않는다. 돌려주는 것: { file, target, text }
+ */
+export function createScene(root, { id, scene, taken = [] } = {}) {
+  if (typeof id !== 'string' || id.length < 2 || id.length > 32 || !SCENE_ID.test(id)) throw new Error('씬 이름은 영문 소문자로 시작하는 2~32자 (소문자·숫자·하이픈)');
+  if (id === 'scenes' || (Array.isArray(taken) && taken.includes(id)) || existsSync(join(root, 'src/content', id))) throw new Error(`이미 있는 콘텐츠 이름이다: ${id}`);
+  const folder = join(root, 'src/content/scenes', id);
+  if (existsSync(folder)) throw new Error(`이미 있는 씬이다: ${id}`);
+  const text = formatScene(scene);
+  const file = `src/content/scenes/${id}/scene.json`;
+  return { file, target: join(folder, 'scene.json'), text, folder };
+}
 
 const isValue = (v) =>
   (typeof v === 'number' && Number.isFinite(v)) ||
@@ -197,7 +229,7 @@ const defaultPublisher = {
 export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = () => null, publisher = defaultPublisher } = {}) {
   return async (req, res, next) => {
     const [path, query = ''] = (req.url ?? '').split('?');
-    if (![SAVE_PATH, INFO_PATH, PENDING_PATH, PUBLISH_PATH, SYNC_PATH].includes(path)) return next();
+    if (![SAVE_PATH, INFO_PATH, PENDING_PATH, PUBLISH_PATH, SYNC_PATH, SCENE_CREATE_PATH].includes(path)) return next();
     if (!isLocalRequest(req.headers)) return send(res, 403, { error: '로컬 페이지의 요청만 받는다' });
     // 브랜치는 반영 단추에 쓰는 경로에서만 본다 (저장은 끄는 동안에도 잇달아 오므로 이 일을 하지 않는다)
     const onMain = path === SAVE_PATH ? false : branchOf() === 'main';
@@ -232,6 +264,17 @@ export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = ()
       body = JSON.parse(await readBody(req));
     } catch (error) {
       return send(res, 400, { error: `본문을 읽지 못했다: ${error.message}` });
+    }
+    if (path === SCENE_CREATE_PATH) {
+      let made;
+      try {
+        made = createScene(root, body ?? {});
+      } catch (error) {
+        return send(res, 400, { error: error.message });
+      }
+      mkdirSync(made.folder, { recursive: true });
+      writeFileSync(made.target, made.text, 'utf8');
+      return send(res, 200, { file: made.file, id: body.id });
     }
     let target;
     let text;
