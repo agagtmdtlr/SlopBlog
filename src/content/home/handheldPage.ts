@@ -4,7 +4,7 @@ import { storageKey } from '../../lib/storage/namespace';
 import { registerSoundPreviews, type SoundPreview } from '../../lib/tuning';
 import { BOOT_TICK_MS, BootCover, StaticVeil, bootTarget, easeProgress, takeBootCover, type Curtain } from './bootCover';
 import contentsData from './contents.json';
-import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
+import type { HandheldControl, HandheldView, HandheldViewOptions } from './handheld/graphics/handheldView';
 import { loadTrace, READY_MARK } from '../../lib/profiler';
 import { resourceCache } from '../../lib/resourceCache';
 import { takeHomeResources } from './homeResources';
@@ -159,7 +159,27 @@ export interface HandheldHandle {
  * 3D 모델 코드는 이 보기를 열 때 따로 내려받고, 실행 틀이 만든 렌더러로 그린다.
  * 렌더러가 없으면(WebGPU·WebGL2를 못 씀) 액정 그림만 평면으로 보여 준다.
  */
-export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): HandheldHandle {
+/**
+ * 3D 장면(보기)을 짓는 길: 장면이 들어갈 상자, 코드로 만드는 그림이 다 준비될 때, 보기 선택지를 받아 보기를 돌려준다.
+ * three 길은 `threeHandheldView`, gpu 길은 `graphics/gpu/homeGpuView.ts`의 것이다
+ */
+export type HandheldViewFactory = (box: HTMLElement, resources: Promise<unknown>, options: HandheldViewOptions) => Promise<HandheldView>;
+
+/** three 길 보기: three.js 장면 모듈·재질 셰이더를 내려받고, 그림이 준비되면 실행 틀의 렌더러로 짓는다 */
+export function threeHandheldView(renderer: Graphics['webgpu']): HandheldViewFactory {
+  return async (box, resources, options) => {
+    const { createHandheldView } = await loadTrace.time('home:view-import', () => import('./handheld/graphics/handheldView'));
+    if (!renderer) throw new Error('렌더러를 쓸 수 없습니다');
+    // 재질·셰이더(TSL판) 모듈을 먼저 내려받는다
+    const { usePbrBackend } = await loadTrace.time('home:pbr-import', () => import('./handheld/graphics/pbr'));
+    await loadTrace.time('home:pbr-modules', () => usePbrBackend());
+    await loadTrace.time('home:resources', () => resources);
+    // 던져도 단계를 적는다 (`time`)
+    return loadTrace.time('home:create-view', () => createHandheldView(box, renderer, options));
+  };
+}
+
+export function showHandheld(root: HTMLElement, makeView: HandheldViewFactory): HandheldHandle {
   const contents: LinkedContent[] = newestFirst(loadContents(contentsData));
   const count = contents.length;
 
@@ -578,45 +598,38 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
   // 코드로 만드는 그림: 저장본 읽기와 워커로 미리 그리기를 `main.ts`가 모듈을 받는 동안 먼저 시작해 두었다
   const resourcesReady = takeHomeResources();
 
-  // 3D 모델(three.js)은 따로 내려받는다. WebGL을 못 쓰면 액정 그림만 평면으로 보여 준다.
-  void loadTrace
-    .time('home:view-import', () => import('./handheld/graphics/handheldView'))
-    .then(async ({ createHandheldView }) => {
-      if (disposed) return;
-      if (!renderer) throw new Error('렌더러를 쓸 수 없습니다');
-      // 재질·셰이더(TSL판) 모듈을 먼저 내려받는다
-      const { usePbrBackend } = await loadTrace.time('home:pbr-import', () => import('./handheld/graphics/pbr'));
-      await loadTrace.time('home:pbr-modules', () => usePbrBackend());
-      await loadTrace.time('home:resources', () => resourcesReady);
-      if (disposed) return;
-      // 던져도 단계를 적는다 (`time`)
-      view = loadTrace.time('home:create-view', () =>
-        createHandheldView(frameBox, renderer, {
-          lcdCanvas: lcd,
-          titleCanvas,
-          title: titleText,
-          onPress: (control) => ACTIONS[control](),
-          onSwipe: (direction) => goTo(index - direction),
-          onSideScreen: () => goTo(index + 1),
-          onSpeaker: () => {
-            if (!booting && !suspended) music.toggle();
-          },
-          onRobot: () => {
-            if (!booting && !suspended) clickSounds.playRobot();
-          },
-          onDeskClick: (kind, down) => {
-            if (!booting && !suspended) clickSounds.play(kind, down);
-          },
-          onChairGrab: () => {
-            if (!booting && !suspended) chairCreak.unlock();
-          },
-          onChairTurn: (delta, dt) => {
-            if (!booting && !suspended) chairCreak.turn(delta, dt);
-          },
-          onFan: (on) => fanWind.set(on),
-          onWindowOpen: (open) => outside.set(open),
-        }),
-      );
+  // 3D 장면은 고른 길(three 길 `threeHandheldView`, gpu 길 `graphics/gpu/homeGpuView.ts`)이 따로 내려받아 짓는다. 못 그리면 액정 그림만 평면으로 보여 준다.
+  void makeView(frameBox, resourcesReady, {
+    lcdCanvas: lcd,
+    titleCanvas,
+    title: titleText,
+    onPress: (control) => ACTIONS[control](),
+    onSwipe: (direction) => goTo(index - direction),
+    onSideScreen: () => goTo(index + 1),
+    onSpeaker: () => {
+      if (!booting && !suspended) music.toggle();
+    },
+    onRobot: () => {
+      if (!booting && !suspended) clickSounds.playRobot();
+    },
+    onDeskClick: (kind, down) => {
+      if (!booting && !suspended) clickSounds.play(kind, down);
+    },
+    onChairGrab: () => {
+      if (!booting && !suspended) chairCreak.unlock();
+    },
+    onChairTurn: (delta, dt) => {
+      if (!booting && !suspended) chairCreak.turn(delta, dt);
+    },
+    onFan: (on) => fanWind.set(on),
+    onWindowOpen: (open) => outside.set(open),
+  })
+    .then(async (made) => {
+      if (disposed) {
+        made.dispose();
+        return;
+      }
+      view = made;
       // 덮개가 가린 동안 재질을 미리 컴파일한다 (로딩 단계로 재어 첫 그리기와 견준다). 컴파일 중에는 그리지 않는다
       // (`warmUp`이 오래 걸리면 스스로 포기한다).
       view.setPaused(true);

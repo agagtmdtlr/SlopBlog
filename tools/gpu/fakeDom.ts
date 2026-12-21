@@ -85,7 +85,8 @@ export function fakeCanvas(width = 300, height = 150) {
 /** 전역에 DOM 흉내를 단다 (테스트 파일 맨 위에서 한 번) */
 export function installFakeDom(): { canvasLog: typeof canvasLog; fakeCanvas: typeof fakeCanvas; hash: typeof hash } {
   vi.stubGlobal('document', {
-    createElement: (tag: string) => (tag === 'canvas' ? fakeCanvas() : { style: {}, appendChild() {}, setAttribute() {} }),
+    createElement: (tag: string) => (tag === 'canvas' ? fakeCanvas() : { style: {}, appendChild() {}, setAttribute() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) }),
+    documentElement: { addEventListener() {}, removeEventListener() {} },
     fonts: { load: async () => [], check: () => true, ready: Promise.resolve() },
     body: { appendChild() {} },
   });
@@ -94,6 +95,11 @@ export function installFakeDom(): { canvasLog: typeof canvasLog; fakeCanvas: typ
   } as unknown as typeof OffscreenCanvas);
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal('window', globalThis);
+  // 요소 종류 검사 (`instanceof`): 흉내 요소는 어느 것도 아니다
+  for (const name of ['HTMLVideoElement', 'HTMLImageElement', 'HTMLCanvasElement'] as const) if (!(name in globalThis)) vi.stubGlobal(name, class {});
+  // 창 입력 (포인터를 따라 고개를 돌리는 카메라 따위): 테스트는 보내지 않으니 달고 떼기만 한다
+  if (typeof globalThis.addEventListener !== 'function') vi.stubGlobal('addEventListener', () => {});
+  if (typeof globalThis.removeEventListener !== 'function') vi.stubGlobal('removeEventListener', () => {});
   vi.stubGlobal('Image', function (this: Record<string, unknown>) {
     this.addEventListener = () => {};
     this.decode = () => new Promise(() => {});
