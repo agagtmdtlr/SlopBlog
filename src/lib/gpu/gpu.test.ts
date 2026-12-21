@@ -253,6 +253,22 @@ describe('uniform 레이아웃', () => {
     expect(() => block.set('없음', 1)).toThrow();
   });
 
+  it('배열은 vec4f·mat4x4f만, 원소마다 16바이트 보폭으로 둔다', () => {
+    const layout = new UniformLayout('Lights', [
+      { name: 'count', type: 'f32' },
+      { name: 'positions', type: 'vec4f', count: 3 },
+      { name: 'size', type: 'f32' },
+    ]);
+    expect(layout.slots.map((s) => s.offset)).toEqual([0, 16, 64]);
+    expect(layout.size).toBe(80);
+    expect(layout.wgsl).toBe('struct Lights {\n  count: f32,\n  positions: array<vec4f, 3>,\n  size: f32,\n}');
+    const block = new UniformBlock(layout);
+    block.set('positions', [1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0]);
+    expect(block.get('positions')).toEqual([1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0]);
+    expect(() => block.set('positions', [1, 2, 3, 4])).toThrow(/12개/);
+    expect(() => new UniformLayout('Bad', [{ name: 'a', type: 'vec3f', count: 2 }])).toThrow(/vec4f·mat4x4f/);
+  });
+
   it('mat3은 열마다 빈 칸을 둔다', () => {
     const block = new UniformBlock(new UniformLayout('M', [{ name: 'm', type: 'mat3x3f' }]));
     block.set('m', [1, 2, 3, 4, 5, 6, 7, 8, 9]);

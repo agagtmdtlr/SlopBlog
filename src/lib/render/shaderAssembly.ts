@@ -1,7 +1,8 @@
 import { BIND_GROUP, SEMANTICS, type VertexBufferDesc, type VertexSemantic } from '../gpu';
 import type { MaterialDefine } from '../scene';
-import { FRAME_LAYOUT, OBJECT_LAYOUT } from './frameUniforms';
+import { FRAME_LAYOUT, OBJECT_LAYOUT, PASS_LAYOUT } from './frameUniforms';
 import type { MaterialTypeEntry } from './materialType';
+import type { ShaderLibrary } from './shaderLibrary';
 
 /** 꼭짓점 형식 → WGSL 형 */
 const WGSL_OF_FORMAT: Readonly<Record<string, string>> = {
@@ -54,19 +55,57 @@ function widen(expr: string, from: string, to: string): string {
 /** WGSL `const` 값 */
 const constValue = (value: MaterialDefine): string => (typeof value === 'boolean' ? String(value) : Number.isInteger(value) ? `${value}` : `${value}`);
 
+/** 파이프라인 맛: 메인 패스의 색 그리기, 또는 깊이만 그리는 보기(그림자 지도) */
+export type ShaderFlavor = 'color' | 'depth';
+
 export interface ShaderVariant {
   readonly entry: MaterialTypeEntry;
   /** 꼭짓점 흐름들 (지오메트리 흐름, 인스턴스면 인스턴스 흐름) */
   readonly streams: readonly VertexBufferDesc[];
   /** 재질이 켠 변형 */
   readonly defines: readonly (readonly [string, MaterialDefine])[];
+  /** `#import`를 펼칠 조각 모음. 없으면 `#import`가 있을 때 예외 */
+  readonly library?: ShaderLibrary;
+  /** 기본 `color`. `depth`면 `DEPTH_PASS`가 참이다 (정점만 쓰고 조각 단계 없이 깊이를 그린다) */
+  readonly flavor?: ShaderFlavor;
 }
+
+/**
+ * 머리에 늘 드는 해 그림자 읽기 (그룹 1). 그림자 기능이 없으면 `shadowParams.x`가 0이라 1을 낸다.
+ * 깊이 비교는 `textureSampleCompareLevel`(밉 0)이라 고르지 않은 흐름 안에서도 부를 수 있다. 3×3 칸을 비교해 가장자리를 무르게 한다.
+ */
+const SHADOW_HELPERS = /* wgsl */ `fn sunShadow(world: vec3f, normal: vec3f) -> f32 {
+  let params = passData.shadowParams;
+  if (params.x < 0.5) {
+    return 1.0;
+  }
+  let clip = passData.shadowMatrix * vec4f(world + normal * params.z, 1.0);
+  let ndc = clip.xyz / clip.w;
+  let uv = ndc.xy * vec2f(0.5, -0.5) + vec2f(0.5);
+  if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || ndc.z > 1.0) {
+    return 1.0;
+  }
+  let depth = ndc.z - params.y;
+  var lit = 0.0;
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      lit += textureSampleCompareLevel(shadowMap, shadowSampler, uv + vec2f(f32(x), f32(y)) * params.w, depth);
+    }
+  }
+  return lit / 9.0;
+}
+
+fn receivedShadow(world: vec3f, normal: vec3f) -> f32 {
+  return mix(1.0, sunShadow(world, normal), object.flags.x);
+}`;
 
 /**
  * 재질 템플릿 앞에 render 층의 머리를 붙여 WGSL 한 벌을 만든다 (docs/lib/render.md "셰이더 조립", 결정 N3: 글이 그대로 캐시 키).
  * 머리에 드는 것:
  * - `frame`(그룹 0), `object`(그룹 3, 동적 오프셋), `material`(그룹 2 자리 0)과 텍스처 자리마다 `<이름>Texture`·`<이름>Sampler`
- * - 변형 `const`: 타입이 적은 이름마다 하나 (재질이 켜지 않았으면 `false`), 그리고 `INSTANCED`
+ * - 변형 `const`: 타입이 적은 이름마다 하나 (재질이 켜지 않았으면 `false`), 그리고 `INSTANCED`·`INSTANCE_COLOR`(인스턴스 색이 있다)·`DEPTH_PASS`(깊이만 그리는 보기)
+ * - 패스 묶음(그룹 1: `passData`·`shadowMap`·`shadowSampler`)과 해 그림자 읽기 `sunShadow(world, normal)`·`receivedShadow(world, normal)`
+ * - 템플릿의 `#import` 줄은 조각 모음(`ShaderLibrary`)이 펼친다
  * - 꼭짓점 레이아웃에서 만든 `struct VertexIn` (자리는 gpu 층 의미 표, 인스턴스 행렬은 `instanceMatrix0`~`3`)
  * - 읽기 함수 `modelMatrix(v)`·`normalMatrix(v)`·`instanceColor(v)`·`instanceData(v)`·`vertexNormal(v)` 따위:
  *   레이아웃에 없는 속성이면 기본값을 내어, 템플릿 하나가 인스턴싱 여부와 지오메트리 속성에 상관없이 컴파일된다.
@@ -74,8 +113,15 @@ export interface ShaderVariant {
 export function assembleShader(variant: ShaderVariant): string {
   const { entry, streams, defines } = variant;
   const type = entry.type;
-  const out: string[] = [`// render 층 머리 (lib/render/shaderAssembly.ts) · 재질 타입 ${type.name}`];
+  const flavor = variant.flavor ?? 'color';
+  const out: string[] = [`// render 층 머리 (lib/render/shaderAssembly.ts) · 재질 타입 ${type.name} · ${flavor}`];
   out.push(FRAME_LAYOUT.wgsl, `@group(${BIND_GROUP.frame}) @binding(0) var<uniform> frame: Frame;`);
+  out.push(
+    PASS_LAYOUT.wgsl,
+    `@group(${BIND_GROUP.pass}) @binding(0) var<uniform> passData: PassData;`,
+    `@group(${BIND_GROUP.pass}) @binding(1) var shadowMap: texture_depth_2d;`,
+    `@group(${BIND_GROUP.pass}) @binding(2) var shadowSampler: sampler_comparison;`,
+  );
   out.push(OBJECT_LAYOUT.wgsl, `@group(${BIND_GROUP.object}) @binding(0) var<uniform> object: ObjectData;`);
   out.push(entry.layout.wgsl, `@group(${BIND_GROUP.material}) @binding(0) var<uniform> material: MaterialParams;`);
   (type.textures ?? []).forEach((slot, i) => {
@@ -89,7 +135,7 @@ export function assembleShader(variant: ShaderVariant): string {
   for (const stream of streams) for (const a of stream.attributes) attributes.set(a.semantic, a.format);
   const instanced = attributes.has('instanceMatrix');
   for (const name of type.defines ?? []) out.push(`const ${name} = ${constValue(on.get(name) ?? false)};`);
-  out.push(`const INSTANCED = ${instanced};`);
+  out.push(`const INSTANCED = ${instanced};`, `const INSTANCE_COLOR = ${attributes.has('instanceColor')};`, `const DEPTH_PASS = ${flavor === 'depth'};`);
 
   const fields = ['  @builtin(instance_index) instanceIndex: u32,'];
   for (const [semantic, format] of attributes) {
@@ -116,6 +162,9 @@ export function assembleShader(variant: ShaderVariant): string {
     const body = format ? widen(`v.${reader.semantic}`, WGSL_OF_FORMAT[format], reader.type) : reader.fallback;
     out.push(`fn ${reader.fn}(v: VertexIn) -> ${reader.type} {\n  return ${body};\n}`);
   }
-  out.push(`// --- 재질 타입 ${type.name} 템플릿 ---`, type.shader);
+  out.push(SHADOW_HELPERS);
+  const template = variant.library ? variant.library.expand(type.shader) : type.shader;
+  if (/^[ \t]*#import\b/m.test(template)) throw new Error(`${type.name}: #import를 펼칠 조각 모음이 없습니다`);
+  out.push(`// --- 재질 타입 ${type.name} 템플릿 ---`, template);
   return out.join('\n\n');
 }

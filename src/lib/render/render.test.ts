@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { TextureUsage } from '../gpu';
 import { boxGeometry, planeGeometry } from '../geometry';
-import { InstanceSet, Material, Mesh, Scene } from '../scene';
+import { InstanceSet, Material, Mesh, Scene, SceneLights } from '../scene';
 import {
   assembleShader,
+  FRAME_LAYOUT,
+  PASS_LAYOUT,
+  ShadowFeature,
   MaterialRegistry,
   POOL_EVICT_FRAMES,
   RenderContext,
@@ -344,3 +347,159 @@ describe('RenderContext: 장면 → 그리기', () => {
   });
 });
 
+
+const LIT: MaterialType = {
+  name: 'test.lit',
+  params: [{ name: 'color', type: 'vec3f', default: [1, 1, 1] }],
+  vertex: ['position'],
+  optionalVertex: ['normal'],
+  shader: '#import test.light\n@vertex fn vs(v: VertexIn) -> @builtin(position) vec4f { return frame.viewProjection * modelMatrix(v) * vec4f(v.position, 1.0); }\n@fragment fn fs() -> @location(0) vec4f { return vec4f(material.color * lightAmount(), 1.0); }',
+};
+
+describe('셰이더 조각 모음 (#import)', () => {
+  it('템플릿의 #import를 펼쳐 조립하고, 콘텐츠를 바꾸면 콘텐츠 조각을 지운다', async () => {
+    const fake = fakeGpu();
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    render.shaders.register({ name: 'test.light', source: 'fn lightAmount() -> f32 { return frame.lightColor.x * passData.shadowParams.x; }' });
+    render.materials.register(LIT);
+    render.addScene(new Scene().add(new Mesh(boxGeometry(), new Material('test.lit'))));
+    render.render(VIEW);
+    await flush();
+    expect(render.render(VIEW).draws).toBe(1);
+    expect(errors).toEqual([]);
+    render.reset();
+    expect(render.shaders.names).toEqual([]);
+    // 조각이 없으면 그리지 않고 한 번 알린다
+    render.materials.register(LIT);
+    render.addScene(new Scene().add(new Mesh(boxGeometry(), new Material('test.lit'))));
+    expect(render.render(VIEW)).toMatchObject({ draws: 0, failed: 1 });
+    expect(String(errors[0])).toMatch(/test.light이 등록되지 않았습니다/);
+  });
+});
+
+describe('빛 묶음 (SceneLights)', () => {
+  it('묶음이 없으면 환경의 해·하늘·땅을, 있으면 묶음의 해·판 광원·톤 매핑을 프레임 uniform에 쓴다', async () => {
+    const fake = fakeGpu();
+    const render = new RenderContext(fake.gpu);
+    render.addScene(new Scene().add(new Mesh(boxGeometry(), new Material('unlit'))));
+    render.render(VIEW);
+    const frame = () => fake.buffer('frame uniforms')!;
+    const at = (name: string) => FRAME_LAYOUT.slot(name).offset / 4;
+    expect([...frame().subarray(at('skyColor'), at('skyColor') + 3)].map((x) => +x.toFixed(2))).toEqual([0.5, 0.6, 0.7]);
+    expect(frame()[at('lightDirection') + 1]).toBeCloseTo(1);
+    expect(frame()[at('panelCount')]).toBe(0);
+
+    const lights = new SceneLights()
+      .setSun([1, 0, 0], [2, 2, 2])
+      .setPanels([{ position: [0, 1, 0], normal: [0, 0, 3], color: [4, 5, 6] }], 0.3);
+    render.lights = lights;
+    render.tone = { kind: 1, exposure: 1.5, saturation: 0.9, contrast: 1.1 };
+    render.render(VIEW);
+    expect(frame()[at('lightDirection')]).toBeCloseTo(1);
+    expect(frame()[at('lightColor')]).toBe(2);
+    expect(frame()[at('panelCount')]).toBe(1);
+    expect(frame()[at('panelSize')]).toBeCloseTo(0.3);
+    expect([...frame().subarray(at('panelNormal'), at('panelNormal') + 3)]).toEqual([0, 0, 1]);
+    expect([...frame().subarray(at('panelColor'), at('panelColor') + 3)]).toEqual([4, 5, 6]);
+    expect([...frame().subarray(at('tone'), at('tone') + 4)].map((x) => +x.toFixed(2))).toEqual([1, 1.5, 0.9, 1.1]);
+    expect(() => lights.setPanels(new Array(4).fill({ position: [0, 0, 0], normal: [0, 1, 0], color: [1, 1, 1] }))).toThrow(/3개까지/);
+  });
+});
+
+describe('그림자 기능 (ShadowFeature)', () => {
+  function shadowScene() {
+    const scene = new Scene('shadow');
+    const ground = new Mesh(planeGeometry({ width: 10, height: 10 }).rotateX(-Math.PI / 2), new Material('test.lit'), 'ground');
+    ground.receiveShadow = true;
+    const boxes = new InstanceSet(boxGeometry(), new Material('test.lit'), ['instanceMatrix', 'instanceColor'], 4, 'boxes');
+    boxes.castShadow = true;
+    boxes.setCount(2);
+    for (let i = 0; i < 2; i++) boxes.setMatrix(i, [i, 0.5, 0], [0, 0, 0, 1], 1).setColor(i, [1, 0, 0]);
+    const glass = new Mesh(boxGeometry(), new Material('unlit', { opacity: 0.5 }), 'glass');
+    glass.castShadow = true;
+    scene.add(ground, boxes, glass);
+    return { scene, ground, boxes, glass };
+  }
+
+  async function setup(withShadow: boolean) {
+    const fake = fakeGpu();
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    render.shaders.register({ name: 'test.light', source: 'fn lightAmount() -> f32 { return receivedShadow(vec3f(0.0), vec3f(0.0, 1.0, 0.0)); }' });
+    render.materials.register(LIT);
+    const parts = shadowScene();
+    render.addScene(parts.scene);
+    const lights = SceneLights.fromEnvironment(VIEW.environment);
+    if (withShadow) lights.setShadow({ center: [0, 0, 0], radius: 6 });
+    render.lights = lights;
+    const shadow = new ShadowFeature({ size: 512 });
+    render.enable(shadow);
+    render.render(VIEW);
+    await flush();
+    render.render(VIEW);
+    await flush();
+    const earlier = fake.calls.splice(0);
+    const stats = render.render(VIEW);
+    return { fake, render, stats, shadow, errors, earlier, ...parts };
+  }
+
+  it('그림자를 드리우는 불투명 노드만 깊이 그림에 먼저 그리고, 메인 패스가 그 그림을 패스 묶음으로 읽는다', async () => {
+    const { fake, stats, errors, shadow, earlier } = await setup(true);
+    expect(errors).toEqual([]);
+    expect(stats).toMatchObject({ draws: 3, pending: 0 });
+    const passes = fake.calls.filter((c) => c.startsWith('beginRenderPass'));
+    expect(passes).toEqual(['beginRenderPass sun shadow map [depth]', 'beginRenderPass scene msaa color']);
+    // 깊이 패스에는 상자 인스턴스만 (바닥은 드리우지 않고, 반투명 유리는 재질이 드리우지 않는다)
+    const depthDraws = fake.calls.slice(0, fake.calls.indexOf('beginRenderPass scene msaa color')).filter((c) => c.startsWith('draw'));
+    expect(depthDraws).toEqual(['drawIndexed 36x2']);
+    // 그림자 묶음은 한 번 만들어 프레임마다 다시 쓴다
+    expect(countOf([...earlier, ...fake.calls], 'createBindGroup pass (shadow)')).toBe(1);
+    expect(fake.calls.filter((c) => c.startsWith('setBindGroup 1'))).toHaveLength(2);
+    // 바닥 받기 표시, 빛 행렬
+    const objects = fake.buffer('object uniforms')!;
+    const flags = [0, 1, 2].map((slot) => objects[slot * 64 + 32]);
+    expect(flags).toContain(1);
+    const sun = fake.buffer('sun shadow uniforms')!;
+    expect(sun[PASS_LAYOUT.slot('shadowParams').offset / 4]).toBe(1);
+    expect(sun[PASS_LAYOUT.slot('shadowParams').offset / 4 + 3]).toBeCloseTo(1 / 512);
+    // 둘레 가운데는 깊이 그림 가운데로 간다
+    const center = shadow.matrix.transformPoint([0, 0, 0]);
+    expect(center[0]).toBeCloseTo(0);
+    expect(center[1]).toBeCloseTo(0);
+    expect(center[2]).toBeGreaterThan(0);
+    expect(center[2]).toBeLessThan(1);
+  });
+
+  it('깊이만 그리는 변형은 조각 단계 없이 따로 컴파일한다', async () => {
+    const fake = fakeGpu();
+    const render = new RenderContext(fake.gpu);
+    render.shaders.register({ name: 'test.light', source: 'fn lightAmount() -> f32 { return 1.0; }' });
+    render.materials.register(LIT);
+    render.addScene(shadowScene().scene);
+    render.lights = SceneLights.fromEnvironment(VIEW.environment).setShadow({ center: [0, 0, 0], radius: 6 });
+    render.enable(new ShadowFeature());
+    render.render(VIEW);
+    await flush();
+    expect(fake.calls.filter((c) => c.startsWith('pipeline'))).toEqual(
+      expect.arrayContaining(['pipeline test.lit', 'pipeline test.lit (sun shadow) [depth only]', 'pipeline unlit']),
+    );
+    expect(fake.calls.filter((c) => c.startsWith('pipeline unlit (sun shadow)'))).toEqual([]);
+  });
+
+  it('둘레가 없으면 깊이 그림을 그리지 않고 그림자 없는 패스 묶음을 꽂는다', async () => {
+    const { fake, stats, earlier } = await setup(false);
+    expect(stats.draws).toBe(3);
+    expect(fake.calls.filter((c) => c.startsWith('beginRenderPass'))).toEqual(['beginRenderPass scene msaa color']);
+    expect(countOf([...earlier, ...fake.calls], 'createBindGroup pass (shadow)')).toBe(0);
+    expect(countOf(earlier, 'createBindGroup pass (no shadow)')).toBe(1);
+  });
+
+  it('기능을 끄면 깊이 그림과 버퍼를 놓는다', async () => {
+    const { fake, render } = await setup(true);
+    const before = fake.textures().destroyed;
+    render.disable('shadow');
+    expect(fake.textures().destroyed).toBe(before + 1);
+    expect(fake.calls).toContain('destroyBuffer sun shadow uniforms');
+  });
+});

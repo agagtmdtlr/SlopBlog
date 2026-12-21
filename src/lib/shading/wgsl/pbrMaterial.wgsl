@@ -1,0 +1,132 @@
+// 공용 PBR 재질 템플릿 (재질 타입 `pbr`, `materials.ts`). TSL판 `styles/pbr/pbrNodeMaterial.ts`의 식을 따른다 (docs/lib/shading/wgsl.md):
+// 금속성·거칠기 직사광(해, 그림자 받기) + 판 광원 + 하늘·땅 반구 앰비언트 + 스스로 내는 빛, 노출, 프레임 톤 매핑.
+// 변형: MAP(바탕색 그림, sRGB), NORMAL_MAP, METAL_ROUGH_MAP(초록 거칠기·파랑 금속), SURFACE(절차 무늬, `material.surface` 번호),
+// WEAR(해진 느낌, 그림 `wear`), SHEEN(천 광택), TRANSLUCENCY(뒤에서 비침), ALPHA_TEST(바탕색 그림 알파로 버리기), MAP_BUMP(그림 밝기 요철).
+// 환경 큐브 맵(방 빛)·하늘 가림·가림 그림은 그 콘텐츠를 옮길 때 더한다 (단계 6).
+// 화면에는 톤 매핑한 선형 색을 sRGB로 바꿔 낸다 (gpu 길 캔버스는 sRGB 형식이 아니다).
+#import color, pbr, surface, wear
+
+struct VertexOut {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+  @location(1) normal: vec3f,
+  @location(2) uv: vec2f,
+  @location(3) localPosition: vec3f,
+  @location(4) localNormal: vec3f,
+  @location(5) color: vec3f,
+}
+
+@vertex
+fn vs(v: VertexIn) -> VertexOut {
+  let model = modelMatrix(v);
+  let world = model * vec4f(v.position, 1.0);
+  var out: VertexOut;
+  out.clip = frame.viewProjection * world;
+  out.world = world.xyz;
+  out.normal = normalMatrix(v) * vertexNormal(v);
+  out.uv = vertexUv(v);
+  // 무늬·해짐은 물체 자체 좌표에 붙는다 (객체 크기만 곱한다: 인스턴스·노드가 움직여도 무늬가 따라간다)
+  out.localPosition = v.position * length(object.world[0].xyz);
+  out.localNormal = vertexNormal(v);
+  out.color = select(material.baseColor, instanceColor(v), INSTANCE_COLOR) * vertexColor(v).rgb;
+  return out;
+}
+
+/// 접선 공간 법선(mapN)을 화면 미분으로 만든 접선 틀로 돌린다 (Schüler의 cotangent frame)
+fn perturbNormal(n: vec3f, pos: vec3f, uv: vec2f, mapN: vec3f) -> vec3f {
+  let q0 = dpdx(pos);
+  let q1 = dpdy(pos);
+  let st0 = dpdx(uv);
+  let st1 = dpdy(uv);
+  let q1perp = cross(q1, n);
+  let q0perp = cross(n, q0);
+  let t = q1perp * st0.x + q0perp * st1.x;
+  let b = q1perp * st0.y + q0perp * st1.y;
+  let scale = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
+  return normalize(mat3x3f(t * scale, b * scale, n) * mapN);
+}
+
+@fragment
+fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  let world = input.world;
+  let geometryNormal = select(-normalize(input.normal), normalize(input.normal), front);
+  var n = geometryNormal;
+  let v = normalize(frame.cameraPosition - world);
+  var base = input.color;
+  var metallic = material.metallic;
+  var roughness = material.roughness;
+  var alpha = 1.0;
+
+  if (MAP) {
+    let texel = textureSample(mapTexture, mapSampler, input.uv);
+    alpha = texel.a;
+    let texLinear = srgbToLinear(texel.rgb);
+    base *= texLinear;
+    if (MAP_BUMP) {
+      // 밝기는 선형이라 어두운 쪽이 몰리므로 제곱근으로 펴서 높이로 쓴다 (월드 단위)
+      n = surfaceBump(n, world, sqrt(luminance(texLinear)), material.mapBump / material.metersPerUnit);
+    }
+  }
+  if (METAL_ROUGH_MAP) {
+    let mr = textureSample(metalRoughTexture, metalRoughSampler, input.uv);
+    roughness *= mr.g;
+    metallic *= mr.b;
+  }
+  if (NORMAL_MAP) {
+    // 화면 미분 접선 틀은 v가 그림 위쪽을 향하므로 glTF 그림의 초록을 뒤집는다 (three GLTFLoader와 같다)
+    let raw = textureSample(normalMapTexture, normalMapSampler, input.uv).xyz * 2.0 - 1.0;
+    let mapN = vec3f(raw.xy * vec2f(material.normalScale, -material.normalScale), raw.z);
+    n = perturbNormal(n, world, input.uv, mapN);
+  }
+  if (SURFACE) {
+    // 무늬를 끈 번호(-1)는 값을 그대로 둔다. 무늬의 요철 높이는 미터라서 월드 단위로 바꿔 넘긴다
+    var pattern = SurfaceSample(1.0, 0.0, roughness, metallic, 0.0);
+    if (material.surface >= 0.0) {
+      pattern = surfacePattern(i32(material.surface + 0.5), input.localPosition * material.metersPerUnit, normalize(input.localNormal), vec3f(1.0, 0.0, 0.0));
+    }
+    base *= pattern.tone;
+    roughness = pattern.roughness;
+    metallic = pattern.metallic;
+    n = surfaceBump(n, world, pattern.height, pattern.bump / material.metersPerUnit);
+  }
+  if (WEAR) {
+    let q = input.localPosition * material.metersPerUnit / material.wearTile;
+    let wearSample = wearTriplanar(wearTexture, wearSampler, q, input.localNormal);
+    let edge = wearEdge(geometryNormal, world, material.metersPerUnit, wearSample);
+    roughness = wearRoughness(roughness, wearSample, material.wearWeights, material.wearEdge, edge, material.wearStrength);
+  }
+
+  let l = frame.lightDirection;
+  let lightColor = frame.lightColor * receivedShadow(world, geometryNormal);
+  var direct = pbrDirect(n, v, l, base, metallic, roughness, lightColor);
+  if (SHEEN) {
+    direct += pbrSheen(n, v, l, material.sheen, material.sheenRoughness, lightColor);
+  }
+  if (TRANSLUCENCY) {
+    // 비침: 요철을 넣지 않은 면 법선으로 뒤에서 든 몫을 잰다
+    direct += base * material.translucency * lightColor * max(dot(-geometryNormal, l), 0.0);
+  }
+  direct += pbrPanels(n, v, world, base, metallic, roughness);
+
+  var ambient = pbrAmbient(n, v, frame.up, base, metallic, roughness, frame.skyColor, frame.groundColor);
+  if (SHEEN) {
+    ambient += pbrSheenAmbient(n, v, material.sheen, mix(frame.groundColor, frame.skyColor, dot(n, frame.up) * 0.5 + 0.5));
+  }
+  var color = (direct + ambient + material.emissive) * material.exposure;
+  var outAlpha = 1.0;
+  if (material.opacity < 1.0) {
+    // 반사만 따로 구한다: 바탕색이 검으면 유전체는 반사(F0 4%)만 남는다. 퍼지는 빛은 알파만큼, 반사는 그대로 더한다 (미리 곱한 알파)
+    let black = vec3f(0.0);
+    var reflection = pbrDirect(n, v, l, black, 0.0, roughness, lightColor) + pbrPanels(n, v, world, black, 0.0, roughness);
+    reflection += pbrAmbient(n, v, frame.up, black, 0.0, roughness, frame.skyColor, frame.groundColor);
+    reflection *= material.exposure;
+    outAlpha = mix(material.opacity, 1.0, grazing(max(dot(n, v), 0.0), 5.0));
+    color = (color - reflection) * outAlpha + reflection;
+  }
+  if (ALPHA_TEST && alpha < material.alphaTest) {
+    discard;
+  }
+  let mapped = toneMap(color);
+  // 톤 매핑 없음(2)은 HDR 타깃에 그리고 후처리가 노출·톤을 맡으므로 선형 그대로 낸다
+  return vec4f(select(linearToSrgb(mapped), mapped, frame.tone.x > 1.5), outAlpha);
+}

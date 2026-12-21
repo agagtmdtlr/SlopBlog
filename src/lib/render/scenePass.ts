@@ -19,6 +19,8 @@ export class ScenePass implements RenderPass {
   /** 푼 그림이 갈 곳. `null`이면 캔버스 */
   output: TextureHandle | null = null;
   private color: TextureHandle | null = null;
+  /** 이번 프레임에 앞 패스의 결과(그림자 지도 따위)를 읽는다고 밝힐 것. `setup`에서 비운다 */
+  private reads: TextureHandle[] = [];
   private depth!: TextureHandle;
   private target!: TextureHandle;
 
@@ -27,7 +29,14 @@ export class ScenePass implements RenderPass {
     readonly samples: number = MSAA_SAMPLES,
   ) {}
 
+  /** 이번 프레임에 이 자원을 읽는다 (그 자원을 쓰는 패스가 먼저 돈다). 메인 패스를 더하기 전(`beforeScene`)에 부른다 */
+  read(handle: TextureHandle): void {
+    this.reads.push(handle);
+  }
+
   setup(builder: PassBuilder): void {
+    for (const handle of this.reads) builder.read(handle);
+    this.reads = [];
     this.color = this.samples > 1 ? builder.create({ label: 'scene msaa color', format: 'canvas', samples: this.samples }) : null;
     this.depth = builder.create({ label: 'scene depth', format: DEPTH_FORMAT, samples: this.samples });
     this.target = builder.write(this.output ?? builder.canvas);

@@ -1,0 +1,31 @@
+/**
+ * 공용 PBR 기본값 (three.js 없이 읽는다: gpu 길 재질 타입 `lib/shading/wgsl`과 튜닝 스키마가 쓴다). `pbrMaterial.ts`가 다시 내보낸다.
+ */
+export const PBR_DEFAULTS = {
+  baseColor: [0.8, 0.8, 0.8] as const,
+  metallic: 0,
+  roughness: 0.5,
+  emissive: [0, 0, 0] as const,
+  lightColor: [1.6, 1.6, 1.6] as const,
+  skyColor: [0.35, 0.4, 0.5] as const,
+  groundColor: [0.15, 0.13, 0.1] as const,
+  up: [0, 1, 0] as const,
+  exposure: 1,
+  surface: -1,
+  metersPerUnit: 1,
+  opacity: 1,
+  envIntensity: 0,
+  envMaxLod: 8,
+  mapBump: 0,
+  normalScale: 1,
+  alphaTest: 0,
+  shadowBias: 0.0005,
+  shadowNormalBias: 0.02,
+  occlusionBias: 0.05,
+  occlusionStrength: 1,
+  sheen: [0, 0, 0] as const,
+  sheenRoughness: 0.5,
+  translucency: [0, 0, 0] as const,
+  wearTile: 0.15,
+  wearStrength: 1,
+};

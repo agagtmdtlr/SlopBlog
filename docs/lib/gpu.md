@@ -64,7 +64,7 @@ GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 �
 
 ## uniform 레이아웃
 
-- `UniformLayout(struct 이름, 스키마)`: 스키마 `{ name, type, default? }`에서 WGSL 정렬 규칙대로 바이트 위치와 `struct` 글(`wgsl`)을 만든다. 크기는 16바이트 배수. 형: `f32 i32 u32 vec2f vec3f vec4f mat3x3f mat4x4f` (배열은 아직 없다).
+- `UniformLayout(struct 이름, 스키마)`: 스키마 `{ name, type, default? }`에서 WGSL 정렬 규칙대로 바이트 위치와 `struct` 글(`wgsl`)을 만든다. 크기는 16바이트 배수. 형: `f32 i32 u32 vec2f vec3f vec4f mat3x3f mat4x4f`. 배열은 한 줄의 `count`로 (`array<vec4f, 3>`): uniform 배열은 원소 보폭이 16바이트 배수여야 해서 `vec4f`·`mat4x4f`만 받고, 값은 원소를 이어 붙인 수 목록이다 (단계 4, 판 광원).
 - `UniformBlock(layout)`: 값 한 벌. `Float32Array` 하나에 이름으로 쓰고(`set`), 바뀐 바이트 범위만 `flush`로 올린다. 같은 값이면 올리지 않고 `version`도 그대로다. `mat3x3f`는 9개를 받아 열마다 빈 칸을 둔다.
 - 셰이더는 struct 글을 앞에 붙여 이름으로 읽는다. render 층의 셰이더 조립이 재질 타입 스키마로 이 글을 만들어 붙인다 ([render.md](render.md) "셰이더 조립"). 튜닝·편집기도 같은 이름을 쓴다.
 

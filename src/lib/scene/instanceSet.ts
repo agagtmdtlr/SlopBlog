@@ -34,6 +34,10 @@ export class InstanceSet extends Node {
   version = 0;
   /** 인스턴스 전체를 담는 구 (노드 좌표). `null`이면 고르지 않고 늘 그린다 */
   bounds: Sphere | null = null;
+  /** 그림자 기능(`ShadowFeature`)의 깊이 그림에 그린다 */
+  castShadow = false;
+  /** 재질이 해 그림자를 받는다 (객체 uniform `object.flags.x`) */
+  receiveShadow = false;
 
   constructor(
     public geometry: Geometry,

@@ -8,3 +8,4 @@ export { Mesh } from './mesh';
 export { InstanceSet, INSTANCE_SEMANTICS, MATRIX_AND_COLOR, type InstanceAttribute, type InstanceSemantic } from './instanceSet';
 export { Material, type MaterialValue, type MaterialDefine } from './material';
 export { Camera } from './camera';
+export { SceneLights, MAX_PANEL_LIGHTS, type PanelLight, type SunShadow } from './lights';

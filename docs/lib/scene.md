@@ -1,8 +1,8 @@
 # scene 층 (`lib/scene/`)
 
-무엇을 그릴지 담는 데이터: 노드 트리, 메시, 인스턴스 묶음, 재질 값, 카메라. GPU·DOM·three.js를 모른다. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3판이고, 모양([geometry.md](geometry.md))·수학([math.md](math.md))·그림([texture.md](texture.md))과 함께 scene 층이다. 그리는 쪽은 [render.md](render.md).
+무엇을 그릴지 담는 데이터: 노드 트리, 메시, 인스턴스 묶음, 재질 값, 카메라, 빛 묶음. GPU·DOM·three.js를 모른다. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3판이고, 모양([geometry.md](geometry.md))·수학([math.md](math.md))·그림([texture.md](texture.md))과 함께 scene 층이다. 그리는 쪽은 [render.md](render.md).
 
-- **기준:** main `20c31c3` + 단계 3 (2026-12-21)
+- **기준:** main `4ac0294` + 단계 4 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "구조" (계층 규칙 `src/layers.test.ts`: scene 층은 gpu·render 층을 가져오지 않는다)
 
 ## 한눈에
@@ -17,10 +17,21 @@
 |---|---|
 | `Node` | 자리·회전(사원수)·크기, 자식, `visible`, `name`, `userData`. `setPosition`·`setQuaternion`·`setScale`로 바꾼다 (같은 값이면 더럽히지 않는다). `add`는 다른 부모에서 옮기고 고리를 막는다 |
 | `Scene` | 장면 뿌리. `RenderContext.addScene`으로 더한 차례대로 같은 메인 패스에 그린다 |
-| `Mesh` | 지오메트리 하나 + 재질 하나. `frustumCulled`(기본 켬), 그림자 표시(`castShadow`·`receiveShadow`, 단계 4) |
-| `InstanceSet` | 같은 모양 여러 번. 속성은 의미 목록(`instanceMatrix` 16·`instanceColor` 3·`instanceData` 4)으로 정하고 `Float32Array` 하나에 칸마다 끼운다. `setCount`(모자라면 두 배로, 앞 값 지킴)·`setMatrix`·`setColor`·`setData`가 `version`을 올린다. `bounds`(노드 좌표 구)가 있으면 통째로 고른다 |
+| `Mesh` | 지오메트리 하나 + 재질 하나. `frustumCulled`(기본 켬), 그림자 표시(`castShadow`·`receiveShadow`, 기본 끔, render.md "그림자") |
+| `InstanceSet` | 같은 모양 여러 번. 속성은 의미 목록(`instanceMatrix` 16·`instanceColor` 3·`instanceData` 4)으로 정하고 `Float32Array` 하나에 칸마다 끼운다. `setCount`(모자라면 두 배로, 앞 값 지킴)·`setMatrix`·`setColor`·`setData`가 `version`을 올린다. `bounds`(노드 좌표 구)가 있으면 통째로 고른다. 그림자 표시는 `Mesh`와 같다 |
 | `Material` | 타입 이름(render 층에 등록한 `MaterialType`) + 값 + 텍스처 + 변형. 값이 바뀌면 `version`, 텍스처·변형이 바뀌면 `layoutVersion` |
+| `SceneLights` | 빛 묶음 (아래 "빛 묶음") |
 | `Camera` | 자리·바라보는 점·위쪽·시야·near·far. `setFromView(CameraView)`로 실행 틀의 값을 받고 `update(aspect)`가 뷰·투영(깊이 0~1)·투영×뷰를 만든다 |
+
+## 빛 묶음
+
+`SceneLights`(`lights.ts`, 계획 "핵심 객체"의 `SceneLights`): 한 장면의 빛을 한곳에 모은 데이터. 콘텐츠가 `RenderContext.lights`에 두면 render 층이 프레임 uniform에 쓰고 모든 재질이 같이 읽는다 (render.md "빛 묶음").
+
+- 해: `setSun(방향, 색)` (방향은 표면에서 빛 쪽, 길이 상관없음, 색은 선형 RGB), 그림자 둘레 `setShadow({ center, radius, bias?, normalBias? })`.
+- 앰비언트: `setAmbient(하늘, 땅, 위쪽?)`. 방 빛 세기 `setRoom(n)` (환경 큐브 맵을 옮기는 단계 6에서 쓴다).
+- 판 광원: `setPanels([{ position, normal, color }], 크기)`, 최대 `MAX_PANEL_LIGHTS`(3, three 길 `PBR_SCREEN_LIGHTS`). 넘으면 예외.
+- `SceneLights.fromEnvironment(environment)`: 실행 틀의 `Environment`에서 해·하늘·땅을 옮겨 담는다. 묶음이 없으면 render 층이 이것으로 채운다.
+- 값이 바뀔 때만 `version`이 오른다. three 길의 `lib/shading/sceneLights.ts`(텍스처·공유 uniform이 three 객체)는 단계 8까지 그대로다.
 
 ## 월드 행렬
 

@@ -30,12 +30,13 @@
 | 입력과 조작 | 키보드·마우스(PC 전용), `WalkFlyControls`, 일시 정지 화면 | [engine/input.md](engine/input.md) |
 | three.js 렌더러 | `runtime/render/`, `Graphics`, `RenderLayer`, three.js와 우리 코드의 경계, 셰이더 규약, 색공간, 브라우저 확인 | [engine/rendering.md](engine/rendering.md) |
 | 순수 WebGPU 길 | `lib/gpu/`, `GpuContext`·`PipelineCache`·`VertexLayout`·`UniformLayout`·정렬 키·`GpuFrame`, `?engine=gpu`, 번들 표 `tools/gpu` | [lib/gpu.md](lib/gpu.md) |
-| render 층 | `lib/render/`, `RenderContext`·`MaterialType`·셰이더 조립·`RenderQueue`·`RenderGraph`·`RenderFeature`, 장치 손실 뒤 이어 그리기 | [lib/render.md](lib/render.md) |
-| scene 층 | `lib/scene/`, `Node`·`Scene`·`Mesh`·`InstanceSet`·`Material`·`Camera`, `version`·`userData` | [lib/scene.md](lib/scene.md) |
+| render 층 | `lib/render/`, `RenderContext`·`MaterialType`·`#import` 조립·`RenderGraph`·`RenderFeature`·`ShadowFeature`, 장치 손실 | [lib/render.md](lib/render.md) |
+| scene 층 | `lib/scene/`, `Node`·`Scene`·`Mesh`·`InstanceSet`·`Material`·`Camera`·`SceneLights`, `version`·`userData` | [lib/scene.md](lib/scene.md) |
 | 지오메트리 | `lib/geometry/`, `Geometry`·`vertexStreams`, three와 같은 빌더 18종, 곡선·`Shape`, `mergeGeometries`, 종류 등록부 | [lib/geometry.md](lib/geometry.md) |
 | 수학 | `lib/math/`, `Vec3`·`Quat`·`Mat4` 튜플, `Matrix4`·`Euler`·`Color`·`Box3`·`Ray`·`Frustum`, 깊이 범위 | [lib/math.md](lib/math.md) |
 | 그림 텍스처 | `lib/texture/`, `ImageTexture`·`CanvasTexture`, 설정 pixelated·mipmaps·repeat, gpu 올리기 `GpuImageTexture` | [lib/texture.md](lib/texture.md) |
 | 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, TSL 조립 모듈(해시·노이즈·안개), 재질 프리셋·`pbrLookSlot`, 해진 느낌 `wear` | [lib/shading.md](lib/shading.md) |
+| 공용 셰이더 WGSL판 | `lib/shading/wgsl/`, `installShading`, 조각 `*.wgsl`, 재질 타입 `toon`·`outline`·`pbr`, GPU 없는 WGSL 검사 | [lib/shading/wgsl.md](lib/shading/wgsl.md) |
 | 장면 광원 묶음 | `SceneLights`, `lights`, `roomBoost`, `HOME_LIGHTS`·`ROOM_BOOST`, 해·방 빛·판 광원 한곳에 | [lib/sceneLights.md](lib/sceneLights.md) |
 | 스크린 스페이스 후처리 | `lib/shading/post/`, `NodeScreenPassChain`, `post.chain`, SSAO·DOF·빛줄기·블룸·HDR 카메라, 결정 P | [lib/screenPass.md](lib/screenPass.md) |
 | 멈춘 메시 묶기 | `lib/shading/batching/`, `StaticBatcher`, `BatchPlanner`, 그리기 호출 줄이기, `PBR_BAKED_LOCAL`, `?batch=off` | [lib/batching.md](lib/batching.md) |

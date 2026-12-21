@@ -10,8 +10,9 @@ export class Mesh extends Node {
   override readonly kind: NodeKind = 'mesh';
   /** 경계 구가 화면 밖이면 그리지 않는다 */
   frustumCulled = true;
-  /** 그림자 기능(단계 4)이 읽는다 */
+  /** 그림자 기능(`ShadowFeature`)의 깊이 그림에 그린다 */
   castShadow = false;
+  /** 재질이 해 그림자를 받는다 (객체 uniform `object.flags.x`) */
   receiveShadow = false;
 
   constructor(

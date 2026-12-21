@@ -10,6 +10,9 @@ export function fakeGpu(options: { width?: number; height?: number } = {}) {
   let lost = false;
   const lostListeners = new Set<(message: string) => void>();
   let created = 0;
+  /** 버퍼 이름 → 지금 내용 (writeBuffer를 따라 적는다, 시험이 uniform 값을 읽는다) */
+  const contents = new Map<string, Float32Array>();
+  const bufferNames = new WeakMap<object, string>();
   let destroyed = 0;
   const canvas = { width: options.width ?? 800, height: options.height ?? 600, clientWidth: options.width ?? 800, clientHeight: options.height ?? 600 };
   const passEncoder = () => ({
@@ -24,7 +27,15 @@ export function fakeGpu(options: { width?: number; height?: number } = {}) {
   const device = {
     limits: { minUniformBufferOffsetAlignment: 256 },
     queue: {
-      writeBuffer: (_b: unknown, offset: number, _d: unknown, _o: number, size: number) => calls.push(`writeBuffer ${offset}+${size}`),
+      writeBuffer: (b: object, offset: number, d: ArrayBuffer | ArrayBufferView, o: number, size: number) => {
+        calls.push(`writeBuffer ${offset}+${size}`);
+        const name = bufferNames.get(b);
+        const target = name ? contents.get(name) : undefined;
+        if (target && offset % 4 === 0 && size % 4 === 0) {
+          const bytes = ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset + (o ?? 0), size) : new Uint8Array(d, o ?? 0, size);
+          new Uint8Array(target.buffer).set(bytes, offset);
+        }
+      },
       writeTexture: () => calls.push('writeTexture'),
       copyExternalImageToTexture: () => calls.push('copyImage'),
       submit: () => calls.push('submit'),
@@ -32,7 +43,15 @@ export function fakeGpu(options: { width?: number; height?: number } = {}) {
     },
     createBuffer: (d: GPUBufferDescriptor) => {
       calls.push(`createBuffer ${d.label ?? ''} ${d.size}`);
-      return { size: d.size, destroy: () => calls.push(`destroyBuffer ${d.label ?? ''}`) };
+      const buffer = { size: d.size, destroy: () => calls.push(`destroyBuffer ${d.label ?? ''}`) };
+      if (d.label) {
+        bufferNames.set(buffer, d.label);
+        const old = contents.get(d.label);
+        const data = new Float32Array(Math.ceil(d.size / 4));
+        if (old) data.set(old.subarray(0, Math.min(old.length, data.length)));
+        contents.set(d.label, data);
+      }
+      return buffer;
     },
     createTexture: (d: GPUTextureDescriptor) => {
       created++;
@@ -48,15 +67,16 @@ export function fakeGpu(options: { width?: number; height?: number } = {}) {
     },
     createPipelineLayout: () => ({}),
     createRenderPipelineAsync: async (d: GPURenderPipelineDescriptor) => {
-      calls.push(`pipeline ${d.label ?? ''}`);
+      calls.push(`pipeline ${d.label ?? ''}${d.fragment ? '' : ' [depth only]'}`);
       if (failing.has(d.label ?? '')) throw new Error(`셰이더 오류 (${d.label})`);
       return { label: d.label };
     },
     createQuerySet: () => ({ destroy() {} }),
     createCommandEncoder: () => ({
       beginRenderPass: (d: GPURenderPassDescriptor) => {
-        const color = [...d.colorAttachments][0] as GPURenderPassColorAttachment;
-        calls.push(`beginRenderPass ${(color.view as { label?: string }).label ?? ''}`);
+        const color = [...d.colorAttachments][0] as GPURenderPassColorAttachment | undefined;
+        const view = color ? color.view : d.depthStencilAttachment?.view;
+        calls.push(`beginRenderPass ${(view as { label?: string } | undefined)?.label ?? ''}${color ? '' : ' [depth]'}`);
         return passEncoder();
       },
       resolveQuerySet: () => {},
@@ -95,6 +115,8 @@ export function fakeGpu(options: { width?: number; height?: number } = {}) {
       for (const listener of [...lostListeners]) listener('시험');
     },
     textures: () => ({ created, destroyed }),
+    /** 이름 붙은 버퍼의 지금 내용 (수로 본다) */
+    buffer: (label: string) => contents.get(label),
   };
 }
 

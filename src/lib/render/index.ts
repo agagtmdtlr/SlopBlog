@@ -3,7 +3,10 @@
  * 재질 타입 등록·셰이더 조립·GPU 짝·그리기 목록·렌더 그래프·기능과, 콘텐츠에 여는 창구 `RenderContext`. three.js를 쓰지 않는다.
  */
 export { RenderContext, type RenderContextOptions } from './renderContext';
-export { SceneRenderer, NO_TIMER, vertexSemantics, type RenderStats, type RenderTimer } from './sceneRenderer';
+export { SceneRenderer, NO_TIMER, DEFAULT_TONE, vertexSemantics, type RenderStats, type RenderTimer, type ToneMapping } from './sceneRenderer';
+export { ShaderLibrary, type ShaderChunk } from './shaderLibrary';
+export { DrawView, type DrawViewDesc } from './drawView';
+export { ShadowFeature, DepthViewPass, SHADOW_DEFAULTS, shadowCamera, type ShadowFeatureOptions } from './features/shadowFeature';
 export {
   MaterialRegistry,
   DEFAULT_MATERIAL_STATE,
@@ -16,8 +19,8 @@ export {
   type TextureSlot,
 } from './materialType';
 export { UNLIT_MATERIAL } from './unlitMaterial';
-export { assembleShader, type ShaderVariant } from './shaderAssembly';
-export { FRAME_LAYOUT, OBJECT_LAYOUT, OBJECT_STRIDE } from './frameUniforms';
+export { assembleShader, type ShaderFlavor, type ShaderVariant } from './shaderAssembly';
+export { FRAME_LAYOUT, OBJECT_LAYOUT, OBJECT_STRIDE, PASS_GROUP, PASS_LAYOUT, SHADOW_DEPTH_FORMAT } from './frameUniforms';
 export { GeometryBuffers, EVICT_AFTER_FRAMES, type GpuGeometry } from './geometryBuffers';
 export { MaterialBindings, MaterialBinding, MAX_MATERIAL_ID } from './materialBindings';
 export { RenderQueue, DrawItem } from './renderQueue';
@@ -33,4 +36,4 @@ export {
   type TextureSize,
 } from './renderGraph';
 export { ScenePass, type SceneDrawer } from './scenePass';
-export type { FeatureFrame, RenderFeature } from './renderFeature';
+export type { FeatureFrame, FeaturePrepare, RenderFeature, ScenePassInputs, ViewDrawer } from './renderFeature';
