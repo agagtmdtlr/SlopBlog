@@ -45,6 +45,12 @@ export function windowMaskMatrix(sun: Vec3 = SUN_ON_DESK): Matrix4 {
   return onDesk.multiply(new Matrix4().makeRotationX(POSE.tiltX));
 }
 
+/**
+ * 창으로 든 노을이 공기 중에 보이는 빛 상자 (책상 판 좌표, 게임기 너비 1). z는 책상 면에서 위로 잰 높이.
+ * 왼쪽 창 벽에서 책상 위 공간을 지나 뒤 벽까지 덮는다 (2026-12-13, 방과 창을 만들며 게임기 둘레에서 넓혔다). 후처리 빛줄기가 두 길에서 읽는다.
+ */
+export const LIGHT_SHAFT_BOX = { x: [-8.5, 14], y: [-9, 4.2], z: [0, 15] } as const;
+
 /** gpu 길 재질이 꽂는 그림 이름표: 방 환경 큐브 맵과 창빛 가림 그림. 그리는 쪽이 실제 그림을 단다 */
 export const HOME_ENVIRONMENT = new TextureRef('home room environment', 'cube');
 export const HOME_LIGHT_MASK = new TextureRef('home window light mask');
