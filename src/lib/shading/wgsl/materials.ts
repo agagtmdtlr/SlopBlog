@@ -1,4 +1,5 @@
 import type { MaterialType } from '../../render';
+import { SAMPLERS } from '../../gpu';
 import type { Material } from '../../scene';
 import { PBR_DEFAULTS } from '../styles/pbr/pbrDefaults';
 import { TOON_DEFAULTS } from '../styles/toon/toonMaterial';
@@ -104,11 +105,18 @@ export const PBR_MATERIAL: MaterialType = {
     { name: 'wearStrength', type: 'f32', default: d.wearStrength },
     /** 해짐 그림 한 칸의 크기 (미터) */
     { name: 'wearTile', type: 'f32', default: d.wearTile },
+    /** 해를 받는 배율 (해 색에 곱한다, three 길 `lightColor` 덮어쓰기) */
+    { name: 'lightScale', type: 'f32', default: 1 },
+    /** 환경 맵 세기와 가장 흐린 밉 단계. ENV_MAP 변형을 켜야 읽는다 */
+    { name: 'envIntensity', type: 'f32', default: 1 },
+    { name: 'envMaxLod', type: 'f32', default: 8 },
+    /** 직사광 가림 그림의 자리 (월드 → 그림 uv). LIGHT_MASK 변형을 켜야 읽는다 */
+    { name: 'lightMaskMatrix', type: 'mat4x4f', default: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
   ],
-  textures: [{ name: 'map' }, { name: 'metalRough' }, { name: 'normalMap' }, { name: 'wear' }],
+  textures: [{ name: 'map' }, { name: 'metalRough' }, { name: 'normalMap' }, { name: 'wear' }, { name: 'env', dimension: 'cube' }, { name: 'lightMask', sampler: SAMPLERS.linearClamp }],
   vertex: ['position'],
   optionalVertex: ['normal', 'uv', 'color'],
-  defines: ['MAP', 'MAP_BUMP', 'METAL_ROUGH_MAP', 'NORMAL_MAP', 'SURFACE', 'WEAR', 'SHEEN', 'TRANSLUCENCY', 'ALPHA_TEST', 'DOUBLE_SIDED'],
+  defines: ['MAP', 'MAP_BUMP', 'METAL_ROUGH_MAP', 'NORMAL_MAP', 'SURFACE', 'WEAR', 'SHEEN', 'TRANSLUCENCY', 'ALPHA_TEST', 'DOUBLE_SIDED', 'ENV_MAP', 'LIGHT_MASK'],
   state: (material) => {
     const opacity = material.get('opacity');
     const cull: GPUCullMode = doubleSided(material) ? 'none' : 'back';

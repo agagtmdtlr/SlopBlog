@@ -1,13 +1,12 @@
 import { CanvasTexture, Matrix4, NoColorSpace, type Texture, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { LightMask } from '../../../../lib/shading';
-import { POSE } from '../layout';
-import { TUNED } from '../tuning';
 import { homeNodeShaders, } from './pbr';
 import { type ShadowTriangles } from './windowMaskGpu';
 import { canvasTexture } from './canvasTexture';
 
 import { WINDOW } from '../look/room';
+import { SUN_ON_DESK as LOOK_SUN, WINDOW_MASK_AREA, windowMaskMatrix } from '../look/homeLights';
 import { sashGlass, watchWindowOpen, windowOpenAmount, windowSashes } from '../look/sash';
 
 export { ROOM, WINDOW } from '../look/room';
@@ -18,14 +17,10 @@ export { sashGlass, sashSlide, setWindowOpenAmount, windowOpenAmount, windowOpen
  * 값은 튜닝 `windowSun.direction`(기본 (-0.871, -0.317, 0.375))이고 처음 한 번 읽는다 (가림 그림·그림자를 이 방향으로 맞추므로 바꾸면 다시 불러온다).
  * 월드 방향은 `duskRoom.ts`의 `DUSK.sunDirection`이다.
  */
-export const SUN_ON_DESK = new Vector3().fromArray(TUNED.windowSun.direction).normalize();
+export const SUN_ON_DESK = new Vector3(...LOOK_SUN);
 
-/** 그림이 덮는 창 면 범위: 창 구멍 둘레에 여백을 두어 커튼 자락이 다 들어오게 한다 */
-const MARGIN = 1.5;
-const AREA = {
-  y: [WINDOW.y[0] - MARGIN, WINDOW.y[1] + MARGIN],
-  z: [WINDOW.z[0] - MARGIN, WINDOW.z[1] + MARGIN],
-} as const;
+/** 그림이 덮는 창 면 범위 (`look/homeLights.ts`) */
+const AREA = WINDOW_MASK_AREA;
 const SIZE = 1024;
 
 // 창짝 자리·열린 몫은 `look/sash.ts`에 있다. 열린 몫이 바뀌면 움직이는 창짝 막대를 다시 그린다
@@ -397,19 +392,5 @@ const BEHIND_SIZE = 256;
 
 /** 월드 자리 → 창빛 그림 자리 (xy 0~1) */
 function maskMatrix(): Matrix4 {
-  // 판 좌표 p: 창 면 y = p.y + a (wallX − p.x), z = p.z + b (wallX − p.x) (a = sun.y / sun.x, b = sun.z / sun.x)
-  const sun = SUN_ON_DESK;
-  const a = sun.y / sun.x;
-  const b = sun.z / sun.x;
-  const w = WINDOW.wallX;
-  const ku = 1 / (AREA.y[1] - AREA.y[0]);
-  const kv = 1 / (AREA.z[1] - AREA.z[0]);
-  const onDesk = new Matrix4().set(
-    -a * ku, ku, 0, (a * w - AREA.y[0]) * ku,
-    -b * kv, 0, kv, (b * w - AREA.z[0]) * kv,
-    0, 0, 0, 0,
-    0, 0, 0, 1,
-  );
-  // 월드 → 판 좌표: 책상 판은 x축으로 −tiltX 눕혀 있다 (`deskScene.ts`)
-  return onDesk.multiply(new Matrix4().makeRotationX(POSE.tiltX));
+  return new Matrix4().fromArray(windowMaskMatrix().elements);
 }
