@@ -19,6 +19,7 @@
 | 개발·편집·배포 환경 | 포트 25173·25174·25180·4173, `npm run edit` 메뉴, PR 보기 `npm run demo`, 빌드 보기 `npm run view`, 원래 폴더와 워크트리, 배포 사이트 | [dev/environments.md](dev/environments.md) |
 | 로컬 작업 흐름 | `task:*`, `task:pr`·`pr.yml`, 스킬 `/land`, 충돌 순위(`report`), 미리 보기 자리, 훅 | [dev/workflow.md](dev/workflow.md) |
 | 클라우드 세션 | `CLAUDE_CODE_REMOTE`, `claude/` 브랜치, PR 검사·자동 병합(`pr.yml`), 스킬 `/pr` | [dev/cloud.md](dev/cloud.md) |
+| 읽기 도구와 스킬 | `npm run doc`(절만 읽기)·`map`(코드 지도)·`version:next`, 스킬 `new-content`·`perf`·`tuning-page` | [dev/reading.md](dev/reading.md) |
 
 ## 엔진과 공용 모듈
 
