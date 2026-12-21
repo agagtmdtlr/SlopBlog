@@ -105,6 +105,21 @@ export const PLANET_TUNING = defineTuning(
     },
   },
   saved,
+  {
+    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 코지한 수채화 디오라마를 정하는 값만
+    look: [
+      { ref: 'light.sunDirection', group: '빛', label: '해 방향' },
+      { ref: 'light.sunColor', group: '빛', label: '해 색' },
+      { ref: 'light.sunStrength', group: '빛', label: '해 세기' },
+      { ref: 'light.ambient', group: '둘레 빛', label: '둘레 빛 세기' },
+      { ref: 'light.background', group: '색', label: '배경 색' },
+      { ref: 'watercolor.saturation', group: '색', label: '채도' },
+      { ref: 'shadow.softness', group: '그림자', label: '산 그림자 부드럽기' },
+      { ref: 'watercolor.shadowTintAmount', group: '그림자', label: '그림자 물들임' },
+      { ref: 'watercolor.edge', group: '후처리', label: '물감 가장자리' },
+      { ref: 'brush.strength', group: '후처리', label: '붓 조각 세기' },
+    ],
+  },
 );
 
 export const TUNED = PLANET_TUNING.values;

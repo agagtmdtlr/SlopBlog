@@ -418,6 +418,21 @@ export const HOME_TUNING = defineTuning(
     ...SOUND_PAGES,
   },
   saved,
+  {
+    // 핵심 룩 (편집기 룩 탭, docs/tools/editor/look.md): 노을 방의 밝기·색을 정하는 값만
+    look: [
+      { ref: 'windowSun.intensity', group: '빛', label: '노을 창빛 세기' },
+      { ref: 'windowSun.color', group: '빛', label: '노을 창빛 색' },
+      { ref: 'screenLight.intensity', group: '빛', label: '모니터 화면 빛' },
+      { ref: 'windowSun.room', group: '둘레 빛', label: '방 빛' },
+      { ref: 'toneMapping.exposure', group: '색', label: '노출' },
+      { ref: 'toneMapping.contrast', group: '색', label: '대비' },
+      { ref: 'toneMapping.saturation', group: '색', label: '채도' },
+      { ref: 'outside.leafShadow', group: '그림자', label: '잎 그림자 짙기' },
+      { ref: 'ssao.intensity', group: '그림자', label: '구석 그늘 (SSAO)' },
+      { ref: 'filmLook.grain', group: '후처리', label: '필름 그레인' },
+    ],
+  },
 );
 
 /** 페이지별 값 */
