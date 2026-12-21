@@ -7,6 +7,7 @@ import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { TUNED } from '../tuning';
 import { wear } from './wear';
 import { paletteAtlas, paletteMaterial } from './paletteAtlas';
+import { prefersReducedMotion } from '../../canvasArt';
 
 /**
  * 주인공 CRT 모니터 위 태엽 양철 로봇 (2026-12-13 사용자 결정: 모니터 위 고양이 스탠드 대신 올릴 후보 다섯 가지 중
@@ -285,7 +286,7 @@ function eyeMaterial(glow: Vector3): PbrMaterial {
   });
 }
 
-const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = prefersReducedMotion;
 
 export interface DeskRobot {
   readonly group: Group;

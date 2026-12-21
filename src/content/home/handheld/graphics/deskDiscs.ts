@@ -9,6 +9,7 @@ import { BODY, MODEL_SCALE, POSE } from '../layout';
 import { deskPlacement, type DeskPlacement } from './deskPlacement';
 import { wearFor, type WearKind } from './wear';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 게임기 옆 책상에 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청).
@@ -142,8 +143,7 @@ const HERO = ['..wwwww..', '.wyyyyyw.', 'wykyyykyw', 'wyyyyyyyw', 'wyrryrryw', '
 
 /** 표지 그림 (정사각, 위 띠에 제목 막대) */
 function drawCover(art: Art, size: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  const canvas = newCanvas(size);
   const g = canvas.getContext('2d')!;
   const s = size / 512;
   const band = (color: string, text: string, seed: number) => {
@@ -302,8 +302,7 @@ function drawCover(art: Art, size: number): HTMLCanvasElement {
 
 /** 디스크 라벨 면: 표지 색을 딴 동심 띠와 제목 막대. 가운데 투명 허브 자리는 비운다 */
 function drawLabel(art: Art, size: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  const canvas = newCanvas(size);
   const g = canvas.getContext('2d')!;
   const c = size / 2;
   const palette: Record<Art, [string, string, string]> = {
@@ -339,8 +338,7 @@ function drawLabel(art: Art, size: number): HTMLCanvasElement {
 
 /** 디스크 기록 면: 은빛 바탕에 빛이 갈라진 듯 옅은 무지개 부채꼴과 기록 끝 테두리 */
 function drawDataSide(size: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  const canvas = newCanvas(size);
   const g = canvas.getContext('2d')!;
   const c = size / 2;
   g.fillStyle = '#c9ced6';

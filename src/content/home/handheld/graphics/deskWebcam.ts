@@ -4,6 +4,7 @@ import type { PbrMaterial } from './pbr';
 import { ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { paletteAtlas, paletteMaterial } from './paletteAtlas';
+import { prefersReducedMotion } from '../../canvasArt';
 
 /**
  * 왼쪽 모니터 위 공 모양 웹캠 (2026-12-13 사용자 결정: 왼쪽 모니터 위에 올릴 기계 장치 후보 다섯 가지 중 "공 모양 웹캠").
@@ -192,7 +193,7 @@ function webcamMaterial(): PbrMaterial {
   return paletteMaterial(ATLAS.maps(), wear('plasticGlossy'), WEBCAM.roomBoost);
 }
 
-const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = prefersReducedMotion;
 
 export interface DeskWebcam {
   readonly group: Group;

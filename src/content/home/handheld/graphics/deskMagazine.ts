@@ -6,6 +6,7 @@ import { HOME_LIGHTS } from './materials';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { wearFor, type WearKind } from './wear';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 게임기 옆 책상에 놓인 옛 게임 잡지 (2026-11-30 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -182,9 +183,7 @@ function starburst(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: num
 export function drawMagazineCover(title: string): HTMLCanvasElement {
   const W = 768;
   const H = Math.round((W * MAGAZINE.height) / MAGAZINE.width);
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  const canvas = newCanvas(W, H);
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
 

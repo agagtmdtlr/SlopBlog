@@ -7,21 +7,18 @@ import {
   mergeGeometries,
   type Geometry,
 } from '../geometry';
-import { srgbToLinear } from '../math/color';
+import { linearHex } from '../math/color';
 import type { Vec3 } from '../math/math';
 import { createRandom } from '../math/random';
-import { hexRgb, PROP_COLORS, type PropKind } from '.';
+import { PROP_COLORS, type PropKind } from '.';
 
 /**
  * 공용 소품의 모양, three 없는 판 (docs/lib/props.md "두 그리기 길"): `lib/geometry`로 짓는 조각 목록이다.
  * three 길 `graphics/propShapes.ts`와 같은 도형·자리·색이고, gpu 길(`lib/scene`)이 조각마다 메시를 단다. 칸 단위, 밑동이 원점이다.
  */
 
-/** sRGB 16진 → 선형 RGB */
-export const linearHex = (hex: number): Vec3 => {
-  const [r, g, b] = hexRgb(hex);
-  return [srgbToLinear(r), srgbToLinear(g), srgbToLinear(b)];
-};
+/** sRGB 16진 → 선형 RGB (`lib/math/color`) */
+export { linearHex };
 
 /** 파스텔 색 (선형, three 길 `PROP_LINEAR`와 같다) */
 export const PROP_LINEAR_COLORS = {

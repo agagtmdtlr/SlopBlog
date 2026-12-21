@@ -4,6 +4,8 @@ import { pbr, type PbrMaterial } from './pbr';
 import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { canvasTexture } from './canvasTexture';
+import { createRandom as seeded } from '../../../../lib/math/random';
+import { newCanvas, FONT_STACKS } from '../../canvasArt';
 
 /**
  * 책상 위 포스트잇 더미 (2026-12-13 사용자 요청: "책상위에 포스트잇 더미도 올려두자", docs/content/home/stickyPads.md).
@@ -48,18 +50,7 @@ const COLORS: readonly PadColor[] = ['yellow', 'pink', 'green'];
 const topRect = (color: PadColor): Rect => ({ x: 8 + COLORS.indexOf(color) * 168, y: 8, w: 160, h: 160 });
 const sideRect = (color: PadColor): Rect => ({ x: 8 + COLORS.indexOf(color) * 168, y: 192, w: 160, h: 48 });
 
-function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const HAND = '"Segoe Print", "Bradley Hand", "Comic Sans MS", "Chalkboard SE", cursive';
+const HAND = FONT_STACKS.hand;
 
 function drawTop(ctx: CanvasRenderingContext2D, color: PadColor, rand: () => number): void {
   const r = topRect(color);
@@ -227,9 +218,7 @@ export function stickyPadsGeometry(): BufferGeometry {
 // ---- 재질 ----
 
 function atlasTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = ATLAS.width;
-  canvas.height = ATLAS.height;
+  const canvas = newCanvas(ATLAS.width, ATLAS.height);
   const ctx = canvas.getContext('2d');
   if (ctx) drawStickyPadsAtlas(ctx);
   const texture = canvasTexture(canvas, { anisotropy: 8 });

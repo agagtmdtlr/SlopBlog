@@ -32,6 +32,7 @@ import { DUSK, sunColorOf, REFLECTION_STRIP, createDuskRoom, createReflectionStr
 import { createHoverHint, type HintTarget } from '../hoverHint';
 import { createSwivel, dragSwivel, stepSwivel } from '../chairSwivel';
 import { watchToneMapping } from './toneMapping';
+import { prefersReducedMotion } from '../../canvasArt';
 
 export type { HandheldControl } from './handheldModel';
 
@@ -418,7 +419,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
 
 
   // 카메라 자리: 처음부터 지금 구도(rest)에 둔다. 로딩 화면은 페이지 전체를 덮는 노이즈라 카메라는 움직이지 않는다 (2026-12-06 사용자 요청).
-  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduceMotion = prefersReducedMotion();
   const rest = { position: new Vector3(), quaternion: new Quaternion() };
   /** 편집기 자유 카메라 자리 (docs/tools/editor.md "카메라 바꾸기"). 있으면 구도 대신 이 자리로 그린다 */
   let editorPose: CameraPose | null = null;

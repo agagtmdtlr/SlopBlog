@@ -4,6 +4,8 @@ import { pbr, type PbrMaterial } from './pbr';
 import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { canvasTexture } from './canvasTexture';
+import { createRandom as seeded } from '../../../../lib/math/random';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 책상 위 포켓 다이어리 (2026-12-13 사용자 요청: "다이어리를 추가하자 그리고 그위에 연필과 지우개를 배치하자", docs/content/home/diary.md).
@@ -76,17 +78,6 @@ export const DIARY_COLORS = {
 
 /** 금박 해 숫자 (지어낸 표지 글자, 상표 없음) */
 export const DIARY_YEAR = '2026';
-
-function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** 칸을 둘레 여백까지 한 색으로 칠한다 */
 function fill(ctx: CanvasRenderingContext2D, r: Rect, color: string): void {
@@ -283,9 +274,7 @@ export function diaryGeometry(): BufferGeometry {
 // ---- 재질 ----
 
 function atlasTexture(draw: (ctx: CanvasRenderingContext2D) => void, colorSpace: typeof SRGBColorSpace | typeof NoColorSpace): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = ATLAS.width;
-  canvas.height = ATLAS.height;
+  const canvas = newCanvas(ATLAS.width, ATLAS.height);
   const ctx = canvas.getContext('2d');
   if (ctx) draw(ctx);
   const texture = canvasTexture(canvas, { colorSpace, anisotropy: 8 });

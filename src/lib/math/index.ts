@@ -6,7 +6,7 @@ export * from './math';
 export { Vector2, Vector3 } from './vector';
 export { Matrix4, quatFromRotationMatrix, type DepthRange } from './matrix4';
 export { Euler, eulerFromQuat, type EulerOrder } from './euler';
-export { Color, srgbToLinear, linearToSrgb, type ColorSpace } from './color';
+export { Color, linearHex, srgbToLinear, linearToSrgb, type ColorSpace } from './color';
 export { Box3, Sphere } from './bounds';
 export { Ray, inverseViewProjection } from './ray';
 export { Frustum, Containment } from './frustum';

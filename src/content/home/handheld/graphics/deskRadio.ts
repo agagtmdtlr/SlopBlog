@@ -4,6 +4,7 @@ import { SURFACE_KINDS } from '../../../../lib/shading';
 import { stepSpring } from '../cameraShake';
 import { caseMaterial } from './caseMaterial';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 책상 왼쪽 창가, 연필꽂이 앞에 둔 나무 탁상 라디오 (2026-12-13 사용자 요청·결정: 음악을 켜고 끄는 곳, 나무 탁상 라디오).
@@ -44,9 +45,7 @@ export const RADIO = {
 } as const;
 
 function canvasOf(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const canvas = newCanvas(width, height);
   return [canvas, canvas.getContext('2d')];
 }
 

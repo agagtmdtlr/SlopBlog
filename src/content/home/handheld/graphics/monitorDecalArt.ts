@@ -1,4 +1,6 @@
 import { DECAL_ATLAS, NOTE_LINES, NOTES, STICKERS, cellRect, type NoteArt, type StickerArt } from './monitorDecals';
+import { createRandom as seeded } from '../../../../lib/math/random';
+import { newCanvas, FONT_STACKS } from '../../canvasArt';
 
 /**
  * 모니터 스티커·포스트잇 그림 한 장 (docs/content/home/crtMonitor.md "스티커·포스트잇"). 칸 자리는 `monitorDecals.ts`의 `cellRect`다.
@@ -9,24 +11,7 @@ import { DECAL_ATLAS, NOTE_LINES, NOTES, STICKERS, cellRect, type NoteArt, type 
 
 type Ctx = CanvasRenderingContext2D;
 
-const FONTS = {
-  heavy: '"Arial Black", "Arial Bold", "Helvetica Neue", Arial, sans-serif',
-  round: '"Trebuchet MS", Verdana, sans-serif',
-  mono: '"Courier New", Courier, monospace',
-  hand: '"Segoe Print", "Bradley Hand", "Comic Sans MS", "Chalkboard SE", cursive',
-} as const;
-
-/** 같은 씨앗이면 같은 수열 (그림이 늘 같다) */
-function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const FONTS = FONT_STACKS;
 
 /** 스티커 한 종류: 그림 윤곽(`body`, 여백 안쪽)과 그 안의 그림 (칸 안 좌표, 0~w × 0~h) */
 interface StickerDraw {
@@ -815,9 +800,7 @@ function drawNote(g: Ctx, art: NoteArt): void {
 export function drawMonitorDecalAtlas(): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
   const { columns, rows, cell } = DECAL_ATLAS;
-  const canvas = document.createElement('canvas');
-  canvas.width = columns * cell;
-  canvas.height = rows * cell;
+  const canvas = newCanvas(columns * cell, rows * cell);
   const g = canvas.getContext('2d');
   if (!g) return canvas;
   for (const art of Object.keys(STICKERS) as StickerArt[]) drawSticker(g, art);

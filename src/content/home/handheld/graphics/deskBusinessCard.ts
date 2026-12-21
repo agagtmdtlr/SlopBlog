@@ -4,6 +4,8 @@ import { pbr, type PbrMaterial } from './pbr';
 import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { canvasTexture } from './canvasTexture';
+import { createRandom as seeded } from '../../../../lib/math/random';
+import { newCanvas, FONT_STACKS } from '../../canvasArt';
 
 /**
  * 나무 명함꽂이에 세운 내 명함 (2026-12-13 사용자 요청·결정: 마우스와 달력 사이, 아이보리 종이, 새로 그린 픽셀 노을 마크).
@@ -74,10 +76,7 @@ function solidRect(name: Solid): Rect {
   return { x: i * SOLID_SIZE * 2 + SOLID_SIZE / 2 - 2, y: SOLID_ROW + SOLID_SIZE / 2 - 2, w: 4, h: 4 };
 }
 
-const FONTS = {
-  serif: 'Georgia, "Times New Roman", Times, serif',
-  mono: '"Courier New", Courier, monospace',
-} as const;
+const FONTS = FONT_STACKS;
 
 const INK = { name: '#2b2233', line: '#6e5d70', link: '#3a3340', accent: '#e0733f' } as const;
 
@@ -100,18 +99,6 @@ export const SUNSET_MARK = [
   'wwwwwllwwwww',
 ] as const;
 const MARK_COLORS: Record<string, string> = { '.': '#4a2f6b', s: '#ffd27a', o: '#f38a4c', r: '#d9587a', w: '#2f2148', l: '#f6b46a' };
-
-/** 같은 씨앗이면 같은 수열 (그림이 늘 같다) */
-function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** 글자 사이를 벌려 쓴다 (작은 대문자 머리글) */
 function spacedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number): void {
@@ -317,9 +304,7 @@ export function businessCardFootprint(): { x: number; y: number }[] {
 // ---- 재질 ----
 
 function atlasTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = ATLAS.width;
-  canvas.height = ATLAS.height;
+  const canvas = newCanvas(ATLAS.width, ATLAS.height);
   const ctx = canvas.getContext('2d');
   if (ctx) drawBusinessCardAtlas(ctx);
   const texture = canvasTexture(canvas, { anisotropy: 8 });

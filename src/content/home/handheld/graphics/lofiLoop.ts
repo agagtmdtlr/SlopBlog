@@ -1,4 +1,6 @@
 import { averageLinearColor } from './screenLight';
+import { createRandom as random } from '../../../../lib/math/random';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 왼쪽 모니터의 로파이 반복 그림 (2026-12-13 사용자 요청: "lofi에 어울리는 gif를 반복 재생", docs/content/home/crtMonitor.md "로파이 반복 그림").
@@ -28,18 +30,6 @@ export const LOFI = {
 export function lofiFrame(seconds: number): number {
   const frame = Math.floor(seconds * LOFI.fps) % LOFI.frames;
   return frame < 0 ? frame + LOFI.frames : frame;
-}
-
-/** 같은 그림이 늘 같게 나오도록 씨앗으로 정하는 난수 (0 ~ 1) */
-function random(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 interface Drop {
@@ -435,9 +425,7 @@ export interface LofiLoop {
 
 export function createLofiLoop(): LofiLoop {
   const [width, height] = LOFI.size;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const canvas = newCanvas(width, height);
   const g = canvas.getContext('2d');
   const play = createLofiPlay();
   // 배경은 한 바퀴 32장뿐이라 장마다 한 번만 그려 작은 캔버스에 둔다 (약 2.4MB). 다시 그릴 때는 이 그림을 복사하고 머그·포인터만 얹는다

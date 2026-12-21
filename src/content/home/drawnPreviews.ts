@@ -1,5 +1,6 @@
 import { boxStackPicture, type PreviewPicture } from './boxStackPreview';
 import { planetPicture, type PlanetPicture } from './planetPreview';
+import { newCanvas } from './canvasArt';
 
 /**
  * 그린 미리 보기 (docs/content/home/drawnPreview.md): `contents.json`의 `"preview": { "draw": "<이름>" }`이면
@@ -31,9 +32,7 @@ const css = (color: readonly number[]) => `rgb(${color.map((c) => Math.round(Mat
 /** `name`의 그림을 새 캔버스에 칠해 돌려준다. 모르는 이름이거나 2D 캔버스가 없으면 `null` */
 export function drawPreview(name: string): HTMLCanvasElement | null {
   const make = Object.hasOwn(PICTURES, name) ? PICTURES[name] : undefined;
-  const canvas = document.createElement('canvas');
-  canvas.width = DRAWN_PREVIEW_SIZE.width;
-  canvas.height = DRAWN_PREVIEW_SIZE.height;
+  const canvas = newCanvas(DRAWN_PREVIEW_SIZE.width, DRAWN_PREVIEW_SIZE.height);
   const context = canvas.getContext('2d');
   if (!make || !context) return null;
   make(context, canvas.width, canvas.height);

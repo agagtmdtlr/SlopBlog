@@ -10,6 +10,7 @@ import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { HOME_TUNING } from '../tuning';
 import { profiler } from '../../../../lib/profiler';
 import { WINDOW, animateCurtainShadow, curtainLightMask, windowOpenAmount, windowOpening, type CurtainShadow } from './windowLight';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 창가 커튼 (2026-12-13 사용자 요청: 부드러운 면 소재로). 봉에 걸린 자락 두 장이 고르지 않은 둥근 주름으로 늘어지고,
@@ -177,8 +178,7 @@ const CURTAIN_SHADOW = { interval: 1 / 12, moved: 0.03 } as const;
 function printTexture(weave: () => ReturnType<typeof weaveField>): { map: ReturnType<typeof textureOf>; average: number; loaded: Promise<void> } {
   const { map: cotton, average } = weaveTexture(weave);
   const weaveCanvas = cotton.image as HTMLCanvasElement;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = PRINT.size;
+  const canvas = newCanvas(PRINT.size);
   const g = canvas.getContext('2d');
   const paint = (print?: HTMLImageElement) => {
     if (!g) return;

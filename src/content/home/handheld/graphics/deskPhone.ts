@@ -15,6 +15,7 @@ import { pbr } from './pbr';
 import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 머그잔 옆에 화면이 위로 보이게 눕혀 둔 스마트폰 (2026-12-13 사용자 요청: 스마트폰을 만들어 머그잔 옆에, 화면부가 보이게 눕혀서).
@@ -335,9 +336,7 @@ export function createDeskPhone(): DeskPhone {
   group.add(body);
 
   const glass = phoneGlass();
-  const canvas = document.createElement('canvas');
-  canvas.width = PHONE.canvasWidth;
-  canvas.height = Math.round((PHONE.canvasWidth * glass.length) / glass.width);
+  const canvas = newCanvas(PHONE.canvasWidth, Math.round((PHONE.canvasWidth * glass.length) / glass.width));
   const texture = canvasTexture(canvas, { anisotropy: 8 });
   const screenMaterial = new MeshBasicMaterial({ map: texture, toneMapped: false });
   screenMaterial.color.setScalar(PHONE.screenGain);

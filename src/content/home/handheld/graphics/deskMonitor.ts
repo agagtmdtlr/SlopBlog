@@ -28,6 +28,7 @@ import { drawPlayButton, playButtonAt } from '../playButton';
 import { wear } from './wear';
 import { TUNED } from '../tuning';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 책상 위 17인치급 CRT 모니터 (2026-12-10 사용자 요청, docs/content/home/crtMonitor.md). 메인 페이지의 주인공 장치다:
@@ -280,9 +281,7 @@ function createScreen(): Screen {
   const camera = new OrthographicCamera(-0.5, 0.5, aspect / 2, -aspect / 2, -1, 1);
 
   // 미리 보기를 4:3로 가운데를 잘라 그리는 캔버스
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const canvas = newCanvas(width, height);
   const context = canvas.getContext('2d');
   const texture = canvasTexture(canvas);
   let current: MonitorSource = null;
@@ -290,9 +289,7 @@ function createScreen(): Screen {
   const average = new Color(0.3, 0.4, 0.6);
   // 평균색: 작은 캔버스로 줄여 그린 뒤 픽셀마다 선형으로 풀어 평균한다 (`screenLight.ts`).
   // 한 점으로 줄이면 브라우저가 가운데 몇 픽셀만 읽어, 가운데가 어두운 그림은 화면 빛이 거의 꺼졌다.
-  const sample = document.createElement('canvas');
-  sample.width = SCREEN_SAMPLE.width;
-  sample.height = SCREEN_SAMPLE.height;
+  const sample = newCanvas(SCREEN_SAMPLE.width, SCREEN_SAMPLE.height);
   const tiny = sample.getContext('2d', { willReadFrequently: true });
   const measure = () => {
     if (!tiny) return;
@@ -387,8 +384,7 @@ function createGlow(): { mesh: Mesh; setColor(screen: Color): void; refresh(): v
   // 마지막 화면 평균색과 그때 쓴 세기. 편집기에서 세기를 바꾸면 다음 프레임에 다시 칠한다
   const last = new Color();
   let strength = Number.NaN;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  const canvas = newCanvas(128);
   const g = canvas.getContext('2d');
   if (g) {
     // 캔버스 위쪽(판의 모니터 쪽)에서 퍼지는 반타원. 판 가장자리에서 완전히 0이 되게 반지름을 판 안에 둔다

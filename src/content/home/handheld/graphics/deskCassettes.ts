@@ -4,6 +4,7 @@ import { pbr, type PbrMaterial } from './pbr';
 import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas, FONT_STACKS } from '../../canvasArt';
 
 /**
  * 카세트테이프 더미 둘 (2026-12-13 사용자 요청·결정): 라디오 위 화분 옆(`radio`)과 컴퓨터 본체 윗면 큰 모니터 받침 옆(`case`).
@@ -99,7 +100,7 @@ function solidRect(name: string): Rect {
   return { x: i * SOLID_SIZE * 2 + SOLID_SIZE / 2 - 2, y: SOLID_ROW + SOLID_SIZE / 2 - 2, w: 4, h: 4 };
 }
 
-const HANDWRITING = '"Segoe Print", "Bradley Hand", "Marker Felt", "Comic Sans MS", cursive';
+const HANDWRITING = FONT_STACKS.marker;
 
 /** 속지 앞 그림: 노을 해와 줄무늬, 청록 물결, 파란 하늘 길, 보라 픽셀 하트 */
 function drawCover(ctx: CanvasRenderingContext2D, art: CaseArt, r: Rect): void {
@@ -370,9 +371,7 @@ export function cassettesGeometry(stack: CassetteStack = 'radio'): BufferGeometr
 // ---- 재질 ----
 
 function atlasTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = ATLAS.width;
-  canvas.height = ATLAS.height;
+  const canvas = newCanvas(ATLAS.width, ATLAS.height);
   const ctx = canvas.getContext('2d');
   if (ctx) drawCassetteAtlas(ctx);
   const texture = canvasTexture(canvas, { anisotropy: 4 });

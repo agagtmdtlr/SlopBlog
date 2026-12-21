@@ -1,3 +1,4 @@
+import { newCanvas } from './canvasArt';
 /**
  * 창밖 노을 하늘 그림 (sRGB 캔버스): 위는 보랏빛 남색, 지평선으로 갈수록 분홍·주황으로 밝아지고, 해 둘레(`sunU`, 가로 0~1)가 가장 밝다.
  * 아래 `ground` 몫은 해를 등진 낮은 지붕 실루엣이다. 환경 맵 창(`duskRoom.ts`)과 로딩 화면(`bootCover.ts`)이 쓴다.
@@ -6,9 +7,7 @@
  * 로딩 화면이 three.js보다 먼저 뜨므로 이 파일은 three.js를 가져오지 않는다.
  */
 export function drawSunsetSky(width = 512, height = 512, sunU = 0.3, ground = 0.3, rooftops = true): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const canvas = newCanvas(width, height);
   const g = canvas.getContext('2d')!;
   const horizon = height * (1 - ground);
   const sky = g.createLinearGradient(0, 0, 0, horizon);

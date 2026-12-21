@@ -5,6 +5,7 @@ import savedTuning from './handheld/tuning.json';
 import { STATIC_GRAIN, dissolveStatic, drawStatic } from './staticScreen';
 import { drawSunsetSky } from './sunsetSky';
 import { HOME_TITLE_CARD, homeTitleFonts } from './titleCardStyle';
+import { newCanvas } from './canvasArt';
 
 /** 로딩 화면을 적어도 이만큼(ms) 보여 준다 (빨리 끝나도 제목과 진행 줄이 한 번은 읽히게) */
 export const BOOT_MIN_MS = 1200;
@@ -82,8 +83,7 @@ function titleValues(): Pick<TitleCardValues, 'width' | 'top' | 'offsetX'> {
 
 /** 노을 하늘에 얹는 필름 알갱이 한 장 (회색 알갱이, 반투명). 화면에 바둑판으로 깐다 */
 function grainTile(size = 128): string {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  const canvas = newCanvas(size);
   const g = canvas.getContext('2d');
   if (!g) return '';
   const image = g.createImageData(size, size);

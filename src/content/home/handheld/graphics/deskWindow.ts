@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShapeUtils, Vector2, Vector3 } from 'three';
+import { BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShapeUtils, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
@@ -8,6 +8,8 @@ import { SPECKLES } from '../deskPaint';
 import { DESK, drawSpeckle, finish, textureOf } from './studentDesk';
 import { wear } from './wear';
 import { WINDOW, sashGlass, sashSlide, setWindowOpenAmount, windowOpenAmount, windowSashes, type Sash } from './windowLight';
+import { linearHex } from '../../../../lib/math/color';
+import { newCanvas } from '../../canvasArt';
 
 /**
  * 왼쪽 벽의 미닫이 창 (2026-12-13 사용자 요청: 평평한 상자뿐이던 창틀에 입체감과 디테일).
@@ -327,8 +329,7 @@ export function windowGeometries(): { paint: BufferGeometry; glass: BufferGeomet
 /** 칠 그림: 바랜 흰 칠에 u 방향(막대 길이)으로 옅은 붓 자국·나뭇결, 작은 얼룩과 칠 벗겨진 점 */
 function drawPaint(): HTMLCanvasElement {
   // 저장본이 되는 캔버스에 덧그리지 않게 새 캔버스로 옮긴다 (덧그리면 재방문 때 붓 자국이 두 번 쌓인다)
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SPECKLES.windowPaint.size;
+  const canvas = newCanvas(SPECKLES.windowPaint.size);
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
   ctx.drawImage(drawSpeckle(SPECKLES.windowPaint), 0, 0);
@@ -448,7 +449,7 @@ export function createDeskWindow(light: { boost: number; fill: number }): DeskWi
   const paint = finish({ map: textureOf(drawPaint()), roughness: 0.48, bump: 0.00015, wear: 'painted', ...light });
   const metal = finish({ color: WINDOW_TRIM.metal, roughness: 0.32, surface: SURFACE_KINDS.metal, ...light });
   const { glass } = WINDOW_TRIM;
-  const tint = linear(glass.color);
+  const tint = linearHex(glass.color);
   const pane = pbr({
     baseColor: tint,
     roughness: glass.roughness,
@@ -513,9 +514,4 @@ export function createDeskWindow(light: { boost: number; fill: number }): DeskWi
       return moving;
     },
   };
-}
-
-function linear(hex: number): [number, number, number] {
-  const c = new Color(hex);
-  return [c.r, c.g, c.b];
 }

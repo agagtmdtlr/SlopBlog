@@ -6,6 +6,7 @@ import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { wearFor } from './wear';
 import { canvasTexture } from './canvasTexture';
+import { newCanvas, FONT_STACKS } from '../../canvasArt';
 
 /**
  * 책상 위 스탠드 종이 달력 (2026-12-11 사용자 요청). 판지 두 장을 ㅅ자로 세운 탁상 달력이고, 앞쪽 판에 스프링으로 묶은 종이 묶음이
@@ -61,7 +62,7 @@ function material(options: { color?: number; gain?: number; map?: CanvasTexture;
   });
 }
 
-const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+const FONT = FONT_STACKS.helvetica;
 
 /** 달력 한 장 그림: 위에 스프링 구멍 줄, 큰 달 숫자와 달 이름·해, 요일 줄, 날짜 칸. 일요일은 빨강, 토요일은 파랑, 오늘은 빨간 체크 표시 */
 export function drawCalendarSheet(canvas: HTMLCanvasElement, sheet: CalendarSheet): void {
@@ -188,9 +189,7 @@ export function createDeskCalendar(): DeskCalendar {
   front.add(pages);
 
   // 맨 앞 장: 이번 달 그림
-  const canvas = document.createElement('canvas');
-  canvas.width = CANVAS.width;
-  canvas.height = CANVAS.height;
+  const canvas = newCanvas(CANVAS.width, CANVAS.height);
   const texture = canvasTexture(canvas, { anisotropy: 8 });
   const paper = material({ map: texture, gain: CALENDAR.paperGain, roughness: 0.85, surface: SURFACE_KINDS.paper });
   const page = new Mesh(new PlaneGeometry(SHEET.width, SHEET.height), paper);

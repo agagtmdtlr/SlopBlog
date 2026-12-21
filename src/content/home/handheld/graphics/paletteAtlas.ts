@@ -3,6 +3,7 @@ import type { PbrOptions } from '../../../../lib/shading';
 import { canvasTexture } from './canvasTexture';
 import { HOME_LIGHTS } from './materials';
 import { pbr, type PbrMaterial } from './pbr';
+import { newCanvas } from '../../canvasArt';
 
 /** 팔레트 칸 하나: sRGB 색(16진), 거칠기, 금속성 */
 export interface Swatch {
@@ -31,8 +32,7 @@ export interface PaletteAtlas<K extends string> {
 export function paletteAtlas<K extends string>(palette: Readonly<Record<K, Swatch>>, grid: number): PaletteAtlas<K> {
   const swatches = Object.keys(palette) as K[];
   const draw = (pixel: (swatch: Swatch) => string, colorSpace: typeof SRGBColorSpace | typeof NoColorSpace): CanvasTexture => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = grid;
+    const canvas = newCanvas(grid);
     const ctx = canvas.getContext('2d');
     if (ctx) {
       swatches.forEach((name, i) => {

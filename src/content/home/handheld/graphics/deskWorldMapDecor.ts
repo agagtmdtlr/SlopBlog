@@ -2,6 +2,8 @@ import { type BufferGeometry, CatmullRomCurve3, CylinderGeometry, Group, Mesh, P
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { finish, textureOf } from './studentDesk';
+import { createRandom as random } from '../../../../lib/math/random';
+import { newCanvas, FONT_STACKS } from '../../canvasArt';
 
 /**
  * 세계 지도 포스터 둘레의 소품 (2026-12-14 사용자 요청: 주변이 심심하니 어울리는 요소도 배치).
@@ -226,28 +228,14 @@ export function bulbGeometry(): BufferGeometry {
 
 // ---- 그림 ----
 
-/** 정해진 씨앗의 난수 (그림이 매번 같다) */
-function random(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** 손글씨 글꼴 (포스터의 한국 낙서와 같다) */
-const HANDWRITING = '"Segoe Print", "Bradley Hand", "Marker Felt", "Comic Sans MS", cursive';
+const HANDWRITING = FONT_STACKS.marker;
 const INK = '#3a2b26';
 
 /** 그림 한 장: 사진 셋, 비행기표, 집게, 전선 색. 빈 곳은 투명이다 (알파 자르기) */
 export function drawDecorAtlas(): HTMLCanvasElement {
   const [W, H] = DECOR.atlas;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  const canvas = newCanvas(W, H);
   const g = canvas.getContext('2d')!;
   g.clearRect(0, 0, W, H);
   DECOR.photos.forEach((p, i) => drawPolaroid(g, DECOR_CELLS.photos[i], p.scene, i));
