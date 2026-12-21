@@ -19,6 +19,7 @@
 | `equirect.ts` | 높이를 위도·경도 격자로 펼치기 `equirectHeights`, 방향 → 좌표 `equirectUv` |
 | `graphics/sphereTerrain.ts` | `SphereTerrainGeometry`: 높이를 three.js `BufferGeometry`로 굽고 `update()`로 다시 굽는다 |
 | `graphics/heightTexture.ts` | `HeightTexture`: 셰이더가 읽는 높이 그림, 좌표 노드 `equirectUvNode` |
+| `terrainData.ts` | gpu 길판: 메시 `SphereTerrainMesh`(`lib/geometry`), 높이 그림 `HeightData`(`r16float` 값 그림) (아래 "두 그리기 길") |
 
 `graphics/` 밖은 GPU·DOM을 쓰지 않는다 (`layers.test.ts`). 테스트는 `heightField.test.ts`(`shared`).
 
@@ -83,6 +84,14 @@
 - `HeightTexture`는 1024 × 512 등장방형, Half-float 한 채널이다. Half-float라 어느 GPU에서나 선형으로 걸러 읽는다 (Float32 걸러 읽기는 GPU 기능 선택). 높이 0.1 둘레에서 0.00006 단위로 담긴다.
 - 칸 (i, j) 가운데: 경도 `(i + 0.5) / 가로 · 2π - π`, 위도 `((j + 0.5) / 세로 - 0.5) · π`, j = 0이 남극(텍스처 v = 0). 방향 `[cos위도·cos경도, sin위도, cos위도·sin경도]`. 셰이더 `equirectUvNode`(`atan(z, x)`, `asin(y)`)와 CPU `equirectUv`가 같은 식이다. 가로는 반복으로 이어 읽는다.
 - 한 번 굽는 데 70ms쯤 (Node). 칠하는 동안은 콘텐츠가 간격을 두고 다시 굽는다 (행성은 0.3초).
+
+## 두 그리기 길
+
+gpu 길(WebGPU 포팅 단계 6)은 three 없는 짝을 쓴다 (`terrainData.ts`). 굽는 식은 같은 함수(`surfaceMesh`·`equirectHeights`)라 값이 같다.
+
+- `SphereTerrainMesh(field, radius)`: `lib/geometry`의 `Geometry`에 자리·법선·색인을 굽는다. `update(radius?)`가 다시 굽고 버전을 올린다.
+- `HeightData(field)`: `HEIGHT_DATA_SIZE`(1024 × 512) 반정밀도 값 그림(`DataTexture`, [texture.md](texture.md) "값 그림"). `toHalf`가 three `DataUtils.toHalfFloat`과 같은 비트라 두 길의 높이 그림이 같다.
+- 시험: `heightField.test.ts` "두 그리기 길"이 두 길의 자리·법선·색인·높이 그림을 견준다.
 
 ## 함정·한계
 

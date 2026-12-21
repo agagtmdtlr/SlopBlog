@@ -1,5 +1,6 @@
 import {
   BufferUsage,
+  GpuDataTexture,
   GpuImageTexture,
   SAMPLERS,
   TextureUsage,
@@ -9,7 +10,10 @@ import {
   type GpuTexture,
 } from '../gpu';
 import { TextureRef, type Material, type MaterialDefine } from '../scene';
-import type { ImageTexture } from '../texture';
+import type { DataTexture, ImageTexture } from '../texture';
+
+/** 올릴 그림 (그림 파일·캔버스 또는 값 배열) */
+type UploadTexture = ImageTexture | DataTexture;
 import { materialState, stateKey, type MaterialState, type MaterialTypeEntry } from './materialType';
 
 /** 재질 번호의 상한 (정렬 키 12비트) */
@@ -45,13 +49,13 @@ export class MaterialBinding {
  */
 export class MaterialBindings {
   private readonly bindings = new Map<Material, MaterialBinding>();
-  private readonly textures = new Map<ImageTexture, { gpu: GpuImageTexture; lastFrame: number }>();
+  private readonly textures = new Map<UploadTexture, { gpu: GpuImageTexture | GpuDataTexture; lastFrame: number }>();
   private readonly freeIds: number[] = [];
   private nextId = 1;
   private white: GpuTexture | null = null;
   private frame = 0;
   /** 바인드 그룹 키에 넣을 그림 번호 */
-  private readonly imageIds = new WeakMap<ImageTexture, number>();
+  private readonly imageIds = new WeakMap<UploadTexture, number>();
   private nextImageId = 1;
 
   /** 기능이 만든 텍스처 (`TextureRef` → GPU 텍스처, `RenderContext.textures`) */
@@ -173,16 +177,16 @@ export class MaterialBindings {
     binding.groupKey = key;
   }
 
-  private idOf(image: ImageTexture): number {
+  private idOf(image: UploadTexture): number {
     let id = this.imageIds.get(image);
     if (id === undefined) this.imageIds.set(image, (id = this.nextImageId++));
     return id;
   }
 
-  private texture(image: ImageTexture): GpuImageTexture {
+  private texture(image: UploadTexture): GpuImageTexture | GpuDataTexture {
     let entry = this.textures.get(image);
     if (!entry) {
-      entry = { gpu: new GpuImageTexture(this.gpu, image), lastFrame: this.frame };
+      entry = { gpu: 'data' in image ? new GpuDataTexture(this.gpu, image) : new GpuImageTexture(this.gpu, image), lastFrame: this.frame };
       this.textures.set(image, entry);
     }
     entry.gpu.update();

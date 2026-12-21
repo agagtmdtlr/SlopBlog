@@ -135,13 +135,15 @@ export class GpuTexture {
     this.owner.device.queue.copyExternalImageToTexture({ source, flipY }, { texture: this.texture, mipLevel }, { width, height });
   }
 
-  /** 바이트를 0번 밉에 올린다. `bytesPerRow`는 한 줄 바이트 */
-  write(data: ArrayBufferView, bytesPerRow: number, layer = 0): void {
+  /** 바이트를 `mipLevel`번 밉에 올린다. `bytesPerRow`는 그 밉 한 줄의 바이트 */
+  write(data: ArrayBufferView, bytesPerRow: number, layer = 0, mipLevel = 0): void {
+    const width = Math.max(1, this.width >> mipLevel);
+    const height = Math.max(1, this.height >> mipLevel);
     this.owner.device.queue.writeTexture(
-      { texture: this.texture, origin: { x: 0, y: 0, z: layer } },
+      { texture: this.texture, mipLevel, origin: { x: 0, y: 0, z: layer } },
       data.buffer,
-      { offset: data.byteOffset, bytesPerRow, rowsPerImage: this.height },
-      { width: this.width, height: this.height },
+      { offset: data.byteOffset, bytesPerRow, rowsPerImage: height },
+      { width, height },
     );
   }
 

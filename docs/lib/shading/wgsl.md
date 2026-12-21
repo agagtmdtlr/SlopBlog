@@ -30,7 +30,15 @@ const wood = new Material(PBR_MATERIAL.name, { baseColor: [0.4, 0.25, 0.1], roug
 | `surface` | `surface.wgsl` | `surfacePattern(kind, p, n, axis)`(15가지, `SURFACE_KINDS`)·`surfacePlane`·`surfaceBump` | `node/surface.ts` |
 | `wear` | `wear.wgsl` | `wearTriplanar`·`wearEdge`·`wearRoughness` | `pbrNodeMaterial.ts`의 wear 갈래 |
 
-보로노이·붓결·바람처럼 한두 콘텐츠만 쓰는 조각은 그 콘텐츠를 옮길 때(단계 6) 더한다.
+한두 콘텐츠만 쓰는 조각은 공용 묶음(`SHARED_CHUNKS`)에 넣지 않는다: 안 쓰는 콘텐츠 번들에 실리지 않게 쓰는 콘텐츠가 제 조각으로 등록한다 (`render.shaders.register(조각)`, 콘텐츠를 바꾸면 지워진다).
+
+| 이름 | 파일 | 함수 | TSL판 | 쓰는 곳 |
+|---|---|---|---|---|
+| `voronoi` | `voronoi.wgsl`, 묶음 `voronoi.ts`의 `VORONOI_CHUNK` | `voronoi3(p, flow, stretch, jitter)` → 첫째·둘째 점과 거리 차이 | `node/voronoi.ts` | 작은 행성 붓 조각 |
+
+## 콘텐츠 막
+
+`pbrCoatMaterial({ name, coat, params, textures })`는 공용 PBR에 콘텐츠 막을 단 재질 타입을 만든다 (TSL판 `PbrOptions.coat`). 빛·그림자·톤 매핑·변형은 PBR 그대로이고, 막 함수 `fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface`가 빛을 받기 전 바탕색·거칠기·금속성을 고친다 (`normal`은 요철 전 면 법선). 막 값·텍스처 자리는 PBR 것 뒤에 붙는다. 템플릿의 `//#coat` 자리에 들어가고, 막 없는 PBR은 그대로 돌려주는 막을 쓴다. 작은 행성 땅·바다가 쓴다 ([../../content/planet.md](../../content/planet.md) "두 그리기 길").
 
 ## 재질 타입
 
@@ -49,7 +57,7 @@ const wood = new Material(PBR_MATERIAL.name, { baseColor: [0.4, 0.25, 0.1], roug
 gpu 길 메인 패스는 캔버스를 sRGB 보기로 그린다 ([../gpu.md](../gpu.md) "색과 깊이"): 재질이 선형 값을 내면 풀기·섞기가 선형으로 되고 쓸 때 sRGB로 바뀐다. 그래서:
 
 - 재질은 render 층 머리의 출력 변환으로 낸다 (단계 5): 툰·외곽선·unlit은 sRGB로 계산해 `outputFromSrgb`, PBR은 선형으로 계산해 톤 매핑하고 `outputFromLinear`. 캔버스 sRGB 보기나 후처리 체인의 선형 타깃에 그리면(`frame.outputLinear`) 선형 값이, sRGB 보기가 없는 캔버스면 화면 값(sRGB)이 나온다. three 길과 같은 값이다.
-- 반투명은 선형으로 섞인다 (단계 6부터 체인이 없어도). three 길은 선형 버퍼에서 섞고 반투명만 sRGB 값을 한 번 더 낸다 ("반사가 또렷하게"). 유리·렌즈를 옮길 때 그 콘텐츠의 픽셀 비교로 맞춘다 (결정 N8).
+- 반투명은 선형으로 섞인다 (단계 6부터 체인이 없어도). 반투명 PBR(`opacity` < 1)은 three 길처럼 톤 매핑한 값을 sRGB로 한 번 더 바꿔 선형 값처럼 내고, three 노드 재질의 미리 곱한 알파 출력(`premultipliedAlpha`)처럼 알파를 한 번 더 곱한다 ("반사가 또렷하게", 작은 행성 바다의 픽셀 비교로 맞췄다).
 
 ## 환경 큐브 맵
 
@@ -60,12 +68,12 @@ gpu 길 메인 패스는 캔버스를 sRGB 보기로 그린다 ([../gpu.md](../g
 
 ## TSL판과 다른 곳
 
-- 하늘 가림(`occlusion`)·해 가림 그림(`lightMask`)·화면 빛 그림자·`coat` 끼우개·편집기 회색 흙 보기는 아직 없다. 메인 페이지·재질 격자 콘텐츠를 옮길 때 더한다.
+- 하늘 가림(`occlusion`)·해 가림 그림(`lightMask`)·화면 빛 그림자·편집기 회색 흙 보기는 아직 없다 (`coat`는 위 "콘텐츠 막"). 메인 페이지·재질 격자 콘텐츠를 옮길 때 더한다.
 - 재질 값을 그리기마다 읽는 공유(`pbrShareKey`·`objectFloat`)는 필요 없다: 값은 재질 uniform, 구조는 변형 키라 같은 구조는 파이프라인 하나다.
 - 알파 자르기는 조각 끝에서 버린다 (미분·`textureSample`을 고른 흐름에 두려고).
 
 ## 확인
 
 - `wgsl.test.ts`: 조각마다, 그리고 공용 재질 타입 셋과 `unlit`을 변형(끔·하나씩·모두)·꼭짓점 흐름(메시·자리만·인스턴스)·맛(색·깊이) 조합마다 조립해 GPU 없는 검사(`lib/render/testing/wgslLint.ts`)를 돈다. 형·uniformity는 보지 않는다.
-- `tools/gpu/materials.gpucheck.ts` (`npm run test:gpu`): 같은 조합과 옮긴 콘텐츠의 제 재질 타입(재질 격자 `materials.*`, 메시 흐름만) 172벌을 실제 컴파일러(Dawn의 Tint)로 컴파일한다 ([../render/post.md](../render/post.md) "확인"). 2026-12-21 naga로도 모두 통과했다.
+- `tools/gpu/materials.gpucheck.ts` (`npm run test:gpu`): 같은 조합과 옮긴 콘텐츠의 제 재질 타입(재질 격자 `materials.*`, 구체 들판 `spheres.*`, 작은 행성 `planet.*`) 336벌을 실제 컴파일러(Dawn의 Tint)로 컴파일한다 ([../render/post.md](../render/post.md) "확인"). 2026-12-21 naga로도 모두 통과했다.
 - 실제 화면은 배포 버전에서 `?content=box-stack&engine=gpu`(공용 툰, three 길과 같아야 한다)와 `&shading=pbr`(공용 PBR 무늬·판 없는 해·반구 앰비언트·해 그림자)를 로컬에서 본다.

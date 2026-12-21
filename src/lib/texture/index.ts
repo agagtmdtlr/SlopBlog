@@ -4,3 +4,4 @@
  */
 export { ImageTexture, type TextureColorSpace, type TextureImage, type TextureOptions, type TextureSampling } from './texture';
 export { CanvasTexture, createCanvas, type Canvas2D } from './canvas';
+export { DataTexture, toHalf, type DataTextureFormat, type DataTextureOptions } from './dataTexture';

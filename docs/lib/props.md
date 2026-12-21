@@ -9,6 +9,7 @@
 |---|---|
 | 종류, 이름, 바꿀 수 있는 색과 그 처음 색, 대략 높이, 파스텔 색 | `index.ts` (`PROP_KINDS`, `PROP_INFO`, `PROP_COLORS`, three.js 없음) |
 | 모양, 고정 색 재질, 나무 도형 | `graphics/propShapes.ts` (`PropShapes`, `treeParts`, `PROP_LINEAR`) |
+| gpu 길 모양 (three 없음) | `shapes.ts` (`propParts`, `treeShapes`, `rockShape`, `PROP_LINEAR_COLORS`, 아래 "두 그리기 길") |
 
 ## 약속
 
@@ -21,6 +22,13 @@
 - **나무:** `treeParts`(줄기·잎 두 도형)를 행성의 저절로 자라는 숲도 쓴다.
 
 테스트: `src/lib/props/props.test.ts`(밑동, 바꿀 색 재질, 바위 씨앗), 행성 `planet.test.ts`.
+
+## 두 그리기 길
+
+gpu 길(WebGPU 포팅 단계 6, 작은 행성부터)은 `shapes.ts`로 짓는다: `propParts(kind, seed)`가 조각 목록(도형 `lib/geometry`, 재질 `'accent'` 또는 고정 색·거칠기, 소품 안 자리)을, `treeShapes(kind)`가 숲의 줄기·잎 도형을 준다. 쓰는 곳이 조각마다 `lib/scene` 메시를 단다.
+
+- three 길 `PropShapes.build`·`treeParts`·`rockGeometry`와 같은 도형·차례·자리·색이다. 바위는 같은 난수 차례로 꼭짓점을 민다.
+- 시험: `props.test.ts`가 종류마다 두 길의 조각 수·꼭짓점·자리·바꿀 색 부분을 견준다. 모양을 고치면 두 파일을 함께 고친다.
 
 ## 한계
 

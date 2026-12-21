@@ -81,3 +81,35 @@ describe('three 짝 맞추기', () => {
     expect(color.minFilter).toBe(THREE.LinearMipmapLinearFilter);
   });
 });
+
+describe('값 그림 (DataTexture)', () => {
+  it('반정밀도 비트는 three DataUtils.toHalfFloat과 같다 (정규·비정규·넘침·부호)', async () => {
+    const { toHalf } = await import('.');
+    const values = [0, -0, 1, -1, 0.5, 0.1, 0.0123, 1e-5, 6e-8, 1e-9, 65504, 1e6, -1e6, 0.33333, 123.456];
+    let seed = 7;
+    for (let i = 0; i < 2000; i++) {
+      seed = (seed * 16807) % 2147483647;
+      values.push(((seed / 2147483647) - 0.5) * 2 ** ((i % 40) - 20));
+    }
+    for (const v of values) expect(toHalf(v), String(v)).toBe(THREE.DataUtils.toHalfFloat(v));
+  });
+
+  it('배열 길이가 크기와 맞아야 하고, 밉은 rgba8unorm만 켜진다. 고치면 version이 오른다', async () => {
+    const { DataTexture } = await import('.');
+    expect(() => new DataTexture(new Uint16Array(3), 2, 2, 'r16float')).toThrow();
+    const heights = new DataTexture(new Uint16Array(4), 2, 2, 'r16float', { mipmaps: true });
+    expect(heights.mipmaps).toBe(false);
+    const strokes = new DataTexture(new Uint8Array(16), 2, 2, 'rgba8unorm', { mipmaps: true });
+    expect(strokes.mipmaps).toBe(true);
+    strokes.needsUpdate();
+    expect(strokes.version).toBe(1);
+  });
+
+  it('밉은 2 × 2 평균(반올림)이고 홀수 끝은 가장자리 텍셀을 되풀이한다', async () => {
+    const { halveRgba8 } = await import('../gpu');
+    const source = new Uint8Array([0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 10, 20, 30, 40, 11, 21, 31, 41, 12, 22, 32, 42]);
+    // 3 × 2 → 1 × 1: 앞 2 × 2만
+    expect([...halveRgba8(source, 3, 2)]).toEqual([6, 11, 16, 21]);
+    expect([...halveRgba8(new Uint8Array([9, 9, 9, 9]), 1, 1)]).toEqual([9, 9, 9, 9]);
+  });
+});

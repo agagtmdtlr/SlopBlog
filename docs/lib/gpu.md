@@ -49,6 +49,7 @@ GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 �
 
 - 처음에 올리고, `update()`가 `version`이 바뀐 것만 다시 올린다 (프레임마다 불러도 된다). 크기가 바뀌면 새로 만들고 제 `version`을 올린다 (바인드 그룹을 다시 만들 신호).
 - 형식: sRGB 그림은 `rgba8unorm-srgb`(셰이더가 선형으로 읽는다), 값 그림은 `rgba8unorm`.
+- 값 그림(scene 층 `DataTexture`, [texture.md](texture.md) "값 그림")은 `GpuDataTexture(owner, source)`가 둔다: 형식 `r16float`·`r32float`·`rgba8unorm`, 배열을 그대로 올리고 `version`이 바뀌면 다시 올린다. `rgba8unorm` 밉은 CPU에서 2 × 2 평균(반올림, `halveRgba8`)으로 줄여 층마다 올린다 (three 길 GPU 밉 패스와 같은 값).
 - 밉은 CPU에서 2D 캔버스로 한 단계씩 줄여 층마다 올린다 (`canvasDownscale`, 시험은 줄이기를 바꿔 끼운다). GPU로 밉을 만드는 패스는 렌더 그래프([render.md](render.md)) 위에서 단계 4에 볼 수 있다.
 
 ## 캐시

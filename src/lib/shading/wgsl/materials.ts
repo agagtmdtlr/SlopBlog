@@ -61,6 +61,14 @@ const doubleSided = (material: Material) => material.defines().some(([name, valu
  * PBR: 금속성·거칠기, 해(그림자 받기)·판 광원·반구 앰비언트, 노출, 프레임 톤 매핑. 값 이름은 three 길 `PbrOptions`와 같다.
  * `opacity` < 1이면 반투명 통·미리 곱한 알파로 그리고 그림자를 드리우지 않는다. 앞뒤를 모두 그리려면 `DOUBLE_SIDED` 변형을 켠다 (컬링을 끄고 뒷면은 법선을 뒤집는다).
  */
+/** PBR 템플릿에서 콘텐츠 막 함수가 들어갈 자리 */
+const COAT_MARK = '//#coat';
+
+/** 막 없는 PBR의 `pbrCoat`: 그대로 돌려준다 */
+const NO_COAT = /* wgsl */ `fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface {
+  return surface;
+}`;
+
 export const PBR_MATERIAL: MaterialType = {
   name: 'pbr',
   params: [
@@ -96,8 +104,37 @@ export const PBR_MATERIAL: MaterialType = {
     const cull: GPUCullMode = doubleSided(material) ? 'none' : 'back';
     return typeof opacity === 'number' && opacity < 1 ? { bucket: 'transparent', blend: 'premultiplied', depthWrite: false, cull } : { cull };
   },
-  shader: pbrSource,
+  shader: pbrSource.replace(COAT_MARK, NO_COAT),
 };
+
+/** 콘텐츠 막을 단 PBR 타입 (`pbrCoatMaterial`) */
+export interface PbrCoatOptions {
+  /** 재질 타입 이름 (`<콘텐츠>.<이름>`) */
+  readonly name: string;
+  /**
+   * 막 함수와 그것이 쓰는 것 (WGSL). `fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface`를 둔다.
+   * `normal`은 요철을 넣지 않은 면 법선, `input`은 PBR 정점 출력(`uv`·`localPosition`·`localNormal`·`color`)이다. `#import`로 공용 조각을 부를 수 있다.
+   */
+  readonly coat: string;
+  /** 막이 읽는 재질 값 (PBR 값 뒤에 붙는다) */
+  readonly params?: MaterialType['params'];
+  /** 막이 읽는 텍스처 자리 (PBR 자리 뒤에 붙는다) */
+  readonly textures?: MaterialType['textures'];
+}
+
+/**
+ * 공용 PBR에 콘텐츠 막을 단 재질 타입을 만든다 (TSL판 `PbrOptions.coat`, docs/lib/shading/wgsl.md "콘텐츠 막"). 빛·그림자·톤 매핑·변형은 공용 PBR 그대로이고,
+ * 막 함수가 빛을 받기 전 바탕색·거칠기·금속성을 고친다 (행성 땅 색처럼 높이·기울기로 칠하는 재질).
+ */
+export function pbrCoatMaterial(options: PbrCoatOptions): MaterialType {
+  return {
+    ...PBR_MATERIAL,
+    name: options.name,
+    params: [...PBR_MATERIAL.params, ...(options.params ?? [])],
+    textures: [...(PBR_MATERIAL.textures ?? []), ...(options.textures ?? [])],
+    shader: pbrSource.replace(COAT_MARK, options.coat),
+  };
+}
 
 /** 공용 재질 타입 전부 (등록 차례) */
 export const SHARED_MATERIALS: readonly MaterialType[] = [TOON_MATERIAL, OUTLINE_MATERIAL, PBR_MATERIAL];
