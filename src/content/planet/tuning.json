@@ -41,7 +41,13 @@
     "size": 0.035,
     "stretch": 2.4,
     "soft": 0.35,
-    "wobble": 0.45
+    "wobble": 0.45,
+    "hue": 0.06,
+    "value": 0.08,
+    "saturation": 0.12,
+    "grain": 0.5,
+    "grainScale": 2,
+    "paper": [0.85, 0.82, 0.76]
   },
   "shadow": {
     "enabled": true,
