@@ -5,11 +5,13 @@
  * 보는 사람이 바꾼 값은 없다 (2026-12-04 사용자 결정: 편집 환경은 개발 서버 전용).
  */
 import type { ShaderPages } from './schema';
+import type { LookEntry } from './look';
 import { Tuning } from './tuning';
 
 export * from './schema';
 export { Tuning, type TuningChange, type TuningFile, type TuningListener } from './tuning';
 export { applyValues } from './apply';
+export { LOOK_GROUPS, LOOK_MAX, lookByGroup, lookProblems, splitLookRef, type LookEntry, type LookGroup } from './look';
 export { onSoundPreviewsChanged, registerSoundPreviews, soundPreviewsOf, type SoundPreview, type SoundPreviews } from './soundPreview';
 
 const registry = new Map<string, Tuning>();
@@ -27,9 +29,17 @@ const registryListeners = new Set<() => void>();
  * }, saved);
  * TUNING.values.grass.saturation; // 0.7
  * ```
+ *
+ * `options.look`는 룩을 좌우하는 값 몇 개를 가리키는 목록이다 (docs/tools/editor/look.md). 틀린 참조는 만들 때 멈춘다.
  */
-export function defineTuning<const P extends ShaderPages>(content: string, file: string, pages: P, saved: unknown): Tuning<P> {
-  const tuning = new Tuning(content, file, pages, saved);
+export function defineTuning<const P extends ShaderPages>(
+  content: string,
+  file: string,
+  pages: P,
+  saved: unknown,
+  options: { look?: readonly LookEntry[] } = {},
+): Tuning<P> {
+  const tuning = new Tuning(content, file, pages, saved, options.look);
   if (tuning.problems.length > 0) {
     console.warn(`튜닝 ${content} (${file}):\n  ${tuning.problems.join('\n  ')}`);
   }

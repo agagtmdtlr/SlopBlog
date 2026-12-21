@@ -559,6 +559,16 @@
   display: none;
 }
 
+/* 룩 탭은 페이지를 넘기지 않는다 (docs/tools/editor/look.md) */
+.te.te-mode-look .te-head .te-step,
+.te.te-mode-look .te-jump {
+  display: none;
+}
+
+.te.te-mode-look .te-off {
+  opacity: 0.45;
+}
+
 .te:not(.te-mode-objects) .te-objects,
 .te.te-mode-objects .te-head,
 .te.te-mode-objects .te-meta,
