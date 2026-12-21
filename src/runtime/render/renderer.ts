@@ -129,6 +129,15 @@ export class Renderer implements Graphics {
     return this.renderer;
   }
 
+  /** three 길에는 순수 WebGPU 장치가 없다 */
+  readonly gpu = null;
+
+  /** 지금까지 보낸 GPU 일이 끝나면 풀린다 (첫 프레임 시간 재기). WebGL2 대체에서는 바로 풀린다 */
+  idle(): Promise<void> {
+    const device = (this.renderer.backend as { device?: GPUDevice }).device;
+    return device ? device.queue.onSubmittedWorkDone() : Promise.resolve();
+  }
+
   /** 실행 틀이 만든 three.js 렌더러 (프로파일러가 읽는다) */
   get three(): WebGPURenderer {
     return this.renderer;

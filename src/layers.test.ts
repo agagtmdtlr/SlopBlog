@@ -12,6 +12,8 @@ import { describe, expect, it } from 'vitest';
  *   (`runtime/frame.ts`, `runtime/content.ts`)만 `import type`으로 가져올 수 있다. 누구나 `lib/`을 가져올 수 있다.
  * - 셰이더 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고, `main.ts` 말고는 아무도 편집기를 가져오지 않는다.
  *   three.js 패키지에서는 패널 UI `lil-gui`만 가져온다.
+ * - 순수 WebGPU 길(포팅 계획 docs/plans/webgpuPort.md): `navigator.gpu`는 gpu 층(`lib/gpu/`)만 만지고, gpu 층은 three.js를 가져오지 않는다.
+ *   three 길의 `runtime/render/renderer.ts`(WebGPU가 있는지 보기)는 단계 8에 지울 때까지 예외다.
  * - 물리 엔진 Rapier(`@dimforge/rapier3d`)는 `lib/rapier/`에서만 가져온다 (`docs/rules.md` "컨셉"의 런타임 라이브러리 예외).
  * - 편집기의 추상화 보기(`layout/`, 개발 전용)는 `lib/`와 콘텐츠의 등록부 파일(`.../objects.ts`)만 가져오고 (결정 L7), `main.ts`만 추상화 보기를 가져온다.
  */
@@ -82,6 +84,15 @@ describe('계층 규칙', () => {
       for (const spec of imports(source).filter((s) => s === 'three' || s.startsWith('three/'))) {
         expect(THREE_ALLOWED(file, spec), `${file} → ${spec}`).toBe(true);
       }
+    }
+  });
+
+  it('navigator.gpu는 gpu 층(lib/gpu/)만 만지고, gpu 층은 three.js를 가져오지 않는다', () => {
+    const GPU_ALLOWED = (file: string) => file.startsWith('./lib/gpu/') || file === './runtime/render/renderer.ts';
+    for (const [file, source] of files) {
+      const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      if (/navigator\.gpu|'gpu'\s+in\s+navigator/.test(code)) expect(GPU_ALLOWED(file), `${file}: navigator.gpu`).toBe(true);
+      if (file.startsWith('./lib/gpu/')) expect(imports(source).some((s) => s === 'three' || s.startsWith('three/')), `${file}: three.js`).toBe(false);
     }
   });
 

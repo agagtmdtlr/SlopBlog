@@ -10,6 +10,7 @@
 | [rules.md](rules.md) | 지켜야 할 규칙: 컨셉, 구조, 플레이 기록, three.js, 공용 셰이더, 캐릭터, 리소스, 병렬 작업, 문서, 완료 조건 |
 | [plans/assetGuard.md](plans/assetGuard.md) | 진행 중 계획: 리소스 git 유입 막기 (결정 G1~G5 대기) |
 | [plans/progressiveLoad.md](plans/progressiveLoad.md) | 진행 중 계획: 메인 페이지 점진 공개로 휴대폰 로딩 5초 ((b) 1단/2단 구현됨, 나머지 결정 대기) |
+| [plans/webgpuPort.md](plans/webgpuPort.md) | 진행 중 계획: three.js → 순수 WebGPU 포팅 (네 층 gpu·render·scene·콘텐츠, 단계 0~8, 결정 N1~N10 정해짐, 단계 0 결과) |
 | [plans/materialStyles.md](plans/materialStyles.md) | 진행 중 계획: 9가지 스타일 재질(반투명·네온·CRT·툰 등) 구현 방안, 레이어 분해, 용어집 (결정 X1~X4 정해짐, 첫 판은 재질 격자) |
 
 ## 개발 흐름
@@ -28,6 +29,7 @@
 | 실행 틀과 콘텐츠 | `runtime/`·`content/`, `ContentDefinition`, 놀이 상태, `?content=`, 새 콘텐츠, 결정 R | [engine/architecture.md](engine/architecture.md) |
 | 입력과 조작 | 키보드·마우스(PC 전용), `WalkFlyControls`, 일시 정지 화면 | [engine/input.md](engine/input.md) |
 | three.js 렌더러 | `runtime/render/`, `Graphics`, `RenderLayer`, three.js와 우리 코드의 경계, 셰이더 규약, 색공간, 브라우저 확인 | [engine/rendering.md](engine/rendering.md) |
+| 순수 WebGPU 길 | `lib/gpu/`, `GpuDevice`·`GpuBuffer`·`FrameTarget`, `?engine=gpu`, `GpuGraphics`, `runtime/engine.ts`, 번들 표 `tools/gpu` | [lib/gpu.md](lib/gpu.md) |
 | 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, TSL 조립 모듈(해시·노이즈·안개), 재질 프리셋·`pbrLookSlot`, 해진 느낌 `wear` | [lib/shading.md](lib/shading.md) |
 | 장면 광원 묶음 | `SceneLights`, `lights`, `roomBoost`, `HOME_LIGHTS`·`ROOM_BOOST`, 해·방 빛·판 광원 한곳에 | [lib/sceneLights.md](lib/sceneLights.md) |
 | 스크린 스페이스 후처리 | `lib/shading/post/`, `NodeScreenPassChain`, `post.chain`, SSAO·DOF·빛줄기·블룸·HDR 카메라, 결정 P | [lib/screenPass.md](lib/screenPass.md) |
@@ -77,7 +79,7 @@
 
 ## 결정 번호
 
-코드 주석이 번호로 가리키는 결정의 자리: C·D(편집기) [tools/editor.md](tools/editor.md), E·S(리소스) [tools/assets.md](tools/assets.md), L(배치·추상화 보기) [tools/abstractView.md](tools/abstractView.md), M(작업 흐름) [dev/workflow.md](dev/workflow.md)·[dev/cloud.md](dev/cloud.md), P(후처리) [lib/screenPass.md](lib/screenPass.md), R(실행 구조) [engine/architecture.md](engine/architecture.md), G(계획) [plans/assetGuard.md](plans/assetGuard.md), X(스타일 재질) [plans/materialStyles.md](plans/materialStyles.md), W(WebGPU) [engine/rendering.md](engine/rendering.md). [plans/progressiveLoad.md](plans/progressiveLoad.md)의 P1~P7은 후처리 P와 다른 계획 결정이다. 지운 타워 뱀의 D1~D8은 [content/removed.md](content/removed.md)에 있다.
+코드 주석이 번호로 가리키는 결정의 자리: C·D(편집기) [tools/editor.md](tools/editor.md), E·S(리소스) [tools/assets.md](tools/assets.md), L(배치·추상화 보기) [tools/abstractView.md](tools/abstractView.md), M(작업 흐름) [dev/workflow.md](dev/workflow.md)·[dev/cloud.md](dev/cloud.md), P(후처리) [lib/screenPass.md](lib/screenPass.md), R(실행 구조) [engine/architecture.md](engine/architecture.md), G(계획) [plans/assetGuard.md](plans/assetGuard.md), X(스타일 재질) [plans/materialStyles.md](plans/materialStyles.md), W(WebGPU) [engine/rendering.md](engine/rendering.md), N(WebGPU 포팅) [plans/webgpuPort.md](plans/webgpuPort.md). [plans/progressiveLoad.md](plans/progressiveLoad.md)의 P1~P7은 후처리 P와 다른 계획 결정이다. 지운 타워 뱀의 D1~D8은 [content/removed.md](content/removed.md)에 있다.
 
 ## 문서 관리
 

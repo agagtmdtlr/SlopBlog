@@ -30,7 +30,8 @@
 | `home:tier2`, `home:tier2-done` | 점진 공개의 2단: 막이 걷히는 동안·뒤에 작은 소품을 하나씩 컴파일해 나타내는 구간과 그 끝 표시 ([plans/progressiveLoad.md](../plans/progressiveLoad.md)). `?progressive=off`면 없다 |
 | `home:draw-1`~`3` | 처음 세 번 그리기: 명령을 보내는 JS 시간뿐이다 (WebGPU는 GPU가 뒤에서 돈다) |
 | `home:gpu-1`~`3` | 각 그리기를 보낸 뒤 GPU가 다 끝낼 때까지 (`queue.onSubmittedWorkDone`). `draw-N`과 겹쳐 다른 줄에 나온다. 클라우드에서 `draw-1`이 0.5초인데 `gpu-1`은 1.7초였다 |
-| `home:view-ready`, `app:start`, `ready` | 표시. `ready`는 로딩 막이 걷힌 때 |
+| `home:view-ready`, `app:start`, `ready` | 표시. `ready`는 로딩 막이 걷힌 때. 층으로 그리는 콘텐츠(`render`)는 첫 프레임을 GPU가 끝낸 때다 (실행 틀이 찍는다, 2026-12-21) |
+| `gpu:device`, `gpu:pipeline`, `content:preload(id)` | gpu 길(`?engine=gpu`, [gpu.md](gpu.md)): 어댑터·장치 얻기, 파이프라인 비동기 만들기, 고른 길의 그림 코드 받기. gpu 길의 `ready`는 처음 다 그린 프레임을 GPU가 끝낸 때다 |
 
 ## 노드 빌드 시간 (JS 변환 대 GPU 대기)
 
