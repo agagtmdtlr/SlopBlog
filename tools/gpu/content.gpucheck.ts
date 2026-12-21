@@ -4,6 +4,7 @@ import { loadDawn } from './headless';
 import type { FrameView } from '../../src/runtime/frame';
 import { TUNED as TRAIN } from '../../src/content/train/tuning';
 import { cameraView as trainCamera } from '../../src/content/train/world';
+import { giantHandView } from '../../src/content/giant-hand';
 
 /** 기차의 카메라·빛 (`TrainContent.render`와 같다) */
 function trainView(aspect: number): FrameView {
@@ -26,6 +27,18 @@ const CASES: ContentCase[] = [
     async gpu(render) {
       const { TrainGpuScene } = await import('../../src/content/train/graphics/gpu/trainGpuScene');
       return new TrainGpuScene(render);
+    },
+  },
+  {
+    name: 'giant-hand',
+    view: () => giantHandView(),
+    async three(graphics) {
+      const { BlockoutLayer } = await import('../../src/content/giant-hand/graphics/blockoutLayer');
+      graphics.addLayer(new BlockoutLayer());
+    },
+    async gpu(render) {
+      const { BlockoutGpuScene } = await import('../../src/content/giant-hand/graphics/gpu/blockoutGpuScene');
+      return new BlockoutGpuScene(render);
     },
   },
 ];

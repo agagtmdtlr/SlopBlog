@@ -80,7 +80,8 @@ GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 �
 
 ## 색과 깊이
 
-- 캔버스 형식(`bgra8unorm` 등)은 sRGB가 아니다. sRGB로 계산하는 셰이더(툰)는 값을 그대로 내고, 지우기 색 `Environment.background`(sRGB)도 그대로 넣는다. three 길(W2: 선형으로 내고 렌더러가 sRGB로)과 화면 값이 같다.
+- 캔버스 형식(`bgra8unorm` 등)은 sRGB가 아니다. 장치는 캔버스를 sRGB 짝(`srgbVariant`, `bgra8unorm-srgb`)으로도 볼 수 있게 연다 (`configure`의 `viewFormats`, `GpuContext.canvasSrgbFormat`). render 층 메인 패스는 그 보기로 그려 MSAA 풀기·섞기를 선형 값으로 하고(재질은 `outputLinear`로 선형을 낸다), 쓸 때 sRGB로 바뀐다. three 길(W2: 선형 버퍼에서 풀고 렌더러가 sRGB로)과 가장자리까지 같은 화면이다 (단계 6 콘텐츠 픽셀 비교에서 찾음: sRGB 값끼리 풀면 대비가 큰 가장자리가 최대 40/255쯤 달랐다).
+- sRGB 보기가 없는 캔버스 형식이면 sRGB로 계산하는 셰이더(툰)는 값을 그대로 내고, 지우기 색 `Environment.background`(sRGB)도 그대로 넣는다.
 - 투영은 깊이 0~1(`lib/math`의 `mat4PerspectiveZO`). 앞면은 반시계, `cullMode: 'back'` (three `FrontSide`와 같다).
 
 ## 재기

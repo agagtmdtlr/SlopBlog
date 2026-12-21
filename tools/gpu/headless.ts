@@ -9,7 +9,7 @@
  * three 길(WebGPURenderer)과 gpu 길(`lib/gpu`·`lib/render`)을 같은 장치 종류에 그려 견준다 (결정 N8: 같은 입력에서 픽셀이 허용 오차 안).
  */
 import { existsSync } from 'node:fs';
-import { GpuContext, type GpuBackend } from '../../src/lib/gpu';
+import { GpuContext, srgbVariant, type GpuBackend } from '../../src/lib/gpu';
 
 const LAVAPIPE = '/usr/share/vulkan/icd.d/lvp_icd.json';
 
@@ -41,6 +41,7 @@ export async function loadDawn(): Promise<GPU | null> {
 /** 캔버스 없는 장치: 캔버스 자리에 우리가 만든 텍스처를 그린다 (읽어 견주려고 COPY_SRC를 둔다) */
 class HeadlessBackend implements GpuBackend {
   readonly features: ReadonlySet<string>;
+  readonly viewFormats: readonly GPUTextureFormat[];
   readonly isLost = false;
   readonly canvas: HTMLCanvasElement;
   private target: GPUTexture;
@@ -52,6 +53,8 @@ class HeadlessBackend implements GpuBackend {
     height: number,
   ) {
     this.features = new Set(device.features as unknown as Iterable<string>);
+    const srgb = srgbVariant(format);
+    this.viewFormats = srgb ? [srgb] : [];
     this.canvas = { width, height, clientWidth: width, clientHeight: height } as unknown as HTMLCanvasElement;
     this.target = this.make();
   }
@@ -61,6 +64,7 @@ class HeadlessBackend implements GpuBackend {
       size: [this.canvas.width, this.canvas.height],
       format: this.format,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING,
+      viewFormats: [...this.viewFormats],
       label: 'headless canvas',
     });
   }

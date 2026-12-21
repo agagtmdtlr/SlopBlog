@@ -95,6 +95,9 @@ describe('공용 재질 타입 (툰·외곽선·PBR)', () => {
     expect(materialState(pbr, new Material('pbr', { opacity: 0.5 }))).toMatchObject({ bucket: 'transparent', blend: 'premultiplied', depthWrite: false, castShadow: false });
     expect(materialState(pbr, new Material('pbr'))).toMatchObject({ bucket: 'opaque', castShadow: true, cull: 'back' });
     expect(materialState(pbr, new Material('pbr').define('DOUBLE_SIDED', true))).toMatchObject({ cull: 'none' });
+    const toon = SHARED_MATERIALS.find((t) => t.name === 'toon')!;
+    expect(materialState(toon, new Material('toon'))).toMatchObject({ cull: 'back' });
+    expect(materialState(toon, new Material('toon').define('DOUBLE_SIDED', true))).toMatchObject({ cull: 'none' });
     const outline = SHARED_MATERIALS.find((t) => t.name === 'outline')!;
     expect(materialState(outline, new Material('outline'))).toMatchObject({ cull: 'front', castShadow: false });
   });

@@ -344,6 +344,21 @@ describe('RenderContext: 장면 → 그리기', () => {
     expect(fake.calls).toContain('beginRenderPass scene msaa color');
     expect(fake.calls.at(-1)).toBe('submit');
   });
+
+  it('캔버스에 sRGB 보기가 있으면 메인 패스는 sRGB 형식으로 그려 선형으로 풀고 재질은 선형 값을 낸다 (three 길과 같은 MSAA 가장자리)', async () => {
+    const at = (name: string) => FRAME_LAYOUT.slot(name).offset / 4;
+    for (const srgbView of [false, true]) {
+      const fake = fakeGpu({ srgbView });
+      const render = new RenderContext(fake.gpu);
+      render.addScene(new Scene().add(new Mesh(boxGeometry(), new Material('unlit'))));
+      render.render(VIEW);
+      await flush();
+      render.render(VIEW);
+      expect(fake.textureFormats.get('scene msaa color')).toBe(srgbView ? 'bgra8unorm-srgb' : 'bgra8unorm');
+      expect(fake.resolves.at(-1)).toBe(srgbView ? 'canvas srgb' : 'canvas');
+      expect(fake.buffer('frame uniforms')![at('outputLinear')]).toBe(srgbView ? 1 : 0);
+    }
+  });
 });
 
 

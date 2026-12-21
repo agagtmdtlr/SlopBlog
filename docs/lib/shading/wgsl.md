@@ -36,7 +36,7 @@ const wood = new Material(PBR_MATERIAL.name, { baseColor: [0.4, 0.25, 0.1], roug
 
 | 타입 | 값 (재질 `set` 이름) | 변형 | 상태 |
 |---|---|---|---|
-| `toon` | `color`(sRGB)·`shadeEdges`·`shadeLevels`·`rim`·`fade`·`paper`·`flash` | — | 불투명. 인스턴스 색이 있으면 `color` 대신 그 색 |
+| `toon` | `color`(sRGB)·`shadeEdges`·`shadeLevels`·`rim`·`fade`·`paper`·`flash` | `DOUBLE_SIDED` | 불투명. 인스턴스 색이 있으면 `color` 대신 그 색. `DOUBLE_SIDED`는 컬링만 끈다 (TSL판 `side: DoubleSide`처럼 뒷면도 지오메트리 법선 그대로) |
 | `outline` | `ink`(sRGB)·`thickness`(타깃 픽셀)·`recede` | `RECEDE` | 앞면을 버린다, 그림자를 드리우지 않는다 |
 | `pbr` | `baseColor`(선형)·`metallic`·`roughness`·`emissive`·`opacity`·`exposure`·`sheen`·`sheenRoughness`·`translucency`·`surface`·`metersPerUnit`·`mapBump`·`normalScale`·`alphaTest`·`wearWeights`·`wearEdge`·`wearStrength`·`wearTile` | `MAP`·`MAP_BUMP`·`METAL_ROUGH_MAP`·`NORMAL_MAP`·`SURFACE`·`WEAR`·`SHEEN`·`TRANSLUCENCY`·`ALPHA_TEST`·`DOUBLE_SIDED` | `opacity` < 1이면 반투명 통·미리 곱한 알파·그림자 드리우지 않음 |
 
@@ -46,10 +46,10 @@ const wood = new Material(PBR_MATERIAL.name, { baseColor: [0.4, 0.25, 0.1], roug
 
 ## 색
 
-gpu 길 캔버스는 sRGB 형식이 아니라(`bgra8unorm`, [../gpu.md](../gpu.md) "색과 깊이") 셰이더가 낸 값이 그대로 화면에 나온다. 그래서:
+gpu 길 메인 패스는 캔버스를 sRGB 보기로 그린다 ([../gpu.md](../gpu.md) "색과 깊이"): 재질이 선형 값을 내면 풀기·섞기가 선형으로 되고 쓸 때 sRGB로 바뀐다. 그래서:
 
-- 재질은 render 층 머리의 출력 변환으로 낸다 (단계 5): 툰·외곽선·unlit은 sRGB로 계산해 `outputFromSrgb`, PBR은 선형으로 계산해 톤 매핑하고 `outputFromLinear`. 캔버스에 그리면 화면 값(sRGB)이, 후처리 체인의 선형 타깃에 그리면(`frame.outputLinear`) 선형 값이 나온다. three 길과 같은 값이다.
-- 체인 없이 캔버스에 그리는 반투명 PBR은 sRGB 값끼리 섞인다 (체인이 있으면 선형으로 섞여 three 길과 같다). three 길은 선형 버퍼에서 섞고 반투명만 sRGB 값을 한 번 더 낸다 ("반사가 또렷하게"). 그래서 유리·렌즈의 밝기가 조금 다를 수 있어 로컬에서 눈으로 본다 (결정 N8).
+- 재질은 render 층 머리의 출력 변환으로 낸다 (단계 5): 툰·외곽선·unlit은 sRGB로 계산해 `outputFromSrgb`, PBR은 선형으로 계산해 톤 매핑하고 `outputFromLinear`. 캔버스 sRGB 보기나 후처리 체인의 선형 타깃에 그리면(`frame.outputLinear`) 선형 값이, sRGB 보기가 없는 캔버스면 화면 값(sRGB)이 나온다. three 길과 같은 값이다.
+- 반투명은 선형으로 섞인다 (단계 6부터 체인이 없어도). three 길은 선형 버퍼에서 섞고 반투명만 sRGB 값을 한 번 더 낸다 ("반사가 또렷하게"). 유리·렌즈를 옮길 때 그 콘텐츠의 픽셀 비교로 맞춘다 (결정 N8).
 
 ## TSL판과 다른 곳
 

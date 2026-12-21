@@ -31,7 +31,10 @@
 | 손·소녀·새·돌·이끼·바위 결의 자리와 크기 | `objects/composition.ts` |
 | 지형 높이, 풀밭과 산비탈의 경계 | `objects/terrain.ts` (`ROWS`, `MOUNTAIN_Z`) |
 | 색과 빛 방향 | 튜닝 `blockout` (`tuning.json`) |
-| 그리기 (큐브, 모서리 선, 지형 메시) | `graphics/blockoutLayer.ts` (공용 툰 TSL판) |
+| 모양 계산 (지형·연못 삼각형, 큐브 자세, 툰 값. 두 길이 같이 쓴다) | `graphics/shape.ts` |
+| 그리기 (큐브, 모서리 선, 지형 메시) | three 길 `graphics/blockoutLayer.ts` (공용 툰 TSL판), gpu 길 `graphics/gpu/blockoutGpuScene.ts` (공용 툰 WGSL판 `DOUBLE_SIDED`, 선은 `unlit` `line-list`) |
+
+`?engine=gpu`로 gpu 길을 연다 (WebGPU 포팅 단계 6, [plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 three 길이다. 두 길의 화면은 `tools/gpu/content.gpucheck.ts`가 견준다.
 
 ## 남은 일
 

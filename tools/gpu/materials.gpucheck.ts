@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { VertexBufferDesc } from '../../src/lib/gpu';
 import { assembleShader, MaterialRegistry, ShaderLibrary, UNLIT_MATERIAL, type ShaderFlavor } from '../../src/lib/render';
@@ -45,6 +46,8 @@ describe.skipIf(!dawn)('공용 재질 WGSL을 실제로 컴파일한다', () => 
         for (const streams of [[GEOMETRY], [POSITION_ONLY], [GEOMETRY, INSTANCES]])
           for (const flavor of ['color', 'depth'] as ShaderFlavor[]) {
             const code = assembleShader({ entry, streams, defines: defines.map((d) => [d, true] as const), library, flavor });
+            // GPU_DUMP=폴더면 조립한 WGSL을 적는다 (naga 같은 다른 검사기로 한 번 더 볼 때)
+            if (process.env.GPU_DUMP) dump(`${type.name}-${defines.join('+') || 'base'}-${streams.length}${streams[0] === POSITION_ONLY ? 'p' : ''}-${flavor}.wgsl`, code);
             const info = await gpu.device.createShaderModule({ code }).getCompilationInfo();
             for (const m of info.messages) if (m.type === 'error') failures.push(`${type.name} [${defines.join(',') || '-'}] ${flavor}: ${m.lineNum}:${m.linePos} ${m.message}`);
             count++;
@@ -55,3 +58,9 @@ describe.skipIf(!dawn)('공용 재질 WGSL을 실제로 컴파일한다', () => 
     expect(count).toBeGreaterThan(90);
   });
 });
+
+function dump(name: string, code: string): void {
+  const dir = process.env.GPU_DUMP!;
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${dir}/${name}`, code);
+}
