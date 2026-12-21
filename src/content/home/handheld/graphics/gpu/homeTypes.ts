@@ -3,12 +3,14 @@ import type { HomeUnlitSpec } from '../../look/homeUnlit';
 import { HOME_UNLIT_MATERIAL } from '../../look/homeUnlit';
 import { STEAM_MATERIAL } from '../../look/mug';
 import { HOME_OUTSIDE_TYPE } from './homeOutside';
+import { HOME_CRT_TYPE } from './homeScreens';
 
 /**
  * 메인 방 gpu 길의 재질 타입 (docs/plans/webgpuPort/homePort.md H5). 공용 PBR(`pbr`) 밖의 둘이다:
  * - `home.unlit`: 빛 안 받는 재질 묶음(`look/homeUnlit.ts`, three 길 `MeshBasicMaterial`): 선형 색 × 색 그림, 톤 매핑을 고른다, 반투명·더하기 섞기.
  * - `home.steam`: 커피 김 (three 길 `shaders/steam.ts`의 TSL판과 같은 식): 위로 갈수록 휘는 판에 위로 흐르는 노이즈 가닥.
  * - `home.outside`: 창밖 풍경 (`homeOutside.ts`).
+ * - `home.crt`: 모니터 화면 CRT 느낌 (`homeScreens.ts`).
  */
 export const HOME_UNLIT_TYPE: MaterialType = {
   name: HOME_UNLIT_MATERIAL,
@@ -119,4 +121,4 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 `,
 };
 
-export const HOME_TYPES: readonly MaterialType[] = [HOME_UNLIT_TYPE, HOME_STEAM_TYPE, HOME_OUTSIDE_TYPE];
+export const HOME_TYPES: readonly MaterialType[] = [HOME_UNLIT_TYPE, HOME_STEAM_TYPE, HOME_OUTSIDE_TYPE, HOME_CRT_TYPE];

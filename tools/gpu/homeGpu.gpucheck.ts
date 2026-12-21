@@ -73,7 +73,7 @@ describe('메인 페이지 gpu 길 장면', () => {
     };
     const monitor = meshesUnder('monitor');
     expect(monitor.length).toBeGreaterThan(0);
-    expect(monitor.find((m) => m.name === 'crt_screen')).toMatchObject({ type: 'home.unlit', castShadow: false });
+    expect(monitor.find((m) => m.name === 'crt_screen')).toMatchObject({ type: 'home.crt', castShadow: false });
     expect(monitor.find((m) => m.name === 'cardigan_buttons')).toMatchObject({ type: 'pbr', castShadow: true });
     expect(meshesUnder('chair').find((m) => m.name === 'cardigan_buttons')).toMatchObject({ type: 'pbr', castShadow: true });
     expect(meshesUnder('earphones').length).toBe(2);
@@ -126,6 +126,9 @@ describe('메인 페이지 gpu 길 장면', () => {
     expect(stats.pending).toBe(0);
     const used = new Set(fake.calls.filter((c) => c.startsWith('setPipeline ')).map((c) => c.slice('setPipeline '.length)));
     for (const name of ['ssao.composite', 'lightShafts.composite', 'titleCard (depth mask)', 'retro', 'filmLook']) expect(used.has(name), name).toBe(true);
+    // 모니터 화면: 주인공과 옆 모니터 화면 (옆은 로파이 픽셀 그림을 그대로 읽는다)
+    expect(scene.screens.size).toBe(2);
+    expect(scene.screens.get('monitor2')!.material.texture('map')).not.toBe(scene.screens.get('monitor')!.material.texture('map'));
     // 창밖 풍경: 집·전깃줄(흔들림 없음)과 나뭇가지(BRANCH) 두 메시, 잎 그늘이 창빛 가림 그림에 든다
     expect(used.has('home.outside')).toBe(true);
     expect(scene.outside.leafShadow.leaves.length).toBeGreaterThan(0);

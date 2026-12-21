@@ -27,6 +27,8 @@ import { enableDuskEnvironment } from './duskEnvironment';
 import { enableScreenShadow, type ScreenShadowGpu } from './screenShadow';
 import { HOME_TYPES } from './homeTypes';
 import { HomeOutside } from './homeOutside';
+import { MonitorScreen } from './homeScreens';
+import { createLofiLoop, type LofiLoop } from '../lofiLoop';
 import type { ImageTexture } from '../../../../../lib/texture';
 import type { CurtainShadow } from '../../look/windowMask';
 import { blankLcd, homeHandheld, loadEarphones, loadGarment, loadMonitor } from './homeModels';
@@ -55,6 +57,9 @@ export class HomeGpuScene {
   private readonly materials: Material[] = [];
   /** 창밖 이웃 지붕·전깃줄·나뭇가지 (하늘 판 앞, 잎 그늘을 창빛 가림 그림에 넣는다) */
   readonly outside: HomeOutside;
+  /** 모니터 화면 (배치 이름 → 화면). 주인공 `monitor`는 콘텐츠 미리 보기와 플레이 버튼, 옆 `monitor2`는 로파이 반복 그림 */
+  readonly screens = new Map<string, MonitorScreen>();
+  private readonly lofi: LofiLoop | null;
   private curtainShadow: readonly CurtainShadow[] | null = null;
   private readonly wear: GpuTexture;
   private readonly deskUp: Vec3;
@@ -81,6 +86,16 @@ export class HomeGpuScene {
     this.deskUp = normalized(this.nodes.root.worldMatrix.transformDirection([0, 0, 1]));
     this.handheld = homeHandheld(blankLcd(), createRansomCanvas(title, { letterSize: 72 }));
     this.nodes.object('handheld')?.node.add(this.handheld.root);
+    for (const { id, instance } of this.nodes.objects) {
+      if (instance.kind !== 'monitor') continue;
+      const screen = new MonitorScreen();
+      instance.node.add(screen.glow);
+      this.screens.set(id, screen);
+    }
+    this.screens.get('monitor')?.setPlayButton(true);
+    const side = this.screens.get('monitor2');
+    this.lofi = side ? createLofiLoop() : null;
+    if (side && this.lofi) side.show(this.lofi);
     this.ready = this.loadModels(onError);
     const room = this.nodes.room;
     this.outside = new HomeOutside({ mesh: room.sky, texture: room.skyMaterial.texture('map') as ImageTexture }, { direction: SUN_WORLD, ambient: DUSK_AMBIENT.sky });
@@ -126,8 +141,8 @@ export class HomeGpuScene {
           .catch(onError),
       );
     };
-    for (const { instance } of this.nodes.objects) {
-      if (instance.kind === 'monitor') attach(instance.node, () => loadMonitor().then(({ root }) => root));
+    for (const { id, instance } of this.nodes.objects) {
+      if (instance.kind === 'monitor') attach(instance.node, () => loadMonitor(this.screens.get(id)?.material).then(({ root }) => root));
       if (instance.kind === 'earphones') attach(instance.node, loadEarphones);
       if (instance.kind === 'chair' && instance.chair) {
         const chair = instance.chair;
@@ -161,19 +176,20 @@ export class HomeGpuScene {
 
   /**
    * 판 광원: 모니터 화면 둘(화면 가운데·앞쪽, 화면 그림 평균색 × 세기)과 천장 등 (three 길 `placeScreenLights`).
-   * 화면 그림은 아직 gpu 길에 없어(H6) 화면 평균색 대신 꺼진 화면의 옅은 빛(`SCREEN_IDLE`)을 쓴다. 화면 빛 그림자 카메라도 같은 자리에 둔다
+   * 화면 빛 그림자 카메라도 같은 자리에 둔다
    */
   private panelLights(): { position: Vec3; normal: Vec3; color: Vec3 }[] {
     const out: { position: Vec3; normal: Vec3; color: Vec3 }[] = [];
     const monitors = this.nodes.objects.filter((o) => o.instance.kind === 'monitor').slice(0, 2);
     const scale = MONITOR.scale;
     for (const monitor of monitors) {
+      const average = this.screens.get(monitor.id)?.average ?? SCREEN_IDLE;
       const world = monitor.instance.node.worldMatrix;
       const position = world.transformPoint([MONITOR_SCREEN_CENTER[0] * scale, MONITOR_SCREEN_CENTER[1] * scale, MONITOR_SCREEN_CENTER[2] * scale]);
       const normal = normalized(world.transformDirection([0, -1, 0]));
       const k = TUNED.screenLight.intensity;
       this.screenShadow.place(out.length, position, normal, this.deskUp);
-      out.push({ position, normal, color: [SCREEN_IDLE[0] * k, SCREEN_IDLE[1] * k, SCREEN_IDLE[2] * k] });
+      out.push({ position, normal, color: [average[0] * k, average[1] * k, average[2] * k] });
     }
     this.screenShadow.setCount(out.length);
     const lamp = TUNED.ceilingLight;
@@ -200,6 +216,9 @@ export class HomeGpuScene {
     this.handheld.update(dt);
     this.nodes.room.window.update(dt);
     this.camera.step(seconds, dt, TUNED.handheldCamera);
+    // 모니터 화면: 로파이 장이 바뀌면 옆 화면을 다시 올리고, 화면마다 번쩍임·깜빡임 시계를 맞춘다
+    if (this.lofi?.update(seconds, still)) this.screens.get('monitor2')?.frameChanged();
+    for (const screen of this.screens.values()) screen.update(seconds);
   }
 
   /** 프레임마다 (초): 커튼이 바람에 흔들리면 창빛 가림 그림의 커튼 그늘을 다시 그리고, 커튼 뒤 그림·바뀌는 재질 값을 따라간다 */

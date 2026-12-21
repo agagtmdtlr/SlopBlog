@@ -5,7 +5,7 @@
 - **기준:** main `8b9ffc2` (2026-12-13)
 - **규칙:** [rules.md](../../rules.md)의 "컨셉", "리소스"
 
-코드는 `src/content/home/handheld/graphics/deskMonitor.ts`, 배치는 `layout.json`의 `monitor`(오른쪽, 주인공)와 `monitor2`(왼쪽, 같은 종류). 화면은 컬러 미리 보기에 CRT 느낌을 얹는다.
+코드는 `src/content/home/handheld/graphics/deskMonitor.ts`(gpu 길은 `graphics/gpu/homeScreens.ts`, CRT 재질을 유리에 바로 그린다), 배치는 `layout.json`의 `monitor`(오른쪽, 주인공)와 `monitor2`(왼쪽, 같은 종류). 화면은 컬러 미리 보기에 CRT 느낌을 얹는다.
 
 ## 두 대
 
