@@ -221,6 +221,36 @@
   border-top: 1px solid var(--te-line);
 }
 
+/* 바닥에 늘 보이는 한 줄: ↶ ↷ 저장 main에 반영 … ⋯ */
+.te-foot-bar {
+  flex-wrap: wrap;
+}
+
+.te .te-more {
+  width: 34px;
+  margin-left: auto;
+  padding: 0;
+}
+
+/* 더 보기 서랍: 잘 안 쓰는 단추와 접이. 길어지면 서랍 안에서 넘긴다 */
+.te-drawer {
+  max-height: 45vh;
+  overflow: auto;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--te-line);
+}
+
+.te-drawer > :not(:first-child) {
+  margin-top: 6px;
+}
+
+/* 페이지가 없는 탭(오브젝트·지형)에서는 페이지 값에만 쓰는 것을 숨긴다 */
+.te.te-mode-objects .te-paged-only,
+.te.te-mode-sculpt .te-paged-only {
+  display: none;
+}
+
 .te-actions {
   display: flex;
   gap: 6px;
@@ -462,20 +492,77 @@
   height: 28px;
 }
 
-/* 씬 메뉴 (패널 맨 위) */
+/* 맨 위 한 줄 (docs/tools/editor.md "패널 배치"): 씬 메뉴, 그래픽스·추상화, 렌더 모드, 접기 */
+.te-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 0;
+}
+
 .te-scenes {
   display: flex;
+  flex: 1;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px 0;
-  color: var(--te-dim);
+  gap: 6px;
+  min-width: 0;
 }
 
 .te .te-scene {
   flex: 1;
-  min-width: 0;
-  height: 30px;
+  min-width: 48px;
+  height: 28px;
   color: var(--te-text);
+}
+
+/* 붙은 단추 묶음 (그래픽스 | 추상화) */
+.te-seg {
+  display: inline-flex;
+}
+
+.te .te-seg-item {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.te .te-seg-item:not(:first-child) {
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.te .te-seg-item:not(:last-child) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.te .te-render {
+  height: 28px;
+  font-size: 12px;
+}
+
+.te .te-collapse {
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0;
+}
+
+/* 접은 패널: 좁은 띠에 펴기 단추만 남긴다 (콘텐츠 화면이 그만큼 넓어진다) */
+.te.te-collapsed > :not(.te-bar),
+.te.te-collapsed .te-bar > :not(.te-collapse) {
+  display: none !important;
+}
+
+.te.te-collapsed .te-bar {
+  justify-content: center;
+  padding: 8px 0 0;
+}
+
+.te.te-collapsed .te-collapse {
+  margin-left: 0;
 }
 
 .te-leave {
@@ -510,25 +597,10 @@
 
 .te-actions[hidden],
 .te-scenes[hidden],
+.te-seg[hidden],
+.te .te-render[hidden],
 .te-leave[hidden] {
   display: none;
-}
-
-/* 왼쪽 화면 그리는 방식 (그래픽스·추상화) */
-.te-views {
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--te-line);
-}
-
-/* 렌더 모드 (그래픽스 화면을 실제·광원·와이어프레임·노멀로, docs/tools/editor.md "렌더 모드") */
-.te-renders {
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--te-line);
-}
-
-.te .te-renders .te-mode {
-  height: 24px;
-  font-size: 12px;
 }
 
 .te-view-note {
@@ -753,8 +825,9 @@
 /* 새 씬 만들기 (docs/content/scenes.md) */
 .te .te-new-scene-open {
   flex: none;
-  height: 30px;
-  padding: 0 8px;
+  height: 28px;
+  padding: 0 6px;
+  font-size: 12px;
 }
 
 .te-new-scene {

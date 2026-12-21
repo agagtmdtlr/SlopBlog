@@ -7,7 +7,7 @@
 
 ## 반영
 
-원래 폴더 서버에서 열면 바닥에 반영 줄이 생긴다 (`/__tuning/info`의 `publish`).
+원래 폴더 서버에서 열면 바닥 줄에 **main에 반영** 단추가 생긴다 (`/__tuning/info`의 `publish`).
 
 - **반영 안 한 값 파일 N개**: 원래 폴더에서 커밋 안 한 값 파일 (`GET /__tuning/pending`). 편집기에서 새로 만든 씬 파일(`src/content/scenes/<id>/scene.json`)은 git이 모르는 새 파일이어도 담는다 ([content/scenes.md](../../content/scenes.md)). 저장할 때마다 다시 읽는다. 이름에 마우스를 올리면 파일이 보인다. 줄 끝만 다른 파일은 세지 않는다 (`refreshSameFiles`).
 - **main에 반영** (`POST /__tuning/publish`): 저장 안 한 값이 있으면 먼저 저장한다 (실패하면 멈춘다). main 잠금을 잡고 origin/main을 받아 원래 폴더를 맞춘 뒤, 그 파일만 담은 커밋(`Update <콘텐츠> values from the editor`)을 push한다. 콘텐츠 값이면 `contents.json`의 그 항목 `updated`도 같은 커밋에 고친다 (메인 페이지는 목록에 없어 고치지 않는다). 그사이 main이 또 움직여 push가 밀리면 세 번까지 다시 맞춰 올린다.
