@@ -1,10 +1,11 @@
-import { type BufferGeometry, BoxGeometry, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, Group, Mesh, Path, Quaternion, Shape, TubeGeometry, Vector3 } from 'three';
+import { type BufferGeometry, BoxGeometry, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, Group, Mesh, Quaternion, Shape, TubeGeometry, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PbrMaterial } from './pbr';
 import { ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { paletteAtlas, paletteMaterial, type PaletteMaps } from './paletteAtlas';
+import { traceRoundedRect } from '../look/roundedRect';
 
 /**
  * 책상 위 레트로 유선 게임 컨트롤러 (2026-12-13 사용자 요청: 레트로 게임 컨트롤러도 책상 위에).
@@ -69,34 +70,12 @@ export function gamepadSwatchUv(swatch: GamepadSwatch): [number, number] {
 }
 
 /** 지오메트리의 모든 uv를 한 칸으로 찍는다 (index 없는 지오메트리로 바꿔 합치기 좋게) */
-function paint(geometry: BufferGeometry, swatch: GamepadSwatch): BufferGeometry {
-  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-  if (flat !== geometry) geometry.dispose();
-  const [u, v] = gamepadSwatchUv(swatch);
-  const uv = flat.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u, v);
-  return flat;
-}
-
-/** 가운데가 원점인 둥근 네모 (위에서 본 모양) */
-function roundedRect(target: Shape | Path, width: number, depth: number, r: number): void {
-  const x = -width / 2;
-  const y = -depth / 2;
-  target.moveTo(x + r, y);
-  target.lineTo(x + width - r, y);
-  target.quadraticCurveTo(x + width, y, x + width, y + r);
-  target.lineTo(x + width, y + depth - r);
-  target.quadraticCurveTo(x + width, y + depth, x + width - r, y + depth);
-  target.lineTo(x + r, y + depth);
-  target.quadraticCurveTo(x, y + depth, x, y + depth - r);
-  target.lineTo(x, y + r);
-  target.quadraticCurveTo(x, y, x + r, y);
-}
+const paint = ATLAS.paintFlat;
 
 /** 둥근 네모 판을 z 0에서 `height`까지 돌출한다 (모서리를 `bevel`만큼 둥글리고 바깥 크기는 그대로) */
 function slab(width: number, depth: number, corner: number, height: number, bevel: number): BufferGeometry {
   const shape = new Shape();
-  roundedRect(shape, width - bevel * 2, depth - bevel * 2, Math.max(corner - bevel, 0.01));
+  traceRoundedRect(shape, width - bevel * 2, depth - bevel * 2, Math.max(corner - bevel, 0.01));
   const geometry = new ExtrudeGeometry(shape, {
     depth: Math.max(height - bevel * 2, 0.001),
     bevelEnabled: bevel > 0,

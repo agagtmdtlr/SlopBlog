@@ -81,12 +81,8 @@ export function robotSwatchUv(swatch: RobotSwatch): [number, number] {
   return ATLAS.uv(swatch);
 }
 
-function paint<G extends BufferGeometry>(geometry: G, swatch: RobotSwatch): G {
-  const [u, v] = robotSwatchUv(swatch);
-  const uv = geometry.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u, v);
-  return geometry;
-}
+/** 지오메트리의 모든 uv를 한 칸으로 찍는다 */
+const paint = ATLAS.paint;
 
 /** 높이들 (바닥에서): 다리 위, 몸통 위, 머리 아래·위, 맨 위 (안테나 구슬 꼭대기) */
 export function robotLevels(): { legTop: number; torsoTop: number; headBottom: number; headTop: number; top: number } {

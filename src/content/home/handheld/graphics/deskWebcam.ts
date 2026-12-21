@@ -63,12 +63,8 @@ export function webcamSwatchUv(swatch: WebcamSwatch): [number, number] {
   return ATLAS.uv(swatch);
 }
 
-function paint<G extends BufferGeometry>(geometry: G, swatch: WebcamSwatch): G {
-  const [u, v] = webcamSwatchUv(swatch);
-  const uv = geometry.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u, v);
-  return geometry;
-}
+/** 지오메트리의 모든 uv를 한 칸으로 찍는다 */
+const paint = ATLAS.paint;
 
 /** 공 가운데 높이 (받침 바닥에서) */
 export const ballCenterZ = (): number => WEBCAM.base.height + WEBCAM.neck.height + WEBCAM.ball * 0.9;

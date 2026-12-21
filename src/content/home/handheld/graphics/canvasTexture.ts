@@ -1,4 +1,5 @@
 import { CanvasTexture, LinearFilter, NearestFilter, type NoColorSpace, RepeatWrapping, SRGBColorSpace } from 'three';
+import { newCanvas } from '../../canvasArt';
 
 /** 캔버스 그림 설정. 비우면 sRGB 색 그림에 밉맵, 가장자리 늘이기다 (three.js 기본) */
 export interface CanvasTextureOptions {
@@ -28,4 +29,12 @@ export function canvasTexture(canvas: HTMLCanvasElement, options: CanvasTextureO
   }
   if (options.repeat) texture.wrapS = texture.wrapT = RepeatWrapping;
   return texture;
+}
+
+/** 크기를 정한 캔버스에 그림을 그려 텍스처로 (아틀라스 그림처럼 한 번 그리고 마는 그림) */
+export function drawnTexture(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void, options: CanvasTextureOptions = {}): CanvasTexture {
+  const canvas = newCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+  if (ctx) draw(ctx);
+  return canvasTexture(canvas, options);
 }

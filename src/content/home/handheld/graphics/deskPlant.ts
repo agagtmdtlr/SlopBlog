@@ -48,12 +48,8 @@ export function plantSwatchUv(swatch: PlantSwatch): [number, number] {
   return ATLAS.uv(swatch);
 }
 
-function paint<G extends BufferGeometry>(geometry: G, swatch: PlantSwatch): G {
-  const [u, v] = plantSwatchUv(swatch);
-  const uv = geometry.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u, v);
-  return geometry;
-}
+/** 지오메트리의 모든 uv를 한 칸으로 찍는다 */
+const paint = ATLAS.paint;
 
 /** 화분 바깥 반지름 (높이 z, 몸통은 위로 조금 넓고 그 위가 테두리) */
 export function potOuter(z: number): number {

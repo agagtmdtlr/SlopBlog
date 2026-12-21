@@ -5,6 +5,7 @@ import type { PbrMaterial } from './pbr';
 import { ROOM_BOOST } from './materials';
 import { ROOM } from './windowLight';
 import { paletteAtlas, paletteMaterial, type PaletteMaps } from './paletteAtlas';
+import { traceRoundedRect } from '../look/roundedRect';
 
 /**
  * 책상 위 2구 멀티탭과 꽂힌 휴대폰 충전기 (2026-12-13 사용자 요청: 보낸 사진처럼 콘센트와 충전기 장비를 만들어 배치).
@@ -54,34 +55,12 @@ export function powerSwatchUv(swatch: PowerSwatch): [number, number] {
 }
 
 /** 지오메트리의 모든 uv를 한 칸으로 찍는다 (index 없는 지오메트리로 바꿔 합치기 좋게) */
-function paint(geometry: BufferGeometry, swatch: PowerSwatch): BufferGeometry {
-  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-  if (flat !== geometry) geometry.dispose();
-  const [u, v] = powerSwatchUv(swatch);
-  const uv = flat.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u, v);
-  return flat;
-}
-
-/** 가운데가 원점인 둥근 네모 (위에서 본 모양) */
-function roundedRect(target: Shape | Path, width: number, depth: number, r: number): void {
-  const x = -width / 2;
-  const y = -depth / 2;
-  target.moveTo(x + r, y);
-  target.lineTo(x + width - r, y);
-  target.quadraticCurveTo(x + width, y, x + width, y + r);
-  target.lineTo(x + width, y + depth - r);
-  target.quadraticCurveTo(x + width, y + depth, x + width - r, y + depth);
-  target.lineTo(x + r, y + depth);
-  target.quadraticCurveTo(x, y + depth, x, y + depth - r);
-  target.lineTo(x, y + r);
-  target.quadraticCurveTo(x, y, x + r, y);
-}
+const paint = ATLAS.paintFlat;
 
 /** 둥근 네모 판을 z 0에서 `height`까지 돌출한다 (모서리를 `bevel`만큼 둥글리고 바깥 크기는 그대로). 구멍은 판을 뚫는다 */
 function slab(width: number, depth: number, corner: number, height: number, bevel: number, holes: readonly [number, number, number][] = []): BufferGeometry {
   const shape = new Shape();
-  roundedRect(shape, width - bevel * 2, depth - bevel * 2, Math.max(corner - bevel, 0.01));
+  traceRoundedRect(shape, width - bevel * 2, depth - bevel * 2, Math.max(corner - bevel, 0.01));
   for (const [hx, hy, hr] of holes) {
     const hole = new Path();
     hole.absarc(hx, hy, hr + bevel, 0, Math.PI * 2, true);

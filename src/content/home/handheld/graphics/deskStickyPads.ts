@@ -1,11 +1,15 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, Vector3 } from 'three';
+import { BufferGeometry, CanvasTexture, Group, Mesh } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
 import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
-import { canvasTexture } from './canvasTexture';
+import { drawnTexture } from './canvasTexture';
 import { createRandom as seeded } from '../../../../lib/math/random';
-import { newCanvas, FONT_STACKS } from '../../canvasArt';
+import { FONT_STACKS } from '../../canvasArt';
+import { atlasFace, joinFaces, type AtlasRect } from '../look/atlasBox';
+import { toThreeGeometry } from '../../../../lib/geometry/graphics/three';
+
+type V3 = readonly [number, number, number];
 
 /**
  * 책상 위 포스트잇 더미 (2026-12-13 사용자 요청: "책상위에 포스트잇 더미도 올려두자", docs/content/home/stickyPads.md).
@@ -37,12 +41,8 @@ const PAPER: Record<PadColor, { top: string; side: string; line: string }> = {
 /** 맨 위 초록 묶음 윗장의 낙서 (지어낸 것) */
 export const PAD_DOODLE = { title: 'ideas', lines: ['cat sticker v2', 'more lofi'] } as const;
 
-interface Rect {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-}
+/** 그림 한 장의 칸 (캔버스 픽셀, 왼쪽 위 기준) */
+type Rect = AtlasRect;
 
 const ATLAS = { width: 512, height: 256 } as const;
 const COLORS: readonly PadColor[] = ['yellow', 'pink', 'green'];
@@ -144,43 +144,20 @@ export function drawStickyPadsAtlas(ctx: CanvasRenderingContext2D): void {
   }
 }
 
-/** 판 하나: origin에서 right·up 방향 네모. 그림 칸의 왼쪽 아래가 origin, 위가 up 쪽. 바깥은 right × up */
-function face(origin: Vector3, right: Vector3, up: Vector3, rect: Rect): BufferGeometry {
-  const a = origin;
-  const b = origin.clone().add(right);
-  const c = b.clone().add(up);
-  const d = origin.clone().add(up);
-  const u0 = rect.x / ATLAS.width;
-  const u1 = (rect.x + rect.w) / ATLAS.width;
-  const vTop = 1 - rect.y / ATLAS.height;
-  const vBottom = 1 - (rect.y + rect.h) / ATLAS.height;
-  const n = right.clone().cross(up).normalize();
-  const corners = [a, b, c, a, c, d];
-  const uvs = [u0, vBottom, u1, vBottom, u1, vTop, u0, vBottom, u1, vTop, u0, vTop];
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(corners.flatMap((p) => [p.x, p.y, p.z]), 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(corners.flatMap(() => [n.x, n.y, n.z]), 3));
-  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
-  return geometry;
-}
-
 /** 묶음 하나: 한 변 s, 바닥 z0, 높이 h인 상자. 윗면은 그림 위가 +y(뒤, 끈끈이 띠 쪽) */
 function pad(s: number, z0: number, h: number, top: Rect, side: Rect): BufferGeometry {
   const half = s / 2;
-  const X = (v: number) => new Vector3(v, 0, 0);
-  const Y = (v: number) => new Vector3(0, v, 0);
-  const Z = (v: number) => new Vector3(0, 0, v);
-  const parts = [
-    face(new Vector3(-half, -half, z0 + h), X(s), Y(s), top),
-    face(new Vector3(-half, half, z0), X(s), Y(-s), top),
-    face(new Vector3(-half, -half, z0), X(s), Z(h), side),
-    face(new Vector3(half, half, z0), X(-s), Z(h), side),
-    face(new Vector3(-half, half, z0), Y(-s), Z(h), side),
-    face(new Vector3(half, -half, z0), Y(s), Z(h), side),
-  ];
-  const merged = mergeGeometries(parts);
-  for (const p of parts) p.dispose();
-  return merged;
+  const face = (origin: V3, right: V3, up: V3, rect: Rect) => atlasFace(ATLAS, origin, right, up, rect);
+  return toThreeGeometry(
+    joinFaces([
+      face([-half, -half, z0 + h], [s, 0, 0], [0, s, 0], top),
+      face([-half, half, z0], [s, 0, 0], [0, -s, 0], top),
+      face([-half, -half, z0], [s, 0, 0], [0, 0, h], side),
+      face([half, half, z0], [-s, 0, 0], [0, 0, h], side),
+      face([-half, half, z0], [0, -s, 0], [0, 0, h], side),
+      face([half, -half, z0], [0, s, 0], [0, 0, h], side),
+    ]),
+  );
 }
 
 /** 쌓인 묶음마다 위에서 본 네 귀퉁이 (그룹 좌표)와 바닥·윗면 높이 */
@@ -218,11 +195,7 @@ export function stickyPadsGeometry(): BufferGeometry {
 // ---- 재질 ----
 
 function atlasTexture(): CanvasTexture {
-  const canvas = newCanvas(ATLAS.width, ATLAS.height);
-  const ctx = canvas.getContext('2d');
-  if (ctx) drawStickyPadsAtlas(ctx);
-  const texture = canvasTexture(canvas, { anisotropy: 8 });
-  return texture;
+  return drawnTexture(ATLAS.width, ATLAS.height, drawStickyPadsAtlas, { anisotropy: 8 });
 }
 
 function stickyPadsMaterial(): PbrMaterial {
