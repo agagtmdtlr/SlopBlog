@@ -457,20 +457,18 @@ describe('책상 위 물컵의 얼음', () => {
 describe('책상 위 멀티탭·충전기', () => {
   it('멀티탭은 바닥이 책상에 닿고 크기대로이며, 충전 케이블은 책상 위로 감겨 멀티탭 앞에 놓인다', async () => {
     const { POWER_STRIP, chargerCablePoints, cordPoints, powerStripGeometry } = await import('./graphics/deskPowerStrip');
-    const { Vector3 } = await import('three');
+    const { Vector3 } = await import('../../../lib/math');
     const { strip, cable, cord } = POWER_STRIP;
     const geometry = powerStripGeometry();
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
+    const box = geometry.boundingBox;
     // 멀티탭 전선만 책상 끝을 넘어 바닥까지 내려간다
     expect(box.min.z).toBeCloseTo(ROOM.floor, 0);
     expect(box.max.z).toBeLessThan(2);
-    const uv = geometry.attributes.uv;
+    const uv = geometry.attribute('uv');
     for (let i = 0; i < uv.count; i += 7) {
-      expect(uv.getX(i)).toBeGreaterThan(0);
-      expect(uv.getX(i)).toBeLessThan(1);
+      expect(uv.get(i, 0)).toBeGreaterThan(0);
+      expect(uv.get(i, 0)).toBeLessThan(1);
     }
-    geometry.dispose();
     // 케이블은 충전기 위에서 시작하고, 첫 몇 점 뒤로는 책상 윗면 위(반지름 높이 이상)에 있으며 멀티탭 앞쪽에 감긴다
     const points = chargerCablePoints(new Vector3(-POWER_STRIP.socket.x, 0, 1.1));
     expect(points[0].z).toBeGreaterThan(strip.lower + strip.upper);
@@ -1077,13 +1075,11 @@ describe('모니터 뒤 벽의 영화 포스터', () => {
   it('포스터 판은 벽에서 떠 있고 아래 모서리만 조금 들뜬다', async () => {
     const { POSTER, posterGeometry } = await import('./graphics/deskPoster');
     const geometry = posterGeometry();
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
+    const box = geometry.boundingBox;
     expect(box.min.z).toBeGreaterThanOrEqual(POSTER.gap - 1e-6);
     expect(box.max.z).toBeLessThanOrEqual(POSTER.gap + POSTER.curl + 0.01);
     expect(box.max.x - box.min.x).toBeCloseTo(POSTER.width);
     expect(box.max.y - box.min.y).toBeCloseTo(POSTER.height);
-    geometry.dispose();
   });
 
   it('벽 자리는 뒤 벽에 세워 붙이고, 판 행렬과 같은 자리·방향이다', async () => {
@@ -1258,12 +1254,10 @@ describe('창문 아래 세계 지도 포스터', () => {
     expect(worldMapLift(1, 1)).toBeCloseTo(POSTER.gap, 6);
     expect(worldMapLift(0.5, 0.5)).toBeCloseTo(POSTER.gap + POSTER.bulge, 6);
     const geometry = worldMapGeometry();
-    geometry.computeBoundingBox();
     const box = geometry.boundingBox!;
     expect(box.max.x - box.min.x).toBeCloseTo(POSTER.width, 5);
     expect(box.max.y - box.min.y).toBeCloseTo(POSTER.height, 5);
     expect(box.min.z).toBeGreaterThan(0);
-    geometry.dispose();
   });
 
   it('창문 아래 벽, 커튼 끝단 아래·바닥 위에 있고 책상 앞쪽이라 책상에 묻히지 않는다', async () => {
@@ -1284,7 +1278,7 @@ describe('창문 아래 세계 지도 포스터', () => {
   });
 
   it('지도: 도시 핀은 땅 위, 태평양 한가운데는 바다, 카스피해는 땅이 아니다', async () => {
-    const { HOME_DOODLE_AT, LAND, MAP, PINS, mapY, millerY, onLand, wrappedMapX } = await import('./graphics/worldMap');
+    const { HOME_DOODLE_AT, LAND, MAP, PINS, mapY, millerY, onLand, wrappedMapX } = await import('./look/worldMap');
     // 손글씨 동그라미는 한반도(서울 핀 가까이)를 두른다
     expect(onLand(HOME_DOODLE_AT)).toBe(true);
     expect(Math.hypot(HOME_DOODLE_AT[0] - PINS[0].at[0], HOME_DOODLE_AT[1] - PINS[0].at[1])).toBeLessThan(3);
@@ -1309,7 +1303,7 @@ describe('창문 아래 세계 지도 포스터', () => {
   });
 
   it('방문자 핀: 시간대 이름으로 대표 도시를 고르고, 모르는 시간대면 핀이 없다', async () => {
-    const { MAP, mapY, visitorPlace, wrappedMapX } = await import('./graphics/worldMap');
+    const { MAP, mapY, visitorPlace, wrappedMapX } = await import('./look/worldMap');
     expect(visitorPlace('Asia/Seoul')).toEqual({ name: 'SEOUL', at: [127, 37.5] });
     expect(visitorPlace('America/Los_Angeles')?.name).toBe('LOS ANGELES');
     expect(visitorPlace('Etc/UTC')).toBeNull();
@@ -1388,14 +1382,13 @@ describe('창문 아래 세계 지도 포스터', () => {
   it('둘레 소품은 그림 한 장의 제 칸 안 uv만 쓴다', async () => {
     const { decorGeometry, DECOR, DECOR_CELLS } = await import('./graphics/deskWorldMapDecor');
     const geometry = decorGeometry();
-    const uv = geometry.attributes.uv;
+    const uv = geometry.attribute('uv');
     for (let i = 0; i < uv.count; i++) {
-      expect(uv.getX(i)).toBeGreaterThanOrEqual(0);
-      expect(uv.getX(i)).toBeLessThanOrEqual(1);
-      expect(uv.getY(i)).toBeGreaterThanOrEqual(0);
-      expect(uv.getY(i)).toBeLessThanOrEqual(1);
+      expect(uv.get(i, 0)).toBeGreaterThanOrEqual(0);
+      expect(uv.get(i, 0)).toBeLessThanOrEqual(1);
+      expect(uv.get(i, 1)).toBeGreaterThanOrEqual(0);
+      expect(uv.get(i, 1)).toBeLessThanOrEqual(1);
     }
-    geometry.dispose();
     // 칸끼리 겹치지 않고 그림 안이다
     const cells = [...DECOR_CELLS.photos, DECOR_CELLS.ticket, DECOR_CELLS.clip, DECOR_CELLS.wire];
     for (const a of cells) {
