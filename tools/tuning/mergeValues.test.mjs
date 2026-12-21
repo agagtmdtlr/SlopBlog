@@ -50,6 +50,15 @@ describe('편집기 값 병합', () => {
     expect(mergeValues(base, layout(39, at('mug', 2), at('lamp', 1)), layout(39, at('mug', 3), at('lamp', 1))).conflicts.map((c) => c.path)).toEqual(['objects.mug.transform']);
   });
 
+  it('씬 파일의 재질도 재질 id마다 합친다', () => {
+    const material = (id, roughness) => ({ id, label: id, color: [1, 1, 1], roughness, metalness: 0 });
+    const scene = (...materials) => ({ version: 2, title: '정원', materials, objects: [] });
+    const base = scene(material('default', 0.6));
+    const { merged, conflicts } = mergeValues(base, scene(material('default', 0.3)), scene(material('default', 0.6), material('gold', 0.25)));
+    expect(conflicts).toEqual([]);
+    expect(merged).toEqual(scene(material('default', 0.3), material('gold', 0.25)));
+  });
+
   it('git 병합 드라이버: 합쳐지면 0, 같은 값이 갈리면 1과 충돌 표시', () => {
     const file = 'src/content/meadow/tuning.json';
     const run = (...values) => {

@@ -270,6 +270,8 @@ export class ObjectsView {
   private hoverHandle: RigHandle | null = null;
   /** 고른 것의 재질 슬롯 칸 (튜닝 페이지·키 → 고르기) */
   private slotFields: { page: string; key: string; select: HTMLSelectElement }[] = [];
+  /** 고른 메쉬의 재질 고르기 (편집기에서 만든 씬) */
+  private materialSelect: { page: string; key: string; select: HTMLSelectElement } | null = null;
   /** 고른 것의 속성 칸 (튜닝 페이지·키 → 칸과 지금 값으로 맞추는 함수) */
   private propertyFields: { page: string; key: string; inputs: HTMLElement[]; sync: () => void }[] = [];
   private shownValue = '';
@@ -1044,7 +1046,97 @@ export class ObjectsView {
     }
     const table = el('dl', 'te-object-facts');
     for (const [name, value] of rows) table.append(el('dt', undefined, name), el('dd', undefined, value));
-    this.info.replaceChildren(el('strong', 'te-object-title', object.label), table, this.renderPlacement(object), this.renderProperties(object), this.renderMaterials(object));
+    this.info.replaceChildren(
+      el('strong', 'te-object-title', object.label),
+      table,
+      this.renderPlacement(object),
+      this.renderProperties(object),
+      this.renderSceneMaterial(object),
+      this.renderMaterials(object),
+    );
+  }
+
+  /**
+   * 고른 메쉬의 재질 (편집기에서 만든 씬, 메쉬와 재질이 나뉜다): 재질 고르기, 새 재질(프리셋·지금 재질 본뜨기), 안 쓰는 재질 지우기,
+   * 그리고 그 재질의 값 칸. 재질 값을 바꾸면 그 재질을 쓰는 메쉬가 모두 바뀐다
+   */
+  private renderSceneMaterial(object: EditableObject): HTMLElement {
+    this.materialSelect = null;
+    const wrap = el('section', 'te-place te-properties te-scene-material');
+    const tuning = this.tuning();
+    const materials = this.scene?.materials;
+    const link = object.material;
+    if (!tuning || !materials || !link || !tuning.pageIds().includes(link.page) || !tuning.page(link.page).params[link.key]) return wrap;
+    const current = String(tuning.get(link.page as never, link.key as never));
+    const list = materials.list();
+    const mine = list.find((m) => m.id === current);
+    wrap.append(el('p', 'te-object-group', '재질'));
+    const select = el('select', 'te-place-field');
+    select.title = link.label;
+    for (const material of list) {
+      const option = el('option', undefined, `${material.label} (메쉬 ${material.users})`);
+      option.value = material.id;
+      select.append(option);
+    }
+    select.value = current;
+    select.addEventListener('change', () => {
+      tuning.set(link.page, link.key, select.value);
+      this.setStatus(`${object.label}: 재질을 ${list.find((m) => m.id === select.value)?.label ?? select.value}(으)로 바꿨다.`);
+    });
+    const choose = el('label', 'te-place-label te-property');
+    choose.append(el('span', undefined, '쓰는 재질'), select);
+    this.materialSelect = { page: link.page, key: link.key, select };
+    // 새 재질: 프리셋에서 고르거나 지금 재질을 본떠 만들고 이 메쉬에 입힌다 (실행 취소 한 번에 둘 다 돌아간다)
+    const preset = el('select', 'te-place-field');
+    preset.title = '새 재질을 시작할 값';
+    const copy = el('option', undefined, `지금 재질 본뜨기`);
+    copy.value = '';
+    preset.append(copy);
+    for (const item of materials.presets) {
+      const option = el('option', undefined, item.label);
+      option.value = item.id;
+      preset.append(option);
+    }
+    const add = el('button', 'te-action', '＋ 새 재질');
+    add.type = 'button';
+    add.title = '고른 값으로 새 재질을 만들어 이 메쉬에 입힌다';
+    add.addEventListener('click', () => {
+      const done = materials.add(preset.value ? { preset: preset.value } : { copy: current });
+      if (!done) {
+        this.setStatus('새 재질을 만들지 못했다 (재질이 너무 많을 수 있다).', true);
+        return;
+      }
+      this.onEdit(done.action);
+      tuning.set(link.page, link.key, done.id);
+    });
+    const clean = el('button', 'te-action', '안 쓰는 재질 지우기');
+    clean.type = 'button';
+    clean.title = '아무 메쉬도 쓰지 않는 재질을 지운다 (기본 재질은 남긴다). 실행 취소로 되돌린다';
+    clean.disabled = !list.some((m) => !m.fixed && m.users === 0);
+    clean.addEventListener('click', () => {
+      const done = materials.removeUnused();
+      if (!done) return;
+      this.onEdit(done.action);
+    });
+    const actions = el('div', 'te-actions');
+    actions.append(preset, add, clean);
+    wrap.append(choose, actions);
+    // 고른 재질의 값 칸 (여러 메쉬가 함께 쓴다)
+    for (const field of materials.fields(current)) {
+      const param = tuning.page(field.page).params[field.key];
+      if (!param) continue;
+      const made = propertyField(param, () => tuning.get(field.page as never, field.key as never), (value) => tuning.set(field.page, field.key, value));
+      if (!made) continue;
+      const label = el('label', 'te-place-label te-property');
+      if (param.help) label.title = param.help;
+      label.append(el('span', undefined, field.label), ...made.inputs);
+      wrap.append(label);
+      this.propertyFields.push({ page: field.page, key: field.key, ...made });
+    }
+    const users = mine?.users ?? 0;
+    wrap.append(el('p', 'te-chain-help', users > 1 ? `이 재질을 메쉬 ${users}개가 함께 쓴다. 값을 바꾸면 모두 바뀐다.` : '이 재질을 이 메쉬만 쓴다.'));
+    this.syncProperties();
+    return wrap;
   }
 
   /**
@@ -1071,8 +1163,10 @@ export class ObjectsView {
     const reset = el('button', 'te-action', '⌂ 처음 속성');
     reset.type = 'button';
     reset.title = '이 편집기를 연 때(또는 더한 때)의 이름·색·모양으로 되돌린다';
+    // 이 메쉬의 칸만 (함께 쓰는 재질 값은 다른 메쉬도 바꾸므로 두지 않는다)
+    const own = this.propertyFields.map(({ page, key }) => ({ page, key }));
     reset.addEventListener('click', () => {
-      for (const { page, key } of this.propertyFields) tuning.resetToDefault(page, key);
+      for (const { page, key } of own) tuning.resetToDefault(page, key);
       this.setStatus(`${object.label}: 처음 속성으로 되돌렸다.`);
     });
     const actions = el('div', 'te-actions');
@@ -1086,6 +1180,9 @@ export class ObjectsView {
   private syncProperties(): void {
     const tuning = this.tuning();
     if (!tuning) return;
+    if (this.materialSelect && document.activeElement !== this.materialSelect.select) {
+      this.materialSelect.select.value = String(tuning.get(this.materialSelect.page as never, this.materialSelect.key as never));
+    }
     for (const { page, key, inputs, sync } of this.propertyFields) {
       if (!inputs.includes(document.activeElement as HTMLElement)) sync();
       const dirty = tuning.isDirty(page, key);

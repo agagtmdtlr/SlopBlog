@@ -263,7 +263,9 @@ describe('편집기에서 만드는 씬 (docs/content/scenes.md)', () => {
 
   it('씬 파일 꼴은 버전·제목·objects 배열을 본다', () => {
     expect(formatScene(scene)).toBe(formatLayout(scene));
-    expect(() => formatScene({ ...scene, version: 2 })).toThrow(/형식/);
+    expect(formatScene({ ...scene, version: 2, materials: [] })).toBe(formatLayout({ ...scene, version: 2, materials: [] }));
+    expect(() => formatScene({ ...scene, version: 3 })).toThrow(/형식/);
+    expect(() => formatScene({ ...scene, version: 2, materials: {} })).toThrow(/materials/);
     expect(() => formatScene({ ...scene, title: ' ' })).toThrow(/제목/);
     expect(() => formatScene({ ...scene, objects: {} })).toThrow(/objects/);
   });

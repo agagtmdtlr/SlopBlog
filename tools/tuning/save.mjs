@@ -111,10 +111,11 @@ function terrainFaceFits(format, text, bytes) {
 export const formatValueFile = (file, values) =>
   LAYOUT_FILE.test(file) ? formatLayout(values) : TERRAIN_FILE.test(file) ? formatTerrain(values) : SCENE_FILE.test(file) ? formatScene(values) : formatTuning(values);
 
-/** 씬 파일 꼴: 배치 파일과 같은 JSON 꼴. 버전·제목·`objects` 배열만 본다 (나머지 검사는 편집기가 보내기 전에 `lib/sceneFile`이 한다) */
+/** 씬 파일 꼴: 배치 파일과 같은 JSON 꼴. 버전(1·2)·제목·`objects`·`materials` 배열만 본다 (나머지 검사는 편집기가 보내기 전에 `lib/sceneFile`이 한다) */
 export function formatScene(scene) {
   if (!isObject(scene)) throw new Error('씬이 객체가 아니다');
-  if (scene.version !== 1) throw new Error(`씬 파일 형식이 틀렸다: ${JSON.stringify(scene.version)}`);
+  if (scene.version !== 1 && scene.version !== 2) throw new Error(`씬 파일 형식이 틀렸다: ${JSON.stringify(scene.version)}`);
+  if (scene.materials !== undefined && !Array.isArray(scene.materials)) throw new Error('씬 materials가 배열이 아니다');
   if (typeof scene.title !== 'string' || scene.title.trim() === '' || scene.title.length > 40) throw new Error('씬 제목은 1~40자 글이다');
   if (!Array.isArray(scene.objects)) throw new Error('씬 objects가 배열이 아니다');
   return formatLayout(scene);
