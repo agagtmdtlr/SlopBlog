@@ -79,9 +79,22 @@ export const OCCLUSION_LAYOUT = new UniformLayout('OcclusionData', [
   { name: 'params', type: 'vec4f' },
 ]);
 
+/** 그림자를 쓰는 판 광원의 가장 많은 수 (깊이 그림 층 수의 최대, 앞쪽 판 광원부터. three 길 `PBR_SCREEN_SHADOWS`는 2) */
+export const PANEL_SHADOW_VIEWS = 4;
+
+/**
+ * 판 광원 그림자 uniform (그룹 1 자리 7, docs/lib/render/sceneReads.md "판 광원 그림자"): 판 광원 i마다 월드 → 깊이 그림 자르기 공간 행렬,
+ * `params` = (그림자를 쓰는 판 수, 깊이 치우침, 법선 쪽으로 밀어 읽는 거리(월드), 칸 크기 1/그림 크기). 판 수가 0이면 `panelShadow`가 1(다 받음)을 낸다.
+ */
+export const PANEL_SHADOW_LAYOUT = new UniformLayout('PanelShadowData', [
+  { name: 'matrices', type: 'mat4x4f', count: PANEL_SHADOW_VIEWS },
+  { name: 'params', type: 'vec4f' },
+]);
+
 /**
  * 그룹 1 레이아웃: uniform 하나 + 해 그림자 깊이 텍스처 + 비교 샘플러 + 뒷배경(메인 패스를 나눈 앞부분의 밉맵 그림) + 거르는 샘플러
  * + 하늘 가림 uniform + 하늘 가림 깊이 그림 묶음 (층마다 한 방향, 비교 샘플러는 그림자 것을 같이 쓴다)
+ * + 판 광원 그림자 uniform + 판 광원 그림자 깊이 그림 묶음 (층마다 판 하나)
  */
 export const PASS_GROUP: BindGroupLayoutDesc = [
   { kind: 'uniform' },
@@ -89,6 +102,8 @@ export const PASS_GROUP: BindGroupLayoutDesc = [
   { kind: 'sampler-comparison' },
   { kind: 'texture' },
   { kind: 'sampler' },
+  { kind: 'uniform' },
+  { kind: 'texture-depth-array' },
   { kind: 'uniform' },
   { kind: 'texture-depth-array' },
 ];

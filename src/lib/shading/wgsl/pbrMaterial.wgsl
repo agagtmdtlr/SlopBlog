@@ -129,7 +129,7 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     // 비침: 요철을 넣지 않은 면 법선으로 뒤에서 든 몫을 잰다
     direct += base * material.translucency * lightColor * max(dot(-geometryNormal, l), 0.0);
   }
-  direct += pbrPanels(n, v, world, base, metallic, roughness);
+  direct += pbrPanels(n, v, world, geometryNormal, base, metallic, roughness);
 
   // 하늘 가림 (기능이 없으면 1): 하늘 빛은 보이는 몫만큼, 땅에서 되비친 빛은 그 절반만큼만 줄인다
   let sky = skyVisibility(world, geometryNormal);
@@ -163,7 +163,7 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   if (material.opacity < 1.0) {
     // 반사만 따로 구한다: 바탕색이 검으면 유전체는 반사(F0 4%)만 남는다. 퍼지는 빛은 알파만큼, 반사는 그대로 더한다 (미리 곱한 알파)
     let black = vec3f(0.0);
-    var reflection = pbrDirect(n, v, l, black, 0.0, roughness, lightColor) + pbrPanels(n, v, world, black, 0.0, roughness);
+    var reflection = pbrDirect(n, v, l, black, 0.0, roughness, lightColor) + pbrPanels(n, v, world, geometryNormal, black, 0.0, roughness);
     if (useEnv) {
       reflection += pbrAmbientLit(n, v, black, 0.0, roughness, diffuseLight, specularLight);
     } else {

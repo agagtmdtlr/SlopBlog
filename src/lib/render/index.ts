@@ -7,7 +7,8 @@ export { SceneRenderer, NO_TIMER, DEFAULT_TONE, vertexSemantics, sceneSize, type
 export { ShaderLibrary, type ShaderChunk } from './shaderLibrary';
 export { DrawView, type DrawViewDesc } from './drawView';
 export { ShadowFeature, DepthViewPass, SHADOW_DEFAULTS, shadowCamera, type ShadowFeatureOptions } from './features/shadowFeature';
-export { SkyOcclusionFeature, type SkyOcclusionArea, type SkyOcclusionOptions } from './features/skyOcclusionFeature';
+export { SkyOcclusionFeature, LayeredDepthPass, type SkyOcclusionArea, type SkyOcclusionOptions } from './features/skyOcclusionFeature';
+export { PanelShadowFeature, type PanelShadowOptions, type PanelShadowPose } from './features/panelShadowFeature';
 export {
   MaterialRegistry,
   DEFAULT_MATERIAL_STATE,
@@ -21,7 +22,18 @@ export {
 } from './materialType';
 export { UNLIT_MATERIAL } from './unlitMaterial';
 export { assembleShader, type ShaderFlavor, type ShaderVariant } from './shaderAssembly';
-export { FRAME_LAYOUT, OBJECT_LAYOUT, OBJECT_STRIDE, OCCLUSION_LAYOUT, PASS_GROUP, PASS_LAYOUT, SHADOW_DEPTH_FORMAT, SKY_OCCLUSION_VIEWS } from './frameUniforms';
+export {
+  FRAME_LAYOUT,
+  OBJECT_LAYOUT,
+  OBJECT_STRIDE,
+  OCCLUSION_LAYOUT,
+  PANEL_SHADOW_LAYOUT,
+  PANEL_SHADOW_VIEWS,
+  PASS_GROUP,
+  PASS_LAYOUT,
+  SHADOW_DEPTH_FORMAT,
+  SKY_OCCLUSION_VIEWS,
+} from './frameUniforms';
 export { GeometryBuffers, EVICT_AFTER_FRAMES, type GpuGeometry } from './geometryBuffers';
 export { MaterialBindings, MaterialBinding, MAX_MATERIAL_ID } from './materialBindings';
 export { RenderQueue, DrawItem } from './renderQueue';

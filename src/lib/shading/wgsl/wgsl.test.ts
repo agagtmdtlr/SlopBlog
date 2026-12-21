@@ -51,9 +51,9 @@ function variants(type: MaterialType): { label: string; code: string }[] {
 describe('공용 WGSL 조각', () => {
   it('조각마다 펼치면 검사에 걸리는 것이 없다', () => {
     for (const chunk of SHARED_CHUNKS) {
-      // 조각만으로는 frame이 없으니 frame을 읽는 조각은 재질 템플릿에서 본다 (아래). 여기서는 괄호·이름·부르기만
+      // 조각만으로는 render 층 머리(frame, 판 광원 그림자 panelShadow)가 없으니 그것을 읽는 조각은 재질 템플릿에서 본다 (아래). 여기서는 괄호·이름·부르기만
       const code = library.expand(`#import ${chunk.name}`);
-      const problems = lintWgsl(code).filter((p) => !/frame/.test(p.message));
+      const problems = lintWgsl(code).filter((p) => !/frame|panelShadow/.test(p.message));
       expect(problems, chunk.name).toEqual([]);
     }
   });

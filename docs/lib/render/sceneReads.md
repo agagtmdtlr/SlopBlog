@@ -1,6 +1,6 @@
-# render 층 그리는 순서 값·뒷배경 읽기·환경 큐브 맵·하늘 가림
+# render 층 그리는 순서 값·뒷배경 읽기·환경 큐브 맵·하늘 가림·판 광원 그림자
 
-[render.md](../render.md)에서 나눈 문서. 콘텐츠를 옮기며(포팅 단계 6, [plans/webgpuPort.md](../../plans/webgpuPort.md)) 재질 격자([content/materials.md](../../content/materials.md))가 처음 쓴 세 기능과 Sponza([content/sponza.md](../../content/sponza.md))가 처음 쓴 하늘 가림이다. three 길의 `renderOrder`, `viewportMipTexture`, `CubeCamera` + 밉, PBR `occlusion`에 해당한다.
+[render.md](../render.md)에서 나눈 문서. 콘텐츠를 옮기며(포팅 단계 6, [plans/webgpuPort.md](../../plans/webgpuPort.md)) 재질 격자([content/materials.md](../../content/materials.md))가 처음 쓴 세 기능과 Sponza([content/sponza.md](../../content/sponza.md))가 처음 쓴 하늘 가림, 메인 페이지가 처음 쓴 판 광원 그림자다. three 길의 `renderOrder`, `viewportMipTexture`, `CubeCamera` + 밉, PBR `occlusion`, 화면 빛 그림자(`screenLights.shadow`)에 해당한다.
 
 - **기준:** main `0565ce7` + 재질 격자 옮기기 (2026-12-21)
 
@@ -38,3 +38,16 @@
 
 - 재질: 머리의 `skyVisibility(world, normal)`가 방향마다 하늘이 보이는지(깊이 비교, 0.002 치우침) 보고 면이 그 방향을 향한 만큼 무게를 준 평균을 낸다. 무게가 작으면 고른 평균으로 옮겨 가고, 세기만큼 1에서 섞는다. 공용 PBR은 하늘 빛을 그 몫만큼, 땅 빛은 그 절반만큼 줄인다.
 - three 길은 4×4 칸 하나짜리 그림(아틀라스)에 그린다. gpu 길은 층 묶음이라 칸 가장자리에서 옆 칸을 읽지 않는다 (둘레 밖은 비어 있어 화면은 같다).
+
+## 판 광원 그림자
+
+`PanelShadowFeature`(`features/panelShadowFeature.ts`, three 길 PBR `screenLights.shadow`와 같은 식): 판 광원(`SceneLights.setPanels`, 모니터 화면 빛)마다 원근 깊이 그림으로 그 판의 빛을 가린다.
+
+1. 콘텐츠가 판 수의 최대(`panels`, 1~`PANEL_SHADOW_VIEWS` 4)와 카메라 값(`fov` 기본 130°, `near`·`far`, 한 변 `size`)을 주고, 판마다 카메라(`setPanel(i, { eye, target, up })`), 그림자를 쓰는 판 수(`setCount`), 읽는 값(`setReading(bias, normalBias)`)을 준다.
+2. `prepare`: 카메라를 놓은 앞쪽 판(`setCount` 안, 처음 빈 판 앞까지)만 깊이 보기를 부탁한다. 카메라가 옮기거나 판 수가 바뀌거나 `invalidate()`일 때만 다시 그려 평소 프레임에는 비용이 없다. 깊이 보기는 기본 양면이다.
+3. `beforeScene`: 하늘 가림과 같은 층 깊이 패스(`LayeredDepthPass`)로 판마다 한 층을 그리고 패스 묶음에 넘긴다 (`passInputs.usePanelShadow`).
+4. 메인 패스: 그룹 1 자리 7(`PANEL_SHADOW_LAYOUT`: 판별 행렬, `params` = 판 수·깊이 치우침·법선 밀기·칸 크기)과 자리 8(`texture_depth_2d_array`)에 꽂는다. 기능이 없으면 판 수 0이라 1이다.
+
+- 재질: 머리의 `panelShadow(i, world, normal)`이 판 i의 그림 자리에서 1.5칸 간격 네 점을 비교해 평균한다. 그림 밖(가장자리 1.5칸 안쪽 밖, 시야 뒤, 깊이 1 넘음)과 그림자를 쓰지 않는 판은 1이다. 공용 PBR의 `pbrPanels`가 판마다 빛에 곱한다 (요철 없는 면 법선으로 민다, 반투명의 반사도 같이).
+- three 길은 가로 칸 아틀라스 한 장에 그린다. gpu 길은 층 묶음이라 칸 경계를 넘어 읽지 않는다 (1.5칸 안쪽만 읽어 화면은 같다).
+- 견주기는 `tools/gpu/panelShadow.gpucheck.ts`: 판과 바닥 사이 상자가 바닥에 그림자를 드리우고, 그 밖은 기능이 없을 때와 같다. 메인 페이지 카메라 값은 `content/home/handheld/look/screenShadow.ts`에서 두 길이 같이 쓴다 (`screenShadow.test.ts`가 같은 점이 같은 그림 자리에 맺히는지 본다).
