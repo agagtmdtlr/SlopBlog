@@ -4,7 +4,7 @@ import { GpuContext, type GpuBackend } from '../../gpu';
  * GPU 없이 render 층을 시험하는 가짜 장치 (render.test.ts가 쓴다, 제품 코드는 가져오지 않는다).
  * 부른 일을 `calls`에 적고, 파이프라인 만들기를 실패시키거나(`failShader`) 장치를 잃게(`lose`) 할 수 있다.
  */
-export function fakeGpu(options: { width?: number; height?: number } = {}) {
+export function fakeGpu(options: { width?: number; height?: number; srgbView?: boolean } = {}) {
   const calls: string[] = [];
   const failing = new Set<string>();
   let lost = false;
@@ -14,6 +14,9 @@ export function fakeGpu(options: { width?: number; height?: number } = {}) {
   const contents = new Map<string, Float32Array>();
   const bufferNames = new WeakMap<object, string>();
   let destroyed = 0;
+  /** 만든 텍스처의 형식 (이름 → 형식), 렌더 패스마다 푸는 곳의 이름 */
+  const textureFormats = new Map<string, GPUTextureFormat>();
+  const resolves: string[] = [];
   const canvas = { width: options.width ?? 800, height: options.height ?? 600, clientWidth: options.width ?? 800, clientHeight: options.height ?? 600 };
   const passEncoder = () => ({
     setPipeline: (p: { label?: string }) => calls.push(`setPipeline ${p.label ?? ''}`),
@@ -55,6 +58,7 @@ export function fakeGpu(options: { width?: number; height?: number } = {}) {
     },
     createTexture: (d: GPUTextureDescriptor) => {
       created++;
+      textureFormats.set(d.label ?? '', d.format);
       calls.push(`createTexture ${d.label ?? ''}`);
       return { createView: () => ({ label: d.label }), destroy: () => destroyed++ };
     },
@@ -77,6 +81,7 @@ export function fakeGpu(options: { width?: number; height?: number } = {}) {
         const color = [...d.colorAttachments][0] as GPURenderPassColorAttachment | undefined;
         const view = color ? color.view : d.depthStencilAttachment?.view;
         calls.push(`beginRenderPass ${(view as { label?: string } | undefined)?.label ?? ''}${color ? '' : ' [depth]'}`);
+        resolves.push((color?.resolveTarget as { label?: string } | undefined)?.label ?? '');
         return passEncoder();
       },
       resolveQuerySet: () => {},
@@ -89,13 +94,15 @@ export function fakeGpu(options: { width?: number; height?: number } = {}) {
     device: device as unknown as GPUDevice,
     canvas: canvas as unknown as HTMLCanvasElement,
     format: 'bgra8unorm',
+    viewFormats: options.srgbView ? ['bgra8unorm-srgb'] : [],
     features: new Set(),
     get isLost() {
       return lost;
     },
     aspect: canvas.width / canvas.height,
     resizeToDisplay: () => false,
-    currentTexture: () => ({ width: canvas.width, height: canvas.height, createView: () => ({ label: 'canvas' }) }) as unknown as GPUTexture,
+    currentTexture: () =>
+      ({ width: canvas.width, height: canvas.height, createView: (d?: GPUTextureViewDescriptor) => ({ label: d?.label ?? 'canvas' }) }) as unknown as GPUTexture,
     idle: () => Promise.resolve(),
     onLost: (listener) => {
       lostListeners.add(listener);
@@ -107,6 +114,8 @@ export function fakeGpu(options: { width?: number; height?: number } = {}) {
   return {
     gpu,
     calls,
+    textureFormats,
+    resolves,
     canvas,
     /** 이 이름(재질 타입 이름)의 파이프라인 만들기를 실패시킨다 */
     failShader: (label: string) => failing.add(label),

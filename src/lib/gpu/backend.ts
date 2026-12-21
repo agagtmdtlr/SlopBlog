@@ -8,6 +8,8 @@ export interface GpuBackend {
   readonly canvas: HTMLCanvasElement;
   /** 캔버스 색 형식 */
   readonly format: GPUTextureFormat;
+  /** 캔버스 텍스처를 이 형식으로도 볼 수 있다 (`configure`의 `viewFormats`). sRGB 짝(`srgbVariant`)이 들면 메인 패스가 선형으로 섞는다 */
+  readonly viewFormats?: readonly GPUTextureFormat[];
   /** 장치가 켠 기능 (`timestamp-query` 따위) */
   readonly features: ReadonlySet<string>;
   readonly isLost: boolean;

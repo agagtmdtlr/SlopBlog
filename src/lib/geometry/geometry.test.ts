@@ -39,6 +39,7 @@ import {
   torusGeometry,
   torusKnotGeometry,
   tubeGeometry,
+  edgesGeometry,
   type GeometrySemantic,
 } from '.';
 import { fromThreeGeometry, toThreeGeometry } from './graphics/three';
@@ -165,6 +166,13 @@ describe('빌더가 three판과 같다', () => {
     s.lineTo(-1, -0.5);
   };
   const circleHole = (s: Parameters<Parameters<typeof bothShapes>[0]>[0]) => s.absarc(0, 0, 0.25, 0, Math.PI * 2, true);
+
+  it('모서리 선 (색인 있는 상자·색인 없는 면·꺾임 각)', () => {
+    expectSame(edgesGeometry(boxGeometry()), new THREE.EdgesGeometry(new THREE.BoxGeometry()));
+    expectSame(edgesGeometry(sphereGeometry({ widthSegments: 8, heightSegments: 6 }), 30), new THREE.EdgesGeometry(new THREE.SphereGeometry(1, 8, 6), 30));
+    expectSame(edgesGeometry(planeGeometry({ widthSegments: 2 }).toNonIndexed()), new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1, 2).toNonIndexed()));
+    expect(edgesGeometry(boxGeometry()).topology).toBe('line-list');
+  });
 
   it('판 모양 (구멍·곡선·여러 모양)', () => {
     const [ours, theirs] = bothShapes(roundedRect, circleHole);

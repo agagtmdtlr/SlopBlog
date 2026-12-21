@@ -5,6 +5,7 @@
  */
 
 import { gpuAvailable } from './available';
+import { srgbVariant } from './colorFormat';
 import type { GpuBackend } from './backend';
 
 /** 어댑터에 있으면 켜는 기능. 없어도 그린다 (`features`로 확인한다) */
@@ -27,6 +28,7 @@ export interface GpuDeviceOptions {
 export class GpuDevice implements GpuBackend {
   /** 캔버스에 그릴 색 형식 (`getPreferredCanvasFormat`, 보통 `bgra8unorm`). sRGB가 아닌 형식이라 셰이더가 sRGB 값을 그대로 낸다 */
   readonly format: GPUTextureFormat;
+  readonly viewFormats: readonly GPUTextureFormat[];
   /** 장치가 켠 기능 */
   readonly features: ReadonlySet<string>;
   private lost = false;
@@ -53,8 +55,10 @@ export class GpuDevice implements GpuBackend {
     options: GpuDeviceOptions,
   ) {
     this.format = format;
+    const srgb = srgbVariant(format);
+    this.viewFormats = srgb ? [srgb] : [];
     this.features = new Set(device.features as unknown as Iterable<string>);
-    context.configure({ device, format, alphaMode: 'opaque' });
+    context.configure({ device, format, viewFormats: [...this.viewFormats], alphaMode: 'opaque' });
     if (options.onLost) this.lostListeners.add(options.onLost);
     void device.lost.then((info) => {
       this.lost = true;

@@ -56,6 +56,8 @@ export interface PassContext {
   view(handle: TextureHandle): GPUTextureView;
   /** 밉 한 단계만 보는 보기 (그리기 대상·밉맵 만들기). 밉이 하나면 `view`와 같다 */
   mipView(handle: TextureHandle, mip: number): GPUTextureView;
+  /** 캔버스를 sRGB 형식(`GpuContext.canvasSrgbFormat`)으로 보는 보기. 그 형식이 없으면 `view`와 같다 */
+  srgbCanvasView(): GPUTextureView;
 }
 
 /**
@@ -204,6 +206,8 @@ export class RenderGraph {
     const width = canvasTexture.width;
     const height = canvasTexture.height;
     let canvasView: GPUTextureView | null = null;
+    let canvasSrgbView: GPUTextureView | null = null;
+    const srgb = this.gpu.canvasSrgbFormat;
     // 임시 타깃의 처음·마지막 쓰임
     const first = new Map<number, number>();
     const last = new Map<number, number>();
@@ -238,6 +242,7 @@ export class RenderGraph {
         if ((texture.desc.mipLevelCount ?? 1) <= 1) return texture.view;
         return mipView(texture, mip);
       },
+      srgbCanvasView: () => (srgb ? (canvasSrgbView ??= canvasTexture.createView({ format: srgb, label: 'canvas srgb' })) : context.view(this.canvas())),
     };
     run.forEach((passIndex, step) => {
       for (const [id, at] of first) if (at === step) bound.set(id, this.acquire(this.resources[id], width, height));

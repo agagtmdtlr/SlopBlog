@@ -5,6 +5,7 @@
 export { GpuDevice, MAX_DEVICE_PIXEL_RATIO, OPTIONAL_FEATURES, type GpuDeviceOptions } from './device';
 export type { GpuBackend } from './backend';
 export { GpuContext } from './context';
+export { srgbVariant } from './colorFormat';
 export { gpuAvailable } from './available';
 export { GpuBuffer, alignTo, resourceKindOf, type GpuBufferOwner } from './buffer';
 export { GpuTexture, TEXEL_BYTES, textureBytes, mipCount, type GpuTextureDesc } from './texture';

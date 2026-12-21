@@ -1,4 +1,5 @@
 import type { MaterialType } from '../../render';
+import type { Material } from '../../scene';
 import { PBR_DEFAULTS } from '../styles/pbr/pbrDefaults';
 import { TOON_DEFAULTS } from '../styles/toon/toonMaterial';
 import outlineSource from './outlineMaterial.wgsl?raw';
@@ -10,7 +11,10 @@ import toonSource from './toonMaterial.wgsl?raw';
  * 콘텐츠는 `installShading(render)`로 조각과 함께 등록하고 scene `Material`에 이 이름과 값을 준다. 게임·씬마다 셰이더를 따로 만들지 않고 먼저 이것을 쓴다.
  */
 
-/** 툰: sRGB 바탕색, 세 단계 밝기, 밝은 띠, 바래기·번쩍임. 인스턴스 색이 있으면 `color` 대신 그 색 */
+/**
+ * 툰: sRGB 바탕색, 세 단계 밝기, 밝은 띠, 바래기·번쩍임. 인스턴스 색이 있으면 `color` 대신 그 색.
+ * 앞뒤를 모두 그리려면 `DOUBLE_SIDED` 변형을 켠다 (컬링만 끈다: TSL판 `side: DoubleSide`처럼 뒷면도 지오메트리 법선 그대로 음영을 진다).
+ */
 export const TOON_MATERIAL: MaterialType = {
   name: 'toon',
   params: [
@@ -27,6 +31,8 @@ export const TOON_MATERIAL: MaterialType = {
   ],
   vertex: ['position'],
   optionalVertex: ['normal'],
+  defines: ['DOUBLE_SIDED'],
+  state: (material) => (doubleSided(material) ? { cull: 'none' } : {}),
   shader: toonSource,
 };
 
@@ -48,6 +54,8 @@ export const OUTLINE_MATERIAL: MaterialType = {
 };
 
 const d = PBR_DEFAULTS;
+
+const doubleSided = (material: Material) => material.defines().some(([name, value]) => name === 'DOUBLE_SIDED' && value !== false);
 
 /**
  * PBR: 금속성·거칠기, 해(그림자 받기)·판 광원·반구 앰비언트, 노출, 프레임 톤 매핑. 값 이름은 three 길 `PbrOptions`와 같다.
@@ -85,8 +93,7 @@ export const PBR_MATERIAL: MaterialType = {
   defines: ['MAP', 'MAP_BUMP', 'METAL_ROUGH_MAP', 'NORMAL_MAP', 'SURFACE', 'WEAR', 'SHEEN', 'TRANSLUCENCY', 'ALPHA_TEST', 'DOUBLE_SIDED'],
   state: (material) => {
     const opacity = material.get('opacity');
-    const doubleSided = material.defines().some(([name, value]) => name === 'DOUBLE_SIDED' && value !== false);
-    const cull: GPUCullMode = doubleSided ? 'none' : 'back';
+    const cull: GPUCullMode = doubleSided(material) ? 'none' : 'back';
     return typeof opacity === 'number' && opacity < 1 ? { bucket: 'transparent', blend: 'premultiplied', depthWrite: false, cull } : { cull };
   },
   shader: pbrSource,

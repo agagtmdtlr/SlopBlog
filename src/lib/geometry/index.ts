@@ -33,6 +33,7 @@ export {
 export { polyhedronGeometry, tetrahedronGeometry, octahedronGeometry, icosahedronGeometry, dodecahedronGeometry, type PolyhedronOptions } from './builders/polyhedron';
 export { roundedBoxGeometry, type RoundedBoxOptions } from './builders/roundedBox';
 export { tubeGeometry, type TubeOptions } from './builders/tube';
+export { edgesGeometry } from './builders/edges';
 export { shapeGeometry, extrudeGeometry, type ExtrudeOptions } from './builders/shape';
 export { Curve, Curve2, Curve3, type CurveVector, type FrenetFrames } from './curves/curve';
 export {

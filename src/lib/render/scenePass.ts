@@ -22,6 +22,8 @@ export interface SceneDrawer {
   readonly clearColor: readonly [number, number, number];
   /** 캔버스 색 형식 */
   readonly canvasFormat: GPUTextureFormat;
+  /** 캔버스의 sRGB 보기 형식 (없으면 `null`) */
+  readonly canvasSrgbFormat: GPUTextureFormat | null;
   /** 정렬한 그리기 목록을 이 패스에 꽂는다 */
   drawQueue(pass: GpuRenderPass): void;
 }
@@ -57,16 +59,24 @@ export class ScenePass implements RenderPass {
     this.reads.push(handle);
   }
 
-  /** 그릴 색 형식 (파이프라인 변형 키에 든다) */
+  /**
+   * 그릴 색 형식 (파이프라인 변형 키에 든다). 캔버스에 그릴 때 캔버스에 sRGB 보기(`canvasSrgbFormat`)가 있으면 그 형식이다:
+   * MSAA 풀기·반투명 섞기가 선형 값으로 되고 쓸 때 sRGB로 바뀐다 (three 길의 선형 버퍼와 같은 화면, 단계 6에서 콘텐츠 픽셀 비교로 찾음).
+   */
   get colorFormat(): GPUTextureFormat {
-    return this.target?.format ?? this.drawer.canvasFormat;
+    return this.target?.format ?? this.drawer.canvasSrgbFormat ?? this.drawer.canvasFormat;
+  }
+
+  /** 재질이 선형 값을 낸다 (프레임 uniform `outputLinear`): 타깃이 선형이거나 캔버스 sRGB 보기에 그릴 때 */
+  get linearOutput(): boolean {
+    return this.target ? this.target.linear : this.drawer.canvasSrgbFormat !== null;
   }
 
   setup(builder: PassBuilder): void {
     for (const handle of this.reads) builder.read(handle);
     this.reads = [];
     const t = this.target;
-    const format = t?.format ?? 'canvas';
+    const format = t?.format ?? this.drawer.canvasSrgbFormat ?? 'canvas';
     const size = t?.size;
     this.color = this.samples > 1 ? builder.create({ label: 'scene msaa color', format, size, samples: this.samples }) : null;
     this.depth = builder.create({ label: 'scene depth', format: DEPTH_FORMAT, size, samples: this.samples });
@@ -76,8 +86,9 @@ export class ScenePass implements RenderPass {
   }
 
   execute(context: PassContext): void {
-    const [r, g, b] = this.target?.linear ? this.drawer.clearColor.map(srgbToLinear) : this.drawer.clearColor;
-    const target = context.view(this.resolved);
+    const [r, g, b] = this.linearOutput ? this.drawer.clearColor.map(srgbToLinear) : this.drawer.clearColor;
+    const toCanvasSrgb = !this.colorHandle && !this.output && this.drawer.canvasSrgbFormat !== null;
+    const target = toCanvasSrgb ? context.srgbCanvasView() : context.view(this.resolved);
     const pass = context.frame.beginRenderPass({
       colorAttachments: [
         {

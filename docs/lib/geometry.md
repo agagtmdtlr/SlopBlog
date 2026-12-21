@@ -58,6 +58,7 @@
 | `tetrahedron`·`octahedron`·`icosahedron`·`dodecahedronGeometry`, `polyhedronGeometry` | 같은 이름 | 없음 | |
 | `roundedBoxGeometry` | 예제 `RoundedBoxGeometry` | 없음 | 면 여섯 |
 | `tubeGeometry(curve, …)` | `TubeGeometry` | 있음 | |
+| `edgesGeometry(geometry, 꺾임 각)` | `EdgesGeometry` (`line-list` 선분, 법선·UV 없음) | 없음 | |
 | `shapeGeometry(shapes)` | `ShapeGeometry` (모양이 여럿이면 모양마다 칸) | 있음 | |
 | `extrudeGeometry(shapes, …)` | `ExtrudeGeometry` (모서리 깎기, 길 따라 돌출 `extrudePath`) | 없음 | 뚜껑 0, 옆 1 |
 

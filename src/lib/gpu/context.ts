@@ -1,5 +1,6 @@
 import type { GpuBackend } from './backend';
 import { BindGroupLayoutCache } from './bindGroupLayout';
+import { srgbVariant } from './colorFormat';
 import { GpuBuffer } from './buffer';
 import { GpuFrame, type GpuFrameHost } from './frame';
 import { GpuMemory, type GpuMemoryTotals } from './memory';
@@ -70,6 +71,12 @@ export class GpuContext implements GpuFrameHost {
 
   currentTexture(): GPUTexture {
     return this.backend.currentTexture();
+  }
+
+  /** 캔버스를 sRGB 보기로 열 수 있으면 그 형식 (`srgbVariant`, 장치가 `viewFormats`에 넣었을 때만). 아니면 `null` */
+  get canvasSrgbFormat(): GPUTextureFormat | null {
+    const srgb = srgbVariant(this.backend.format);
+    return srgb && this.backend.viewFormats?.includes(srgb) ? srgb : null;
   }
 
   /** 지금까지 보낸 GPU 일이 끝나면 풀린다 */

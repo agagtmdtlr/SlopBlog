@@ -203,7 +203,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
       for (const feature of features) feature.prepare?.(prepare);
       // 메인 패스 타깃이 정해진 뒤에 출력 변환과 그리는 크기를 적는다
       const target = this.scenePass.target as SceneTarget | null;
-      this.frameBlock.set('outputLinear', target?.linear ? 1 : 0);
+      this.frameBlock.set('outputLinear', this.scenePass.linearOutput ? 1 : 0);
       this.frameBlock.set('resolution', sceneSize(target, this.gpu.canvas.width, this.gpu.canvas.height));
       this.frameBlock.flush(this.frameBuffer);
       for (const [name, v] of this.views) {
@@ -250,6 +250,11 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
   /** 캔버스 색 형식 (`SceneDrawer`) */
   get canvasFormat(): GPUTextureFormat {
     return this.gpu.format;
+  }
+
+  /** 캔버스의 sRGB 보기 형식 (`SceneDrawer`) */
+  get canvasSrgbFormat(): GPUTextureFormat | null {
+    return this.gpu.canvasSrgbFormat;
   }
 
   /** 기능이 이번 프레임의 해 그림자를 넘긴다 (`ScenePassInputs`) */

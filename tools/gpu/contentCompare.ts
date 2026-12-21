@@ -65,5 +65,16 @@ export async function compareContent(test: ContentCase, width = CONTENT_WIDTH, h
   const ours = await readTexture(gpu.device, gpu.currentTexture());
   scene.dispose?.();
   render.dispose();
+  // GPU_DUMP=<폴더>면 두 그림을 PPM으로 적는다 (눈으로 견주기)
+  if (process.env.GPU_DUMP) for (const [which, pixels] of [['three', theirs], ['gpu', ours]] as const) await dumpPpm(`${process.env.GPU_DUMP}/${test.name}-${which}.ppm`, pixels, width, height);
   return { ...compareImages(ours, theirs), errors, draws: stats.draws };
+}
+
+async function dumpPpm(path: string, rgba: Uint8Array, width: number, height: number): Promise<void> {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { dirname } = await import('node:path');
+  mkdirSync(dirname(path), { recursive: true });
+  const rgb = new Uint8Array(width * height * 3);
+  for (let i = 0; i < width * height; i++) rgb.set(rgba.subarray(i * 4, i * 4 + 3), i * 3);
+  writeFileSync(path, Buffer.concat([Buffer.from(`P6 ${width} ${height} 255\n`), Buffer.from(rgb)]));
 }
