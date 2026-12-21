@@ -35,7 +35,7 @@ const DUPLICATE_OFFSET = 0.5;
  * 씬의 놓인 오브젝트 (docs/content/scenes.md "오브젝트"). 자세 값은 튜닝 `objects` 페이지(오브젝트 id마다 칸 하나)에,
  * 이름·색·거칠기·금속성·모양 값은 `properties` 페이지(`<id>:<속성>` 칸)에, 종류는 `book`에 둔다.
  * 더하기·빼기는 두 페이지의 칸(`addParam`·`removeParam`)과 그림을 함께 바꾸고 되돌릴 수 있는 편집(`EditAction`)을 돌려준다.
- * 칸이 바뀌면 씬 파일에 저절로 저장된다. GPU·DOM에 의존하지 않는다.
+ * 칸이 바뀌면 다음 저장(저장 단추)에 씬 파일로 들어간다. GPU·DOM에 의존하지 않는다.
  */
 export class SceneObjects {
   private readonly stops: (() => void)[] = [];

@@ -1049,7 +1049,7 @@ export class ObjectsView {
 
   /**
    * 속성 칸 (편집기에서 만든 씬의 이름·색·거칠기·금속성·모양 값): 튜닝 칸의 꼴대로 글·색·수·참거짓·고르기 칸을 그린다.
-   * 바꾸면 그 튜닝 값을 넣는다 (실행 취소·저절로 저장은 다른 값과 같다)
+   * 바꾸면 그 튜닝 값을 넣는다 (실행 취소·저장은 다른 값과 같다)
    */
   private renderProperties(object: EditableObject): HTMLElement {
     this.propertyFields = [];
@@ -1077,7 +1077,7 @@ export class ObjectsView {
     });
     const actions = el('div', 'te-actions');
     actions.append(reset);
-    wrap.append(actions, el('p', 'te-chain-help', '이름은 Enter나 다른 칸을 누를 때 들어간다. 씬 파일에 저절로 저장된다.'));
+    wrap.append(actions, el('p', 'te-chain-help', '이름은 Enter나 다른 칸을 누를 때 들어간다. 저장 단추(Ctrl+S)로 씬 파일에 쓴다.'));
     this.syncProperties();
     return wrap;
   }
@@ -1248,7 +1248,7 @@ export class ObjectsView {
     this.placeButtons = { saved, reset };
     const actions = el('div', 'te-actions');
     actions.append(saved, reset);
-    const help = el('p', 'te-chain-help', 'W·E·R로 도구를 바꾸고 화면에서 끈다. Shift는 맞춤(0.05, 15°, 0.05). Ctrl+D 복제, Delete 지우기. 씬 파일에 저절로 저장된다.');
+    const help = el('p', 'te-chain-help', 'W·E·R로 도구를 바꾸고 화면에서 끈다. Shift는 맞춤(0.05, 15°, 0.05). Ctrl+D 복제, Delete 지우기. 저장 단추(Ctrl+S)로 씬 파일에 쓴다.');
     wrap.append(tools, grid, actions, help);
     this.syncPlacement();
     return wrap;

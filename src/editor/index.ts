@@ -232,6 +232,12 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       else panel.redo();
       return true;
     }
+    // Ctrl+S (맥은 Cmd+S): 저장 단추와 같다. 자동 저장이 없으므로 입력 칸에 있어도 받는다 (docs/tools/editor.md D16)
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === 'KeyS') {
+      event.preventDefault();
+      if (!event.repeat) void panel.save();
+      return true;
+    }
     // `/`: 셰이더·소리 탭의 검색 칸으로 (docs/tools/editor/panel.md "패널 배치")
     if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !isTyping(event.target) && panel.focusSearch()) {
       event.preventDefault();

@@ -69,9 +69,6 @@ const storage = (): KeyValueStore | null => {
 /** 깜빡이기 한 번의 길이 (ms) */
 const FLASH_MS = 180;
 
-/** 배치 값이 바뀌고 이만큼(ms) 더 바뀌지 않으면 저절로 저장한다 */
-const AUTO_SAVE_MS = 500;
-
 const SAVE_URL = '/__tuning/save';
 const INFO_URL = '/__tuning/info';
 const PENDING_URL = '/__tuning/pending';
@@ -166,8 +163,6 @@ export class EditorPanel {
   private readonly conflictBox = el('div', 'te-leave');
   private mainTimer = 0;
   private readonly saveButton: HTMLButtonElement;
-  /** 배치 값(자리·카메라)의 자동 저장 상태 줄. 셰이더·재질은 저장 단추로 저장한다 */
-  private readonly autoSaveNote = el('p', 'te-autosave', '자리·카메라는 놓으면 저절로 저장');
   /** 마지막 저장이 실패했는지 */
   private saveFailed = false;
   /** 저장은 한 번에 하나씩 차례로 한다 */
@@ -284,8 +279,10 @@ export class EditorPanel {
   private readonly undoButton: HTMLButtonElement;
   private readonly redoButton: HTMLButtonElement;
 
-  /** 자동 저장을 기다리는 타이머 */
-  private autoSaveTimer = 0;
+  /** 저장 안 한 값을 남긴 채 창을 닫으려 하면 브라우저가 한 번 묻게 한다 (자동 저장이 없으므로) */
+  private readonly onBeforeUnload = (event: BeforeUnloadEvent) => {
+    if (!this.leaving && this.hasUnsaved()) event.preventDefault();
+  };
 
   constructor(
     private readonly contentId: string | null,
@@ -389,7 +386,12 @@ export class EditorPanel {
     const defaults = button('te-action', '기본값', '이 페이지를 코드 기본값으로', () => {
       if (this.tuning && this.pageId) this.tuning.resetToDefault(this.pageId);
     });
-    this.saveButton = button('te-action te-save', '저장', '저장 안 한 셰이더·재질·소리 값을 이 콘텐츠의 tuning.json에 쓴다 (자리·카메라는 저절로 저장된다)', () => void this.save());
+    this.saveButton = button(
+      'te-action te-save',
+      '저장',
+      '저장 안 한 값(셰이더·재질·소리·자리·카메라·지형)을 파일에 쓴다 (Ctrl+S). 자동 저장은 없다',
+      () => void this.save(),
+    );
     this.reloadButton = button('te-action', '다시 불러오기', '다시 불러와야 보이는 값을 적용한다', () => location.reload());
     this.reloadButton.hidden = true;
     this.undoButton = button('te-action te-undo', '↶', '실행 취소 (Ctrl+Z)', () => this.undo());
@@ -442,19 +444,24 @@ export class EditorPanel {
     this.behindRow.hidden = true;
     this.behindRow.append(this.behindInfo, this.syncButton);
     this.conflictBox.hidden = true;
-    this.autoSaveNote.hidden = true;
     this.moreButton = button('te-action te-more', '⋯', '더 보기: 되돌리기·기본값, A/B 비교, 화면 찍기, 프리셋, 룩 값 붙여넣기, 리소스', () => this.toggleDrawer());
     this.moreButton.setAttribute('aria-expanded', 'false');
     this.footBar.append(this.undoButton, this.redoButton, this.saveButton, this.publishButton, this.reloadButton, this.moreButton);
     this.drawer.hidden = true;
-    this.drawer.append(resets, this.autoSaveNote, tools, presets, this.lookPaste, this.assets.root);
+    this.drawer.append(resets, tools, presets, this.lookPaste, this.assets.root);
     // 바닥은 늘 보이는 한 줄과 상태 글뿐이다. 부딪힘·최신 받기는 생길 때만, 서랍은 ⋯로 연다 (docs/tools/editor.md "패널 배치")
     this.foot.append(this.conflictBox, this.behindRow, this.drawer, this.footBar, this.status);
 
     this.root.append(el('div', 'te-resizer'), this.bar, ...(this.newScene ? [this.newScene.root] : []), this.leaveRow, this.modes, this.viewNote, this.find, this.pageList, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.sculpt.root, this.foot);
     this.renderModes();
     this.setView('graphics');
+    window.addEventListener('beforeunload', this.onBeforeUnload);
     void this.loadInfo();
+  }
+
+  /** 파일에 쓰지 않은 값이 있는지 (튜닝 값이나 지형) */
+  hasUnsaved(): boolean {
+    return (this.tuning?.dirtyPages().length ?? 0) > 0 || this.sculpt.hasUnsaved;
   }
 
   /** 씬 메뉴: 메인 페이지에 보이는 것이 먼저, 아직 목록에 없는 것은 따로 묶는다 */
@@ -510,22 +517,21 @@ export class EditorPanel {
     this.collapseButton.setAttribute('aria-expanded', String(!collapsed));
   }
 
-  /** 고른 씬으로 옮긴다. 자리·카메라는 저장하고 가고, 저장 안 한 셰이더 값이 있으면 먼저 묻는다 */
+  /** 고른 씬으로 옮긴다. 저장 안 한 값(자리·카메라·지형 포함)이 있으면 먼저 묻는다 */
   private async chooseScene(id: string): Promise<void> {
     this.leaveRow.hidden = true;
     if (id === this.contentId) return;
     this.stopFlash();
     if (this.compare) this.toggleCompare();
-    await this.flushAutoSave();
     await this.saving;
     // 저장을 기다리는 동안 다른 씬을 골랐으면 그쪽이 옮긴다
     if (this.sceneSelect.value !== id) return;
     const pages = this.tuning?.dirtyPages() ?? [];
-    if (pages.length === 0) {
+    if (pages.length === 0 && !this.sculpt.hasUnsaved) {
       this.leaveTo(id);
       return;
     }
-    const names = pages.map((page) => this.tuning?.page(page).label ?? page).join(', ');
+    const names = [...pages.map((page) => this.tuning?.page(page).label ?? page), ...(this.sculpt.hasUnsaved ? ['지형'] : [])].join(', ');
     const stay = () => {
       this.leaveRow.hidden = true;
       this.sceneSelect.value = this.contentId ?? '';
@@ -565,7 +571,6 @@ export class EditorPanel {
     if (tuning) {
       const stopValues = tuning.onChange((change) => {
         this.recordChange(change.page, change.key, change.value);
-        if (tuning.autoSaved(change.page)) this.scheduleAutoSave();
         if (this.applying) return;
         // 저장된 값을 보다가 손으로 고치면 그 값이 새 편집이다.
         if (this.compare) {
@@ -573,19 +578,17 @@ export class EditorPanel {
           this.setStatus(`${SAVED}을 보다가 고쳐 A/B 비교를 끝냈다. 앞서 고친 값은 버렸다.`);
         }
       });
-      // 값 칸이 더해지거나 빠지면 (편집기에서 만든 씬의 오브젝트): 앞 값을 맞추고 저절로 저장한다
+      // 값 칸이 더해지거나 빠지면 (편집기에서 만든 씬의 오브젝트): 앞 값을 맞춘다 (파일에는 저장 단추로 쓴다)
       const stopParams = tuning.onParamsChanged(({ page, key, added, value }) => {
         this.previous[page] ??= {};
         if (added) this.previous[page][key] = copyValue(value);
         else delete this.previous[page][key];
-        if (tuning.autoSaved(page)) this.scheduleAutoSave();
       });
       this.unsubscribeAll = () => {
         stopValues();
         stopParams();
       };
     }
-    this.autoSaveNote.hidden = !tuning?.pageIds().some((id) => tuning.autoSaved(id));
     this.renderPresets();
     this.wanted = wantedPage ?? this.pageId ?? this.wanted;
     const sounds = soundPageIds(tuning);
@@ -834,18 +837,6 @@ export class EditorPanel {
     this.timer = window.setInterval(() => this.refreshMarks(), 500);
   }
 
-  /** 배치 값의 바뀜이 멈춘 뒤 배치 파일만 저장한다. 저장된 값을 보는 동안(A/B 비교)에는 하지 않는다 */
-  private scheduleAutoSave(): void {
-    window.clearTimeout(this.autoSaveTimer);
-    this.autoSaveTimer = window.setTimeout(() => void this.flushAutoSave(), AUTO_SAVE_MS);
-  }
-
-  private async flushAutoSave(): Promise<void> {
-    const tuning = this.tuning;
-    window.clearTimeout(this.autoSaveTimer);
-    if (!this.compare && tuning?.dirtyPages().some((id) => tuning.autoSaved(id))) await this.save('stored');
-  }
-
   dispose(): void {
     // 편집기를 닫으면 실제 화면으로 돌린다
     this.renderScene?.set('lit');
@@ -859,8 +850,8 @@ export class EditorPanel {
     this.stopHold?.();
     this.stopFlash();
     if (this.compare) this.toggleCompare();
-    // 기다리던 자동 저장은 닫기 전에 보낸다
-    void this.flushAutoSave();
+    // 저장하지 않은 값은 쓰지 않는다 (자동 저장 없음). 값은 이 페이지에 남아 다시 열면 그대로다
+    window.removeEventListener('beforeunload', this.onBeforeUnload);
     this.unsubscribeAll?.();
     this.unsubscribe?.();
     this.gui?.destroy();
@@ -1370,12 +1361,13 @@ export class EditorPanel {
     }
     const dirty = new Set(tuning?.dirtyPages() ?? []);
     this.markPages();
-    this.saveButton.disabled = dirty.size === 0;
-    // 저장 안 한 페이지 수를 단추에 붙인다 (어느 페이지인지는 바로 가기 목록의 •)
-    const saveText = dirty.size > 0 ? `저장 (${dirty.size})` : '저장';
+    // 저장 안 한 페이지 수(지형은 하나로 센다)를 단추에 붙인다 (어느 페이지인지는 페이지 목록의 •)
+    const unsaved = dirty.size + (this.sculpt.hasUnsaved ? 1 : 0);
+    this.saveButton.disabled = unsaved === 0;
+    const saveText = unsaved > 0 ? `저장 (${unsaved})` : '저장';
     if (this.saveButton.textContent !== saveText) this.saveButton.textContent = saveText;
     // 반영은 저장까지 해 주므로 저장 안 한 값만 있어도 켠다 (반영 중에는 publish()가 끈다)
-    if (!this.publishing) this.publishButton.disabled = this.pendingFiles.length === 0 && dirty.size === 0;
+    if (!this.publishing) this.publishButton.disabled = this.pendingFiles.length === 0 && unsaved === 0;
     const sculpting = this.modeValue === 'sculpt';
     this.undoButton.disabled = !this.history.canUndo && !(sculpting && this.sculpt.canUndo);
     this.redoButton.disabled = !this.history.canRedo && !(sculpting && this.sculpt.canRedo);
@@ -1623,21 +1615,30 @@ export class EditorPanel {
     );
   }
 
-  /** 저장한다. `'stored'`는 배치 파일만 (자동 저장), 없으면 바뀐 값 전부 */
-  private save(only?: 'stored'): Promise<void> {
-    this.saving = this.saving.then(() => this.write(only));
+  /** 저장 안 한 값을 모두 파일에 쓴다 (저장 단추, Ctrl+S). 자동 저장은 없다 (2026-12-21 사용자 요청, D16) */
+  save(): Promise<void> {
+    this.saving = this.saving.then(() => this.write());
     return this.saving;
   }
 
-  private async write(only?: 'stored'): Promise<void> {
+  private async write(): Promise<void> {
     const tuning = this.tuning;
-    if (!tuning) return;
+    // Ctrl+S는 단추가 꺼져 있어도 온다: 쓸 것이 없으면 파일을 건드리지 않는다
+    if (!this.hasUnsaved() && !this.saveFailed) {
+      this.setStatus('저장할 값이 없다 (모두 저장됨).');
+      return;
+    }
+    if (!tuning) {
+      if (this.sculpt.hasUnsaved) this.saveFailed = !(await this.sculpt.save());
+      this.refreshMarks();
+      return;
+    }
     this.saveButton.disabled = true;
     try {
       // tuning.json과, 값을 따로 두는 페이지(배치 파일 `layout.json`, 결정 C8) 중 바뀐 것. 하나라도 실패하면 저장 표시를 하지 않는다
       const saved = tuning.toJSON();
-      const files = tuning.saveFiles(only);
-      const before = new Map(tuning.savedFiles(only).map((f) => [f.file, f.values]));
+      const files = tuning.saveFiles();
+      const before = new Map(tuning.savedFiles().map((f) => [f.file, f.values]));
       for (const { file, values } of files) {
         const response = await fetch(SAVE_URL, {
           method: 'POST',
@@ -1647,24 +1648,21 @@ export class EditorPanel {
         const result = (await response.json()) as { error?: string; path?: string };
         if (!response.ok) throw new Error(`${file}: ${result.error ?? `HTTP ${response.status}`}`);
       }
-      tuning.markSaved(only, saved);
+      tuning.markSaved(undefined, saved);
+      // 지형은 값 파일과 따로 쓴다 (지형 탭의 붓, terrain.json)
+      const written = files.map((f) => f.file);
+      if (this.sculpt.hasUnsaved) {
+        if (!(await this.sculpt.save())) throw new Error('지형을 저장하지 못했다');
+        written.push('지형');
+      }
       const time = new Date().toLocaleTimeString();
       this.saveFailed = false;
-      if (files.some(({ file }) => file !== tuning.file)) this.autoSaveNote.textContent = `자리·카메라 ${time} 저절로 저장됨`;
-      this.autoSaveNote.classList.remove('te-error');
-      // 자동 저장은 위 줄에만 알린다 (방금 옮긴 값을 보이는 상태 줄을 덮지 않게)
-      if (!only) {
-        this.setStatus(`${time} 저장: ${files.map((f) => f.file).join(', ')}.${!this.canPublish ? ' 보이는 모습이 바뀌었으면 커밋할 때 contents.json의 updated와 미리 보기를 고친다.' : ' 다 고쳤으면 main에 반영한다.'}`);
-        this.reloadButton.hidden = !this.reloadPending;
-      }
+      this.setStatus(`${time} 저장: ${written.join(', ')}.${!this.canPublish ? ' 보이는 모습이 바뀌었으면 커밋할 때 contents.json의 updated와 미리 보기를 고친다.' : ' 다 고쳤으면 main에 반영한다.'}`);
+      this.reloadButton.hidden = !this.reloadPending;
       void this.refreshPending();
     } catch (error) {
       this.setStatus(`저장 실패: ${(error as Error).message}. 저장 단추로 다시 저장한다.`, true);
       this.saveFailed = true;
-      if (only) {
-        this.autoSaveNote.textContent = '자리·카메라를 저장하지 못함';
-        this.autoSaveNote.classList.add('te-error');
-      }
     }
     this.refreshMarks();
   }
@@ -1687,7 +1685,7 @@ export class EditorPanel {
     this.publishButton.title = `${state}\n\n저장한 값 파일(tuning.json·layout.json·terrain.json)만 main에 커밋하고 push한다`;
     this.behindRow.hidden = behind === 0;
     this.behindInfo.textContent = `main이 ${behind}커밋 앞서 있음`;
-    if (!this.publishing) this.publishButton.disabled = n === 0 && (this.tuning?.dirtyPages().length ?? 0) === 0;
+    if (!this.publishing) this.publishButton.disabled = n === 0 && !this.hasUnsaved();
   }
 
   /**
@@ -1709,10 +1707,8 @@ export class EditorPanel {
     };
     this.stopFlash();
     if (this.compare) this.toggleCompare();
-    window.clearTimeout(this.autoSaveTimer);
-    // 기다리던 지형 저장도 먼저 보낸다
-    await this.sculpt.flush();
-    if ((this.tuning?.dirtyPages().length ?? 0) > 0) {
+    // 저장 안 한 값(지형 포함)은 반영 전에 저장한다
+    if (this.hasUnsaved()) {
       await this.save();
       if (this.saveFailed) return finish();
     }

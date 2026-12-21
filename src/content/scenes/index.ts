@@ -15,7 +15,7 @@ import { SceneObjects } from './objects';
 /**
  * 씬 실행기 (docs/content/scenes.md). 편집기에서 만든 씬 파일(`scenes/<id>/scene.json`, `lib/sceneFile`) 하나를 읽어 그린다.
  * 씬마다 코드가 없다: 등록부(`content/index.ts`)가 폴더의 씬 파일을 찾아 id마다 `sceneContent`로 콘텐츠를 만든다.
- * 값(카메라·하늘과 빛·바닥)은 튜닝 페이지로 고치고 씬 파일에 저절로 저장된다.
+ * 값(카메라·하늘과 빛·바닥)은 튜닝 페이지로 고치고 저장 단추로 씬 파일에 쓴다.
  */
 
 const CONTROLS: readonly ControlHint[] = [
@@ -178,7 +178,7 @@ class SceneRunner implements ContentInstance {
     if (position.every((c, i) => c === target[i])) return { ok: false, text: '카메라 자리와 겨누는 곳이 같아 정하지 못했다.' };
     this.tuning.set('camera', 'position', position);
     this.tuning.set('camera', 'target', target);
-    return { ok: true, text: `시작 카메라를 지금 보는 자리 (${position.join(', ')})로 정했다. 씬 파일에 저절로 저장된다.` };
+    return { ok: true, text: `시작 카메라를 지금 보는 자리 (${position.join(', ')})로 정했다. 저장 단추로 씬 파일에 쓴다.` };
   }
 
   /** 이번 프레임의 카메라: 편집기 자유 카메라가 있으면 그 자리, 아니면 도는 카메라 */

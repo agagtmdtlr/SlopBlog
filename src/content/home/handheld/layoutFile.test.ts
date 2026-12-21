@@ -105,9 +105,9 @@ describe('메인 카메라 (layout.json camera)', () => {
 });
 
 describe('카메라 구도 페이지', () => {
-  it('배치 파일에 두는 값이라 편집기가 저절로 저장하고, 재질은 저장 단추로 저장한다', () => {
-    expect(HOME_TUNING.autoSaved('camera')).toBe(true);
-    expect(HOME_TUNING.autoSaved('objects')).toBe(true);
-    expect(HOME_TUNING.autoSaved('materials')).toBe(false);
+  it('카메라·자리는 배치 파일에 두고, 재질은 tuning.json에 둔다', () => {
+    expect(HOME_TUNING.hasStore('camera')).toBe(true);
+    expect(HOME_TUNING.hasStore('objects')).toBe(true);
+    expect(HOME_TUNING.hasStore('materials')).toBe(false);
   });
 });

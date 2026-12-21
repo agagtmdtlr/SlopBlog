@@ -12,7 +12,7 @@
 | [editor/tuning.md](editor/tuning.md) | "튜닝"(값 종류, 페이지, 값 객체), 콘텐츠가 값을 읽는 방식, 콘텐츠별 페이지, 저장 경로, 옮기는 절차 |
 | [editor/publish.md](editor/publish.md) | "반영", 최신 받기, 값 단위 병합, 같은 값 고르기 |
 | [editor/objects.md](editor/objects.md) | 오브젝트 모드, "카메라 바꾸기", 기준 자리·재질 바꾸기, 편집 대상 등록부(`lib/editable`), 붙이는 절차, 나눈 화면 |
-| [editor/sculpt.md](editor/sculpt.md) | 지형 탭: 붓으로 땅 높낮이 고치기, `EditSculpt` 창구, 지형 파일 자동 저장 |
+| [editor/sculpt.md](editor/sculpt.md) | 지형 탭: 붓으로 땅 높낮이 고치기, `EditSculpt` 창구, 지형 파일 저장 |
 
 단색으로 보며 자리·구도를 고치는 모드는 [abstractView.md](abstractView.md), 배치 파일은 [sceneObjects.md](../lib/sceneObjects.md).
 
@@ -51,7 +51,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 1. 왼쪽은 콘텐츠가 그대로 돌고 조작된다. 패널 맨 위 줄에서 화면을 **그래픽스**(실제 화면)와 **추상화**(단색·외곽선, [abstractView.md](abstractView.md))로 바꾸고, 그 아래 탭으로 **셰이더**와 **오브젝트**([editor/objects.md](editor/objects.md)), 땅이 있는 콘텐츠면 **지형**([editor/sculpt.md](editor/sculpt.md))을 오간다. 줄 배치·⋯ 서랍·패널 접기는 [editor/panel.md](editor/panel.md).
 2. 셰이더 탭: 묶음별 페이지 목록에서 고르거나 ◀ ▶(패널에 포커스가 있으면 `[` `]`, `PageUp`·`PageDown`)로 넘긴다. 검색 칸(`/`)과 ★ 룩 값만 보기로 값을 찾는다 ([editor/panel.md](editor/panel.md)). 쓰이지 않는 페이지는 `(꺼짐)`. 경계를 끌어 패널 폭을 바꾼다 (이 브라우저에 기억).
 3. `live` 값은 끄는 동안, `rebuild`·`reload`는 손을 뗄 때 들어간다. 저장된 값과 다르면 `•`. 값마다 ↺(저장된 값)·⌂(기본값), ⋯ 서랍에 **되돌리기**(모든 페이지)·**기본값**(이 페이지).
-4. **저장은 둘로 나뉜다** (L9). 자리·메인 카메라처럼 따로 두는 페이지(`layout.json`)는 바뀌고 0.5초 더 바뀌지 않으면 저절로 저장하고 ⋯ 서랍에 시각을 보인다 (A/B 비교 중에는 하지 않는다. 실패하면 **다시 저장**). 셰이더·재질(`tuning.json`)은 **저장** 단추로만 쓴다: 자동 저장이 저장 안 한 셰이더 값을 함께 쓰지 않는다. 단추는 저장된 값과 다른 값이 있어야 켜지고, 남은 것을 모두 저장한다. 다시 불러오지 않는다 (편집기가 쓴 지 2초 안의 변경은 HMR을 건너뛴다). `reload` 값을 바꿨으면 **다시 불러오기**가 나온다. 저장 폴더는 ⋯ 서랍에 보인다.
+4. **저장은 저장 단추(Ctrl+S)로만 한다** (D16). 셰이더·재질(`tuning.json`), 자리·카메라(`layout.json`·씬 파일), 지형(`terrain.json`)을 한 번에 쓴다. 단추는 저장 안 한 값이 있어야 켜지고 그 수를 보인다. 저장 안 한 값을 둔 채 씬을 바꾸면 묻고, 창을 닫으면 브라우저가 한 번 묻는다. **main에 반영**은 남은 값을 먼저 저장한다. 다시 불러오지 않는다 (편집기가 쓴 지 2초 안의 변경은 HMR을 건너뛴다). `reload` 값을 바꿨으면 **다시 불러오기**가 나온다. 저장 폴더는 ⋯ 서랍에 보인다.
 5. 보이는 모습이 바뀌었으면 미리 보기를 다시 찍는다 ([home.md](../content/home.md) "미리 보기 최신화"). `contents.json`의 `updated`는 원래 폴더에서 반영하면 저절로 고쳐지고, 작업 워크트리에서는 커밋할 때 고친다 (D6).
 
 ## 씬 바꾸기
@@ -97,9 +97,9 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 자리 | 하는 일 |
 |---|---|
 | `src/editor/index.ts` | 열고 닫기, ⚙, 패널 늦게 내려받기, 주소 상태, 폭, 입력 막기, 단축키, `setEditorOpen`. 그래픽스·추상화 전환(`applyView`)과 선택지 `abstract`(`AbstractScreen`) |
-| `src/editor/panel.ts` | 패널(`EditorPanel`): 모드 탭, 머리줄, 값 칸(lil-gui, D4), 목록 값, 저장 줄, 편의 기능, 실행 취소, 자동 저장 |
+| `src/editor/panel.ts` | 패널(`EditorPanel`): 모드 탭, 머리줄, 값 칸(lil-gui, D4), 목록 값, 저장 줄, 편의 기능, 실행 취소, 저장 |
 | `src/editor/objectsView.ts`, `freeCamera.ts` | 오브젝트 모드, 자유 카메라 조작 |
-| `src/editor/sculptView.ts` | 지형 탭: 붓, 붓 원, 획 되돌리기, 지형 파일 자동 저장 ([editor/sculpt.md](editor/sculpt.md)) |
+| `src/editor/sculptView.ts` | 지형 탭: 붓, 붓 원, 획 되돌리기, 지형 파일 저장 ([editor/sculpt.md](editor/sculpt.md)) |
 | `src/editor/newScene.ts` | 씬 메뉴 아래 새 씬 줄 (`NewSceneForm`, [content/scenes.md](../content/scenes.md)) |
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |
 | `src/editor/editor.css` | 나눈 화면, 패널, ⚙ |
@@ -154,9 +154,10 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | D10 | 그래픽스 화면에 렌더 모드(실제·광원·와이어·노멀)를 둔다. 개발 서버 전용이고 콘텐츠가 받는 모드만 켜진다. 광원 보기는 받은 음영만 보이고 광원 페이지만 넘긴다 (2026-12-17 사용자 요청) |
 | D11 | 편집기 값과 main이 갈라지면 값 단위로 합친다. 같은 값이 다르게 바뀌었을 때만 사용자가 고른다 (2026-12-17 사용자 요청) |
 | D12 | 소리 값도 튜닝 페이지로 두고 소리 탭에서 들으며 고친다. 미리 듣기는 개발 서버에서만 올린다 (2026-12-17 사용자 요청) |
-| D13 | 땅 높낮이는 지형 탭의 붓으로 고친다. 높이는 콘텐츠 폴더의 `terrain.json`에 두고 값 파일처럼 저절로 저장·반영한다 (2026-12-21 사용자 요청·결정) |
+| D13 | 땅 높낮이는 지형 탭의 붓으로 고친다. 높이는 콘텐츠 폴더의 `terrain.json`에 두고 값 파일처럼 저장·반영한다 (2026-12-21 사용자 요청·결정. 저장은 D16) |
 | D14 | 룩의 핵심 값(콘텐츠마다 10개까지, 기존 튜닝 값을 가리킨다)은 배포 사이트 룩 패널에서 바꿔 본다. 편집기에는 룩 탭을 두지 않고, ★ 표시와 룩 값 붙여넣기만 둔다 ([lookPanel.md](lookPanel.md), 2026-12-21 사용자 요청·결정) |
 | D15 | 패널은 위 한 줄(씬·보기·렌더 모드·접기)과 바닥 한 줄(실행 취소·저장·반영·⋯)만 고정하고, 잘 안 쓰는 단추는 ⋯ 서랍에 둔다. 패널을 좁은 띠로 접을 수 있다. 페이지는 바로 가기 메뉴 대신 검색 칸과 묶음별 목록(묶음은 콘텐츠의 `options.sections`)으로 고른다 ([editor/panel.md](editor/panel.md), 2026-12-21 사용자 승인) |
+| D16 | 자동 저장을 두지 않는다. 자리·카메라·씬 파일·지형도 셰이더 값처럼 저장 단추(Ctrl+S)를 누를 때만 파일에 쓴다. L9의 "자리·카메라는 저절로"를 바꾼다 (2026-12-21 사용자 요청 "자동저장하지말고, 저장 클릭할때 파일에 반영되게 해줘") |
 
 배치·추상화 보기의 결정 L1~L9는 [abstractView.md](abstractView.md).
 

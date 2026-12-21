@@ -48,7 +48,7 @@ function tools(controls: LayoutViewControls): HTMLElement {
   return toolbar([
     { label: '평면도', title: '위에서 내려다본다 (다시 누르면 콘텐츠 구도)', toggle: () => controls.togglePlan(), pressed: false },
     { label: '안내선', title: '삼분할 선·안전 여백·가운데 표시', toggle: () => controls.toggleGuides(), pressed: true },
-    { label: CAMERA_LABEL, title: '자유 카메라로 보는 시점을 콘텐츠 카메라 값으로 넣는다 (저절로 저장)', press: cameraFromView },
+    { label: CAMERA_LABEL, title: '자유 카메라로 보는 시점을 콘텐츠 카메라 값으로 넣는다 (저장 단추로 파일에 쓴다)', press: cameraFromView },
   ]);
 }
 
