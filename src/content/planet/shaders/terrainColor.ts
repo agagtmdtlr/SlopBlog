@@ -57,7 +57,7 @@ function bandColor(u: TerrainColorUniforms, height: F, slope: F): V3 {
  * 땅 막. 붓 조각(`paintCells`)이 있으면 칸마다 칸 점의 높이로 정한 색으로 칠하고 경계를 흐리게 섞는다 (docs/content/planet.md "붓 조각").
  * 붓 조각 높이는 높이 그림에서 읽으므로 띠를 흔드는 노이즈는 들지 않는다.
  */
-export function terrainCoat(u: TerrainColorUniforms, paint: PaintCellUniforms, heights: Texture): PbrCoat {
+export function terrainCoat(u: TerrainColorUniforms, paint: PaintCellUniforms, heights: Texture, strokes: Texture): PbrCoat {
   return ({ base, roughness, worldPos, normal }) => {
     const up = normalize(worldPos).toVar();
     // 띠 경계가 줄자로 그은 듯하지 않게 높이를 조금 흔든다
@@ -65,10 +65,10 @@ export function terrainCoat(u: TerrainColorUniforms, paint: PaintCellUniforms, h
     const height = worldPos.length().sub(u.radius).add(wobble).toVar() as F;
     const slope = dot(normal, up).toVar() as F;
     const own = bandColor(u, height, slope);
-    const cells = paintCells(paint, heights, worldPos, normal);
-    const first = bandColor(u, cells.first, slope);
-    const second = bandColor(u, cells.second, slope);
-    base.assign(paintMix(paint, own, first, second, cells.blend));
+    const cells = paintCells(paint, heights, strokes, worldPos, normal);
+    const first = bandColor(u, cells.first.height, slope);
+    const second = bandColor(u, cells.second.height, slope);
+    base.assign(paintMix(paint, own, first, second, cells));
     roughness.assign(u.roughness);
   };
 }
