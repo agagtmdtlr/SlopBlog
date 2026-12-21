@@ -2,7 +2,7 @@
 
 편집기 씬 메뉴의 **＋ 새 씬**으로 만드는 씬이다. 씬 하나가 씬 파일 `src/content/scenes/<id>/scene.json` 하나이고, 코드 없이 씬 실행기가 그 파일을 읽어 그린다 (2026-12-21 사용자 결정: 씬은 데이터 파일 하나). 계획은 Claude Doc "편집기 새 씬·오브젝트 편집 계획서"에 있다.
 
-- **기준:** main `8aff136` (2026-12-21, 1·2단계)
+- **기준:** main `ff94738` (2026-12-21, 1~3단계)
 - **규칙:** [rules.md](../rules.md)의 "구조", "three.js", "공용 셰이더"
 - **관련:** [tools/editor.md](../tools/editor.md) "씬 바꾸기", [editor/publish.md](../tools/editor/publish.md)(반영), [lib/sceneLights.md](../lib/sceneLights.md)
 
@@ -12,7 +12,7 @@
 |---|---|---|
 | 1 | 씬 파일 꼴(`lib/sceneFile`), 씬 실행기, 편집기 **＋ 새 씬**, 저장·반영이 새 씬 파일을 받기 | 됨 |
 | 2 | 오브젝트 추가·복제·삭제·되돌리기, 기본 도형 여섯(상자·구·원기둥·원뿔·판·도넛), 3축 돌리기·축마다 크기 | 됨 (아래 "오브젝트") |
-| 3 | 속성 칸(이름·색·거칠기·금속성·모양 값), "지금 시점을 카메라로", 빛·배경 다듬기 | 남음 |
+| 3 | 속성 칸(이름·색·거칠기·금속성·모양 값), "지금 시점을 카메라로". 빛·배경은 1단계 "하늘과 빛" 페이지 그대로 | 됨 (아래 "속성", "카메라") |
 | 4 | 행성 소품(집·나무·바위·등대)을 공용 소품으로 옮겨 추가 목록에 넣기 | 남음 |
 | 5 | 모델 파일 (R2, 올리기 전에 사용자에게 묻는다) | 남음 |
 
@@ -40,7 +40,8 @@
   "light": { "background": […], "sunDirection": […], "sunColor": […], "sunIntensity": 2.4, "sky": […], "ground": […], "ambient": 0.8 },
   "ground": { "visible": true, "size": 20, "color": […], "roughness": 0.9 },
   "objects": [
-    { "id": "box-1", "label": "탁자", "kind": "box", "pose": [0, 0.5, 0, 0, 30, 0, 2, 1, 1], "color": [0.86, 0.62, 0.5], "roughness": 0.6, "metalness": 0 }
+    { "id": "box-1", "label": "탁자", "kind": "box", "pose": [0, 0.5, 0, 0, 30, 0, 2, 1, 1], "color": [0.86, 0.62, 0.5], "roughness": 0.6, "metalness": 0 },
+    { "id": "cylinder-1", "kind": "cylinder", "pose": […], "color": […], "roughness": 0.6, "metalness": 0, "shape": { "sides": 6, "top": 1 } }
   ]
 }
 ```
@@ -57,18 +58,43 @@
 - **더하기·복제·지우기:** 탭 위 줄의 종류 목록과 **＋ 추가**(화면 가운데가 보는 바닥 점에 한 칸 크기로), **복제**(Ctrl+D, 0.5씩 비켜 놓는다), **지우기**(Delete). 모두 실행 취소(Ctrl+Z)·다시 하기가 된다. 새 id는 종류와 번호(`box-3`)이고 바꾸지 않는다. 500개까지.
 - **자세:** `pose` = `[x, y, z, rx, ry, rz, sx, sy, sz]`. 자리는 월드(y가 위, 도형 가운데), 돌린 각은 °(three.js `Euler` `XYZ` 차례), 크기는 축마다. 칸 아홉으로도 고친다.
 - **옮기기 W:** 월드 축 기즈모(화살표 셋·면 셋), 몸을 끌면 바닥과 나란히. **돌리기 E:** 월드 x·y·z축 고리(빨강·초록·파랑), 몸을 좌우로 끌면 위축 둘레. **크기 R:** 제 축 손잡이 셋으로 그 축만, 몸을 위로 끌면 모든 축을 함께 (2026-12-21 계획서는 Shift로 모두 키운다고 했으나 Shift는 다른 도구처럼 맞춤(0.05, 15°, 0.05)이다).
-- 색·거칠기·금속성은 씬 파일에 있고(종류의 기본값), 편집기 칸은 3단계에서 붙인다. 자유 카메라(오른쪽 버튼 끌기)로 둘러보며 고친다.
+- 이름·색·거칠기·금속성·모양 값은 아래 "속성" 칸으로 고친다. 자유 카메라(오른쪽 버튼 끌기)로 둘러보며 고친다.
 
-**구조:** 자세 값은 튜닝 `objects` 페이지(`kind: 'objects'`)의 오브젝트마다 칸 하나(값 종류 `pose`, `PoseParam`)이고, 종류·이름·색은 `SceneObjectBook`이 들고 저장할 때 합친다. 더하기·빼기는 튜닝의 `addParam`·`removeParam`(칸이 바뀌면 `onParamsChanged`, 페이지가 바뀐 것으로 보여 저절로 저장)과 그림을 함께 바꾸고, 편집 장면의 `objectList`가 되돌릴 수 있는 편집(`EditAction`)을 돌려주면 편집기가 실행 취소 기록(`UndoChange.edit`)에 넣는다. 뺀 오브젝트의 저장된 값은 다음 저장까지 남는다(저장 경로가 그 값과 견줘 지운 것을 안다). 손잡이 계산은 `lib/editable/pose.ts`, 편집기 쪽은 `objectsView.ts`의 3D 자세 갈래다.
+**구조:** 자세 값은 튜닝 `objects` 페이지(`kind: 'objects'`)의 오브젝트마다 칸 하나(값 종류 `pose`, `PoseParam`)이고, 속성은 `properties` 페이지(아래 "속성"), 종류만 `SceneObjectBook`이 든다 (칸이 없는 값). 더하기·빼기는 튜닝의 `addParam`·`removeParam`(칸이 바뀌면 `onParamsChanged`, 페이지가 바뀐 것으로 보여 저절로 저장)과 그림을 함께 바꾸고, 편집 장면의 `objectList`가 되돌릴 수 있는 편집(`EditAction`)을 돌려주면 편집기가 실행 취소 기록(`UndoChange.edit`)에 넣는다. 뺀 오브젝트의 저장된 값은 다음 저장까지 남는다(저장 경로가 그 값과 견줘 지운 것을 안다). 손잡이 계산은 `lib/editable/pose.ts`, 편집기 쪽은 `objectsView.ts`의 3D 자세 갈래다.
+
+## 속성
+
+오브젝트를 고르면 자세 칸 아래 **속성**에 이름·색·거칠기·금속성과 도형의 모양 값이 나온다 (3단계). 바꾸면 그림이 바로 따르고 씬 파일에 저절로 저장되며 실행 취소가 된다. **⌂ 처음 속성**은 편집기를 연 때(또는 더한 때)의 값으로 돌린다.
+
+| 속성 | 칸 | 씬 파일 |
+|---|---|---|
+| 이름 | 글 40자 (Enter나 다른 칸을 누르면 들어간다). 비우면 종류 이름과 번호 | `label` (비면 뺀다) |
+| 색 | 색 고르기 (sRGB) | `color` |
+| 거칠기·금속성 | 0~1 끌개와 숫자 칸 | `roughness`·`metalness` |
+| 구: 둘레 면 수 | 4~64 (세로는 그 반) | `shape.detail` |
+| 원기둥: 둘레 면 수, 위 굵기 | 3~64, 0~2 (아래 반지름에 대한 비, 0이면 원뿔, 굵은 쪽이 한 칸) | `shape.sides`·`shape.top` |
+| 원뿔: 둘레 면 수 | 3~64 | `shape.sides` |
+| 도넛: 굵기, 둘레 면 수 | 0.02~0.25 (바깥 지름은 1 그대로), 3~64 | `shape.thickness`·`shape.sides` |
+
+- 상자·판은 모양 값이 없고 파일에 `shape`를 적지 않는다. 빠진 모양 값은 기본값, 그 도형에 없는 값·범위 밖·정수가 아닌 면 수는 어느 값인지 적어 멈춘다.
+- 복제는 색·모양 값을 잇고 이름은 새 번호로 둔다 (같은 이름이 둘이면 목록에서 헷갈린다).
+
+**구조:** 칸의 꼴은 `lib/sceneFile`의 `SCENE_SHAPES[kind].params`(모양 값)와 `propertyParams`(키 `<id>:<속성>`, `propertyKey`)가 정한다. 튜닝 `properties` 페이지(`kind: 'objects'`, 셰이더 탭에 안 나온다)가 오브젝트 페이지 뒤에 씬 파일을 써서(같은 파일을 쓰는 페이지는 차례로 `write`를 잇는다) 놓인 오브젝트에 값을 얹는다(`withProperties`). 이름은 새 값 종류 `text`(`TextParam`, 글 한 줄)다. 편집 대상의 `properties`(`EditableProperty`: 페이지·키·이름)가 칸을 밝히면 편집기 `objectsView.ts`의 `propertyField`가 튜닝 칸의 꼴대로(글·색·수·정수·참거짓·고르기) 그린다. 콘텐츠는 값 바뀜을 받아 재질 값만 바꾸거나(색·거칠기·금속성) 모양을 바꿔 낀다(`SceneLayer.setLook`, 같은 모양 값끼리는 모양 하나를 함께 쓰고 아무도 안 쓰면 버린다).
+
+## 카메라
+
+오브젝트 탭 카메라 줄의 **지금 시점을 카메라로**가 지금 보는 자리(자유 카메라면 그 자리, 아니면 끌어 돌려 본 자리)를 씬의 시작 카메라(`camera.position`·`camera.target`)로 정한다. 겨누는 곳은 보는 방향이 바닥(y = 0)에 닿는 점(400 안)이고, 바닥을 보지 않으면 지금 도는 거리만큼 앞이다. 값은 ±200 안으로 맞추고 0.01로 반올림한다. 두 값을 한 번에 바꿔 실행 취소 한 번으로 돌아가고, 씬 파일에 저절로 저장된다. 시야각은 그대로다 (셰이더 탭 **카메라** 페이지).
+
+**구조:** 편집 장면 카메라 창구의 `saveStart`(`EditCamera.saveStart`, 있을 때만 단추가 보인다)를 씬 실행기의 `saveStart`가 채운다.
 
 ## 구조·파일
 
 | 자리 | 하는 일 |
 |---|---|
-| `src/lib/sceneFile/index.ts` | 씬 파일 꼴: `readSceneFile`, `newSceneFile`, `scenePages`, `sceneFilePath`, `isSceneId`, 룩 목록 `SCENE_LOOK`. three.js·DOM 없음 (편집기·실행기·테스트가 함께 쓴다) |
+| `src/lib/sceneFile/index.ts` | 씬 파일 꼴: `readSceneFile`, `newSceneFile`, `scenePages`, `sceneFilePath`, `isSceneId`, 도형과 모양 값 `SCENE_SHAPES`, 속성 칸 `propertyParams`·`withProperties`, 룩 목록 `SCENE_LOOK`. three.js·DOM 없음 (편집기·실행기·테스트가 함께 쓴다) |
 | `src/content/scenes/index.ts` | 씬 실행기 `sceneContent(id, data)`: 튜닝을 올리고(`tuning.json` 대신 씬 파일에 저장), 도는 카메라(`orbitOf`, 끌기·바퀴), 시작 화면 |
 | `src/content/scenes/graphics/sceneLayer.ts` | 바닥·오브젝트(공용 PBR, 도형마다 모양 하나·오브젝트마다 재질)와 빛 묶음(`SceneLights`: 해·둘레 빛), 광선 고르기 |
-| `src/content/scenes/objects.ts` | `SceneObjects`: 튜닝 칸과 그림을 함께 더하고 빼는 일, 편집 대상, `objectList` (GPU 없음) |
+| `src/content/scenes/objects.ts` | `SceneObjects`: 튜닝 칸(자세·속성)과 그림을 함께 더하고 빼는 일, 속성 바뀜을 그림에, 편집 대상, `objectList` (GPU 없음) |
 | `src/lib/editable/pose.ts` | 3D 자세 계산: 사원수·돌린 각, 행렬, 옮기기·돌리기·크기, 고리·손잡이 모양 |
 | `src/content/index.ts` | `import.meta.glob('./scenes/*/scene.json')`로 씬 파일을 찾아 `SCENE_IDS`·`SCENE_LOADERS`. 코드 콘텐츠는 `BUILT_IN_LOADERS`(`BUILT_IN_IDS`), 둘을 합친 것이 `CONTENT_LOADERS`. 연 씬의 파일만 내려받는다 |
 | `src/editor/newScene.ts` | 씬 메뉴 아래 새 씬 줄 (`NewSceneForm`, 이름 검사 `sceneIdProblem`) |
@@ -81,7 +107,8 @@
 ## 함정·한계
 
 - 씬 id는 코드 콘텐츠 id와 겹치면 안 된다. 합칠 때 씬이 이기므로 편집기와 서버가 만들 때 막고 테스트가 본다. 손으로 폴더를 만들 때도 지킨다.
-- 그림자·후처리는 아직 없다 (빛은 해와 둘레 빛만). 모바일도 바닥 하나라 가볍다.
+- 그림자·후처리는 아직 없다 (빛은 해와 둘레 빛만). 모바일도 바닥 하나라 가볍다. 계획서의 "후처리는 처음엔 끄고 필요하면 켠다"는 아직 하지 않았다.
+- 속성 칸의 ↺(저장된 값으로)는 따로 없다. 셰이더 탭의 **되돌리기**나 실행 취소를 쓴다.
 - 지운 오브젝트를 되살리면 목록 끝으로 간다 (파일의 차례도 끝).
 - 실행 취소 기록은 씬을 바꾸거나 다시 불러오면 비워진다. 씬 파일에는 이미 저장되어 있다.
 - 편집기의 **되돌리기**(저장된 값으로)는 방금 더한 오브젝트를 그대로 둔다 (저장된 자세가 없다). 지운 것은 되살리지 않으니 실행 취소를 쓴다.

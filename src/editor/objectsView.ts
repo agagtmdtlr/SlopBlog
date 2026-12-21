@@ -63,9 +63,10 @@ import {
   type SpacePoint,
   type Vec3,
 } from '../lib/editable';
-import { TRANSFORM_AXES, transformAxisEditable, type PoseParam, type TransformParam, type Tuning } from '../lib/tuning';
+import { TRANSFORM_AXES, transformAxisEditable, type Param, type PoseParam, type TransformParam, type Tuning } from '../lib/tuning';
 import { materialLabel } from '../lib/shading/materialPresets';
 import { FreeCamera, type CameraMode } from './freeCamera';
+import { displayColor, storedColor } from './state';
 
 /** 이만큼(px) 넘게 움직이면 누르기가 아니라 끌기로 본다 */
 const CLICK_SLOP = 4;
@@ -269,12 +270,16 @@ export class ObjectsView {
   private hoverHandle: RigHandle | null = null;
   /** 고른 것의 재질 슬롯 칸 (튜닝 페이지·키 → 고르기) */
   private slotFields: { page: string; key: string; select: HTMLSelectElement }[] = [];
+  /** 고른 것의 속성 칸 (튜닝 페이지·키 → 칸과 지금 값으로 맞추는 함수) */
+  private propertyFields: { page: string; key: string; inputs: HTMLElement[]; sync: () => void }[] = [];
   private shownValue = '';
   /** 콘텐츠 카메라와 편집기 자유 카메라 ("카메라 바꾸기") */
   private readonly camera: FreeCamera;
   private readonly cameraRow = el('section', 'te-camera');
   private readonly cameraButtons = new Map<CameraMode, HTMLButtonElement>();
   private readonly cameraExtras: HTMLButtonElement[] = [];
+  /** "지금 시점을 카메라로": 콘텐츠가 시작 카메라를 받을 때만 보인다 (`EditCamera.saveStart`) */
+  private readonly startButton = el('button', 'te-action', '지금 시점을 카메라로');
   private readonly cameraHelp = el('p', 'te-chain-help');
   private lastFrame = 0;
   private readonly onBlur = () => this.camera.stopInput();
@@ -511,8 +516,14 @@ export class ObjectsView {
     reset.title = '자유 카메라를 콘텐츠 카메라가 있는 자리로 옮긴다';
     reset.addEventListener('click', () => this.camera.resetToContent());
     this.cameraExtras.push(frame, reset);
+    this.startButton.type = 'button';
+    this.startButton.title = '지금 보는 자리(자유 카메라면 그 자리)를 이 씬의 시작 카메라로 정한다. 실행 취소로 되돌린다';
+    this.startButton.addEventListener('click', () => {
+      const result = this.scene?.camera?.saveStart?.();
+      if (result) this.setStatus(result.text, !result.ok);
+    });
     const extras = el('div', 'te-actions');
-    extras.append(frame, reset);
+    extras.append(frame, reset, this.startButton);
     this.cameraRow.append(modes, extras, this.cameraHelp);
     this.renderCamera(this.camera.mode);
   }
@@ -525,6 +536,7 @@ export class ObjectsView {
     }
     for (const item of this.cameraExtras) item.disabled = !available;
     this.cameraExtras[1].disabled = !available || mode !== 'free';
+    this.startButton.hidden = !this.scene?.camera?.saveStart;
     this.cameraHelp.textContent = !available
       ? '이 콘텐츠는 자유 카메라를 받지 않는다 (콘텐츠 카메라로만 본다).'
       : mode === 'free'
@@ -1019,7 +1031,53 @@ export class ObjectsView {
     }
     const table = el('dl', 'te-object-facts');
     for (const [name, value] of rows) table.append(el('dt', undefined, name), el('dd', undefined, value));
-    this.info.replaceChildren(el('strong', 'te-object-title', object.label), table, this.renderPlacement(object), this.renderMaterials(object));
+    this.info.replaceChildren(el('strong', 'te-object-title', object.label), table, this.renderPlacement(object), this.renderProperties(object), this.renderMaterials(object));
+  }
+
+  /**
+   * 속성 칸 (편집기에서 만든 씬의 이름·색·거칠기·금속성·모양 값): 튜닝 칸의 꼴대로 글·색·수·참거짓·고르기 칸을 그린다.
+   * 바꾸면 그 튜닝 값을 넣는다 (실행 취소·저절로 저장은 다른 값과 같다)
+   */
+  private renderProperties(object: EditableObject): HTMLElement {
+    this.propertyFields = [];
+    const wrap = el('section', 'te-place te-properties');
+    const tuning = this.tuning();
+    const links = (object.properties ?? []).filter((link) => tuning?.pageIds().includes(link.page) && tuning.page(link.page).params[link.key]);
+    if (!tuning || links.length === 0) return wrap;
+    wrap.append(el('p', 'te-object-group', '속성'));
+    for (const link of links) {
+      const param = tuning.page(link.page).params[link.key];
+      const field = propertyField(param, () => tuning.get(link.page as never, link.key as never), (value) => tuning.set(link.page, link.key, value));
+      if (!field) continue;
+      const label = el('label', 'te-place-label te-property');
+      if (param.help) label.title = param.help;
+      label.append(el('span', undefined, link.label), ...field.inputs);
+      wrap.append(label);
+      this.propertyFields.push({ page: link.page, key: link.key, ...field });
+    }
+    const reset = el('button', 'te-action', '⌂ 처음 속성');
+    reset.type = 'button';
+    reset.title = '이 편집기를 연 때(또는 더한 때)의 이름·색·모양으로 되돌린다';
+    reset.addEventListener('click', () => {
+      for (const { page, key } of this.propertyFields) tuning.resetToDefault(page, key);
+      this.setStatus(`${object.label}: 처음 속성으로 되돌렸다.`);
+    });
+    const actions = el('div', 'te-actions');
+    actions.append(reset);
+    wrap.append(actions, el('p', 'te-chain-help', '이름은 Enter나 다른 칸을 누를 때 들어간다. 씬 파일에 저절로 저장된다.'));
+    this.syncProperties();
+    return wrap;
+  }
+
+  /** 속성 칸을 지금 값으로 맞춘다 (입력 중인 칸은 건드리지 않는다) */
+  private syncProperties(): void {
+    const tuning = this.tuning();
+    if (!tuning) return;
+    for (const { page, key, inputs, sync } of this.propertyFields) {
+      if (!inputs.includes(document.activeElement as HTMLElement)) sync();
+      const dirty = tuning.isDirty(page, key);
+      for (const input of inputs) input.classList.toggle('te-dirty', dirty);
+    }
   }
 
   /** 재질 슬롯 칸: 슬롯마다 처음 재질이나 같은 스타일의 프리셋을 고른다 (결정 C6) */
@@ -1329,6 +1387,7 @@ export class ObjectsView {
     this.drawHandles(context, viewProjection, boxes.get(this.selected ?? '') ?? null, width, height, ratio);
     this.syncPlacement();
     this.syncSlots();
+    this.syncProperties();
     const object = this.objects().find((o) => o.id === this.selected);
     if (lines?.length && object) {
       // 이름표: 상자 그림의 왼쪽 위
@@ -1474,4 +1533,77 @@ function describePose(pose: readonly number[]): string {
 function describe(param: TransformParam, [x, y, turn, scale]: Placement): string {
   if (param.space === 'sphere') return `위도 ${x.toFixed(2)}°, 경도 ${y.toFixed(2)}°, 방향 ${(turn * DEG).toFixed(1)}°`;
   return `x ${x.toFixed(2)}, y ${y.toFixed(2)}, 돌린 각 ${(turn * DEG).toFixed(1)}°, 크기 ${scale.toFixed(2)}`;
+}
+
+/** 0~1 RGB ↔ `#rrggbb` (색 고르기 칸) */
+const toHex = (rgb: readonly number[]): string =>
+  `#${rgb.map((c) => Math.round(Math.max(0, Math.min(1, c)) * 255).toString(16).padStart(2, '0')).join('')}`;
+const fromHex = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+/**
+ * 튜닝 칸 하나의 속성 칸 (오브젝트 탭). 받지 않는 꼴(목록·자리·자세·재질)이면 `null`.
+ * 글은 다 쓰고 나서(change), 색·수 끌기는 움직이는 동안(input) 값을 넣는다
+ */
+function propertyField(param: Param, read: () => unknown, write: (value: string | number | boolean | number[]) => void): { inputs: HTMLElement[]; sync: () => void } | null {
+  switch (param.type) {
+    case 'text': {
+      const input = el('input', 'te-place-field');
+      input.type = 'text';
+      input.maxLength = param.maxLength;
+      input.placeholder = '종류 이름과 번호';
+      input.addEventListener('change', () => write(input.value));
+      input.addEventListener('keydown', (event) => event.key === 'Enter' && input.blur());
+      return { inputs: [input], sync: () => (input.value = String(read() ?? '')) };
+    }
+    case 'color': {
+      const input = el('input', 'te-place-field te-property-color');
+      input.type = 'color';
+      input.addEventListener('input', () => write(storedColor(fromHex(input.value), param.space)));
+      return { inputs: [input], sync: () => (input.value = toHex(displayColor(read() as number[], param.space))) };
+    }
+    case 'number':
+    case 'int': {
+      const step = param.type === 'int' ? 1 : (param.step ?? (param.max - param.min) / 100);
+      const range = el('input', 'te-property-range');
+      const box = el('input', 'te-place-field te-property-number');
+      for (const input of [range, box]) {
+        input.min = String(param.min);
+        input.max = String(param.max);
+        input.step = String(step);
+      }
+      range.type = 'range';
+      box.type = 'number';
+      range.addEventListener('input', () => write(Number(range.value)));
+      box.addEventListener('change', () => {
+        const value = Number(box.value);
+        if (Number.isFinite(value)) write(Math.min(param.max, Math.max(param.min, param.type === 'int' ? Math.round(value) : value)));
+      });
+      return {
+        inputs: [range, box],
+        sync: () => {
+          const value = String(read());
+          if (document.activeElement !== range) range.value = value;
+          if (document.activeElement !== box) box.value = value;
+        },
+      };
+    }
+    case 'bool': {
+      const input = el('input');
+      input.type = 'checkbox';
+      input.addEventListener('change', () => write(input.checked));
+      return { inputs: [input], sync: () => (input.checked = read() === true) };
+    }
+    case 'select': {
+      const select = el('select', 'te-place-field');
+      for (const option of param.options) {
+        const item = el('option', undefined, option);
+        item.value = option;
+        select.append(item);
+      }
+      select.addEventListener('change', () => write(select.value));
+      return { inputs: [select], sync: () => (select.value = String(read())) };
+    }
+    default:
+      return null;
+  }
 }

@@ -57,6 +57,18 @@ export interface EditableObject {
    * 월드 축으로 옮기고, 월드 축 셋 둘레로 돌리고, 제 축마다 크기를 바꾼다. `placement`·`rig`와 함께 두지 않는다
    */
   readonly pose?: { readonly page: string; readonly key: string };
+  /**
+   * 오브젝트 탭에서 고칠 속성 칸 (편집기에서 만든 씬의 이름·색·거칠기·금속성·모양 값, docs/content/scenes.md "속성"):
+   * 값이 있는 튜닝(페이지·키)과 이름. 칸의 꼴(글·색·수·정수·참거짓·고르기)은 그 튜닝 칸을 따른다. 콘텐츠가 값 바뀜을 받아 그림을 고친다
+   */
+  readonly properties?: readonly EditableProperty[];
+}
+
+/** 속성 칸 하나 (`EditableObject.properties`) */
+export interface EditableProperty {
+  readonly page: string;
+  readonly key: string;
+  readonly label: string;
 }
 
 /** 되돌릴 수 있는 편집 하나 (오브젝트 더하기·빼기). 편집기가 실행 취소 기록에 넣고 되돌리기·다시 하기에서 부른다 */
@@ -190,6 +202,11 @@ export interface EditCamera {
    * 없으면 월드 +Y
    */
   up?(position: Vec3): Vec3;
+  /**
+   * 콘텐츠 카메라의 시작 자리를 지금 보는 자리(자유 카메라면 그 자리)로 정한다 (편집기의 "지금 시점을 카메라로").
+   * 콘텐츠가 튜닝 값을 바꿔 저장 대상이 되고 실행 취소로 되돌린다. 상태 줄에 보일 말을 돌려준다 (못 하면 그 까닭과 `false`)
+   */
+  saveStart?(): { readonly ok: boolean; readonly text: string };
 }
 
 const scenes = new Map<string, EditScene>();

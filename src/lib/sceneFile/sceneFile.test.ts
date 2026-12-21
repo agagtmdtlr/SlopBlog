@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SceneObjectBook, isSceneId, newSceneFile, newSceneObject, nextObjectId, readSceneFile, readSceneObject, sceneFilePath, scenePages } from '.';
+import { SceneObjectBook, propertyKey, propertyParams, isSceneId, newSceneFile, newSceneObject, nextObjectId, readSceneFile, readSceneObject, sceneFilePath, scenePages } from '.';
 
 describe('씬 파일 (lib/sceneFile)', () => {
   it('새 씬은 바닥·해·하늘색·카메라를 갖춘 빈 씬이다', () => {
@@ -69,5 +69,35 @@ describe('씬 파일 (lib/sceneFile)', () => {
     expect(pages.objects.params['sphere-1'].label).toBe('공');
     const out = pages.objects.store!.write({ 'sphere-1': [3, 0.5, 1, 0, 90, 0, 2, 2, 2] }, scene) as typeof scene;
     expect(out.objects).toEqual([{ ...b, pose: [3, 0.5, 1, 0, 90, 0, 2, 2, 2] }]);
+  });
+
+  it('모양 값은 도형마다 칸이 있고, 빠지면 기본값, 범위·정수·모르는 값은 멈춘다', () => {
+    const pose = newSceneObject('cylinder', 'c').pose;
+    expect(readSceneObject({ id: 'c', kind: 'cylinder', pose }, 'o').shape).toEqual({ sides: 32, top: 1 });
+    expect(readSceneObject({ id: 'c', kind: 'cylinder', pose, shape: { sides: 6 } }, 'o').shape).toEqual({ sides: 6, top: 1 });
+    expect(readSceneObject({ id: 'b', kind: 'box', pose }, 'o').shape).toEqual({});
+    expect(() => readSceneObject({ id: 'c', kind: 'cylinder', pose, shape: { sides: 6.5 } }, 'o')).toThrow(/o\.shape\.sides/);
+    expect(() => readSceneObject({ id: 'c', kind: 'cylinder', pose, shape: { sides: 2 } }, 'o')).toThrow(/o\.shape\.sides/);
+    expect(() => readSceneObject({ id: 'b', kind: 'box', pose, shape: { sides: 6 } }, 'o')).toThrow(/없는 값/);
+  });
+
+  it('속성 페이지는 오브젝트마다 이름·색·거칠기·금속성·모양 값 칸이고, 저장할 때 놓인 오브젝트에 얹는다', () => {
+    const torus = newSceneObject('torus', 'torus-1');
+    const scene = readSceneFile({ ...newSceneFile('정원'), objects: [newSceneObject('box', 'box-1'), torus] });
+    const pages = scenePages(scene, sceneFilePath('garden'));
+    expect(pages.properties.kind).toBe('objects');
+    expect(Object.keys(propertyParams(torus))).toEqual(['label', 'color', 'roughness', 'metalness', 'thickness', 'sides'].map((name) => propertyKey('torus-1', name)));
+    expect(pages.properties.store!.saved[propertyKey('torus-1', 'thickness')]).toBe(0.15);
+    const values = {
+      ...pages.properties.store!.saved,
+      [propertyKey('box-1', 'label')]: ' 벽 ',
+      [propertyKey('torus-1', 'metalness')]: 1,
+      [propertyKey('torus-1', 'sides')]: 8,
+    } as Record<string, never>;
+    const out = pages.properties.store!.write(values, scene) as typeof scene;
+    expect(out.objects[0]).toEqual({ ...newSceneObject('box', 'box-1'), label: '벽', shape: undefined } as never);
+    expect(out.objects[0]).not.toHaveProperty('shape');
+    expect(out.objects[1]).toMatchObject({ metalness: 1, shape: { thickness: 0.15, sides: 8 } });
+    expect(() => pages.properties.store!.write({ ...values, [propertyKey('torus-1', 'roughness')]: 3 } as Record<string, never>, scene)).toThrow(/roughness/);
   });
 });

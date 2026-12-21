@@ -32,6 +32,10 @@ const screenText = (title: string): PlayScreenText => ({
 const scaleRgb = ([r, g, b]: readonly number[], k: number): Vec3 => [r * k, g * k, b * k];
 
 const NEAR_SHARE = 0.005;
+/** 시작 카메라 값이 갈 수 있는 거리 (카메라 칸의 범위와 같다) */
+const CAMERA_EXTENT = 200;
+/** "지금 시점을 카메라로"가 바닥 점을 겨누는 가장 먼 거리 */
+const CAMERA_REACH = 400;
 const FAR_SHARE = 60;
 
 /** 씬 튜닝 (페이지는 씬 파일의 묶음마다 하나) */
@@ -52,9 +56,10 @@ export function sceneContent(id: string, data: unknown): ContentDefinition {
   };
 }
 
-/** 카메라 값(자리·겨누는 곳)을 도는 카메라로 */
+/** 카메라 값(자리·겨누는 곳)을 도는 카메라로. 두 점이 겹치면 겨누는 곳 앞 한 칸에서 본다 */
 export function orbitOf(camera: SceneCamera): OrbitCamera {
-  const offset = sub(camera.position, camera.target);
+  let offset = sub(camera.position, camera.target);
+  if (Math.hypot(...offset) < 1e-6) offset = [0, 0, 1];
   const distance = Math.hypot(...offset);
   const [x, y, z] = normalize(offset);
   return new OrbitCamera({
@@ -143,6 +148,7 @@ class SceneRunner implements ContentInstance {
         },
         override: (pose) => (this.editorPose = pose),
         fovY: () => (this.tuning.values.camera.fovY * Math.PI) / 180,
+        saveStart: () => this.saveStart(),
       },
       objectList: this.objects.list(center),
     });
@@ -150,6 +156,29 @@ class SceneRunner implements ContentInstance {
       stopList();
       stop();
     };
+  }
+
+  /**
+   * 시작 카메라를 지금 보는 자리로 (편집기의 "지금 시점을 카메라로", docs/content/scenes.md "카메라").
+   * 겨누는 곳은 보는 방향으로 바닥(y = 0)에 닿는 점이고, 바닥을 보지 않으면 지금 도는 거리만큼 앞이다. 두 값을 한 번에 바꿔 실행 취소 한 번으로 되돌린다
+   */
+  private saveStart(): { ok: boolean; text: string } {
+    const view = this.cameraView();
+    const forward = normalize(sub(view.target, view.position));
+    if (!forward.every(Number.isFinite)) return { ok: false, text: '보는 방향을 알 수 없다.' };
+    let distance = this.camera.distance;
+    if (forward[1] < -1e-3) {
+      const t = -view.position[1] / forward[1];
+      if (t > 0.05 && t < CAMERA_REACH) distance = t;
+    }
+    const round = (c: number) => Math.round(Math.max(-CAMERA_EXTENT, Math.min(CAMERA_EXTENT, c)) * 100) / 100;
+    const fit = ([x, y, z]: readonly number[]): Vec3 => [round(x), round(y), round(z)];
+    const position = fit(view.position);
+    const target = fit(add(view.position, scale(forward, distance)));
+    if (position.every((c, i) => c === target[i])) return { ok: false, text: '카메라 자리와 겨누는 곳이 같아 정하지 못했다.' };
+    this.tuning.set('camera', 'position', position);
+    this.tuning.set('camera', 'target', target);
+    return { ok: true, text: `시작 카메라를 지금 보는 자리 (${position.join(', ')})로 정했다. 씬 파일에 저절로 저장된다.` };
   }
 
   /** 이번 프레임의 카메라: 편집기 자유 카메라가 있으면 그 자리, 아니면 도는 카메라 */

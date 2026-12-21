@@ -1032,6 +1032,7 @@ export class EditorPanel {
         read = () => proxy[key];
         break;
       case 'bool':
+      case 'text':
         write = () => (proxy[key] = current());
         write();
         controller = loose(gui).add(proxy, key);

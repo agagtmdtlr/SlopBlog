@@ -59,6 +59,13 @@ export interface ColorParam extends ParamBase {
   space: 'linear' | 'srgb';
 }
 
+/** 짧은 글 한 줄 (예: 편집기에서 만든 씬의 오브젝트 이름). 앞뒤 빈칸은 둔 채로, `maxLength`자를 넘으면 자른다 */
+export interface TextParam extends ParamBase {
+  type: 'text';
+  default: string;
+  maxLength: number;
+}
+
 export interface SelectParam extends ParamBase {
   type: 'select';
   default: string;
@@ -133,7 +140,7 @@ export interface MaterialParam extends ParamBase {
   options: readonly string[];
 }
 
-export type Param = NumberParam | IntParam | BoolParam | VectorParam | ColorParam | SelectParam | ListParam | TransformParam | PoseParam | MaterialParam;
+export type Param = NumberParam | IntParam | BoolParam | VectorParam | ColorParam | TextParam | SelectParam | ListParam | TransformParam | PoseParam | MaterialParam;
 
 /** 셰이더 하나의 페이지 (패널의 한 장) */
 export interface ShaderPage {
@@ -184,7 +191,7 @@ export type ParamValue<P extends Param> = P extends TransformParam
   ? boolean
   : P extends NumberParam | IntParam
     ? number
-    : P extends SelectParam | MaterialParam
+    : P extends SelectParam | MaterialParam | TextParam
       ? string
       : P['type'] extends 'vec2'
         ? [number, number]
@@ -240,6 +247,10 @@ export function assertParam(name: string, param: Param): void {
     }
     case 'select':
       if (param.options.length === 0 || !param.options.includes(param.default)) fail('기본값이 고를 것에 없다');
+      return;
+    case 'text':
+      if (!(Number.isInteger(param.maxLength) && param.maxLength > 0)) fail('maxLength는 1 이상의 정수여야 한다');
+      if (typeof param.default !== 'string' || param.default.length > param.maxLength) fail('기본값은 maxLength 안의 글이어야 한다');
       return;
     case 'material':
       if (param.style !== 'pbr') fail(`모르는 스타일 ${String((param as { style: unknown }).style)}`);
@@ -349,6 +360,11 @@ export function coerce(param: Param, raw: unknown): { value?: Value; problem?: s
     case 'select':
     case 'material':
       return typeof raw === 'string' && param.options.includes(raw) ? { value: raw } : { problem: `고를 것(${param.options.join(', ')})에 없다` };
+    case 'text': {
+      if (typeof raw !== 'string') return { problem: '글이 아니다' };
+      if (raw.length <= param.maxLength) return { value: raw };
+      return { value: raw.slice(0, param.maxLength), problem: `${param.maxLength}자를 넘어 잘랐다` };
+    }
     case 'transform':
       return coerceTransform(param, raw);
     case 'pose':
