@@ -138,7 +138,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
 
   const updateUrl = () => {
     const state: EditorUrlState = { open: panel !== null, shader: panel?.page ?? null };
-    if (panel?.mode === 'objects' || panel?.mode === 'sculpt') state.mode = panel.mode;
+    if (panel?.mode === 'look' || panel?.mode === 'objects' || panel?.mode === 'sculpt') state.mode = panel.mode;
     if (panel?.object) state.object = panel.object;
     state.view = view;
     if (panel && panel.render !== 'lit') state.render = panel.render;
