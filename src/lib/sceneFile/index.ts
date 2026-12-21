@@ -1,3 +1,4 @@
+import { PROP_COLORS, PROP_INFO, ROCK_SEED_MAX, hexRgb, pickIndex, type PropKind } from '../props';
 import type { IntParam, NumberParam, PageStore, Param, PoseParam, ShaderPage, Value } from '../tuning';
 
 /**
@@ -75,9 +76,14 @@ export type ScenePages = { [S in SceneSectionId]: Omit<ShaderPage, 'params'> & {
 /** 도형마다의 모양 값 칸: 둘레 면 수 (적으면 각진 모양) */
 const sides = (fallback: number): IntParam => ({ type: 'int', default: fallback, min: 3, max: 64, label: '둘레 면 수', help: '적으면 각진 모양이 된다', apply: 'rebuild' });
 
+/** 공용 소품 하나의 종류 칸 (`lib/props`): 밑동이 자리이고(들어 올리지 않는다), 색은 바꿀 수 있는 한 색(`accent`)이다 */
+const prop = <P extends Record<string, NumberParam | IntParam>>(kind: PropKind, params: P) =>
+  ({ label: PROP_INFO[kind].label, color: hexRgb(PROP_INFO[kind].accent), lift: 0, params, group: '공용 소품', prop: true }) as const;
+
 /**
- * 기본 도형 (2단계, 2026-12-21 사용자 결정: 처음 넣을 오브젝트는 기본 도형). 한 칸 크기이고 가운데가 자리다.
- * `params`는 도형마다의 모양 값(3단계 속성 칸, 예: 원기둥 면 수)이고 씬 파일 오브젝트의 `shape`에 둔다.
+ * 오브젝트 종류. 기본 도형 여섯(2단계, 2026-12-21 사용자 결정: 처음 넣을 오브젝트는 기본 도형)은 한 칸 크기이고 가운데가 자리다.
+ * 공용 소품 다섯(4단계, `lib/props`)은 밑동이 자리이고 작은 집이 약 1.5 높이다 (`PROP_SCALE`).
+ * `params`는 종류마다의 모양 값(3단계 속성 칸, 예: 원기둥 면 수, 바위 씨앗)이고 씬 파일 오브젝트의 `shape`에 둔다.
  */
 export const SCENE_SHAPES = {
   box: { label: '상자', color: [0.86, 0.62, 0.5], lift: 0.5, params: {} },
@@ -107,7 +113,26 @@ export const SCENE_SHAPES = {
       sides: sides(48),
     },
   },
-} as const satisfies Record<string, { label: string; color: readonly [number, number, number]; lift: number; params: Record<string, NumberParam | IntParam> }>;
+  house: prop('house', {}),
+  lighthouse: prop('lighthouse', {}),
+  pine: prop('pine', {}),
+  roundTree: prop('roundTree', {}),
+  rock: prop('rock', {
+    seed: { type: 'int', default: 1, min: 0, max: ROCK_SEED_MAX, label: '모양 씨앗', help: '바꾸면 다른 모양의 바위가 된다', apply: 'rebuild' },
+  }),
+} as const satisfies Record<
+  string,
+  { label: string; color: readonly [number, number, number]; lift: number; params: Record<string, NumberParam | IntParam>; group?: string; prop?: true }
+>;
+
+/** 공용 소품 한 칸의 월드 크기 (작은 집이 약 1.5, 기본 도형 한 칸이 1) */
+export const PROP_SCALE = 0.5;
+
+/** 종류의 무리 이름 ("＋ 추가" 목록) */
+export const kindGroup = (kind: SceneShape): string => ('group' in SCENE_SHAPES[kind] ? (SCENE_SHAPES[kind] as { group: string }).group : '기본 도형');
+
+/** 공용 소품 종류인지 */
+export const isPropShape = (kind: SceneShape): kind is SceneShape & PropKind => 'prop' in SCENE_SHAPES[kind];
 
 export type SceneShape = keyof typeof SCENE_SHAPES;
 export const isSceneShape = (kind: unknown): kind is SceneShape => typeof kind === 'string' && Object.hasOwn(SCENE_SHAPES, kind);
@@ -213,10 +238,11 @@ function readSceneObjects(raw: unknown): SceneObject[] {
 /** 오브젝트의 편집기 이름 */
 export const objectLabel = (object: Pick<SceneObject, 'id' | 'label' | 'kind'>): string => object.label ?? `${SCENE_SHAPES[object.kind].label} ${object.id.replace(/^[a-z]+-?/, '') || object.id}`;
 
-/** 새 오브젝트: 종류의 기본 색, 바닥 위 `at`(없으면 가운데)에 한 칸 크기로 */
+/** 새 오브젝트: 종류의 기본 색, 바닥 위 `at`(없으면 가운데)에 한 칸 크기로. 작은 집 지붕은 id로 세 색 중 하나 */
 export function newSceneObject(kind: SceneShape, id: string, at: readonly [number, number, number] = [0, 0, 0]): SceneObject {
   const shape = SCENE_SHAPES[kind];
-  return { id, kind, pose: [at[0], at[1] + shape.lift, at[2], 0, 0, 0, 1, 1, 1], color: [...shape.color], roughness: 0.6, metalness: 0, shape: shapeDefaults(kind) };
+  const color = kind === 'house' ? hexRgb(PROP_COLORS.roofs[pickIndex(id, PROP_COLORS.roofs.length)]) : [...shape.color];
+  return { id, kind, pose: [at[0], at[1] + shape.lift, at[2], 0, 0, 0, 1, 1, 1], color: color as [number, number, number], roughness: 0.6, metalness: 0, shape: shapeDefaults(kind) };
 }
 
 /** 종류에서 겹치지 않는 새 id (예: `box-3`) */
@@ -267,12 +293,16 @@ const BASE_PROPERTIES = ['label', 'color', 'roughness', 'metalness'] as const;
  * 기본값은 그 오브젝트의 지금 값이다 (편집기의 ⌂ 처음 값이 더한 때나 연 때로 돌아간다)
  */
 export function propertyParams(object: SceneObject): Record<string, Param> {
+  // 공용 소품은 한 색(지붕·잎 등)만 바꾸고 거칠기·금속성은 소품이 정한 대로다
+  const prop = isPropShape(object.kind);
   const params: Record<string, Param> = {
     [propertyKey(object.id, 'label')]: { type: 'text', default: object.label ?? '', maxLength: SCENE_TITLE_MAX, label: '이름', help: '편집기 목록에 보일 이름. 비우면 종류 이름과 번호' },
-    [propertyKey(object.id, 'color')]: { type: 'color', default: [...object.color], space: 'srgb', label: '색' },
-    [propertyKey(object.id, 'roughness')]: { type: 'number', default: object.roughness, min: 0, max: 1, step: 0.01, label: '거칠기', help: '0이면 매끈하게 비치고 1이면 고르게 흩어진다' },
-    [propertyKey(object.id, 'metalness')]: { type: 'number', default: object.metalness, min: 0, max: 1, step: 0.01, label: '금속성', help: '1이면 쇠처럼 색이 비침에 실린다' },
+    [propertyKey(object.id, 'color')]: { type: 'color', default: [...object.color], space: 'srgb', label: prop ? PROP_INFO[object.kind as PropKind].accentLabel : '색' },
   };
+  if (!prop) {
+    params[propertyKey(object.id, 'roughness')] = { type: 'number', default: object.roughness, min: 0, max: 1, step: 0.01, label: '거칠기', help: '0이면 매끈하게 비치고 1이면 고르게 흩어진다' };
+    params[propertyKey(object.id, 'metalness')] = { type: 'number', default: object.metalness, min: 0, max: 1, step: 0.01, label: '금속성', help: '1이면 쇠처럼 색이 비침에 실린다' };
+  }
   for (const [name, param] of Object.entries(shapeParams(object.kind))) params[propertyKey(object.id, name)] = { ...param, default: object.shape[name] };
   return params;
 }

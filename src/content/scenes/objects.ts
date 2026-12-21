@@ -3,6 +3,7 @@ import {
   SCENE_OBJECT_MAX,
   SCENE_SHAPES,
   isSceneShape,
+  kindGroup,
   newSceneObject,
   nextObjectId,
   objectLabel,
@@ -13,6 +14,7 @@ import {
   withProperties,
   type SceneObject,
   type SceneObjectBook,
+  type SceneShape,
 } from '../../lib/sceneFile';
 import type { SceneTuning } from '.';
 
@@ -133,7 +135,7 @@ export class SceneObjects {
   /** 편집기의 더하기·복제·빼기 창구. `center()`는 새 오브젝트를 놓을 바닥 점이다 */
   list(center: () => Vec3): EditObjectList {
     return {
-      kinds: Object.entries(SCENE_SHAPES).map(([id, { label }]) => ({ id, label })),
+      kinds: (Object.keys(SCENE_SHAPES) as SceneShape[]).map((id) => ({ id, label: SCENE_SHAPES[id].label, group: kindGroup(id) })),
       add: (kind, at) => {
         if (!isSceneShape(kind) || this.full()) return null;
         const object = newSceneObject(kind, nextObjectId(kind, this.book.ids()), at ?? center());

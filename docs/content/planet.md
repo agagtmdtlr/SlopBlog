@@ -21,7 +21,7 @@
 | 미니어처 흐림: 조리개, 가장 큰 흐림, 초점 여유·깊이 | 튜닝 `depthOfField` (공용 피사계 심도 모듈), 초점은 `index.ts`의 `focus` |
 | 땅·바다 메시와 재질, 렌더 모드 | `graphics/planetLayer.ts` |
 | 지형 파일 읽기(모듈을 불러올 때 한 번 풀고 `savedTerrain()`이 사본을 준다), 바탕 반지름(`PLANET_RADIUS` = 1) | `objects/terrain.ts` |
-| 손으로 놓는 소품: 집·등대·뾰족한 나무·둥근 나무·바위 (아래 "소품") | `layout.json`(편집기 오브젝트 모드), 종류 `placement.ts`, 모양 `graphics/props.ts` |
+| 손으로 놓는 소품: 집·등대·뾰족한 나무·둥근 나무·바위 (아래 "소품") | `layout.json`(편집기 오브젝트 모드), 종류 `placement.ts`, 모양 공용 소품 [lib/props.md](../lib/props.md), 행성 자리 `graphics/props.ts` |
 | 저절로 자라는 숲: 켜기, 씨앗, 후보 수, 빽빽함, 뭉침, 자라는 높이·기울기, 소품 둘레 빈터, 크기, 잎 색 (아래 "숲") | 튜닝 `forest`, 규칙 `forest.ts`, 그리기 `graphics/forest.ts` |
 | 편집 장면 (지형 붓·무작위 지형·렌더 모드) | `index.ts`의 `editScene` (무작위 지형은 튜닝의 해수면에 맞춘다) |
 
@@ -52,11 +52,11 @@
 행성 표면에 놓는 집·등대·나무·바위 (3단계, 2026-12-21 사용자 결정: "숲 자동, 건물 손으로"). 이 절은 손으로 놓는 것이고, 숲은 아래 "숲"에서 저절로 자란다.
 
 - **배치 파일** `layout.json`: 놓이는 곳 `surface`는 공용 `sphereSpace`(위도·경도·방향, [lib/sceneObjects.md](../lib/sceneObjects.md))다. 종류와 모양 값은 `placement.ts`의 `KIND_SPECS`: `house`·`lighthouse`·`pine`·`roundTree`는 `size`(0.2~4, 기본 1), `rock`은 `size`와 모양 `seed`. 지금 놓은 것은 카메라 시작 쪽 반도의 작은 마을(집 셋), 바닷가 등대, 나무 둘, 바위 하나다. `planet.test.ts`가 모두 바다 위 땅에 있는지 본다.
-- **모양** (`graphics/props.ts`): 그림 파일 없이 three.js 기본 도형으로 짓는 낮은 폴리곤(면마다 법선)이고 파스텔 색 PBR이다. 한 칸 `UNIT` = 0.012로 짓고 `size`로 키운다 (작은 집이 약 3칸 높이). 집 지붕 색은 id로 셋 중에서 고른다. 재질·도형은 종류끼리 함께 쓴다.
+- **모양:** 공용 소품([lib/props.md](../lib/props.md), 그림 파일 없는 낮은 폴리곤, 파스텔 색 PBR)이다. `graphics/props.ts`의 `PlanetProps`가 한 칸 `UNIT` = 0.012로 짓고 `size`로 키운다 (작은 집이 약 3칸 높이). 집 지붕 색은 id로 셋 중에서 고른다. 재질은 색끼리 함께 쓴다.
 - **자리** (`propMatrix`): 위도·경도 방향의 땅 높이에 앉히고 비탈에서 뜨지 않게 0.25칸 묻는다. 모양의 위(y)가 표면 바깥, -z가 앞(방향 0이면 북쪽)이다 (`lib/editable`의 `surfaceAxes`). 땅을 고치면(`terrainChanged`) 모두 다시 앉는다.
 - **편집기:** 오브젝트 모드에서 소품을 광선으로 골라(`RayPicker`, 땅이 앞을 가리면 멈춘다) 구 표면을 따라 끌고 돌린다. 끄는 구는 반지름 1.02(`EDIT_SPHERE`)라 가파른 산에서는 끄는 점과 앉는 점이 조금 어긋난다. 옮기면 그림자를 다시 그린다.
 - **그림자:** 소품도 해 그림자 깊이 그림에 들어가 땅에 그림자를 드리운다 (반투명 바다만 뺀다).
-- **나무 모양** `treeParts`: 줄기·잎 두 도형이고, 손으로 놓는 나무와 숲이 같은 모양을 쓴다.
+- **나무 모양** `treeParts`(공용 소품): 줄기·잎 두 도형이고, 손으로 놓는 나무와 숲이 같은 모양을 쓴다.
 
 ## 숲
 

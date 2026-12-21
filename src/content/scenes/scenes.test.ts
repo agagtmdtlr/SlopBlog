@@ -129,3 +129,34 @@ describe('씬 오브젝트 더하기·빼기', () => {
     expect(objects.ids()).not.toContain('cylinder-1');
   });
 });
+
+describe('공용 소품 더하기', () => {
+  it('목록에 기본 도형과 공용 소품이 무리로 있고, 소품은 밑동이 바닥에 앉고 한 색만 바꾼다', () => {
+    const scene = readSceneFile(JSON.parse(JSON.stringify(newSceneFile('소품 시험'))));
+    const book = new SceneObjectBook(scene.objects);
+    const tuning: SceneTuning = defineTuning('props-test', sceneFilePath('props-test'), scenePages(scene, sceneFilePath('props-test'), book), {});
+    const looks = new Map<string, SceneObject>();
+    const view: SceneObjectView = {
+      addObject: (o) => looks.set(o.id, o),
+      removeObject: (o) => looks.delete(o),
+      setPose: () => {},
+      setLook: (o) => looks.set(o.id, o),
+      bounds: () => null,
+    };
+    const objects = new SceneObjects(tuning, book, view);
+    const list = objects.list(() => [2, 0, 3]);
+    expect(list.kinds.filter((k) => k.group === '공용 소품').map((k) => k.id)).toEqual(['house', 'lighthouse', 'pine', 'roundTree', 'rock']);
+    expect(list.kinds.filter((k) => k.group === '기본 도형')).toHaveLength(6);
+    const house = list.add('house')!;
+    expect(looks.get(house.id)?.pose.slice(0, 3)).toEqual([2, 0, 3]);
+    const keys = Object.keys(tuning.page('properties').params).filter((key) => key.startsWith(`${house.id}:`));
+    expect(keys).toEqual([propertyKey(house.id, 'label'), propertyKey(house.id, 'color')]);
+    expect(tuning.page('properties').params[propertyKey(house.id, 'color')].label).toBe('지붕 색');
+    const rock = list.add('rock')!;
+    tuning.set('properties', propertyKey(rock.id, 'seed'), 7);
+    expect(looks.get(rock.id)?.shape).toEqual({ seed: 7 });
+    const saved = readSceneFile(tuning.saveFiles('stored')[0].values).objects;
+    expect(saved.map((o) => o.kind)).toEqual(['house', 'rock']);
+    expect(saved[1].shape).toEqual({ seed: 7 });
+  });
+});

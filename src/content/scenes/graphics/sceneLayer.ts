@@ -1,11 +1,15 @@
 import {
+  Box3,
   BoxGeometry,
   type BufferGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
   Group,
+  type Material,
+  Matrix4,
   Mesh,
+  type Object3D,
   PerspectiveCamera,
   PlaneGeometry,
   SphereGeometry,
@@ -14,7 +18,8 @@ import {
 } from 'three';
 import { poseMatrix, type Bounds } from '../../../lib/editable';
 import { RayPicker } from '../../../lib/editable/graphics/rayPicker';
-import type { SceneObject, SceneShape } from '../../../lib/sceneFile';
+import { ACCENT_ROUGHNESS, PropShapes, type BuiltProp } from '../../../lib/props/graphics/propShapes';
+import { PROP_SCALE, isPropShape, type SceneObject, type SceneShape } from '../../../lib/sceneFile';
 import type { SceneLights } from '../../../lib/shading';
 import { createPbrNodeMaterial } from '../../../lib/shading/node';
 import type { FrameView } from '../../../runtime/frame';
@@ -27,7 +32,7 @@ export function srgbToLinear([r, g, b]: readonly number[]): [number, number, num
   return [c.r, c.g, c.b];
 }
 
-/** 기본 도형의 한 칸 모양 (가운데가 원점, 모양 값은 `SCENE_SHAPES[kind].params`). 판은 바닥에 눕힌 얇은 판이다 */
+/** 기본 도형의 한 칸 모양 (가운데가 원점, 모양 값은 `SCENE_SHAPES[kind].params`). 판은 바닥에 눕힌 얇은 판이다. 공용 소품은 `PropShapes`가 짓는다 */
 function shapeGeometry(kind: SceneShape, shape: Readonly<Record<string, number>>): BufferGeometry {
   const sides = Math.round(shape.sides ?? 32);
   switch (kind) {
@@ -51,6 +56,8 @@ function shapeGeometry(kind: SceneShape, shape: Readonly<Record<string, number>>
       const thickness = shape.thickness ?? 0.15;
       return new TorusGeometry(0.5 - thickness, thickness, 16, sides).rotateX(-Math.PI / 2);
     }
+    default:
+      throw new Error(`기본 도형이 아니다: ${kind}`);
   }
 }
 
@@ -58,11 +65,16 @@ function shapeGeometry(kind: SceneShape, shape: Readonly<Record<string, number>>
 const shapeKey = (kind: SceneShape, shape: Readonly<Record<string, number>>): string =>
   [kind, ...Object.keys(shape).sort().map((name) => `${name}=${shape[name]}`)].join(' ');
 
-/** 놓인 오브젝트 하나의 그림 */
+/** 놓인 오브젝트 하나의 그림. 자세 행렬은 `root`에 두고, 그 아래 기본 도형 메시 하나나 공용 소품 무리(`PROP_SCALE`로 줄인)가 있다 */
 interface ObjectMesh {
-  readonly mesh: Mesh;
-  /** 쓰는 모양의 열쇠 (`shapes`) */
+  readonly root: Group;
+  readonly material: Material;
+  /** 쓰는 모양의 열쇠 (기본 도형은 `shapes`의 열쇠, 공용 소품은 모양 값) */
   shape: string;
+  /** 기본 도형의 메시 (공용 소품이면 없다) */
+  mesh?: Mesh;
+  /** 공용 소품의 지은 무리 */
+  prop?: BuiltProp;
   readonly color: Vector3;
   readonly roughness: { value: number };
   readonly metalness: { value: number };
@@ -92,11 +104,13 @@ export class SceneLayer implements RenderLayer {
   private readonly meshes = new Map<string, ObjectMesh>();
   /** 모양 열쇠 → 모양과 그 모양을 쓰는 오브젝트 수 (아무도 안 쓰면 버린다) */
   private readonly shapes = new Map<string, { geometry: BufferGeometry; users: number }>();
+  private readonly props: PropShapes;
   private readonly picker = new RayPicker();
   private readonly pickCamera = new PerspectiveCamera();
   private aspect = 1;
 
   constructor(private readonly tuning: SceneTuning) {
+    this.props = new PropShapes(this.lights);
     this.ground.name = 'scene-ground';
     this.objects.name = 'scene-objects';
     this.object.add(this.ground, this.objects);
@@ -107,15 +121,63 @@ export class SceneLayer implements RenderLayer {
     this.removeObject(object.id);
     const key = shapeKey(object.kind, object.shape);
     const color = new Vector3(...srgbToLinear(object.color));
-    const roughness = { value: object.roughness };
-    const metalness = { value: object.metalness };
+    const prop = isPropShape(object.kind);
+    const roughness = { value: prop ? ACCENT_ROUGHNESS[object.kind as keyof typeof ACCENT_ROUGHNESS] : object.roughness };
+    const metalness = { value: prop ? 0 : object.metalness };
     const material = createPbrNodeMaterial({ lights: this.lights, baseColor: color, roughness, metallic: metalness });
-    const mesh = new Mesh(this.takeShape(key, object), material);
-    mesh.name = `scene-object-${object.id}`;
-    mesh.matrixAutoUpdate = false;
-    this.meshes.set(object.id, { mesh, shape: key, color, roughness, metalness });
-    this.objects.add(mesh);
+    const root = new Group();
+    root.name = `scene-object-${object.id}`;
+    root.matrixAutoUpdate = false;
+    const entry: ObjectMesh = { root, material, shape: key, color, roughness, metalness };
+    this.fillShape(entry, object);
+    this.meshes.set(object.id, entry);
+    this.objects.add(root);
     this.setPose(object.id, object.pose);
+  }
+
+  /** 모양을 `root` 아래에 넣는다 (기본 도형은 함께 쓰는 모양의 메시, 공용 소품은 새로 지은 무리) */
+  private fillShape(entry: ObjectMesh, object: SceneObject): void {
+    if (isPropShape(object.kind)) {
+      const prop = this.props.build(object.kind, entry.material, object.shape.seed ?? 1);
+      prop.group.scale.setScalar(PROP_SCALE);
+      entry.root.add(prop.group);
+      entry.prop = prop;
+      return;
+    }
+    const mesh = new Mesh(this.takeShape(entry.shape, object), entry.material);
+    entry.root.add(mesh);
+    entry.mesh = mesh;
+  }
+
+  /** `fillShape`로 넣은 모양을 뺀다 */
+  private clearShape(entry: ObjectMesh, key: string): void {
+    if (entry.prop) {
+      entry.root.remove(entry.prop.group);
+      entry.prop.dispose();
+      entry.prop = undefined;
+    }
+    if (entry.mesh) {
+      entry.root.remove(entry.mesh);
+      this.dropShape(key);
+      entry.mesh = undefined;
+    }
+  }
+
+  removeObject(id: string): void {
+    const found = this.meshes.get(id);
+    if (!found) return;
+    this.objects.remove(found.root);
+    this.clearShape(found, found.shape);
+    found.material.dispose();
+    this.meshes.delete(id);
+  }
+
+  /** 자세를 넣는다 (`[x, y, z, rx, ry, rz, sx, sy, sz]`) */
+  setPose(id: string, pose: readonly number[]): void {
+    const found = this.meshes.get(id);
+    if (!found) return;
+    found.root.matrix.fromArray(poseMatrix(pose));
+    found.root.matrixWorldNeedsUpdate = true;
   }
 
   /** 색·거칠기·금속성은 값만 바꾸고, 모양 값이 바뀌었으면 모양을 바꿔 낀다 */
@@ -123,13 +185,16 @@ export class SceneLayer implements RenderLayer {
     const found = this.meshes.get(object.id);
     if (!found) return;
     found.color.set(...srgbToLinear(object.color));
-    found.roughness.value = object.roughness;
-    found.metalness.value = object.metalness;
+    if (!isPropShape(object.kind)) {
+      found.roughness.value = object.roughness;
+      found.metalness.value = object.metalness;
+    }
     const key = shapeKey(object.kind, object.shape);
     if (key === found.shape) return;
-    found.mesh.geometry = this.takeShape(key, object);
-    this.dropShape(found.shape);
+    const old = found.shape;
     found.shape = key;
+    this.clearShape(found, old);
+    this.fillShape(found, object);
   }
 
   private takeShape(key: string, object: SceneObject): BufferGeometry {
@@ -149,32 +214,21 @@ export class SceneLayer implements RenderLayer {
     this.shapes.delete(key);
   }
 
-  removeObject(id: string): void {
-    const found = this.meshes.get(id);
-    if (!found) return;
-    this.objects.remove(found.mesh);
-    (found.mesh.material as { dispose(): void }).dispose();
-    this.dropShape(found.shape);
-    this.meshes.delete(id);
-  }
-
-  /** 자세를 넣는다 (`[x, y, z, rx, ry, rz, sx, sy, sz]`) */
-  setPose(id: string, pose: readonly number[]): void {
-    const found = this.meshes.get(id);
-    if (!found) return;
-    found.mesh.matrix.fromArray(poseMatrix(pose));
-    found.mesh.matrixWorldNeedsUpdate = true;
-  }
-
-  /** 편집기 표시 상자: 제 모양 상자와 월드 행렬 */
+  /** 편집기 표시 상자: 자세를 뺀 제 좌표의 상자와 월드 행렬 (공용 소품은 조각을 모두 담는다) */
   bounds(id: string): Bounds | null {
     const found = this.meshes.get(id);
     if (!found) return null;
-    const geometry = found.mesh.geometry;
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
-    found.mesh.updateMatrixWorld();
-    return { min: box.min.toArray(), max: box.max.toArray(), matrix: [...found.mesh.matrixWorld.elements] };
+    found.root.updateWorldMatrix(true, true);
+    const box = new Box3();
+    const toRoot = new Matrix4().copy(found.root.matrixWorld).invert();
+    const part = new Box3();
+    found.root.traverse((o: Object3D) => {
+      if (!(o instanceof Mesh)) return;
+      o.geometry.computeBoundingBox();
+      box.union(part.copy(o.geometry.boundingBox!).applyMatrix4(new Matrix4().multiplyMatrices(toRoot, o.matrixWorld)));
+    });
+    if (box.isEmpty()) return null;
+    return { min: box.min.toArray(), max: box.max.toArray(), matrix: [...found.root.matrixWorld.elements] };
   }
 
   /** 화면 한 점(NDC)에 보이는 오브젝트 id를 앞에서 뒤로 (편집기 오브젝트 모드). 바닥이 앞을 가리면 거기서 멈춘다 */
@@ -183,7 +237,7 @@ export class SceneLayer implements RenderLayer {
     this.pickCamera.aspect = aspect;
     this.pickCamera.updateProjectionMatrix();
     this.object.updateMatrixWorld();
-    const targets = [...this.meshes].map(([id, { mesh }]) => ({ id, object: mesh }));
+    const targets = [...this.meshes].map(([id, { root }]) => ({ id, object: root }));
     return this.picker.pick(this.object, this.pickCamera, targets, ndcX, ndcY, limit);
   }
 
@@ -213,6 +267,7 @@ export class SceneLayer implements RenderLayer {
   dispose(): void {
     for (const id of [...this.meshes.keys()]) this.removeObject(id);
     for (const { geometry } of this.shapes.values()) geometry.dispose();
+    this.props.dispose();
     this.plane.dispose();
     this.groundMaterial.dispose();
     this.picker.dispose();
