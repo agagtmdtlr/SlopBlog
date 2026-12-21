@@ -1,6 +1,6 @@
 /**
  * gpu 층: 순수 WebGPU의 장치·자원·캐시·프레임 (docs/lib/gpu.md). three.js를 쓰지 않는다.
- * 계획은 docs/plans/webgpuPort.md, 이 판은 단계 1이다.
+ * 계획은 docs/plans/webgpuPort.md, 이 판은 단계 1이다 (단계 2에서 그림 텍스처 `GpuImageTexture`를 더했다).
  */
 export { GpuDevice, MAX_DEVICE_PIXEL_RATIO, OPTIONAL_FEATURES, type GpuDeviceOptions } from './device';
 export type { GpuBackend } from './backend';
@@ -8,6 +8,7 @@ export { GpuContext } from './context';
 export { gpuAvailable } from './available';
 export { GpuBuffer, alignTo, resourceKindOf, type GpuBufferOwner } from './buffer';
 export { GpuTexture, TEXEL_BYTES, textureBytes, mipCount, type GpuTextureDesc } from './texture';
+export { GpuImageTexture, canvasDownscale, type GpuImageSource, type MipDownscaler } from './imageTexture';
 export { GpuMemory, type GpuMemoryTotals, type GpuResourceKind } from './memory';
 export { SamplerCache, SAMPLERS, samplerKey, samplerDescriptor, type SamplerDesc } from './sampler';
 export { ShaderModuleCache, formatShaderMessages } from './shader';

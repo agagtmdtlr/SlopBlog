@@ -172,4 +172,4 @@ gpu         GpuDevice · GpuBuffer · GpuTexture · PipelineCache   (navigator.g
 
 ## 단계 결과
 
-단계마다 잰 숫자와 판단은 [webgpuPort/results.md](webgpuPort/results.md)에 둔다 (단계 0 시험·측정, 단계 1 `gpu` 층).
+단계마다 잰 숫자와 판단은 [webgpuPort/results.md](webgpuPort/results.md)에 둔다 (단계 0 시험·측정, 단계 1 `gpu` 층, 단계 2 수학·지오메트리).

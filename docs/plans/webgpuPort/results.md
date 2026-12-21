@@ -42,3 +42,27 @@ box-stack을 두 길로 그린다: `?content=box-stack`(three 길), `?content=bo
 **코드 줄 수.** gpu 층 2,278줄(22파일, 시험 389줄은 따로), box-stack gpu 그리기 363줄(뷰 300·WGSL 63, 단계 0은 331줄). 콘텐츠 몫은 단계 2(모양 → `lib/geometry`)와 단계 3(재질 등록·그리기 목록)에서 준다.
 
 **확인.** 가짜 장치로 도는 시험 21개(레이아웃·키·캐시 차례·uniform 자리·정렬·메모리·세기·타임스탬프)와 프로파일러 시험 2개. 클라우드에서는 WGSL 컴파일과 실제 화면을 볼 수 없어, 배포 버전에서 `?content=box-stack&engine=gpu`의 화면이 단계 0과 같은지와 GPU·DRAW·MEM 줄이 뜨는지를 로컬에서 본다.
+
+## 단계 2 수학·지오메트리
+
+three.js 없이 모양·수학·그림을 만드는 scene 층 데이터를 만들고, box-stack gpu 길의 전용 모양 코드를 그 위로 옮겼다 (화면은 단계 1과 같아야 한다). 쓰는 법은 [lib/geometry.md](../../lib/geometry.md), [lib/math.md](../../lib/math.md), [lib/texture.md](../../lib/texture.md).
+
+**만든 것.**
+
+- `lib/math`: `Vector2`·`Vector3`·`Matrix4`(깊이 범위 `webgpu`·`webgl`)·`Euler`·`Color`·`Box3`·`Sphere`·`Ray`, 절두체는 `lib/culling`에서 옮겨 WebGPU 깊이도 받는다.
+- `lib/geometry`: 순수 데이터 `Geometry`(이름 → 속성 지도, 색인, 재질 칸, 경계, `version`, 꼭짓점 흐름 `vertexStreams`), three와 같은 빌더 18종(상자·판·원판·고리·구·원기둥·원뿔·도넛·매듭·캡슐·돌림 모양·다면체 넷·둥근 상자·관·판 모양·돌출), 곡선·`Path`·`Shape`(earcut), `mergeGeometries`·`mergeVertices`, 광선 닿기, 이름과 값 표로 만드는 종류 등록부와 `GeometryCache`, three `BufferGeometry` 짝 맞추기.
+- `lib/texture`: 그림 텍스처 데이터 `ImageTexture`·`CanvasTexture`(설정 낱말은 메인 페이지 `canvasTexture`와 같다), three 짝 맞추기. gpu 층에 `GpuImageTexture`(다시 그린 것만 다시 올리기, CPU 밉 사슬).
+- 층 규칙: scene 데이터(`lib/math`·`lib/geometry`·`lib/texture`)와 gpu 층은 서로 가져오지 않고 꼴로만 맞춘다 (`VertexStream` = `VertexBufferDesc`, `ImageTexture` = `GpuImageSource`). `src/layers.test.ts`가 본다.
+
+**계획에서 정한 것을 좁힌 곳.**
+
+- 빌더는 값을 객체 하나로 받는다 (three는 차례대로 받는다). 빠진 값은 three 기본값이라 옮길 때 이름만 붙이면 된다.
+- 콘텐츠만의 꼭짓점 속성은 지오메트리에 담기지만 셰이더 자리는 재질 템플릿이 정할 몫이라 단계 3·4로 미뤘다.
+- 등록부 기본 종류는 값이 수·참거짓·점 목록뿐인 16종이다. 곡선을 받는 관·판 모양·돌출은 코드로 만든다.
+- 밉은 CPU 캔버스 축소로 만든다. GPU 밉 패스는 렌더 그래프(단계 3) 뒤에 본다.
+
+**확인.** three판과 같은 입력에서 속성·색인·재질 칸이 같은지 보는 시험이 빌더마다 있다 (차이는 Float32 반올림만, 상대 1e-5 안). 지오메트리 21개, 수학 10개(행렬·오일러·색·광선·절두체를 three판과 견준다), 텍스처 5개(가짜 장치로 밉 올리기·다시 올리기). 클라우드에서는 실제 화면을 볼 수 없어, 배포 버전에서 `?content=box-stack&engine=gpu`의 화면이 단계 1과 같은지 로컬에서 본다.
+
+**번들 (클라우드에서 잼, 2026-12-21).** box-stack gpu 길 JS·CSS 원본 460.7KB, gzip 122.6KB (단계 1보다 gzip 7.4KB 늘었다: `Geometry`·`Matrix4`·경계 클래스와 빌더 셋). 등록부의 기본 종류는 처음 물을 때 넣어, 가져오기만 해서는 다른 빌더가 번들에 남지 않는다. three 길은 418.0KB gzip으로 그대로다.
+
+**코드 줄 수.** box-stack gpu 그리기가 433줄(뷰 300·모양 70·WGSL 63)에서 355줄(뷰 292·WGSL 63)이 됐다. 공용으로 `lib/geometry`·`lib/texture` 3,524줄(옮겨 온 earcut 697줄 포함, 시험은 따로), `lib/math` 새 클래스 1,307줄. 콘텐츠 몫의 나머지(파이프라인·버퍼·바인드 그룹을 직접 다루는 뷰)는 단계 3의 재질 등록·그리기 목록에서 준다.

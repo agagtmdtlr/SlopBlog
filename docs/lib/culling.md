@@ -14,7 +14,7 @@
 
 | 자리 | 하는 일 |
 |---|---|
-| `frustum.ts` | `Frustum`: 투영 × 뷰 행렬에서 면 여섯 개를 뽑고(`setFromMatrix`), 상자(`containsBox` → `Containment.Outside`·`Inside`·`Partial`)와 구(`intersectsSphere`)를 검사한다 |
+| `frustum.ts` | `lib/math/frustum.ts`의 `Frustum`을 다시 내보낸다 (단계 2에서 옮겼다, [math.md](math.md)). 투영 × 뷰 행렬에서 면 여섯 개를 뽑고(`setFromMatrix`, gpu 길 행렬이면 깊이 범위 `'webgpu'`), 상자(`containsBox` → `Containment.Outside`·`Inside`·`Partial`, `intersectsBox`)와 구(`intersectsSphere`)를 검사한다 |
 | `chunkGrid.ts` | `ChunkGrid`: 구를 격자 칸으로 묶어 칸 단위로 거른다. `VisibleRanges`: 보이는 연속 구간 목록과 수 |
 | `index.ts` | 위를 다시 내보낸다 |
 | `culling.test.ts` | 면 뽑기, 상자·구 검사, 칸 컬링 = 하나씩 검사한 결과, 구간 합치기, 빈 입력 |
