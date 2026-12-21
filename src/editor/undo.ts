@@ -11,6 +11,11 @@ export interface UndoChange<V = unknown> {
   readonly key: string;
   readonly before: V;
   readonly after: V;
+  /**
+   * 값이 아닌 편집 (오브젝트 더하기·빼기, `lib/editable`의 `EditAction`). 있으면 값을 넣는 대신 이것을 부른다.
+   * 키가 저마다 달라 다른 바뀜과 합치지 않는다
+   */
+  readonly edit?: { readonly label: string; undo(): void; redo(): void };
 }
 
 export class UndoHistory<V = unknown> {

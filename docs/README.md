@@ -69,7 +69,7 @@
 | 재질 격자 | `content/materials/`, `?content=materials`, 반투명·네온·CRT·툰 재질 아홉 가지 3×3, 뒷배경 흐림, 프레넬 림, 둘레 빛 | [content/materials.md](content/materials.md) |
 | 이끼 낀 게임기 | `content/overgrown/`, `?content=overgrown`, 풀밭 섬, 돌·통나무·덩굴·버섯, 이끼·바람, 액정 화분 놀이 | [content/overgrown.md](content/overgrown.md) |
 | 작은 행성 | `content/planet/`, `?content=planet`, 구 행성 디오라마, 지형 탭 붓, 높이 띠 색, 바다, 단계 계획 | [content/planet.md](content/planet.md) |
-| 편집기에서 만든 씬 | `content/scenes/`, `lib/sceneFile/`, `scene.json`, 편집기 ＋ 새 씬, `/__scene/create`, 씬 실행기, 단계 계획 | [content/scenes.md](content/scenes.md) |
+| 편집기에서 만든 씬 | `content/scenes/`, `lib/sceneFile/`, `scene.json`, ＋ 새 씬, 오브젝트 추가·복제·지우기, 3D 자세 `pose`, 씬 실행기 | [content/scenes.md](content/scenes.md) |
 | 거인의 손 | `content/giant-hand/`, 큐브 배치, 원화 구도, 고정 카메라, 원화 픽셀 좌표 | [content/giantHand.md](content/giantHand.md) |
 | 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 되살리기 | [content/removed.md](content/removed.md) |
 

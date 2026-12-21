@@ -21,7 +21,7 @@ export interface LookEntry {
 }
 
 /** 룩 목록에 넣을 수 없는 값 종류: 순서 목록과 오브젝트 값은 각자의 칸에서 바꾼다 */
-const NOT_LOOK: readonly Param['type'][] = ['list', 'transform', 'material'];
+const NOT_LOOK: readonly Param['type'][] = ['list', 'transform', 'pose', 'material'];
 
 /** `<페이지>.<키>`를 나눈다. 키에는 점이 없다 */
 export function splitLookRef(ref: string): [page: string, key: string] {

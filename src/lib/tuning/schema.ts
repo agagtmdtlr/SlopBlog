@@ -104,6 +104,22 @@ export interface TransformParam extends ParamBase {
   scale?: readonly [number, number];
 }
 
+/** 3D 자세 값의 차례: 자리 x·y·z, 돌린 각 x·y·z(°, X → Y → Z 차례로 돌린다), 크기 x·y·z (docs/content/scenes.md) */
+export const POSE_SIZE = 9;
+
+/**
+ * 편집기에서 만든 씬의 오브젝트 자세 (docs/content/scenes.md, 2026-12-21 사용자 결정: 3축으로 돌리고 축마다 크기를 바꾼다).
+ * 값은 수 아홉 `[x, y, z, rx, ry, rz, sx, sy, sz]`이고 월드 좌표다 (y가 위). 편집기의 오브젝트 모드에서 바꾼다 (`kind: 'objects'` 페이지).
+ */
+export interface PoseParam extends ParamBase {
+  type: 'pose';
+  default: readonly number[];
+  /** 자리가 갈 수 있는 거리 (가운데에서 ±) */
+  extent: number;
+  /** 축마다 크기 범위 */
+  scale: readonly [number, number];
+}
+
 /**
  * 오브젝트의 재질 슬롯 (docs/tools/editor.md 결정 C6). 값은 고를 것(`options`) 중 하나의 이름이다:
  * 처음 재질(`original`)이나 슬롯 스타일의 재질 프리셋(`lib/shading/materialPresets.ts`의 `materialOptions(style)`).
@@ -117,7 +133,7 @@ export interface MaterialParam extends ParamBase {
   options: readonly string[];
 }
 
-export type Param = NumberParam | IntParam | BoolParam | VectorParam | ColorParam | SelectParam | ListParam | TransformParam | MaterialParam;
+export type Param = NumberParam | IntParam | BoolParam | VectorParam | ColorParam | SelectParam | ListParam | TransformParam | PoseParam | MaterialParam;
 
 /** 셰이더 하나의 페이지 (패널의 한 장) */
 export interface ShaderPage {
@@ -160,6 +176,8 @@ export type ShaderPages = Record<string, ShaderPage>;
 
 export type ParamValue<P extends Param> = P extends TransformParam
   ? [number, number, number, number, number]
+  : P extends PoseParam
+  ? number[]
   : P extends ListParam
   ? string[]
   : P extends BoolParam
@@ -237,6 +255,13 @@ export function assertParam(name: string, param: Param): void {
       if (coerceTransform(param, param.default).problem) fail('기본값이 범위 밖이다');
       return;
     }
+    case 'pose': {
+      if (!(param.extent > 0)) fail('extent는 0보다 커야 한다');
+      const [lo, hi] = param.scale;
+      if (!(lo > 0 && lo < hi)) fail('크기 범위는 0 < 최소 < 최대여야 한다');
+      if (param.default.length !== POSE_SIZE || coercePose(param, param.default).problem) fail('기본값은 범위 안의 수 9개여야 한다');
+      return;
+    }
     case 'list': {
       if (param.options.length === 0 || new Set(param.options).size !== param.options.length) fail('고를 것이 비었거나 겹친다');
       const problem = listProblem(param, param.default);
@@ -282,6 +307,26 @@ function coerceTransform(param: TransformParam, raw: unknown): { value?: Value; 
   return { value };
 }
 
+/** 각을 (-180, 180]°로 */
+const wrapDegrees = (degrees: number): number => {
+  const a = ((degrees % 360) + 360) % 360;
+  return a > 180 ? a - 360 : a;
+};
+
+/** 자세 값을 범위에 맞춘다: 자리는 ±extent, 돌린 각은 (-180, 180]°로 감고, 크기는 축마다 범위 */
+function coercePose(param: PoseParam, raw: unknown): { value?: Value; problem?: string } {
+  if (!Array.isArray(raw) || raw.length !== POSE_SIZE || !raw.every((c) => typeof c === 'number' && Number.isFinite(c))) {
+    return { problem: '수 9개 [x, y, z, rx, ry, rz, sx, sy, sz]가 아니다' };
+  }
+  const given = raw as number[];
+  const [lo, hi] = param.scale;
+  const value = given.map((c, i) =>
+    i < 3 ? Math.min(param.extent, Math.max(-param.extent, c)) : i < 6 ? wrapDegrees(c) : Math.min(hi, Math.max(lo, c)),
+  );
+  if (value.some((c, i) => c !== given[i])) return { value, problem: '범위 밖의 성분을 맞췄다' };
+  return { value };
+}
+
 /** 기본값의 복사본 (배열은 새 배열) */
 export const defaultValue = (param: Param): Value =>
   Array.isArray(param.default) ? ([...param.default] as Value) : (param.default as Value);
@@ -306,6 +351,8 @@ export function coerce(param: Param, raw: unknown): { value?: Value; problem?: s
       return typeof raw === 'string' && param.options.includes(raw) ? { value: raw } : { problem: `고를 것(${param.options.join(', ')})에 없다` };
     case 'transform':
       return coerceTransform(param, raw);
+    case 'pose':
+      return coercePose(param, raw);
     case 'list': {
       if (!Array.isArray(raw) || !raw.every((item) => typeof item === 'string')) return { problem: '글자 목록이 아니다' };
       const problem = listProblem(param, raw as string[]);

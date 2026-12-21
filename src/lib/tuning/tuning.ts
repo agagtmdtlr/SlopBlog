@@ -22,6 +22,16 @@ export interface TuningChange {
 
 export type TuningListener = (change: TuningChange) => void;
 
+/** 페이지에 값 칸이 더해지거나 빠진 일 (`addParam`·`removeParam`) */
+export interface TuningParamsChange {
+  page: string;
+  key: string;
+  /** 더했으면 `true`, 뺐으면 `false` */
+  added: boolean;
+  /** 더한 칸의 지금 값 (뺐으면 뺀 때의 값) */
+  value: Value;
+}
+
 /** 저장 파일(`tuning.json`)의 모양: 페이지 id → 키 → 값 */
 export type TuningFile = Record<string, Record<string, Value>>;
 
@@ -43,6 +53,7 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
   private readonly listeners = new Set<{ listener: TuningListener; page?: string; key?: string }>();
   private readonly uniforms = new Map<string, { value: Value }>();
   private readonly inactive = new Set<string>();
+  private readonly paramsListeners = new Set<(change: TuningParamsChange) => void>();
 
   constructor(
     /** 콘텐츠 id (`?content=` 값, 메인 페이지는 `home`). 편집기가 주소로 찾는다. */
@@ -206,9 +217,10 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
     return copy(this.saved[pageId][key]);
   }
 
-  /** 저장된 값과 다른지 */
+  /** 저장된 값과 다른지. 키를 빼면 페이지에 칸이 더해지거나 빠진 것도 바뀐 것이다 */
   isDirty(pageId: string, key?: string): boolean {
     const keys = key === undefined ? Object.keys(this.page(pageId).params) : [key];
+    if (key === undefined && Object.keys(this.saved[pageId] ?? {}).some((k) => !(k in this.page(pageId).params))) return true;
     const page = (this.values as Record<string, Record<string, Value>>)[pageId];
     return keys.some((k) => {
       this.param(pageId, k);
@@ -229,9 +241,46 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
     return this.pageIds().filter((pageId) => this.isDirty(pageId));
   }
 
-  /** 저장된 값으로 되돌린다. 키를 빼면 페이지 전체, 페이지도 빼면 전부 */
+  /** 저장된 값으로 되돌린다. 키를 빼면 페이지 전체, 페이지도 빼면 전부. 아직 저장된 적 없는 칸(`addParam`)은 그대로 둔다 */
   resetToSaved(pageId?: string, key?: string): void {
-    for (const [p, k] of this.targets(pageId, key)) this.set(p, k, this.saved[p][k]);
+    for (const [p, k] of this.targets(pageId, key)) if (this.saved[p][k] !== undefined) this.set(p, k, this.saved[p][k]);
+  }
+
+  /**
+   * 페이지에 값 칸 하나를 더한다 (편집기에서 만든 씬의 오브젝트처럼 개수가 바뀌는 값, docs/content/scenes.md).
+   * 아직 저장된 값이 없어 바뀐 것으로 보이고, 저절로 저장되는 페이지면 다음 저장에 들어간다. 값 알림(`onChange`)은 하지 않고 `onParamsChanged`로 알린다.
+   * 이미 있는 키면 예외. 넣은 값을 돌려준다.
+   */
+  addParam(pageId: string, key: string, param: Param, raw: unknown = defaultValue(param)): Value {
+    const page = this.page(pageId);
+    if (key in page.params) throw new Error(`튜닝 ${this.content}: 이미 있는 키 ${pageId}.${key}`);
+    assertParam(`${this.content}.${pageId}.${key}`, param);
+    const { value } = coerce(param, raw);
+    if (value === undefined) throw new Error(`튜닝 ${this.content}: ${pageId}.${key}에 맞지 않는 값 ${JSON.stringify(raw)}`);
+    (this.pages as ShaderPages)[pageId] = { ...page, params: { ...page.params, [key]: param } };
+    (this.values as Record<string, Record<string, Value>>)[pageId][key] = copy(value);
+    for (const listener of this.paramsListeners) listener({ page: pageId, key, added: true, value: copy(value) });
+    return value;
+  }
+
+  /** 페이지에서 값 칸 하나를 뺀다. 저장된 값은 다음 저장(`markSaved`)까지 남아 페이지가 바뀐 것으로 보인다. 없는 키면 예외 */
+  removeParam(pageId: string, key: string): void {
+    const page = this.page(pageId);
+    this.param(pageId, key);
+    const values = (this.values as Record<string, Record<string, Value>>)[pageId];
+    const value = values[key];
+    const params = { ...page.params };
+    delete params[key];
+    (this.pages as ShaderPages)[pageId] = { ...page, params };
+    delete values[key];
+    this.uniforms.delete(`${pageId}.${key}`);
+    for (const listener of this.paramsListeners) listener({ page: pageId, key, added: false, value });
+  }
+
+  /** 값 칸이 더해지거나 빠지면 부른다. 끊는 함수를 돌려준다 */
+  onParamsChanged(listener: (change: TuningParamsChange) => void): () => void {
+    this.paramsListeners.add(listener);
+    return () => this.paramsListeners.delete(listener);
   }
 
   /** 코드 기본값으로 되돌린다. */
