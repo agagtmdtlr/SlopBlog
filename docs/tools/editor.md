@@ -89,14 +89,14 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `src/editor/panel.ts` | 패널(`EditorPanel`): 모드 탭, 머리줄, 값 칸(lil-gui, D4), 목록 값, 저장 줄, 편의 기능, 실행 취소, 저장 |
 | `src/editor/objectsView.ts`, `freeCamera.ts` | 오브젝트 모드, 자유 카메라 조작 |
 | `src/editor/hierarchyView.ts` | 하이라키 창 (`HierarchyView`): 무리별 오브젝트 목록, 더하기·복제·지우기 줄, 접기. 고른 것은 `ObjectsView`가 쥔다 |
-| `src/editor/viewBar.ts` | 보기 막대 (`ViewBar`): 그래픽스·추상화 전환, 렌더 모드 |
+| `src/editor/viewBar.ts` | 보기 막대 (`ViewBar`): 그래픽스·추상화 전환, 렌더 모드, 원점 그리드 단추 |
 | `src/editor/sculptView.ts` | 지형 탭: 붓, 붓 원, 획 되돌리기, 지형 파일 저장 ([editor/sculpt.md](editor/sculpt.md)) |
 | `src/editor/sceneList.ts`, `recent.ts` | 시작 화면(씬 목록), 최근 씬 기록 ([editor/sceneList.md](editor/sceneList.md)) |
 | `src/editor/newScene.ts` | 씬 메뉴 아래 새 씬 줄 (`NewSceneForm`, [content/scenes.md](../content/scenes.md)) |
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |
 | `src/editor/editor.css` | 나눈 화면, 패널, 하이라키 창, 보기 막대, ⚙ |
 | `src/lib/tuning/` | `schema.ts`(값 종류·검사), `tuning.ts`(`Tuning`), `index.ts`(`defineTuning`·등록부), `apply.ts`(`applyValues`), `look.ts`(룩 목록), `soundPreview.ts`(소리 미리 듣기 등록부) |
-| `src/lib/editable/` | 편집 장면 등록부, 고르기·자리·카메라 계산, 렌더 모드(`RENDER_MODES`·`renderModePages`). `gpu/scenePicker.ts`는 콘텐츠가 쓰는 광선 고르기, `gpu/renderModes.ts`는 렌더 모드 그리기 (three 길 `graphics/`는 WebGPU 포팅 단계 8d에 지웠다) |
+| `src/lib/editable/` | 편집 장면 등록부, 고르기·자리·카메라 계산, 렌더 모드(`RENDER_MODES`·`renderModePages`). `gpu/scenePicker.ts`는 콘텐츠가 쓰는 광선 고르기, `gpu/renderModes.ts`는 렌더 모드 그리기, `gpu/originGrid.ts`는 원점 그리드 (three 길 `graphics/`는 WebGPU 포팅 단계 8d에 지웠다) |
 | `tools/tuning/save.mjs`, `vitePlugin.mjs` | 저장 경로와 검사 (`tuning.json`·`layout.json`·`terrain.json`·씬 파일 `scene.json`), 새 씬 만들기 `/__scene/create`, 개발 서버에 붙이기·HMR 건너뛰기 (`vite.config.ts`) |
 | `tools/tuning/publish.mjs`, `mergeValues.mjs` | 반영·최신 받기, 값 단위 병합 |
 | `tools/dev/edit.mjs` | `npm run edit` 실행기 |

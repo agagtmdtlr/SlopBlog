@@ -14,6 +14,8 @@ import { isInContentFrame } from '../lib/contentFrame';
 import { lookValuesOf, withoutLookValues } from '../lib/lookPanel/overrides';
 import { storageKey } from '../lib/storage/namespace';
 import { findEditScene, onEditScenesChanged, setEditorOpen, type PlaceTool } from '../lib/editable';
+import { OriginGrid } from '../lib/editable/gpu/originGrid';
+import type { RenderContext } from '../lib/render';
 import { findTuning, onTuningsChanged } from '../lib/tuning';
 import type { EditorPanel, EditorView } from './panel';
 import { rememberScene } from './recent';
@@ -28,6 +30,8 @@ const HIERARCHY_WIDTH_KEY = storageKey('gameblog.tuningEditor.hierarchyWidth');
 const HIERARCHY_COLLAPSED_KEY = storageKey('gameblog.tuningEditor.hierarchyCollapsed');
 /** 마지막에 쓴 그리는 방식 (그래픽스·추상화) */
 const VIEW_KEY = storageKey('gameblog.tuningEditor.view');
+/** 원점 그리드를 껐는지 (이 브라우저에 기억, 처음에는 켜져 있다) */
+const GRID_KEY = storageKey('gameblog.tuningEditor.grid');
 const TOGGLE_KEY = 'Backquote';
 const PAGE_KEYS: Record<string, number> = { BracketLeft: -1, BracketRight: 1, PageUp: -1, PageDown: 1 };
 
@@ -71,6 +75,8 @@ function store(key: string, value: string): void {
 export interface AbstractScreen {
   show(): void;
   hide(): void;
+  /** 이 화면을 그리는 창구 (원점 그리드를 더한다) */
+  readonly render: RenderContext;
 }
 
 export interface EditorOptions {
@@ -78,6 +84,8 @@ export interface EditorOptions {
   readonly abstract?: () => Promise<AbstractScreen>;
   /** 패널 맨 위 씬 메뉴에 보일 콘텐츠. 없으면 메뉴를 숨긴다 */
   readonly scenes?: readonly SceneChoice[];
+  /** 콘텐츠를 그리는 창구 (원점 그리드를 더한다). 없거나 `null`이면 그리드 단추를 숨긴다 */
+  readonly render?: () => RenderContext | null;
 }
 
 /** 편집기를 설치한다. 주소에 `&edit`가 있으면 바로 연다. `contentId`를 안 주면 주소에서 읽는다. */
@@ -104,12 +112,37 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   /** 화면에 나와 있는 추상화 화면 */
   let shown: AbstractScreen | null = null;
 
+  const originGrid = new OriginGrid();
+  let gridOn = readStored(GRID_KEY) !== '0';
+  let gridPaused = false;
+
+  /** 지금 보이는 화면(콘텐츠나 추상화)에 원점 그리드를 맞춘다. 패널이 닫혀 있으면 걷는다 */
+  const applyGrid = () => {
+    const render = panel ? (shown?.render ?? options.render?.() ?? null) : null;
+    // 책상처럼 기울어진 장면은 자유 카메라가 위로 삼는 쪽을 평면의 위로 쓴다
+    const up = contentId ? findEditScene(contentId)?.camera?.up?.([0, 0, 0]) : undefined;
+    originGrid.show(gridOn && !gridPaused ? render : null, up);
+    panel?.viewBar.setGrid(render ? gridOn : null);
+  };
+  const grid = {
+    toggle: () => {
+      gridOn = !gridOn;
+      store(GRID_KEY, gridOn ? '1' : '0');
+      applyGrid();
+    },
+    pause: (paused: boolean) => {
+      gridPaused = paused;
+      applyGrid();
+    },
+  };
+
   /** 바라는 방식(`view`)으로 화면을 맞춘다. 패널이 닫혀 있으면 늘 실제 화면이다 */
   const applyView = async () => {
     if (!panel || view === 'graphics' || !options.abstract) {
       shown?.hide();
       shown = null;
       panel?.setView('graphics');
+      applyGrid();
       return;
     }
     if (shown) {
@@ -125,6 +158,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       if (!panel || shown || view !== 'abstract') return;
       ready.show();
       shown = ready;
+      applyGrid();
       panel.setView('abstract');
       panel.setStatus('');
     } catch (error) {
@@ -132,6 +166,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       view = 'graphics';
       panel?.setView('graphics');
       panel?.setStatus(`추상화 화면을 열지 못했다: ${(error as Error).message}`, true);
+      applyGrid();
       updateUrl();
     }
   };
@@ -197,7 +232,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     opening = true;
     const { EditorPanel } = await import('./panel').finally(() => (opening = false));
     if (panel) return;
-    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null, options.scenes ?? [], goToScene, toggleCollapsed, goToList, hierarchy);
+    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null, options.scenes ?? [], goToScene, toggleCollapsed, goToList, hierarchy, grid);
     if (contentId) rememberScene(contentId);
     panel.setCollapsed(collapsed);
     launcher.setAttribute('aria-pressed', 'true');
@@ -241,6 +276,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     if (initial.render) panel.setRenderMode(initial.render);
     stopScenes = onEditScenesChanged(() => {
       if (panel && contentId) panel.attachScene(findEditScene(contentId) ?? null);
+      applyGrid();
     });
     updateUrl();
     window.dispatchEvent(new Event('resize'));

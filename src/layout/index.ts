@@ -7,6 +7,7 @@
  */
 import { LAYOUT_CONTENTS, type LayoutModule } from './contents';
 import type { LayoutViewControls } from './graphics/layoutView';
+import type { RenderContext } from '../lib/render';
 import './layout.css';
 
 type ToolButton =
@@ -34,6 +35,13 @@ function toolbar(buttons: readonly ToolButton[]): HTMLElement {
   return bar;
 }
 
+/** 편집기가 쓰는 추상화 화면 (`editor/index.ts`의 `AbstractScreen`). `render`는 작업 화면의 창구다 */
+interface Screen {
+  show(): void;
+  hide(): void;
+  readonly render: RenderContext;
+}
+
 const CAMERA_LABEL = '지금 시점을 카메라로';
 
 function tools(controls: LayoutViewControls): HTMLElement {
@@ -52,7 +60,7 @@ function tools(controls: LayoutViewControls): HTMLElement {
   ]);
 }
 
-async function createScreen(load: () => Promise<LayoutModule>): Promise<{ show(): void; hide(): void }> {
+async function createScreen(load: () => Promise<LayoutModule>): Promise<Screen> {
   const [module, { createLayoutView }] = await Promise.all([load(), import('./graphics/layoutView')]);
   await module.ready();
   const container = document.createElement('div');
@@ -67,7 +75,7 @@ async function createScreen(load: () => Promise<LayoutModule>): Promise<{ show()
       else bar.remove();
       controls.setActive(on);
     };
-    return { show: () => set(true), hide: () => set(false) };
+    return { show: () => set(true), hide: () => set(false), render: controls.render };
   } catch (error) {
     container.remove();
     throw error;
@@ -75,7 +83,7 @@ async function createScreen(load: () => Promise<LayoutModule>): Promise<{ show()
 }
 
 /** 이 콘텐츠의 추상화 화면을 만드는 함수. 등록부가 없는 콘텐츠면 `undefined` */
-export function abstractScreenOf(contentId: string): (() => Promise<{ show(): void; hide(): void }>) | undefined {
+export function abstractScreenOf(contentId: string): (() => Promise<Screen>) | undefined {
   const load = LAYOUT_CONTENTS[contentId];
   return load && (() => createScreen(load));
 }
