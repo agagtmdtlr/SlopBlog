@@ -4,6 +4,8 @@ import { loadDawn } from './headless';
 import type { FrameView } from '../../src/runtime/frame';
 import { materialsView } from '../../src/content/materials';
 import { spheresEnvironment } from '../../src/content/spheres';
+import { holoEnvironment } from '../../src/content/spheres/holo';
+import { TUNED as HOLO } from '../../src/content/spheres/holo/tuning';
 import { fieldSpec, splitField } from '../../src/content/spheres/field';
 import { buildSphereField } from '../../src/content/spheres/objects/sphereField';
 import { TUNED as SPHERES } from '../../src/content/spheres/tuning';
@@ -345,6 +347,27 @@ function fakeCanvas(): HTMLCanvasElement {
 }
 
 const dawn = await loadDawn();
+
+/**
+ * 홀로그램 들판 (holo): 구체 들판 배치에 무지개빛 호일 갈래. 시작 자리(시각 0)와 가까이 들어간 두 자리(물결이 흐른 시각).
+ * 단계 8b2에서 gpu 길로 옮기며 three 길과 견줬다 (평균 0.04~0.18/255, 8 넘는 픽셀 0.33% 아래).
+ */
+for (const [name, z, time] of [['holo', SPHERES.field.halfSize + 40, 0], ['holo-close', SPHERES_CLOSE_Z, 3.5], ['holo-near', 60, 7]] as const) {
+  const view = (): FrameView => {
+    const e = HOLO.environment;
+    return { camera: new FlyCamera([0, 0, z]).view(0, e.fovDegrees, e.far), environment: holoEnvironment() };
+  };
+  CASES.push({
+    name,
+    view,
+    async gpu(render) {
+      const { SpheresGpuScene } = await import('../../src/content/spheres/graphics/gpu/spheresGpuScene');
+      const { HOLO_TYPES, applyHoloLook } = await import('../../src/content/spheres/holo/graphics/gpu/holoTypes');
+      const scene = new SpheresGpuScene(render, fakeCanvas(), spheresField(), { ...HOLO_TYPES, apply: applyHoloLook });
+      return { sync: () => scene.sync(view().camera, time) };
+    },
+  });
+}
 
 /** 기록값 (`content.reference.json`): 시험 이름 → 작은 그림 (24 × 16 칸 RGB, `thumbnail`) */
 const REFERENCE_PATH = new URL('./content.reference.json', import.meta.url);

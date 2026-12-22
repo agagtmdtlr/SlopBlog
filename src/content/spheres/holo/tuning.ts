@@ -31,7 +31,7 @@ export const HOLO_TUNING = defineTuning(
     },
     holo: {
       label: '홀로그램 재질',
-      files: ['shaders/holo.ts'],
+      files: ['graphics/gpu/holoTypes.ts'],
       shared: ['environment.lightDirection', 'environment.lightColor'],
       params: {
         rippleScale: { type: 'number', default: 0.6, min: 0.05, max: 6, step: 0.01, label: '물결 촘촘함', help: '월드 한 단위에 물결 몇 개', group: '물결' },

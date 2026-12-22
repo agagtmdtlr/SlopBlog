@@ -1,10 +1,11 @@
 import type { MaterialType } from '../../../../lib/render';
+import type { UniformField } from '../../../../lib/gpu';
 import { materialTable } from '../../objects/materials';
 
 /**
- * 구체 들판의 gpu 길 재질 타입 (docs/content/spheres.md "두 그리기 길", 포팅 단계 6). three 길 TSL판과 같은 식이다:
- * 임포스터 구 `spheres.sphere`(`shaders/sphere.ts`)와 인스턴싱 도형 `spheres.shape`(`shaders/shape.ts`), 둘이 같이 쓰는 개체별 재질(`shaders/material.ts`)과
- * 거리 안개 마감(`shaders/fieldFrame.ts`). 빛·하늘·땅·안개·배경은 프레임 uniform에서, 툰 값·무늬 크기·도는 시각은 재질 값에서 읽는다.
+ * 구체 들판의 재질 타입 (docs/content/spheres.md "그리기 길"):
+ * 임포스터 구 `spheres.sphere`와 인스턴싱 도형 `spheres.shape`, 둘이 같이 쓰는 개체별 재질(음영 갈래 `fieldShade`)과 거리 안개 마감.
+ * 빛·하늘·땅·안개·배경은 프레임 uniform에서, 툰 값·무늬 크기·도는 시각은 재질 값에서 읽는다. 홀로그램 들판은 갈래만 바꿔 같은 타입 틀을 쓴다.
  *
  * 인스턴스 속성 (`InstanceSet`): 구는 `instanceData`(가운데 xyz, 반지름)·`instanceTag`(묶은 sRGB 색, 재질 번호),
  * 도형은 `instanceData`(자리 xyz, 크기)·`instanceData1`(처음 자세 쿼터니언)·`instanceTag`(묶은 sRGB 색, 재질 번호 × 256 + 도는 빠르기 바이트).
@@ -14,16 +15,25 @@ import { materialTable } from '../../objects/materials';
 const f = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 const table = materialTable();
 
-/** 개체별 재질 표와 음영, 거리 안개 마감 (두 타입이 같이 쓴다) */
-const FIELD_SHADING = /* wgsl */ `#import color, toon, pbr, surface, fog
-const FIELD_BASE = array<vec3f, ${table.length}>(${table.map((row) => `vec3f(${row.base.map(f).join(', ')})`).join(', ')});
-// (거칠기, 금속성, 표면 무늬 번호(-1 없음, -2 툰), 무리 색 몫)
-const FIELD_PARAMS = array<vec4f, ${table.length}>(${table.map((row) => `vec4f(${row.params.map(f).join(', ')})`).join(', ')});
-
+/** 묶은 색 풀기와 거리 안개 마감 (구·도형 타입이 같이 쓰고, 음영 갈래와 무관하다) */
+const FIELD_COMMON = /* wgsl */ `#import color, fog
 fn unpackSrgb(packed: f32) -> vec3f {
   let c = u32(packed + 0.5);
   return vec3f(f32((c >> 16u) & 255u), f32((c >> 8u) & 255u), f32(c & 255u)) / 255.0;
 }
+
+// 톤 매핑 → sRGB에서 배경색 안개 → 출력 (DistanceFogFrame.finish)
+fn fieldFinish(color: vec3f, dist: f32) -> vec4f {
+  let fog = distanceFog(frame.fog, dist);
+  return vec4f(outputFromSrgb(mix(toDisplay(color), frame.background, fog)), 1.0);
+}
+`;
+
+/** 구체 들판의 음영 갈래: 개체별 재질 표와 음영 (`fieldShade`) */
+const FIELD_SHADING = /* wgsl */ `#import toon, pbr, surface
+const FIELD_BASE = array<vec3f, ${table.length}>(${table.map((row) => `vec3f(${row.base.map(f).join(', ')})`).join(', ')});
+// (거칠기, 금속성, 표면 무늬 번호(-1 없음, -2 툰), 무리 색 몫)
+const FIELD_PARAMS = array<vec4f, ${table.length}>(${table.map((row) => `vec4f(${row.params.map(f).join(', ')})`).join(', ')});
 
 // 개체 하나의 선형 색 (FieldMaterialLook.shade). 화면 미분(범프)은 갈래 밖에서 부른다
 fn fieldShade(id: i32, clusterSrgb: vec3f, n: vec3f, v: vec3f, worldPos: vec3f, localPos: vec3f, localNormal: vec3f) -> vec3f {
@@ -52,35 +62,47 @@ fn fieldShade(id: i32, clusterSrgb: vec3f, n: vec3f, v: vec3f, worldPos: vec3f, 
   let ambient = pbrAmbient(bumped, v, vec3f(0.0, 1.0, 0.0), base, metallic, roughness, frame.skyColor, frame.groundColor);
   return direct + ambient;
 }
-
-// 톤 매핑 → sRGB에서 배경색 안개 → 출력 (DistanceFogFrame.finish)
-fn fieldFinish(color: vec3f, dist: f32) -> vec4f {
-  let fog = distanceFog(frame.fog, dist);
-  return vec4f(outputFromSrgb(mix(toDisplay(color), frame.background, fog)), 1.0);
-}
 `;
 
-/** 두 타입의 재질 값: 툰 단계·가장자리 빛·무늬 크기 (튜닝 `sphere`), 도형이 도는 시각(초)과 가장 빠른 각속도 */
-const FIELD_PARAMS = [
+/** 구·도형 타입이 늘 받는 재질 값: 도형이 도는 시각(초, 음영 갈래의 물결 시각이기도 하다)과 가장 빠른 각속도 */
+const SPIN_PARAMS: readonly UniformField[] = [
+  { name: 'time', type: 'f32', default: 0 },
+  { name: 'spinMax', type: 'f32', default: 0 },
+];
+
+/** 구체 들판 갈래의 재질 값: 툰 단계·가장자리 빛·무늬 크기 (튜닝 `sphere`) */
+const FIELD_PARAMS: readonly UniformField[] = [
   { name: 'toonEdges', type: 'vec2f', default: [0.45, 0.05] },
   { name: 'toonLevels', type: 'vec3f', default: [1, 0.7, 0.45] },
   { name: 'rim', type: 'f32', default: 0 },
   { name: 'rimEdge', type: 'f32', default: 0.7 },
   { name: 'patternScale', type: 'f32', default: 1 },
-  { name: 'time', type: 'f32', default: 0 },
-  { name: 'spinMax', type: 'f32', default: 0 },
-] as const;
+];
+
+/**
+ * 구·도형 층의 음영 갈래 (WGSL): `fieldShade(id, clusterSrgb, n, v, worldPos, localPos, localNormal) -> vec3f`(선형 색)를 정의하는 코드와
+ * 그 코드가 읽는 재질 값. 구체 들판은 개체별 재질 표(`FIELD_LOOK_SHADER`), 홀로그램 들판은 무지개빛 호일(`holo/graphics/gpu/holoTypes.ts`)이다.
+ */
+export interface FieldShaderLook {
+  /** 재질 타입 이름 앞자리 (`<prefix>.sphere`, `<prefix>.shape`) */
+  readonly prefix: string;
+  readonly shading: string;
+  readonly params: readonly UniformField[];
+}
+
+export const FIELD_LOOK_SHADER: FieldShaderLook = { prefix: 'spheres', shading: FIELD_SHADING, params: FIELD_PARAMS };
 
 /**
  * 임포스터 구: 카메라를 보는 사각형(꼭짓점 `position`의 xy가 −1~1)을 원근 윤곽 크기로 키우고, 픽셀마다 광선-구 교차로 면·법선·깊이를 만든다.
  * 카메라가 구 안이면 그리지 않는다. 깊이를 조각에서 쓴다.
  */
-export const SPHERE_MATERIAL: MaterialType = {
-  name: 'spheres.sphere',
-  params: [...FIELD_PARAMS],
+function sphereType(look: FieldShaderLook): MaterialType {
+  return {
+  name: `${look.prefix}.sphere`,
+  params: [...SPIN_PARAMS, ...look.params],
   vertex: ['position'],
   state: { cull: 'none' },
-  shader: /* wgsl */ `${FIELD_SHADING}
+  shader: /* wgsl */ `${FIELD_COMMON}${look.shading}
 struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -141,14 +163,16 @@ fn fs(input: VertexOut) -> SphereOut {
   out.depth = clipHit.z / clipHit.w;
   return out;
 }`,
-};
+  };
+}
 
 /** 인스턴싱 도형: 자기 Y축으로 돈 뒤 처음 자세로 놓인다 (감싸는 구 반지름 1인 기본 메시를 `instanceData.w`배) */
-export const SHAPE_MATERIAL: MaterialType = {
-  name: 'spheres.shape',
-  params: [...FIELD_PARAMS],
+function shapeType(look: FieldShaderLook): MaterialType {
+  return {
+  name: `${look.prefix}.shape`,
+  params: [...SPIN_PARAMS, ...look.params],
   vertex: ['position', 'normal'],
-  shader: /* wgsl */ `${FIELD_SHADING}
+  shader: /* wgsl */ `${FIELD_COMMON}${look.shading}
 struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -199,8 +223,17 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let color = fieldShade(i32(input.materialId + 0.5), input.color, n, toCamera / dist, input.world, input.localPos, input.localNormal);
   return fieldFinish(color, dist);
 }`,
-};
+  };
+}
 
+/** 음영 갈래 하나의 구·도형 재질 타입 */
+export function fieldMaterialTypes(look: FieldShaderLook): { sphere: MaterialType; shape: MaterialType } {
+  return { sphere: sphereType(look), shape: shapeType(look) };
+}
+
+const FIELD_LOOK_TYPES = fieldMaterialTypes(FIELD_LOOK_SHADER);
+export const SPHERE_MATERIAL = FIELD_LOOK_TYPES.sphere;
+export const SHAPE_MATERIAL = FIELD_LOOK_TYPES.shape;
 export const FIELD_TYPES: readonly MaterialType[] = [SPHERE_MATERIAL, SHAPE_MATERIAL];
 
 /** sRGB 바이트 셋을 `instanceTag`에 담을 정수로 */

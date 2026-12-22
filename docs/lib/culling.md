@@ -8,7 +8,7 @@
 ## 한눈에
 
 - three.js의 객체 단위 컬링(`frustumCulled`)은 인스턴스 하나하나를 거르지 못한다. 그래서 구를 격자 칸으로 묶어 칸 단위로 거르고, 보이는 구간만 인스턴스 버퍼에 모은다.
-- GPU와 DOM에 의존하지 않는다. 쓰는 곳은 구체 들판·홀로그램 들판의 `content/spheres/graphics/sphereLayer.ts`(구간째 복사)와 `shapeLayer.ts`(여러 메시를 감싸는 구로 한 격자에 묶고 종류별 버퍼에 나눠 담기)다 ([content/spheres.md](../content/spheres.md)).
+- GPU와 DOM에 의존하지 않는다. 쓰는 곳은 구체 들판·홀로그램 들판의 `content/spheres/graphics/gpu/spheresGpuScene.ts`(구는 구간째 복사, 도형은 여러 메시를 감싸는 구로 한 격자에 묶고 종류별 버퍼에 나눠 담기)다 ([content/spheres.md](../content/spheres.md)).
 
 ## 파일
 
