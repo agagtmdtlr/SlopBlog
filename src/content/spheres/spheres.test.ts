@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FlyCamera } from '../../lib/camera/flyCamera';
 import { fieldSpec, splitField } from './field';
+import { aimDirection, nearestHit } from './objects/aim';
+import { BurstPool } from './objects/burst';
 import { MESH_SHAPE_KINDS, buildSphereField } from './objects/sphereField';
 import { SPHERES_TUNING } from './tuning';
 
@@ -85,6 +87,110 @@ describe('FlyCamera', () => {
     const look = camera.look;
     const dot = look[0] * view.up[0] + look[1] * view.up[1] + look[2] * view.up[2];
     expect(Math.abs(dot)).toBeLessThan(1e-9);
+  });
+});
+
+describe('클릭 폭발', () => {
+  const spec = { count: 2000, reach: 40, seconds: 2 };
+  const distances = (pool: BurstPool, origin: readonly number[]) =>
+    Array.from({ length: pool.count }, (_, i) => Math.hypot(...[0, 1, 2].map((k) => pool.field.bounds[i * 4 + k] - origin[k])));
+  const run = (pool: BurstPool, seconds: number) => {
+    for (let t = 0; t < seconds - 1e-9; t += 0.05) pool.step(0.05);
+    pool.update();
+  };
+
+  it('누른 점에서 태어나 사방으로 퍼지고, 멈춘 뒤에도 남는다', () => {
+    const pool = new BurstPool(10000, fieldSpec());
+    const origin = [10, -5, 3] as const;
+    pool.explode(origin, spec);
+    expect(pool.count).toBe(2000);
+    expect(Math.max(...distances(pool, origin))).toBeLessThan(1e-4);
+    run(pool, 0.4);
+    const early = distances(pool, origin).reduce((a, b) => a + b) / 2000;
+    run(pool, 2);
+    const late = distances(pool, origin);
+    expect(late.reduce((a, b) => a + b) / 2000).toBeGreaterThan(early);
+    expect(Math.max(...late)).toBeLessThanOrEqual(spec.reach + 1e-3);
+    // 여덟 방향에 고르게 있다
+    const octants = new Array(8).fill(0);
+    for (let i = 0; i < 2000; i++) octants[[0, 1, 2].reduce((o, k) => o + (pool.field.bounds[i * 4 + k] > origin[k] ? 1 << k : 0), 0)]++;
+    for (const n of octants) expect(n).toBeGreaterThan(180);
+    expect(pool.moving).toBe(false);
+    const { version } = pool;
+    pool.step(1);
+    pool.update();
+    expect(pool.version).toBe(version);
+    for (let i = 0; i < 2000; i++) expect(pool.field.bounds[i * 4 + 3]).toBeGreaterThanOrEqual(fieldSpec().radius[0] - 1e-6);
+  });
+
+  it('자리가 다 차면 오래된 것부터 바꾸고, 옛 폭발이 새 개체를 움직이지 않는다', () => {
+    const pool = new BurstPool(3000, fieldSpec());
+    pool.explode([0, 0, 0], spec);
+    run(pool, 0.2);
+    pool.explode([1000, 0, 0], spec);
+    run(pool, 3);
+    expect(pool.count).toBe(3000);
+    const near = Array.from({ length: 3000 }, (_, i) => pool.field.bounds[i * 4]).filter((x) => x > 900).length;
+    expect(near).toBe(2000);
+    expect(pool.kindCount).toEqual([...pool.kindCapacity]);
+  });
+
+  it('배치 뒤에 이어 그리고, 컬링과 수에 든다', async () => {
+    const { SphereLayer } = await import('./graphics/sphereLayer');
+    const { ShapeLayer } = await import('./graphics/shapeLayer');
+    const { spheresEnvironment } = await import('./index');
+    const canvas = { clientWidth: 160, clientHeight: 90 } as HTMLCanvasElement;
+    const { spheres, shapes } = splitField(buildSphereField({ ...fieldSpec(), count: 1000 }));
+    const pool = new BurstPool(4000, fieldSpec());
+    const layers = [new SphereLayer(spheres, canvas, undefined, pool), new ShapeLayer(shapes, canvas, undefined, pool)];
+    const camera = new FlyCamera([0, 0, 2000]);
+    const draw = () => {
+      for (const layer of layers) layer.update({ camera: camera.view(1, 70, 450), environment: spheresEnvironment() });
+      return layers.reduce((n, layer) => n + layer.stats.visible, 0);
+    };
+    expect(draw()).toBe(0);
+    pool.explode([0, 0, 1900], { ...spec, reach: 20 });
+    run(pool, 3);
+    expect(draw()).toBe(2000);
+    expect(layers.reduce((n, layer) => n + layer.stats.total, 0)).toBe(3000);
+    camera.applyLook(Math.PI / 0.0025, 0); // 뒤를 본다
+    expect(draw()).toBe(0);
+  });
+
+  it('gpu 길도 배치 뒤에 폭발 개체를 이어 그린다', async () => {
+    const { SpheresGpuScene } = await import('./graphics/gpu/spheresGpuScene');
+    const { RenderContext } = await import('../../lib/render');
+    const render = Object.create(RenderContext.prototype, {
+      materials: { value: { register() {} } },
+      addScene: { value() {} },
+      shaders: { value: { register() {} } },
+    }) as InstanceType<typeof RenderContext>;
+    const pool = new BurstPool(4000, fieldSpec());
+    const field = splitField(buildSphereField({ ...fieldSpec(), count: 1000 }));
+    const scene = new SpheresGpuScene(render, { clientWidth: 160, clientHeight: 90 } as HTMLCanvasElement, { ...field, burst: pool });
+    const camera = new FlyCamera([0, 0, 2000]).view(1, 70, 450);
+    pool.explode([0, 0, 1900], { ...spec, reach: 20 });
+    run(pool, 3);
+    scene.sync(camera, 0);
+    const { set } = scene.spheres;
+    expect(set.count).toBe(pool.kindCount[0]);
+    expect(scene.shapes.sets.map((s) => s.count)).toEqual(pool.kindCount.slice(1));
+    expect(scene.spheres.stats.total + scene.shapes.stats.total).toBe(3000);
+    // 첫 칸은 첫 폭발 구의 자리·반지름이다
+    const first = pool.field.kinds.indexOf(0);
+    expect([...set.data.subarray(0, 4)]).toEqual([...pool.field.bounds.subarray(first * 4, first * 4 + 4)]);
+  });
+
+  it('포인터가 가리키는 방향의 가장 가까운 개체를 맞힌다', () => {
+    const view = new FlyCamera([0, 0, 0]).view(1, 90, 400);
+    expect(aimDirection(view, 0, 0, 2)[2]).toBeCloseTo(-1, 6);
+    const corner = aimDirection(view, 1, 1, 2);
+    expect(corner[0] / -corner[2]).toBeCloseTo(2, 5);
+    expect(corner[1] / -corner[2]).toBeCloseTo(1, 5);
+    const bounds = new Float32Array([0, 0, -50, 2, 0, 0, -20, 1, 5, 0, -10, 1, 0, 0, 10, 1]);
+    expect(nearestHit(bounds, 4, [0, 0, 0], [0, 0, -1], 100)).toBeCloseTo(19, 5);
+    expect(nearestHit(bounds, 4, [0, 0, 0], [0, 0, -1], 15)).toBeNull();
+    expect(nearestHit(bounds, 4, [0, 0, 0], [0, 1, 0], 100)).toBeNull();
   });
 });
 

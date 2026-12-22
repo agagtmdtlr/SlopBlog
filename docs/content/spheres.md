@@ -10,6 +10,7 @@
 - 개체 30만 개가 한 변 1400 정육면체에 놓인다. 75%는 성운처럼 뭉친 무리 90개(무리마다 팔레트 색 하나), 나머지는 흩어진 흰 것. 작은 것이 더 많다.
 - 절반은 도형(정육면체, 토러스, 원뿔, 원기둥, 팔면체, 토러스 매듭)이고 제 축으로 천천히 돈다. 개체마다 재질이 하나 붙는다: 툰, 유광·무광 플라스틱, 솔질한 금속, 크롬, 금, 나무, 돌, 도자기 흙.
 - 중력·충돌 없이 난다: 마우스 보기, W·S 바라보는 쪽 앞뒤, A·D 옆, E·Q 곧장 위·아래, Shift 빠르게 (공용 `lib/camera/flyCamera.ts`의 `FLY`). 공간 바깥 +Z에서 가운데를 보고 시작한다.
+- 클릭하면 포인터가 가리키는 자리에서 새 개체 3천 개가 사방으로 터져 나와 멈춘 뒤 들판에 남는다 (2026-12-22 사용자 요청, 아래 "클릭 폭발").
 - 시야 밖 개체는 격자 칸 단위로 걸러 그리지 않는다 ([culling.md](../lib/culling.md)).
 - 디버그 보기: 따로 패널을 띄우지 않고 공용 디버그 패널([profiler/debugPanel.md](../lib/profiler/debugPanel.md))에 `CULL` 줄(컬링 켬·끔과 시간, 전체·층·모양별 그린 수 / 전체 수, 칸 안·걸침·밖)을 적고 `scene` 줄에 `culling` 단추를 올린다. `C` 키로도 컬링을 켜고 끈다. 패널이 기본이라 배포 사이트에도 뜬다. 숨기기는 패널의 접기(`F3`는 없앴다, 2026-12-21).
 
@@ -17,17 +18,27 @@
 
 | 자리 | 하는 일 |
 |---|---|
-| `tuning.ts`, `tuning.json` | `environment`(빛, 안개, 시야 끝·시야각), `sphere`(툰 단계, 가장자리 빛, 무늬 크기), `materials`(재질 비중), `field`(수, 씨앗, 공간, 무리, 반지름, 도형 몫, 색, 컬링 칸). `materials`·`field`는 바꾸면 다시 뿌린다(`spinMax`만 바로 보인다) |
+| `tuning.ts`, `tuning.json` | `environment`(빛, 안개, 시야 끝·시야각), `sphere`(툰 단계, 가장자리 빛, 무늬 크기), `materials`(재질 비중), `field`(수, 씨앗, 공간, 무리, 반지름, 도형 몫, 색, 컬링 칸), `burst`(클릭 폭발의 수·거리·시간·터지는 자리·남겨 두는 수). `materials`·`field`는 바꾸면 다시 뿌린다(`spinMax`만 바로 보인다) |
 | `index.ts`, `field.ts` | 씬 정의·조명 / 튜닝 → 배치 값(`fieldSpec`), 구·도형 나누기(`splitField`). 홀로그램 들판과 함께 쓴다 |
 | `objects/sphereField.ts` | 모양 목록 `SHAPE_KINDS`(0이 구), 뿌리기 `buildSphereField`(같은 값이면 같은 배치) |
+| `objects/burst.ts`, `objects/aim.ts`, `aimDot.ts` | 클릭 폭발로 생긴 개체 `BurstPool` / 누른 자리의 방향과 처음 닿는 개체 / 잠긴 포인터의 조준점 |
 | `objects/materials.ts` | `FIELD_MATERIALS`(공용 프리셋, 무리 색 몫 `tint`, 바래 보이는 프리셋의 `base`). 배치와 다른 난수 줄이라 비중을 바꿔도 자리·모양은 그대로다 |
 | `shaders/material.ts`, `graphics/fieldMaterial.ts` | 구·도형이 함께 쓰는 음영(툰 또는 공용 PBR + 절차 무늬, TSL). 층은 음영 갈래 `FieldLook`(`shade`가 노드를 돌려준다)을 받는다. `shaders/fieldFrame.ts`는 두 층이 함께 쓰는 카메라 자리·거리 안개·톤 매핑 |
 | `graphics/sphereLayer.ts`, `shaders/sphere.ts` | 임포스터 구: 카메라를 보는 사각형에 픽셀마다 광선-구 교차로 면·법선·깊이(`depthNode`) |
 | `graphics/shapeLayer.ts`, `shaders/shape.ts` | 도형: `BASE_GEOMETRY`(감싸는 구 반지름 1)를 모양마다 인스턴싱. 한 격자로 컬링하고 모양별 버퍼에 나눠 모은다 |
-| `graphics/cullView.ts`, `debugPanel.ts` | 두 층이 함께 쓰는 컬링 행렬·통계 / 공용 패널에 올리는 줄·단추(`SpheresDebug`) |
+| `graphics/cullView.ts`, `debugPanel.ts` | 두 층이 함께 쓰는 컬링 행렬·통계, 폭발 개체 고르기 `BurstCull` / 공용 패널에 올리는 줄·단추(`SpheresDebug`) |
 | `graphics/gpu/spheresGpuScene.ts`, `graphics/gpu/fieldTypes.ts` | gpu 길(`?engine=gpu`): 컬링해 모은 구·도형 인스턴스 / 구·도형 재질 WGSL과 개체별 재질·안개 (아래 "두 그리기 길") |
 
 개발 콘솔: `__content.spheres.stats`, `__content.shapes.stats`, `.culling = false`, `__content.camera`.
+
+## 클릭 폭발
+
+- **터지는 자리:** 포인터가 잠겨 있으면 화면 가운데(흰 점 `AimDot`), 잠기지 않았으면(편집기를 열었거나 잠금이 거부됨) 커서 자리다. 그 방향으로 처음 닿는 개체의 겉면에서 터지고, `aimReach` 안에 개체가 없으면 `aimDistance` 앞 허공에서 터진다.
+- **움직임:** `BurstPool`이 CPU에서 자리와 크기를 정한다. 차례로 태어나 크기가 자라며 빠르게 퍼지다 느려져 멈춘다. 시간은 고정 걸음에서 보내고(`step`) 자리는 프레임마다 한 번 쓴다(`update`). 일시 정지하면 함께 멈춘다.
+- **그리기:** 폭발 개체는 `ChunkGrid`에 넣지 않고 하나씩 절두체로 골라(`BurstCull`) 격자에서 모은 개체 뒤에 이어 붙인다. 그리기 호출은 늘지 않고 두 길이 같다. `CULL` 줄의 수에도 든다.
+- **한계:** 자리 `capacity`개를 미리 잡아 돌려 쓴다. 다 차면 가장 오래된 개체부터 새것으로 바뀐다. 자리마다 모양이 정해져 있어 모양별 버퍼도 미리 잡는다. `field`·`materials`·`capacity`를 바꾸면 폭발로 생긴 것을 비운다.
+- 무늬 있는 재질(나무·돌)은 무늬 자리를 월드 자리에서 옮겨 쓰므로 퍼지는 동안 무늬가 흐른다. 멈추면 고정된다.
+- 홀로그램 들판에는 없다 (층에 `BurstPool`을 넘기지 않는다).
 
 ## 두 그리기 길
 

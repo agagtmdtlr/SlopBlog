@@ -55,6 +55,20 @@ body {
   backdrop-filter: blur(3px);
 }
 
+/* 포인터를 잠갔을 때 클릭할 자리 (content/spheres/aimDot.ts). 밝은 개체 위에서도 보이게 어두운 테를 두른다 */
+.aim-dot {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.45);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
 .screen-card {
   width: min(400px, 100%);
   padding: 32px;
