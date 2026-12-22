@@ -109,6 +109,27 @@ export const COLLAPSED_PANEL_WIDTH = 40;
 /** 지금 화면을 나눌 패널 폭. 접혀 있으면 좁은 띠, 아니면 고른 폭 */
 export const shownPanelWidth = (width: number, collapsed: boolean): number => (collapsed ? COLLAPSED_PANEL_WIDTH : width);
 
+export const HIERARCHY_WIDTH = { min: 160, default: 220, maxRatio: 0.3 } as const;
+
+/** 하이라키 창의 폭을 화면 폭에 맞춰 자른다. */
+export function clampHierarchyWidth(width: number, viewport: number): number {
+  const max = Math.max(HIERARCHY_WIDTH.min, Math.floor(viewport * HIERARCHY_WIDTH.maxRatio));
+  return Math.round(Math.min(max, Math.max(HIERARCHY_WIDTH.min, Number.isFinite(width) ? width : HIERARCHY_WIDTH.default)));
+}
+
+/** 창 하나의 고른 폭과 접힘 */
+export interface PaneWidth {
+  readonly width: number;
+  readonly collapsed: boolean;
+}
+
+/** 화면을 나눌 두 창의 폭 (`left`는 하이라키, 없으면 0). 합쳐 화면의 60%를 넘으면 패널을 최소 폭까지 줄여 씬 화면을 남긴다 */
+export function editorWidths(panel: PaneWidth, hierarchy: PaneWidth | null, viewport: number): { left: number; right: number } {
+  const left = hierarchy ? shownPanelWidth(hierarchy.width, hierarchy.collapsed) : 0;
+  const room = Math.max(PANEL_WIDTH.min, Math.floor(viewport * PANEL_WIDTH.maxRatio) - left);
+  return { left, right: shownPanelWidth(Math.min(panel.width, room), panel.collapsed) };
+}
+
 /** 패널 폭을 화면 폭에 맞춰 자른다. */
 export function clampPanelWidth(width: number, viewport: number): number {
   const max = Math.max(PANEL_WIDTH.min, Math.floor(viewport * PANEL_WIDTH.maxRatio));
@@ -137,6 +158,18 @@ export function autoStep(min: number, max: number): number {
   const power = Math.pow(10, Math.floor(Math.log10(raw)));
   const unit = [1, 2, 5, 10].find((m) => m * power >= raw) ?? 10;
   return unit * power;
+}
+
+/** 하이라키에 보일 무리들. 무리는 처음 나온 차례이고, 떨어져 있어도 이름이 같으면 한데 모은다. 무리 없는 것은 이름이 빈 글이다 */
+export function groupObjects<T extends { readonly group?: string }>(objects: readonly T[]): { name: string; objects: T[] }[] {
+  const groups = new Map<string, T[]>();
+  for (const object of objects) {
+    const name = object.group ?? '';
+    const members = groups.get(name);
+    if (members) members.push(object);
+    else groups.set(name, [object]);
+  }
+  return [...groups].map(([name, members]) => ({ name, objects: members }));
 }
 
 /** 목록에서 `from` 자리의 것을 `to` 자리로 옮긴 새 목록 (자리가 틀리면 그대로) */

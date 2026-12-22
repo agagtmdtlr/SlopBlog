@@ -1,0 +1,72 @@
+import { RENDER_MODE_LABELS, RENDER_MODES, type RenderMode } from '../lib/editable';
+import type { EditorView } from './panel';
+
+const VIEWS: readonly [EditorView, string, string][] = [
+  ['graphics', '그래픽스', '빛·재질·후처리가 들어간 실제 화면을 보며 고친다'],
+  ['abstract', '추상화', '단색과 외곽선으로 그린 화면을 보며 고친다 (평면도·안내선·비율 띠·카메라 개체)'],
+];
+
+const RENDER_HELP: Readonly<Record<RenderMode, string>> = {
+  lit: '빛·재질·후처리가 모두 들어간 실제 화면',
+  lighting: '광원 보기: 재질 색을 버린 회색으로 받은 빛·그림자만 보인다. 광원 자리를 표시하고, 셰이더 넘기기는 광원 페이지만 돈다',
+  wireframe: '삼각형 선만 그린다 (후처리 없이)',
+  normals: '면 법선(월드)을 색으로: x 빨강, y 초록, z 파랑 (후처리 없이)',
+};
+
+/**
+ * 씬 화면 위쪽 가운데의 보기 막대 (docs/tools/editor/panel.md "보기 막대"): 그래픽스·추상화 전환과 렌더 모드.
+ * 모든 탭에서 보이고 패널을 접어도 남는다. 편집 중에는 설정 단추(⚙)도 여기 끝에 붙는다 (`index.ts`).
+ */
+export class ViewBar {
+  readonly root = document.createElement('nav');
+  private readonly views = document.createElement('div');
+  private readonly renders = document.createElement('div');
+  private readonly viewButtons = new Map<EditorView, HTMLButtonElement>();
+  private readonly renderButtons = new Map<RenderMode, HTMLButtonElement>();
+
+  /** `onView`가 없으면(추상화 보기가 없는 콘텐츠) 그래픽스·추상화 전환을 숨긴다 */
+  constructor(onView: ((view: EditorView) => void) | null, onRender: (mode: RenderMode) => void) {
+    this.root.className = 'te-viewbar';
+    this.root.setAttribute('aria-label', '보기');
+    this.views.className = 'te-seg';
+    this.renders.className = 'te-seg';
+    for (const [view, text, help] of VIEWS) this.viewButtons.set(view, segment(this.views, text, help, () => onView?.(view)));
+    for (const mode of RENDER_MODES) this.renderButtons.set(mode, segment(this.renders, RENDER_MODE_LABELS[mode], RENDER_HELP[mode], () => onRender(mode)));
+    this.views.hidden = !onView;
+    this.renders.hidden = true;
+    this.root.append(this.views, this.renders);
+  }
+
+  /** 지금 그리는 방식. 여는 중(`busy`)이면 단추를 막는다 */
+  setView(view: EditorView, busy: boolean): void {
+    for (const [name, item] of this.viewButtons) {
+      press(item, name === view);
+      item.disabled = busy;
+    }
+  }
+
+  /** 지금 렌더 모드와 고를 수 있는 모드. 고를 것이 없으면 숨긴다 */
+  setRender(mode: RenderMode, supported: readonly RenderMode[]): void {
+    this.renders.hidden = supported.length === 0;
+    for (const [name, item] of this.renderButtons) {
+      press(item, name === mode);
+      item.hidden = !supported.includes(name);
+    }
+  }
+}
+
+function segment(parent: HTMLElement, text: string, help: string, onClick: () => void): HTMLButtonElement {
+  const item = document.createElement('button');
+  item.type = 'button';
+  item.className = 'te-seg-item';
+  item.textContent = text;
+  item.title = help;
+  item.addEventListener('click', onClick);
+  parent.append(item);
+  return item;
+}
+
+function press(item: HTMLButtonElement, on: boolean): void {
+  item.classList.toggle('te-on', on);
+  item.setAttribute('aria-pressed', String(on));
+}

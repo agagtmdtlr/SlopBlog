@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   autoStep,
+  clampHierarchyWidth,
   clampPanelWidth,
   COLLAPSED_PANEL_WIDTH,
   contentIdOf,
   displayColor,
+  editorWidths,
+  groupObjects,
   initialPage,
   insertWhereValid,
   linearToSrgb,
@@ -108,6 +111,26 @@ describe('패널 값', () => {
     expect(COLLAPSED_PANEL_WIDTH).toBeLessThan(80);
   });
 
+  it('하이라키 폭은 160부터 화면의 30%까지이고 처음은 220', () => {
+    expect(clampHierarchyWidth(Number.NaN, 1600)).toBe(220);
+    expect(clampHierarchyWidth(50, 1600)).toBe(160);
+    expect(clampHierarchyWidth(900, 1600)).toBe(480);
+    expect(clampHierarchyWidth(300, 400)).toBe(160);
+  });
+
+  it('두 창을 합쳐 화면의 60%를 넘으면 패널을 줄이되 최소 폭은 지킨다', () => {
+    const open = (width: number) => ({ width, collapsed: false });
+    expect(editorWidths(open(360), null, 1600)).toEqual({ left: 0, right: 360 });
+    expect(editorWidths(open(360), open(220), 1600)).toEqual({ left: 220, right: 360 });
+    expect(editorWidths(open(960), open(220), 1600)).toEqual({ left: 220, right: 740 });
+    expect(editorWidths(open(360), open(220), 700)).toEqual({ left: 220, right: 280 });
+  });
+
+  it('접은 창은 좁은 띠만큼만 자리를 쓴다', () => {
+    expect(editorWidths({ width: 960, collapsed: false }, { width: 300, collapsed: true }, 1600)).toEqual({ left: COLLAPSED_PANEL_WIDTH, right: 960 - COLLAPSED_PANEL_WIDTH });
+    expect(editorWidths({ width: 360, collapsed: true }, { width: 220, collapsed: false }, 1600)).toEqual({ left: 220, right: COLLAPSED_PANEL_WIDTH });
+  });
+
   it('선형 색은 sRGB로 보여 주고 되돌린다', () => {
     expect(linearToSrgb(0)).toBe(0);
     expect(linearToSrgb(1)).toBeCloseTo(1);
@@ -123,6 +146,18 @@ describe('패널 값', () => {
     expect(autoStep(0, 500)).toBe(0.5);
     expect(autoStep(-2, 2)).toBeCloseTo(0.005);
     expect(autoStep(1, 1)).toBe(0.001);
+  });
+});
+
+describe('하이라키 무리', () => {
+  it('처음 나온 차례로 묶고, 떨어져 있어도 같은 무리는 한데 모은다', () => {
+    const list = [{ id: 'mug', group: '책상 소품' }, { id: 'desk', group: '바닥' }, { id: 'cat' }, { id: 'clock', group: '책상 소품' }];
+    expect(groupObjects(list).map(({ name, objects }) => [name, objects.map((o) => o.id)])).toEqual([
+      ['책상 소품', ['mug', 'clock']],
+      ['바닥', ['desk']],
+      ['', ['cat']],
+    ]);
+    expect(groupObjects([])).toEqual([]);
   });
 });
 
