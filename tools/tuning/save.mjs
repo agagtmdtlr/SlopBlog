@@ -18,7 +18,7 @@ export const SCENE_CREATE_PATH = '/__scene/create';
 export const TUNING_FILE = /^src\/content\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)?\/tuning\.json$/;
 /** 콘텐츠의 배치 파일 (`lib/sceneObjects`, 행성 `layout.json` 같은 것). 편집기는 이미 있는 파일만 고쳐 쓴다 */
 export const LAYOUT_FILE = /^src\/content\/(home\/)?[A-Za-z0-9_-]+\/layout\.json$/;
-/** 콘텐츠의 지형 높이 파일 (`lib/heightField`의 `TerrainFile`, 행성 `terrain.json`). 편집기 지형 탭이 쓰고, 이미 있는 파일만 고쳐 쓴다 */
+/** 콘텐츠의 지형 높이 파일 (`lib/heightField`의 `TerrainFile`, 행성 `terrain.json`). 편집기 지형 도구가 쓰고, 이미 있는 파일만 고쳐 쓴다 */
 export const TERRAIN_FILE = /^src\/content\/[A-Za-z0-9_-]+\/terrain\.json$/;
 /** 편집기에서 만든 씬 파일 (`lib/sceneFile`). 편집기가 새로 만들고(`createScene`), 저장은 이미 있는 파일만 고쳐 쓴다. 반영은 새 파일도 올린다 */
 export const SCENE_FILE = /^src\/content\/scenes\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*\/scene\.json$/;

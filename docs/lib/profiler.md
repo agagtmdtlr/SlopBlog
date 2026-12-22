@@ -32,7 +32,7 @@
 | CPU `%` | 간격 동안 그 일이 메인 스레드를 차지한 몫 | CPU ms 합 ÷ 간격 길이 | 추정. 기기 CPU 사용률이 아니다 | 모두 |
 | CPU 단계 | `nominal`·`fair`·`serious`·`critical` | Compute Pressure API (`PressureObserver`, 1초마다) | 기기 전체의 거친 단계 | Chromium 데스크톱(125 이후)만. 없으면 줄에서 빠진다 |
 | GPU | 한 프레임 그리기 명령을 GPU가 처리한 평균·최대 ms | WebGL2 `EXT_disjoint_timer_query_webgl2` (`beginGpu`~`endGpu`). 결과는 몇 프레임 늦게 온다 | 가장 믿을 만하다. 그리기 사이 메인 스레드를 기다린 틈이 들 수 있고 브라우저가 정밀도를 낮출 수 있다. 끊김(disjoint) 결과는 버린다 | Chromium 데스크톱 대개. Firefox·Safari·많은 모바일은 확장이 없어 아래 어림으로 넘어간다 |
-| GPU 패스 표 | 렌더 패스 이름마다의 평균·최대 ms | 같은 타임스탬프를 패스마다 나눈다 (`GpuTimestamps`). 이름은 `beginRenderPass`의 `label`, 같은 이름은 더한다 | GPU 줄과 같다. 128패스를 넘으면 `untimed`가 뜬다. 간격 동안 돌지 않은 패스는 빠진다 | gpu 층 콘텐츠에 `timestamp-query`가 있을 때만 |
+| GPU 패스 표 | 렌더 패스 이름마다의 평균·최대 ms | 같은 타임스탬프를 패스마다 나눈다 (`GpuTimestamps`). 이름은 `beginRenderPass`의 `label`, 같은 이름은 더한다 | GPU 줄과 같다. 128패스를 넘으면 `untimed`가 0이 아니다. 가끔만 도는 패스는 `rare`에 더한다 | gpu 층 콘텐츠에 `timestamp-query`가 있을 때만 |
 | GPU `canvas`·`pixels` | 그리는 캔버스 버퍼의 크기와 픽셀 수 | 캔버스 `width`·`height` | 정확. 중간 렌더 타깃의 크기는 아니다 | 모두 |
 | GPU `upload`·`upload max` | 한 프레임에 GPU로 올린 바이트의 평균·최대 | 장치 대기열의 `writeBuffer`·`writeTexture`·`copyExternalImageToTexture`를 감싼다 (`DeviceMeter`, 아래 "GPU로 보낸 것") | 버퍼·바이트 텍스처는 정확, 그림은 rgba8로 어림 | WebGPU 장치 (WebGL2 대체는 칸이 빠진다) |
 | GPU `late shaders` | 로딩이 끝난 뒤 만들기 시작한 파이프라인 수, 마지막 이름(`last`) | 장치의 파이프라인 만들기 함수를 감싼다 | 수는 정확. 걸린 시간은 재지 않는다 | 위와 같다. 로딩 끝 표시 전에는 `--` |
@@ -42,7 +42,7 @@
 | MEM `geometry`·`textures` | GPU에 올린 지오메트리·텍스처 수 | gpu 층 메모리 표 (WebGL 렌더러면 `renderer.info.memory`) | 정확한 개수. gpu 층은 바이트 합도 더한다 | 모든 콘텐츠 |
 | DRAW `calls` | 한 프레임 그리기 호출 수, 그중 인스턴싱 호출과 그 인스턴스 수 | WebGL 그리기 함수를 감싸 센다 (`DrawCounter`, [profiler/webgl.md](profiler/webgl.md) "그리기 세기") | 정확 | WebGL2 렌더러가 있는 콘텐츠 |
 | DRAW 패스별 | 렌더 패스 이름(`label`)마다 한 프레임 평균 호출·삼각형 수 (호출 많은 차례). 그림자 지도처럼 가끔 다시 그리는 패스는 평균이 작다 | gpu 층 `GpuDrawStats.byPass` (`GpuFrame.beginRenderPass`가 패스를 열 때 이름을 바꾼다) | 정확 | WebGPU 장치 |
-| DRAW `scene items`·`culled`·`waiting` | render 층이 메인 카메라 그리기 목록에 넣은 수, 화면 밖이라 고른 노드 수, 파이프라인이 준비되지 않아 건너뛴 수 (`waiting`은 있을 때만) | 실행 틀이 `RenderContext.render`가 돌려준 `RenderStats`를 `profiler.recordScene`으로 넣는다 | 정확. 그림자 같은 다른 보기는 빠진다 | WebGPU 콘텐츠 |
+| DRAW `scene items`·`culled`·`waiting` | render 층이 메인 카메라 그리기 목록에 넣은 수, 화면 밖이라 고른 노드 수, 파이프라인이 준비되지 않아 건너뛴 수 (목록을 모르면 `--`) | 실행 틀이 `RenderContext.render`가 돌려준 `RenderStats`를 `profiler.recordScene`으로 넣는다 | 정확. 그림자 같은 다른 보기는 빠진다 | WebGPU 콘텐츠 |
 | DRAW `vertices`·`triangles` | 한 프레임에 보낸 정점·삼각형(·선·점) 수 | 같은 자리에서 호출의 정점 수와 모드로 세고 인스턴스 수를 곱한다 | 보낸 수로는 정확. GPU가 화면 밖·뒷면을 버리기 전이고, 정점은 인덱스 수라 같은 정점을 다시 쓰면 실제로 셰이딩한 정점은 더 적을 수 있다 | WebGL2 렌더러가 있는 콘텐츠 |
 
 정밀한 메모리 API(`performance.measureUserAgentSpecificMemory`)는 교차 출처 격리(COOP·COEP 헤더)가 필요한데 GitHub Pages는 그 헤더를 붙일 수 없어 쓰지 않는다.
@@ -54,7 +54,7 @@
 | `meter.ts` | `FrameMeter`: 프레임 시각으로 0.25초마다 FPS·평균·최대를 낸다. 1초보다 긴 틈(탭을 가렸다 돌아옴)은 버린다. `formatFrameStats` |
 | `profiler.ts` | `Profiler`: 실행 틀이 넣는 시간과 렌더러 세기를 모아 `collect(frame)`로 `ProfileStats`를 낸다. 시계·CPU 부담·힙 읽기를 생성자로 받는다(테스트가 가짜를 넣음). `ProfiledRenderer`는 gpu 층(`GpuLayerProfiledRenderer`, [gpu.md](gpu.md) "재기")과 WebGL 렌더러(지금 붙이는 곳은 없다)에서 쓰는 것만 적은 모습이다 (gpu 층을 가져오지 않는다). |
 | `deviceMeter.ts` | `DeviceMeter`: WebGPU 장치 함수를 감싸 올린 바이트와 파이프라인 만들기를 센다 |
-| `panelModel.ts`, `panelView.ts`, `panelHelp.ts`, `panelTip.ts` | `ProfileStats`를 패널 묶음(`PanelGroup`)으로 바꾸는 순수 함수 `panelGroups`와 그것을 그리는 DOM, 설명 글과 풍선 |
+| `panelModel.ts`, `panelView.ts`, `panelLayout.ts`, `panelHelp.ts`, `panelTip.ts` | `ProfileStats`를 패널 묶음(`PanelGroup`)으로 바꾸는 순수 함수 `panelGroups`와 그것을 그리는 DOM, 줄 자리 지키기, 설명 글과 풍선 |
 | `gpuSampler.ts` | `GpuSampler`: 확장이 없을 때 1초(`SAMPLE_INTERVAL_MS`)에 한 프레임 GPU를 비워 아래·위 어림(`GpuSample`)을 낸다. 마지막 표본 넷의 평균. 기다린 시간은 `takeStall()`로 꺼내 CPU 시간에서 뺀다 |
 | `gpuTimer.ts` | `GpuTimer`: 시간 쿼리를 프레임마다 열고 닫는다. 기다리는 쿼리는 넷까지. 상태 `measuring`·`unsupported`·`lost`(되찾으면 확장을 다시 켬) |
 | `drawCounter.ts` | `DrawCounter`: 컨텍스트의 그리기 함수와 `WEBGL_multi_draw`를 감싸 프레임마다 호출·인스턴스·정점·도형을 센다 (`DrawTotals`). `primitivesOf` |

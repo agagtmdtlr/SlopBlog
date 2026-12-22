@@ -34,7 +34,7 @@ describe('편집기 한 줄 실행기', () => {
     expect(parseArgs([])).toEqual({ id: null, topic: null, open: true, mode: null, tab: false });
     expect(parseArgs(['meadow', '--topic', 'grass', '--no-open'])).toEqual({ id: 'meadow', topic: 'grass', open: false, mode: null, tab: false });
     expect(parseArgs(['planet', '--mode', 'sculpt'])).toMatchObject({ id: 'planet', mode: 'sculpt' });
-    expect(() => parseArgs(['planet', '--mode', 'paint'])).toThrow('모르는 탭');
+    expect(() => parseArgs(['planet', '--mode', 'paint'])).toThrow('모르는 도구');
     expect(() => parseArgs(['--mode'])).toThrow(EditError);
     expect(() => parseArgs(['home', '--layout'])).toThrow('모르는 옵션');
     expect(() => parseArgs(['--view'])).toThrow('모르는 옵션');

@@ -1,14 +1,6 @@
 import type { EditableObject } from '../lib/editable';
 import { groupObjects } from './state';
 
-/** 하이라키 창을 담는 쪽(`index.ts`)이 할 일 */
-export interface HierarchyHost {
-  /** 창이 나오거나 들어갔다 */
-  shown(shown: boolean): void;
-  /** 창을 접거나 편다 */
-  collapse(): void;
-}
-
 /** 하이라키가 부르는 일. 고른 것과 장면은 `ObjectsView`가 쥐고, 여기서는 보여 주고 누른 것을 알리기만 한다 */
 export interface HierarchyActions {
   select(id: string): void;
@@ -18,7 +10,7 @@ export interface HierarchyActions {
 
 /**
  * 왼쪽 하이라키 창 (docs/tools/editor/objects.md "하이라키 창"): 씬 안의 오브젝트를 무리별로 접고 펴는 목록과 더하기·복제·지우기 줄.
- * 오브젝트 편집이 켜진 동안만 보인다.
+ * 편집기가 열려 있는 동안 늘 보인다.
  */
 export class HierarchyView {
   readonly root = document.createElement('aside');
@@ -38,7 +30,6 @@ export class HierarchyView {
   constructor(private readonly actions: HierarchyActions) {
     this.root.className = 'te te-hierarchy';
     this.root.setAttribute('aria-label', '하이라키');
-    this.root.hidden = true;
     this.resizer.className = 'te-resizer';
     const title = document.createElement('strong');
     title.textContent = '하이라키';

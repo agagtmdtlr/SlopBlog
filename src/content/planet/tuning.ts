@@ -10,7 +10,7 @@ import saved from './tuning.json';
 /** 이 콘텐츠가 넣을 수 있는 스크린 패스 (편집기 순서 목록) */
 export const PLANET_PASS_OPTIONS: readonly PassModuleName[] = ['depthOfField', 'watercolor', 'filmLook'];
 
-/** 작은 행성 씬의 튜닝 값 (docs/content/planet.md). 땅 높이는 `terrain.json`(편집기 지형 탭)에 있다. GPU와 DOM에 의존하지 않는다 */
+/** 작은 행성 씬의 튜닝 값 (docs/content/planet.md). 땅 높이는 `terrain.json`(편집기 지형 도구)에 있다. GPU와 DOM에 의존하지 않는다 */
 export const PLANET_TUNING = defineTuning(
   'planet',
   'src/content/planet/tuning.json',
@@ -79,6 +79,8 @@ export const PLANET_TUNING = defineTuning(
         grain: { type: 'number', default: 0.5, min: 0, max: 1.5, step: 0.01, label: '붓결 세기', help: '털 결 붓자국 그림이 짙은 곳은 진하게, 옅은 곳은 종이가 비치게 하는 몫', group: '붓결' },
         grainScale: { type: 'number', default: 2, min: 0.3, max: 8, step: 0.05, label: '붓결 크기', help: '붓결 그림 한 장이 덮는 칸 수. 클수록 붓자국이 굵다', group: '붓결' },
         paper: { type: 'color', default: [0.85, 0.82, 0.76], space: 'linear', label: '비치는 종이 색', group: '붓결' },
+        relief: { type: 'number', default: 0.6, min: 0, max: 3, step: 0.05, label: '털 결 도드라짐', help: '물감이 두꺼운 털 줄이 빛을 받게 하는 붓결 노멀. 0이면 매끈하다', group: '붓결 노멀' },
+        press: { type: 'number', default: 0.45, min: 0, max: 1.5, step: 0.01, label: '붓칠마다 기울기', help: '붓칠 하나가 통째로 기울어 이웃과 빛을 달리 받는 정도', group: '붓결 노멀' },
       },
     },
     shadow: {
@@ -140,6 +142,21 @@ export const PLANET_TUNING = defineTuning(
         tint: { type: 'number', default: 0.18, min: 0, max: 0.6, step: 0.01, label: '나무마다 색 흔들림', group: '모양' },
       },
     },
+    // 플레이 중 땅을 누르면 서는 집 (village.ts). 바꾼 값은 다음에 세우는 집부터 쓴다
+    village: {
+      label: '누르면 서는 집',
+      files: ['village.ts', 'graphics/gpu/planetGpuScene.ts'],
+      params: {
+        enabled: { type: 'bool', default: true, label: '켜기' },
+        shore: { type: 'number', default: 0.003, min: 0, max: 0.1, step: 0.001, label: '가장 낮은 높이 (해수면 위)', group: '어디에' },
+        flatness: { type: 'number', default: 0.88, min: 0, max: 1, step: 0.005, label: '설 수 있는 기울기 (1이 평지)', help: '이보다 가파른 비탈에는 서지 않는다', group: '어디에' },
+        spacing: { type: 'number', default: 0.036, min: 0, max: 0.2, step: 0.001, label: '집 사이 거리', help: '다른 집·소품과 이보다 가까우면 서지 않는다 (구 반지름 1 기준)', group: '어디에' },
+        clear: { type: 'number', default: 0.026, min: 0, max: 0.2, step: 0.001, label: '둘레 나무 비우기', help: '집에서 이 거리 안의 숲 나무를 치운다', group: '어디에' },
+        sizeMin: { type: 'number', default: 0.8, min: 0.2, max: 3, step: 0.01, label: '가장 작은 크기', group: '모양' },
+        sizeMax: { type: 'number', default: 1.1, min: 0.2, max: 3, step: 0.01, label: '가장 큰 크기', group: '모양' },
+        popSeconds: { type: 'number', default: 0.45, min: 0, max: 2, step: 0.05, label: '솟아오르는 시간 (초)', help: '0이면 바로 선다', group: '모양' },
+      },
+    },
     // 행성 둘레를 도는 구름 띠 (clouds.ts)
     clouds: {
       label: '구름 띠',
@@ -171,7 +188,7 @@ export const PLANET_TUNING = defineTuning(
     // 편집기 페이지 목록의 묶음 (docs/tools/editor/panel.md "패널 배치")
     sections: [
       { name: '빛·그림자', pages: ['light', 'shadow'] },
-      { name: '땅·바다', pages: ['terrain', 'sea', 'forest', 'clouds'] },
+      { name: '땅·바다', pages: ['terrain', 'sea', 'forest', 'village', 'clouds'] },
       { name: '구도·붓', pages: ['camera', 'brush'] },
       { name: '후처리', pages: ['post', 'depthOfField', 'watercolor', 'filmLook'] },
     ],

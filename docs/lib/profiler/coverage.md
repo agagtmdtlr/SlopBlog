@@ -18,7 +18,7 @@
 | FPS, HITCH | 브라우저 rAF, 실행 틀 프레임 간격 | 콘텐츠와 상관없다 |
 | CPU | 실행 틀의 `beginFrame`~`endFrame` | 테스트가 갱신·그리기를 모두 그 안에서 부르는지 본다 |
 | CPU 구간 | `profiler.time`으로 감싼 곳 | 감싸지 않은 일은 `other` 줄에 드러난다 |
-| GPU 시간·패스 | `GpuFrame`이 여는 렌더 패스 | 테스트가 다른 곳의 명령 인코더·보내기와 이름 없는 패스를 막는다. 한 프레임에 여러 번 보내도 한 프레임으로 더한다. 128패스를 넘으면 `untimed`가 뜬다 |
+| GPU 시간·패스 | `GpuFrame`이 여는 렌더 패스 | 테스트가 다른 곳의 명령 인코더·보내기와 이름 없는 패스를 막는다. 한 프레임에 여러 번 보내도 한 프레임으로 더한다. 128패스를 넘으면 `untimed`가 0이 아니다 |
 | DRAW | `GpuRenderPass`의 그리기 함수 | 테스트가 인코더로 바로 그리기, 번들, 간접 그리기를 막는다 |
 | MEM `gpu` | `GpuBuffer`·`GpuTexture` | 테스트가 장치로 바로 만들기를 막는다 |
 | GPU `upload`, `late shaders` | 장치 함수 자체 (`DeviceMeter`) | 누가 부르든 센다. 테스트가 이 함수를 거치지 않는 올리기(`mappedAtCreation`, `MAP_WRITE`)를 막는다. 로딩 끝 표시가 없으면 `--` |

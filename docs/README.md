@@ -62,7 +62,7 @@
 
 | 기능 | 키워드 | 문서 |
 |---|---|---|
-| 편집기와 튜닝 | `src/editor/`, `lib/tuning/`, `lib/editable/`, `tuning.json`, `&edit`, 오브젝트 모드, 지형 탭, 렌더 모드, main에 반영, 결정 C·D | [tools/editor.md](tools/editor.md) |
+| 편집기와 튜닝 | `src/editor/`, `lib/tuning/`, `lib/editable/`, `tuning.json`, `&edit`, 오브젝트 모드, 지형 도구, 렌더 모드, main에 반영, 결정 C·D | [tools/editor.md](tools/editor.md) |
 | 배포 룩 패널 | `lib/lookPanel/`, 룩 목록 `look`(`lib/tuning/look.ts`), 디버그 패널 `look` 단추·`?look`, 값 복사·붙여넣기 | [tools/lookPanel.md](tools/lookPanel.md) |
 | 추상화 보기 | 편집기의 그래픽스·추상화 전환, `src/layout/`, 등록부 `objects.ts`, 카메라 개체, 결정 L | [tools/abstractView.md](tools/abstractView.md) |
 | 리소스 저장소 | R2, `assets/manifest.json`, `assets:*`, 로컬 시험 자리, `assetUrl`, 결정 S·E | [tools/assets.md](tools/assets.md) |
@@ -80,7 +80,7 @@
 | 소시지 | `content/sausage/`, `?content=sausage`, 캐릭터 돌려 보기·찌르기·몸짓·표정, Blender 원본 | [content/sausage.md](content/sausage.md) |
 | 재질 격자 | `content/materials/`, `?content=materials`, 반투명·네온·CRT·툰 재질 아홉 가지 3×3, 뒷배경 흐림, 프레넬 림, 둘레 빛 | [content/materials.md](content/materials.md) |
 | 이끼 낀 게임기 | `content/overgrown/`, `?content=overgrown`, 풀밭 섬, 돌·통나무·덩굴·버섯, 이끼·바람, 액정 화분 놀이 | [content/overgrown.md](content/overgrown.md) |
-| 작은 행성 | `content/planet/`, `?content=planet`, 구 행성 디오라마, 지형 탭 붓, 높이 띠 색, 바다, 단계 계획 | [content/planet.md](content/planet.md) |
+| 작은 행성 | `content/planet/`, `?content=planet`, 구 행성 디오라마, 지형 도구 붓, 높이 띠 색, 바다, 단계 계획 | [content/planet.md](content/planet.md) |
 | 편집기에서 만든 씬 | `content/scenes/`, `lib/sceneFile/`, `scene.json`, ＋ 새 씬, 오브젝트 추가·지우기, 3D 자세 `pose`, 속성·재질, 공용 소품, 모델 파일, 지금 시점을 카메라로 | [content/scenes.md](content/scenes.md) |
 | 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 구도 연습 씬(기차·거인의 손), 되살리기 | [content/removed.md](content/removed.md) |
 

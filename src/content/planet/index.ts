@@ -25,7 +25,7 @@ import { normalize } from '../../lib/math/math';
 import { debugControls } from '../../lib/profiler';
 import { ScreenPassList } from '../../lib/shading/post';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
-import { PointerControls } from '../../runtime/controls/pointerControls';
+import { PointerControls, type Tap } from '../../runtime/controls/pointerControls';
 import type { FrameView } from '../../runtime/frame';
 import type { Graphics } from '../../runtime/render/graphics';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
@@ -34,6 +34,9 @@ import type { PlanetGpuScene } from './graphics/gpu/planetGpuScene';
 import { PLANET_RADIUS, TERRAIN_FILE, savedTerrain } from './objects/terrain';
 import { PLANET_PASS_OPTIONS, PLANET_TUNING, TUNED } from './tuning';
 import { SPACES } from './placement';
+import { landUnder } from './village';
+import { ClearHousesButton } from './clearButton';
+import { openVillageBook, type VillageBook } from './records';
 import { editableObjects, followTuning, type Kinds, type SpawnedObject } from '../../lib/sceneObjects';
 import type { GpuRenderModes } from '../../lib/editable/gpu/renderModes';
 import type { ScreenPass } from '../../lib/render';
@@ -45,6 +48,7 @@ const SCREEN_TEXT: PlayScreenText = {
 };
 const CONTROLS: readonly ControlHint[] = [
   [['끌기', '바퀴'], '돌려 보기, 다가가기'],
+  [['클릭'], '땅에 집 짓기'],
   [['Esc'], '일시 정지'],
 ];
 
@@ -76,7 +80,7 @@ interface PlanetPass extends ScreenPass {
 }
 
 /**
- * 손바닥만 한 구 행성 디오라마 (docs/content/planet.md). 편집기 지형 탭으로 땅 높낮이를 고친다.
+ * 손바닥만 한 구 행성 디오라마 (docs/content/planet.md). 편집기 지형 도구로 땅 높낮이를 고친다.
  * 순수 WebGPU 길(`PlanetGpuScene`)로 그린다 (three 길은 WebGPU 포팅 단계 8c에서 지웠다).
  */
 export const planetContent: ContentDefinition = {
@@ -106,12 +110,18 @@ class PlanetContent implements ContentInstance {
   /** 후처리를 쓰는지 (`?post=off`면 끈다). 렌더 모드가 실제가 아니면 땅 모양을 보도록 끈다 */
   private readonly post = new URLSearchParams(location.search).get('post') !== 'off';
   private renderMode: RenderMode = 'lit';
+  /** 지은 집을 남기는 기록장. 저장한 집을 다 읽기 전에는 `null`이다 */
+  private book: VillageBook | null = null;
+  private readonly clearButton: ClearHousesButton;
+  /** 화면 한 점에서 나가는 광선에 쓸 투영 × 뷰 행렬 */
+  private readonly viewProjection: () => readonly number[] | null;
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(ctx: RuntimeContext) {
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT, CONTROLS));
     this.pointer = ctx.own(new PointerControls(ctx));
     this.field = savedTerrain();
+    this.viewProjection = () => ctx.graphics.viewProjection();
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('planet: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const post = gpuGraphics.post;
     const scene = (this.scene = new gpuGraphics.scene.PlanetGpuScene(ctx.graphics.renderContext, this.field));
@@ -124,6 +134,10 @@ class PlanetContent implements ContentInstance {
     ctx.own(this.passes);
     ctx.graphics.setScreenPasses(this.chain());
     ctx.own(PLANET_TUNING.onChange(() => ctx.graphics.setScreenPasses(this.chain()), 'post', 'chain'));
+    this.clearButton = ctx.own(new ClearHousesButton(ctx.session, () => scene.village.length, () => this.clearHouses()));
+    let left = false;
+    ctx.own(() => (left = true));
+    void this.restoreHouses(() => left);
     // 편집기(지형 붓·오브젝트 모드·렌더 모드, 개발 서버에서만)
     if (import.meta.env.DEV) ctx.own(this.editScene(ctx.graphics, this.gpuEditView(ctx.graphics, scene)));
     this.debug = { camera: this.camera, scene, field: this.field };
@@ -169,7 +183,7 @@ class PlanetContent implements ContentInstance {
     };
   }
 
-  /** 편집기 장면: 손으로 놓은 소품(오브젝트 모드, 구 표면 끌기), 지형 탭의 붓, 렌더 모드를 밝힌다 (개발 서버에서만) */
+  /** 편집기 장면: 손으로 놓은 소품(오브젝트 모드, 구 표면 끌기), 지형 도구의 붓, 렌더 모드를 밝힌다 (개발 서버에서만) */
   private editScene(graphics: Graphics, view: PlanetEditView & { dispose?(): void }): () => void {
     const field = this.field;
     let stroke: BrushStroke | null = null;
@@ -253,10 +267,46 @@ class PlanetContent implements ContentInstance {
   }
 
   beforeStep(): void {
-    const { dragX, dragY, wheel } = this.pointer.read();
+    const { dragX, dragY, wheel, tap } = this.pointer.read();
     this.camera.drag(dragX, dragY);
     this.camera.zoom(wheel);
-    if (dragX !== 0 || dragY !== 0 || wheel !== 0) this.idle = 0;
+    if (dragX !== 0 || dragY !== 0 || wheel !== 0 || tap) this.idle = 0;
+    if (tap && !isEditorOpen()) this.buildHouse(tap);
+  }
+
+  /** 누른 자리가 집이 설 만한 땅이면 집을 세운다 (docs/content/planet.md "누르면 서는 집") */
+  private buildHouse({ x, y }: Tap): void {
+    const viewProjection = this.viewProjection();
+    const ray = viewProjection && rayFromScreen(viewProjection, x, y);
+    const land = ray && landUnder(this.field, PLANET_RADIUS, TUNED.sea.level, ray.origin, ray.direction);
+    if (land && this.scene.addHouse(land)) this.housesChanged();
+  }
+
+  /** 지난번에 지은 집을 다시 세운다. 읽는 동안 새로 지은 집이 있으면 함께 남긴다 */
+  private async restoreHouses(left: () => boolean): Promise<void> {
+    try {
+      const book = await openVillageBook();
+      const saved = await book.progress();
+      if (left()) return;
+      this.book = book;
+      const built = this.scene.village.length > 0;
+      if (saved) this.scene.restoreHouses(saved.houses);
+      if (built) this.housesChanged();
+      else this.clearButton.refresh();
+    } catch (error) {
+      console.warn('지난번에 지은 집을 읽지 못했습니다.', error);
+    }
+  }
+
+  /** 집이 늘었다: 곧바로 남긴다. 저장이 안 돼도 놀이는 이어 간다 */
+  private housesChanged(): void {
+    this.clearButton.refresh();
+    this.book?.saveProgress({ houses: this.scene.village }).catch((error) => console.warn('지은 집을 남기지 못했습니다.', error));
+  }
+
+  private clearHouses(): void {
+    this.scene.clearHouses();
+    this.book?.clearProgress().catch((error) => console.warn('남긴 집을 지우지 못했습니다.', error));
   }
 
   update(seconds: number): void {

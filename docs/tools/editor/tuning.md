@@ -81,10 +81,10 @@ TUNING.values.grass.saturation; // 0.7
 | 구체 들판 (`spheres`) | `src/content/spheres/tuning.json` | 환경 (공용), 구체·도형, 구체 배치, 재질 비중 | [spheres.md](../../content/spheres.md) |
 | 홀로그램 들판 (`holo`) | `src/content/spheres/holo/tuning.json` | 환경, 홀로그램 재질, 후처리 순서, 렌즈 플레어, 블룸, 렌즈 왜곡, 필름 룩 | [spheres.md](../../content/spheres.md) |
 | Sponza (`sponza`) | `src/content/sponza/tuning.json` | 환경, PBR 재질 | [sponza.md](../../content/sponza.md) |
-| 작은 행성 (`planet`) | `src/content/planet/tuning.json` | 빛과 배경, 땅 색, 바다, 붓 조각, 산 그림자, 후처리 순서, 수채화, 필름 룩, 소품 배치(`objects`, 값은 `layout.json`), 숲(`forest`), 구도. 땅 높이는 지형 탭(`terrain.json`) | [planet.md](../../content/planet.md) |
+| 작은 행성 (`planet`) | `src/content/planet/tuning.json` | 빛과 배경, 땅 색, 바다, 붓 조각, 산 그림자, 후처리 순서, 수채화, 필름 룩, 소품 배치(`objects`, 값은 `layout.json`), 숲(`forest`), 누르면 서는 집(`village`), 구도. 땅 높이는 지형 도구(`terrain.json`) | [planet.md](../../content/planet.md) |
 | 메인 페이지 (`home`) | `src/content/home/handheld/tuning.json` | 오브젝트 배치(`objects`, 값은 `layout.json`), 소품 재질(`materials`), 메인 카메라(`camera`, 값은 `layout.json`의 `camera`), 손에 든 카메라, 후처리 순서, SSAO, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡, 젖은 렌즈, 필름 룩. 소리 탭: 배경 음악, 키보드, 마우스, 게임기 버튼, 모니터 버튼, 로봇, 의자 끼익, 선풍기 바람, 창밖 ([sound.md](../../content/home/sound.md)) | [home.md](../../content/home.md) |
 
-메인 페이지의 `objects`·`materials`는 오브젝트 모드에서, `camera`는 셰이더 탭 숫자나 추상화 보기의 카메라 개체로 바꾼다. 후처리 모듈 페이지는 모듈 목록(`lib/shading/post/passes/modules.ts`)의 튜닝 조각을 모듈 이름 id로 넣은 것이다 ([screenPass.md](../../lib/screenPass.md)).
+메인 페이지의 `objects`·`materials`는 오브젝트 모드에서, `camera`는 셰이더 창 숫자나 추상화 보기의 카메라 개체로 바꾼다. 후처리 모듈 페이지는 모듈 목록(`lib/shading/post/passes/modules.ts`)의 튜닝 조각을 모듈 이름 id로 넣은 것이다 ([screenPass.md](../../lib/screenPass.md)).
 
 ## 저장 경로 (`tools/tuning/`)
 

@@ -15,7 +15,7 @@
 | [editor/tuning.md](editor/tuning.md) | "튜닝"(값 종류, 페이지, 값 객체), 콘텐츠가 값을 읽는 방식, 콘텐츠별 페이지, 저장 경로, 옮기는 절차 |
 | [editor/publish.md](editor/publish.md) | "반영", 최신 받기, 값 단위 병합, 같은 값 고르기 |
 | [editor/objects.md](editor/objects.md) | 오브젝트 모드, "하이라키 창", "카메라 바꾸기", 기준 자리·재질 바꾸기, 편집 대상 등록부(`lib/editable`), 붙이는 절차, 나눈 화면 |
-| [editor/sculpt.md](editor/sculpt.md) | 지형 탭: 붓으로 땅 높낮이 고치기, `EditSculpt` 창구, 지형 파일 저장 |
+| [editor/sculpt.md](editor/sculpt.md) | 지형 도구: 붓으로 땅 높낮이 고치기, `EditSculpt` 창구, 지형 파일 저장 |
 
 단색으로 보며 자리·구도를 고치는 모드는 [abstractView.md](abstractView.md), 배치 파일은 [sceneObjects.md](../lib/sceneObjects.md).
 
@@ -36,7 +36,7 @@ npm run edit -- meadow --topic meadow-grass  # 원래 폴더: feature/meadow-gra
 npm run edit -- meadow                       # 작업 워크트리 안: 미리 보기 자리(25180)를 받아 그 서버로
 ```
 
-- `tools/dev/edit.mjs`. 콘텐츠 이름은 `contents.json`의 `open.content`, `home`, 목록에 아직 없는 등록 콘텐츠(`planet` 등). `--mode objects|split|sculpt`로 처음 탭을 고른다 (작은 행성 지형 탭은 `npm run sculpt`). 이름을 안 주면 씬 목록이다 ([editor/sceneList.md](editor/sceneList.md)).
+- `tools/dev/edit.mjs`. 콘텐츠 이름은 `contents.json`의 `open.content`, `home`, 목록에 아직 없는 등록 콘텐츠(`planet` 등). `--mode objects|sculpt|play`로 처음 도구를 고른다 (작은 행성 지형은 `npm run sculpt`). 이름을 안 주면 씬 목록이다 ([editor/sceneList.md](editor/sceneList.md)).
 - 서버가 이미 떠 있으면 주소만 연다. 주소창 없는 전용 창으로 열고 `--tab`이면 평소 브라우저로 연다 ([environments.md](../dev/environments.md) "전용 창"). `--no-open`은 주소만 찍는다. 원래 폴더면 main을 origin/main으로 빨리 감고, 작업 워크트리면 최신 main을 받는다. 미리 보기 자리를 다른 브랜치가 쓰면 알리고 멈춘다. 이 명령이 띄운 서버는 Ctrl+C로 끄고 자리도 돌려준다.
 - 손으로 열 때는 작업 워크트리에서 `npm run task:preview` 뒤 앱은 `preview_start {name: "preview"}`, 그 주소에 아래를 붙인다.
 
@@ -46,13 +46,13 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 메인 페이지 (게임기 보기) | `/?edit` |
 
 - 콘텐츠 위쪽 가운데의 설정 버튼(⚙), `&edit`, `` ` `` 키(숫자 1 왼쪽)로 열고 닫는다 (D3). 메인 페이지의 ⚙는 게임기 보기가 떠 있을 때만, 튜닝이 없는 콘텐츠에서는 숨는다. 편집 중에는 보기 막대 끝에 붙는다. ⚙는 그림만 있다 (글자를 줄이는 컨셉의 예외).
-- 주소 상태 `&shader=<페이지 id>`, `&mode=objects`·`split`(함께 탭), `&object=<id>`, `&view=abstract`는 저절로 붙어 다시 불러와도 그 자리로 열린다.
+- 주소 상태 `&shader=<페이지 id>`, `&mode=sculpt`·`play`(씬 화면의 도구, 없으면 고르기), `&object=<id>`, `&view=abstract`는 저절로 붙어 다시 불러와도 그 자리로 열린다.
 - 편집기 입구는 콘텐츠를 연 뒤, 패널(`panel.ts`와 lil-gui)은 처음 열 때 내려받는다.
 
 ## 편집기 쓰는 법
 
-1. 가운데 씬 화면은 콘텐츠가 그대로 돌고 조작된다. 그 위쪽의 보기 막대에서 화면을 **그래픽스**(실제 화면)와 **추상화**(단색·외곽선, [abstractView.md](abstractView.md))로 바꾸고, 패널 탭으로 **셰이더**와 **오브젝트**([editor/objects.md](editor/objects.md), 왼쪽에 하이라키 창이 나온다), 땅이 있는 콘텐츠면 **지형**([editor/sculpt.md](editor/sculpt.md))을 오간다. **함께** 탭은 고른 오브젝트와 셰이더 값을 위아래로 같이 보인다. 줄 배치·⋯ 서랍·패널 접기는 [editor/panel.md](editor/panel.md).
-2. 셰이더 탭: 묶음별 페이지 목록에서 고르거나 ◀ ▶(패널에 포커스가 있으면 `[` `]`, `PageUp`·`PageDown`)로 넘긴다. 검색 칸(`/`)과 ★ 룩 값만 보기로 값을 찾는다 ([editor/panel.md](editor/panel.md)). 쓰이지 않는 페이지는 `(꺼짐)`. 경계를 끌어 패널 폭을 바꾼다 (이 브라우저에 기억).
+1. 가운데는 콘텐츠가 그대로 도는 씬 화면이고, 왼쪽 **하이라키**, 오른쪽 위 **오브젝트** 창([editor/objects.md](editor/objects.md)), 오른쪽 아래 **셰이더** 창이 늘 함께 보인다. 씬 화면 위쪽의 보기 막대에서 마우스가 할 일을 **고르기**·**지형**(땅이 있는 콘텐츠만, [editor/sculpt.md](editor/sculpt.md))·**조작**(콘텐츠를 직접 만진다)으로, 화면을 **그래픽스**(실제 화면)와 **추상화**(단색·외곽선, [abstractView.md](abstractView.md))로 바꾼다. 줄 배치·⋯ 서랍·패널 접기는 [editor/panel.md](editor/panel.md).
+2. 셰이더 창: 묶음별 페이지 목록에서 고르거나 ◀ ▶(패널에 포커스가 있으면 `[` `]`, `PageUp`·`PageDown`)로 넘긴다. 검색 칸(`/`)과 ★ 룩 값만 보기로 값을 찾는다 ([editor/panel.md](editor/panel.md)). 쓰이지 않는 페이지는 `(꺼짐)`. 경계를 끌어 패널 폭을 바꾼다 (이 브라우저에 기억).
 3. `live` 값은 끄는 동안, `rebuild`·`reload`는 손을 뗄 때 들어간다. 저장된 값과 다르면 `•`. 값마다 ↺(저장된 값)·⌂(기본값), ⋯ 서랍에 **되돌리기**(모든 페이지)·**기본값**(이 페이지).
 4. **저장은 저장 단추(Ctrl+S)로만 한다** (D16). 셰이더·재질(`tuning.json`), 자리·카메라(`layout.json`·씬 파일), 지형(`terrain.json`)을 한 번에 쓴다. 단추는 저장 안 한 값이 있어야 켜지고 그 수를 보인다. 저장 안 한 값을 둔 채 씬을 바꾸면 묻고, 창을 닫으면 브라우저가 한 번 묻는다. **main에 반영**은 남은 값을 먼저 저장한다. 다시 불러오지 않는다 (편집기가 쓴 지 2초 안의 변경은 HMR을 건너뛴다). `reload` 값을 바꿨으면 **다시 불러오기**가 나온다. 저장 폴더는 ⋯ 서랍에 보인다.
 5. 보이는 모습이 바뀌었으면 미리 보기를 다시 찍는다 ([home.md](../content/home.md) "미리 보기 최신화"). `contents.json`의 `updated`는 원래 폴더에서 반영하면 저절로 고쳐지고, 작업 워크트리에서는 커밋할 때 고친다 (D6).
@@ -68,7 +68,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 
 ## 소리
 
-모드 탭의 **소리**는 콘텐츠의 소리 페이지(`kind: 'sound'`)를 넘긴다 (D12). 지금은 메인 페이지 아홉 장이고([sound.md](../content/home/sound.md)), 소리 페이지가 없는 콘텐츠에서는 탭이 꺼진다. 저장·되돌리기·A/B·프리셋·반영은 셰이더 값과 같다. 주소는 `&shader=<페이지>`이고 소리 페이지면 소리 탭으로 열린다.
+셰이더 창의 **소리** 탭은 콘텐츠의 소리 페이지(`kind: 'sound'`)를 넘긴다 (D12). 지금은 메인 페이지 아홉 장이고([sound.md](../content/home/sound.md)), 소리 페이지가 없는 콘텐츠에서는 탭이 꺼진다. 저장·되돌리기·A/B·프리셋·반영은 셰이더 값과 같다. 주소는 `&shader=<페이지>`이고 소리 페이지면 소리 탭으로 열린다.
 
 - **듣기 줄:** 콘텐츠가 올린 미리 듣기(`lib/tuning/soundPreview.ts`의 `registerSoundPreviews`)가 단추로 보인다. 한 번 나는 소리(`play`)는 누를 때, 이어지는 소리(`hold`)는 켜 둔 동안 들리고 값을 끄는 대로 바뀐다. 페이지나 탭을 바꾸거나 편집기를 닫으면 꺼진다.
 - **고칠 때 듣기:** 한 번 나는 소리는 값을 고치고 손을 멈추면(0.18초) 저절로 들려준다. 칸을 풀면 조용하다.
@@ -90,7 +90,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `src/editor/objectsView.ts`, `freeCamera.ts` | 오브젝트 모드, 자유 카메라 조작 |
 | `src/editor/hierarchyView.ts` | 하이라키 창 (`HierarchyView`): 무리별 오브젝트 목록, 더하기·복제·지우기 줄, 접기. 고른 것은 `ObjectsView`가 쥔다 |
 | `src/editor/viewBar.ts` | 보기 막대 (`ViewBar`): 그래픽스·추상화 전환, 렌더 모드, 원점 그리드 단추 |
-| `src/editor/sculptView.ts` | 지형 탭: 붓, 붓 원, 획 되돌리기, 지형 파일 저장 ([editor/sculpt.md](editor/sculpt.md)) |
+| `src/editor/sculptView.ts` | 지형 도구: 붓, 붓 원, 획 되돌리기, 지형 파일 저장 ([editor/sculpt.md](editor/sculpt.md)) |
 | `src/editor/sceneList.ts`, `recent.ts` | 시작 화면(씬 목록), 최근 씬 기록 ([editor/sceneList.md](editor/sceneList.md)) |
 | `src/editor/newScene.ts` | 씬 메뉴 아래 새 씬 줄 (`NewSceneForm`, [content/scenes.md](../content/scenes.md)) |
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |
@@ -113,7 +113,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | "같은 값이 main에서도 바뀌었습니다" | 다른 세션·PR이 같은 값을 다르게 바꿨다. 값마다 쓸 쪽을 고르고 계속한다 ([editor/publish.md](editor/publish.md) "main이 앞서 있을 때"). 내가 고친 값이 아니면 ⋯ 서랍의 저장 폴더를 본다 |
 | 저장이 400 "받지 않는 경로" | 튜닝 파일이 콘텐츠 폴더나 그 한 단계 아래 폴더(`src/content/spheres/holo/` 같은 것)에 있지 않다. `defineTuning`의 경로와 파일 자리를 맞춘다 ([editor/tuning.md](editor/tuning.md) "저장 경로") |
 | 값을 바꿔도 화면이 그대로다 | `reload` 값(초원 너울 세기)이면 저장 뒤 **다시 불러오기**. 아니면 그 셰이더가 지금 안 쓰인다 (`(꺼짐)`) |
-| 값을 끌 때 화면이 손보다 늦게 따라온다 | 편집기는 입력 이벤트마다 `tuning.set`을 부르고 콘텐츠의 `onChange`가 그 자리에서 돈다. 셰이더 칸은 이벤트당 1ms 아래이고 셰이더를 다시 컴파일하지 않는다 (초원·메인 페이지, 2026-12-12). 늦으면 `onChange`나 `follow`의 무거운 계산을 의심하고, 콘솔에서 `findTuning(id).set(...)` 앞뒤로 `performance.now()`를 재거나 `?profile`로 프레임 시간을 본다. 무거운 일은 `rebuild`(손을 뗄 때)로 돌리거나 빠르게 고친다 ([abstractView.md](abstractView.md) "함정·한계"). 셰이더 탭은 매 프레임 도는 일이 없고(바뀐 표시는 0.5초마다), 오브젝트 모드 그리기 고리는 프레임당 0.4ms 안팎이다. 후처리 순서를 바꾸면 체인 프로그램 하나를 다시 컴파일한다 (다음 프레임에 한 번 몇 ms) |
+| 값을 끌 때 화면이 손보다 늦게 따라온다 | 편집기는 입력 이벤트마다 `tuning.set`을 부르고 콘텐츠의 `onChange`가 그 자리에서 돈다. 셰이더 칸은 이벤트당 1ms 아래이고 셰이더를 다시 컴파일하지 않는다 (초원·메인 페이지, 2026-12-12). 늦으면 `onChange`나 `follow`의 무거운 계산을 의심하고, 콘솔에서 `findTuning(id).set(...)` 앞뒤로 `performance.now()`를 재거나 `?profile`로 프레임 시간을 본다. 무거운 일은 `rebuild`(손을 뗄 때)로 돌리거나 빠르게 고친다 ([abstractView.md](abstractView.md) "함정·한계"). 셰이더 창은 매 프레임 도는 일이 없고(바뀐 표시는 0.5초마다), 오브젝트 모드 그리기 고리는 프레임당 0.4ms 안팎이다. 후처리 순서를 바꾸면 체인 프로그램 하나를 다시 컴파일한다 (다음 프레임에 한 번 몇 ms) |
 | 저장이나 저장 뒤 화면이 잠깐 멈춘다 | 저장 경로(`tools/tuning/save.mjs`)는 개발 서버 안에서 동기로 돈다. 브랜치는 반영 단추가 쓰는 `info`·`pending`·`publish`에서만 보고, `currentBranch`(`tools/assets/paths.mjs`)는 `HEAD` 파일을 바로 읽는다(`headBranch`). git을 띄우면 Windows에서 요청마다 0.1~0.2초 서버가 멈췄다 (저장 230ms → 8ms, 2026-12-12). 요청마다 git을 띄우는 경로를 더하지 않는다 |
 | 셰이더 값을 바꿔도 안 보인다 | 추상화 모드다. **그래픽스**로 바꾼다 |
 | 후처리·재질 색이 안 보이고 회색·선·무지개색이다 | 렌더 모드가 켜져 있다 (`&render=`). 씬 화면 위 보기 막대에서 **실제**를 고른다 |

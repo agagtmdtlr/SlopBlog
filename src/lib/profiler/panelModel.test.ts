@@ -24,17 +24,18 @@ describe('panelGroups', () => {
     expect(groups.map((g) => [g.title, g.summary])).toEqual([
       ['CPU', '4.0 ms  max 6.1'],
       ['GPU', '5.1 ms  max 7.0'],
+      ['HITCH', '--'],
       ['DRAW', '85 calls  1.2M tri'],
       ['MEM', 'JS 48 MB'],
       ['BATCH', '23  mesh 206'],
       ['LOAD', 'ready 7.50s'],
     ]);
-    expect(groups[5].text).toBe('boot  0.1s');
+    expect(groups[6].text).toBe('boot  0.1s');
   });
 
   it('잴 수 없는 값은 n/a, 아직 없는 값은 --', () => {
     const empty: ProfileStats = { ...base, cpu: null, cpuBusy: null, cpuPressure: null, gpu: null, gpuState: 'unsupported', jsHeap: null, renderer: null };
-    expect(panelGroups(empty).map((g) => g.summary)).toEqual(['--', 'n/a', '--', 'JS n/a']);
+    expect(panelGroups(empty).map((g) => g.summary)).toEqual(['--', 'n/a', '--', '--', 'JS n/a']);
     expect(find({ ...base, gpu: null }, 'gpu').summary).toBe('--');
     expect(find({ ...empty, gpuState: 'none' }, 'draw').summary).toBe('n/a');
   });
@@ -48,9 +49,9 @@ describe('panelGroups', () => {
     expect(group.rows).toMatchObject([
       { name: 'upd', average: '1.0', worst: '2.0', share: 0.25 },
       { name: 'send', average: '3.0', worst: '4.0', share: 0.75 },
-      { name: 'scene', average: '2.0', worst: '3.0', share: 0.5, section: false },
       // 구간에 들지 않은 시간
       { name: 'other', average: '2.0', worst: '', share: 0.5 },
+      { name: 'scene', average: '2.0', worst: '3.0', share: 0.5, section: false },
     ]);
   });
 
@@ -60,8 +61,8 @@ describe('panelGroups', () => {
       cpuSplit: { wait: work(1, 5), update: work(1, 2), send: work(2, 4), gl: work(4.2, 6) },
       sections: [{ name: 'cloth', total: work(2, 3), gl: work(0.5, 1), wait: work(0.1, 1), on: true }],
     }, 'cpu');
-    expect(group.rows!.map((r) => r.name)).toEqual(['wait', 'upd', 'send', 'cloth', 'other']);
-    expect(group.rows![3].extra).toBe('gl 0.5 wait 0.1');
+    expect(group.rows!.map((r) => r.name)).toEqual(['wait', 'upd', 'send', 'other', 'cloth']);
+    expect(group.rows![4].extra).toBe('gl 0.5 wait 0.1');
     expect(cells(group).gl).toBe('4.2 ms');
   });
 
@@ -74,7 +75,7 @@ describe('panelGroups', () => {
       gpuPasses: [{ name: 'scene', total: work(3, 4) }],
     };
     const group = find(stats, 'gpu');
-    expect(cells(group)).toEqual({ canvas: '2560x1600', pixels: '4.1M', upload: '2.0 KB', 'upload max': '4.0 MB', 'late shaders': '2', last: 'toon' });
+    expect(cells(group)).toEqual({ canvas: '2560x1600', pixels: '4.1M', upload: '2.0 KB', 'upload max': '4.0 MB', 'late shaders': '2', last: 'toon', rare: '--', untimed: '0 pass' });
     expect(group.cells!.find((c) => c.name === 'late shaders')!.level).toBe('warn');
     expect(group.rows).toMatchObject([{ name: 'scene', average: '3.0', worst: '4.0', share: 0.75 }]);
   });
@@ -100,15 +101,14 @@ describe('panelGroups', () => {
       ...base,
       hitches: { frames: 600, spanMs: 10_000, p50Ms: 16.7, p95Ms: 33.4, p99Ms: 50.1, maxMs: 66.8, low1Fps: 18.2, overBudget: 0.04, hitches, groups: groupHitches(hitches) },
     }, 'hitch');
-    expect(group).toMatchObject({ summary: '2 in 10s  1% low 18 FPS', level: 'warn', text: 'outside x1 +30.0  winlight x1 +14.1\nlast 30.8 ms: winlight +14.1' });
+    expect(group).toMatchObject({ summary: '2 in 10s  1% low 18 FPS', level: 'warn', lines: ['causes outside x1 +30.0  winlight x1 +14.1', 'last 30.8 ms: winlight +14.1'] });
     expect(cells(group)).toEqual({ p50: '16.7', p95: '33.4', p99: '50.1', max: '66.8', '>33ms': '4%' });
   });
 
-  it('메모리와 그리기 칸: 바이트를 아는 렌더러면 gpu, 선·점은 있을 때만', () => {
+  it('메모리와 그리기 칸: 바이트를 아는 렌더러면 gpu, 선·점', () => {
     const stats = { ...base, renderer: { ...base.renderer!, gpuBytes: 3 * 1048576, lines: 40, points: 2 } };
     expect(find(stats, 'mem').summary).toBe('JS 48 MB  GPU 3.0 MB');
     expect(cells(find(stats, 'draw'))).toMatchObject({ vertices: '3.6M', instances: '12k', lines: '40', points: '2' });
-    expect(cells(find(base, 'draw'))).not.toHaveProperty('lines');
   });
 
   it('그리기 칸: 메인 카메라 목록과 패스마다의 호출·삼각형을 호출이 많은 차례로 적는다', () => {
@@ -123,15 +123,22 @@ describe('panelGroups', () => {
     };
     const group = find({ ...base, renderer }, 'draw');
     expect(cells(group)).toMatchObject({ 'scene items': '337', culled: '14', scene: '337 · 400k tri', 'sun shadow map': '2 · 9000 tri' });
-    expect(cells(group)).not.toHaveProperty('waiting');
-    expect(cells(group)).not.toHaveProperty('post.blur');
-    const names = (group.cells ?? []).map((c) => c.name);
-    expect(names.indexOf('scene')).toBeLessThan(names.indexOf('sun shadow map'));
+    expect(cells(group)).toMatchObject({ waiting: '0', 'post.blur': '0 · 0 tri' });
+    // 목록이 없으면 칸은 남기고 --
+    expect(cells(find(base, 'draw'))).toMatchObject({ 'scene items': '--', culled: '--', waiting: '--' });
   });
 
   it('여러 줄 글은 첫 줄이 요약, 나머지가 본문이다', () => {
     expect(find({ ...base, notes: [['CULL', 'culling ON\nall 1 / 2\n  x']] }, 'note:CULL')).toMatchObject({ summary: 'culling ON', text: 'all 1 / 2\n  x' });
   });
+});
+
+it('값이 없어도 칸과 줄 수가 그대로다', () => {
+  const count = (stats: ProfileStats, id: string) => [find(stats, id).cells!.length, find(stats, id).lines?.length];
+  const none: ProfileStats = { ...base, cpuBusy: null, cpuPressure: null, gpu: null };
+  const hitches = { frames: 1, spanMs: 1, p50Ms: 1, p95Ms: 1, p99Ms: 1, maxMs: 1, low1Fps: 1, overBudget: 0, hitches: [], groups: [] };
+  const full: ProfileStats = { ...base, untimedPasses: 2, resolution: { width: 1, height: 1 }, device: { uploadAverageBytes: 1, uploadWorstBytes: 1, latePipelines: 1, lastLatePipeline: 'x' }, hitches };
+  for (const id of ['cpu', 'gpu', 'hitch']) expect(count(none, id)).toEqual(count(full, id));
 });
 
 describe('설명', () => {
@@ -161,7 +168,7 @@ describe('설명', () => {
       notes: [['CULL', 'on']],
       descriptions: new Map([['cloth', '천 계산.'], ['retro', '레트로 효과.'], ['CULL', '컬링.']]),
     };
-    expect(find(stats, 'cpu').rows![0].help).toMatch(/^천 계산\. 누르면/);
+    expect(find(stats, 'cpu').rows!.find((r) => r.name === 'cloth')!.help).toMatch(/^천 계산\. 누르면/);
     expect(find(stats, 'gpu').rows![0].help).toMatch(/^레트로 효과\./);
     expect(find(stats, 'note:CULL').help).toBe('컬링.');
   });

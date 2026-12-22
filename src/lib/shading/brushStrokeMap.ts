@@ -100,13 +100,45 @@ export function drawBrushStrokeValues(size = BRUSH_MAP_SIZE, seed = BRUSH_SEED):
   return out;
 }
 
-/** RGBA 8비트 픽셀 (모든 채널 같은 값, `DataTexture`로 올린다) */
+/** 기울기 채널의 눈금: 이웃 픽셀 차이에 곱해 -1~1로 자른다 */
+const SLOPE_SCALE = 8;
+/** 기울기를 뽑기 전 두께를 고르는 반폭 (픽셀, 가로·세로). 털 한 올이 아니라 털 다발이 도드라져 점 잡티가 없다 */
+const BUNDLE = [5, 2] as const;
+
+/** 가로·세로로 평균 낸 그림 (가장자리가 이어진다) */
+function smooth(values: Float32Array, size: number, [rx, ry]: readonly [number, number]): Float32Array {
+  const pass = (from: Float32Array, radius: number, step: 'x' | 'y') => {
+    const out = new Float32Array(from.length);
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        let sum = 0;
+        for (let i = -radius; i <= radius; i++) {
+          const px = step === 'x' ? (x + i + size) % size : x;
+          const py = step === 'y' ? (y + i + size) % size : y;
+          // 가운데가 무거운 세모 무게
+          sum += from[py * size + px] * (radius + 1 - Math.abs(i));
+        }
+        out[y * size + x] = sum / ((radius + 1) * (radius + 1));
+      }
+    return out;
+  };
+  return pass(pass(values, rx, 'x'), ry, 'y');
+}
+
+/**
+ * RGBA 8비트 픽셀 (`DataTexture`로 올린다). R은 붓결 값, G·B는 물감 두께(붓결 값)의 가로(u)·세로(v) 기울기다 (128이 평평, 붓결 노멀).
+ * 기울기는 밉맵에서 저절로 평평해져 멀리서 반짝이지 않는다.
+ */
 export function drawBrushStrokeMap(size = BRUSH_MAP_SIZE, seed = BRUSH_SEED): Uint8Array {
   const values = drawBrushStrokeValues(size, seed);
+  const thickness = smooth(values, size, BUNDLE);
   const pixels = new Uint8Array(size * size * 4);
   for (let k = 0; k < values.length; k++) {
-    const v = Math.round(values[k] * 255);
-    pixels.set([v, v, v, 255], k * 4);
+    const x = k % size;
+    const y = (k - x) / size;
+    const at = (px: number, py: number) => thickness[((py + size) % size) * size + ((px + size) % size)];
+    const slope = (difference: number) => 128 + Math.round(Math.max(-1, Math.min(1, difference * 0.5 * SLOPE_SCALE)) * 127);
+    pixels.set([Math.round(values[k] * 255), slope(at(x + 1, y) - at(x - 1, y)), slope(at(x, y + 1) - at(x, y - 1)), 255], k * 4);
   }
   return pixels;
 }
