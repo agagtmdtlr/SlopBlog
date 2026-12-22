@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Camera } from '../../../lib/scene';
 import { DESK_LAYOUT } from './deskLayout';
 import LAYOUT_DATA from './layout.json';
 import { BODY, MODEL_SCALE, POSE } from './layout';
@@ -177,19 +177,21 @@ describe('포켓 다이어리', () => {
 
   it('메인 카메라 화면 안에 보인다', () => {
     const { camera: c } = LAYOUT_DATA as { camera: { fovY: number; position: number[]; target: number[] } };
-    const camera = new PerspectiveCamera(c.fovY, 16 / 9, 0.1, 200);
-    camera.position.set(c.position[0], c.position[1], c.position[2]);
-    camera.lookAt(c.target[0], c.target[1], c.target[2]);
-    camera.updateMatrixWorld();
+    const camera = new Camera();
+    camera.fovY = (c.fovY * Math.PI) / 180;
+    camera.near = 0.1;
+    camera.far = 200;
+    camera.position = [c.position[0], c.position[1], c.position[2]];
+    camera.target = [c.target[0], c.target[1], c.target[2]];
+    camera.update(16 / 9);
     const floorZ = -BODY.depth * MODEL_SCALE - 0.002;
     const z = floorZ + diaryTop();
     for (const corner of diaryCorners()) {
       const d = toDesk('diary', corner.x, corner.y);
       // 책상 판 → 월드 (뿌리는 x축으로 −tiltX 돌았다)
-      const world = new Vector3(d.x, d.y * Math.cos(POSE.tiltX) + z * Math.sin(POSE.tiltX), -d.y * Math.sin(POSE.tiltX) + z * Math.cos(POSE.tiltX));
-      const ndc = world.project(camera);
-      expect(Math.abs(ndc.x), `x ${ndc.x.toFixed(2)}`).toBeLessThan(0.95);
-      expect(Math.abs(ndc.y), `y ${ndc.y.toFixed(2)}`).toBeLessThan(0.95);
+      const [x, y] = camera.viewProjection.transformPoint([d.x, d.y * Math.cos(POSE.tiltX) + z * Math.sin(POSE.tiltX), -d.y * Math.sin(POSE.tiltX) + z * Math.cos(POSE.tiltX)]);
+      expect(Math.abs(x), `x ${x.toFixed(2)}`).toBeLessThan(0.95);
+      expect(Math.abs(y), `y ${y.toFixed(2)}`).toBeLessThan(0.95);
     }
   });
 });

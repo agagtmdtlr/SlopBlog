@@ -55,7 +55,6 @@ interface FieldView {
  */
 export const spheresContent: ContentDefinition = {
   id: 'spheres',
-  engines: ['gpu'],
   async preload() {
     gpuGraphics ??= await import('./graphics/gpu/spheresGpuScene');
   },
@@ -93,14 +92,12 @@ class SpheresContent implements ContentInstance {
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(ctx: RuntimeContext) {
-    const graphics = ctx.graphics;
     // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT));
     this.controls = ctx.own(new WalkFlyControls(ctx));
     this.pointer = ctx.own(new PointerControls(ctx));
     ctx.own(new AimDot(ctx));
     this.canvas = ctx.canvas;
-    graphics.setSkybox(null);
     this.field = buildField();
     this.view = gpuView(ctx, this.field, this.wake);
     // 배치 값을 편집기에서 바꾸면 새로 뿌린다. 도는 빠르기(spinMax)는 다시 뿌리지 않고 다음 프레임에 보인다.

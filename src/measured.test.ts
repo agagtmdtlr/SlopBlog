@@ -61,7 +61,7 @@ describe('프로파일러가 재는 길', () => {
       return index;
     };
     const begin = at('profiler.beginFrame()');
-    for (const work of ['this.loop.advance(', 'content.render(', 'content.draw', 'renderContext.render(']) expect(at(work), work).toBeGreaterThan(begin);
+    for (const work of ['this.loop.advance(', 'content.render(', 'renderContext.render(']) expect(at(work), work).toBeGreaterThan(begin);
     expect(frame).toMatch(/finally\s*\{\s*profiler\.endFrame\(\)/);
   });
 });

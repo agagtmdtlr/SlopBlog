@@ -9,15 +9,14 @@ import { ScreenPassList } from '../../lib/shading/post';
 import type { SponzaGpuScene } from './graphics/gpu/sponzaGpuScene';
 import { clothEnabled } from './look';
 import { SPONZA_PASS_OPTIONS, SPONZA_TUNING, TUNED } from './tuning';
+import type { ScreenPass } from '../../lib/render';
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/sponzaGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
 /** 후처리 모듈 하나 */
-interface SponzaPass {
-  readonly name: string;
+interface SponzaPass extends ScreenPass {
   tick?(time: { clock: number; scene: number }): void;
-  dispose(): void;
 }
 
 /**
@@ -27,7 +26,6 @@ interface SponzaPass {
  */
 export const sponzaContent: ContentDefinition = {
   id: 'sponza',
-  engines: ['gpu'],
   async preload() {
     if (!gpuGraphics) {
       const [scene, post] = await Promise.all([import('./graphics/gpu/sponzaGpuScene'), import('../../lib/shading/post/gpu')]);
@@ -85,7 +83,6 @@ class SponzaContent implements ContentInstance {
     // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
     ctx.own(new PlayScreen(ctx.session));
     this.controls = ctx.own(new WalkFlyControls(ctx));
-    graphics.setSkybox(null);
     this.camera.yaw = SPONZA_START.yaw;
     this.camera.pitch = SPONZA_START.pitch;
     const render = graphics.renderContext;
@@ -120,11 +117,11 @@ class SponzaContent implements ContentInstance {
       setTone(this.hdr);
     };
     ctx.own(this.passes);
-    graphics.setScreenPasses(chain() as never);
+    graphics.setScreenPasses(chain());
     applyTone();
     ctx.own(
       SPONZA_TUNING.onChange(() => {
-        graphics.setScreenPasses(chain() as never);
+        graphics.setScreenPasses(chain());
         applyTone();
       }, 'post', 'chain'),
     );

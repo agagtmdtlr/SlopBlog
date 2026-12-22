@@ -7,21 +7,21 @@
 
 ## 한눈에
 
-- three.js의 객체 단위 컬링(`frustumCulled`)은 인스턴스 하나하나를 거르지 못한다. 그래서 구를 격자 칸으로 묶어 칸 단위로 거르고, 보이는 구간만 인스턴스 버퍼에 모은다.
+- 객체 단위 컬링(옛 three.js `frustumCulled`, render 층의 노드 고르기)은 인스턴스 하나하나를 거르지 못한다. 그래서 구를 격자 칸으로 묶어 칸 단위로 거르고, 보이는 구간만 인스턴스 버퍼에 모은다.
 - GPU와 DOM에 의존하지 않는다. 쓰는 곳은 구체 들판·홀로그램 들판의 `content/spheres/graphics/gpu/spheresGpuScene.ts`(구는 구간째 복사, 도형은 여러 메시를 감싸는 구로 한 격자에 묶고 종류별 버퍼에 나눠 담기)다 ([content/spheres.md](../content/spheres.md)).
 
 ## 파일
 
 | 자리 | 하는 일 |
 |---|---|
-| `frustum.ts` | `lib/math/frustum.ts`의 `Frustum`을 다시 내보낸다 (단계 2에서 옮겼다, [math.md](math.md)). 투영 × 뷰 행렬에서 면 여섯 개를 뽑고(`setFromMatrix`, gpu 길 행렬이면 깊이 범위 `'webgpu'`), 상자(`containsBox` → `Containment.Outside`·`Inside`·`Partial`, `intersectsBox`)와 구(`intersectsSphere`)를 검사한다 |
+| `frustum.ts` | `lib/math/frustum.ts`의 `Frustum`을 다시 내보낸다 (단계 2에서 옮겼다, [math.md](math.md)). 투영 × 뷰 행렬에서 면 여섯 개를 뽑고(`setFromMatrix`, render 층 카메라 행렬이면 깊이 범위 `'webgpu'`), 상자(`containsBox` → `Containment.Outside`·`Inside`·`Partial`, `intersectsBox`)와 구(`intersectsSphere`)를 검사한다 |
 | `chunkGrid.ts` | `ChunkGrid`: 구를 격자 칸으로 묶어 칸 단위로 거른다. `VisibleRanges`: 보이는 연속 구간 목록과 수 |
 | `index.ts` | 위를 다시 내보낸다 |
 | `culling.test.ts` | 면 뽑기, 상자·구 검사, 칸 컬링 = 하나씩 검사한 결과, 구간 합치기, 빈 입력 |
 
 ## 규약
 
-- **행렬:** 열 우선 16개(`lib/math`의 `Mat4`, three.js `Matrix4.elements`와 같다), WebGL 클립 공간(z가 -w~w). 면은 `(nx, ny, nz, d)`이고 법선은 안쪽을 향하며 정규화돼 있다. 점 p가 안쪽이면 `n·p + d >= 0`이다.
+- **행렬:** 열 우선 16개(`lib/math`의 `Mat4`, three.js `Matrix4.elements`와 같다), 기본은 WebGL 클립 공간(z가 -w~w), render 층 행렬이면 `'webgpu'`(0~w). 면은 `(nx, ny, nz, d)`이고 법선은 안쪽을 향하며 정규화돼 있다. 점 p가 안쪽이면 `n·p + d >= 0`이다.
 - **구 배열:** 구마다 `(x, y, z, 반지름)` 4개의 `Float32Array`.
 - **정렬:** `ChunkGrid`는 만들 때 구를 칸 순서로 다시 늘어놓는다(세는 정렬). 정렬한 배열은 `spheres`, 정렬 자리 → 원래 번호는 `order`다. 구에 딸린 값(색 등)은 쓰는 쪽이 `order`로 같은 순서로 늘어놓는다.
 - **칸:** 한 변은 만들 때 정하고 빈 칸은 버린다. 칸 상자는 그 칸 구들의 반지름까지 감싼다.

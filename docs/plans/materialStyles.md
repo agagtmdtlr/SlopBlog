@@ -3,7 +3,8 @@
 참고 그림 한 장(별 모양 캐릭터에 재질 아홉 가지)을 이 저장소의 셰이딩으로 만들 수 있는지 본 검토와 용어집이다 (2026-12-16 사용자 요청). 구현 첫 판은 [content/materials.md](../content/materials.md).
 
 - **기준:** main `8eeaa6d` (2026-12-16), `three` 0.187
-- **규칙:** [rules.md](../rules.md)의 "공용 셰이더", "three.js", "문서". 먼저 읽을 문서: [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md)
+- **WebGPU 포팅 뒤 (2026-12-22):** 이 검토는 three.js·TSL 때의 것이다. 아홉 재질은 단계 6에 WGSL 재질 타입으로 옮겼고([content/materials.md](../content/materials.md)), TSL(`lib/shading/node/`, 노드 재질)은 단계 8e에 지웠다. 아래 three 내장 재질 대안은 지금 쓸 수 없다.
+- **규칙:** [rules.md](../rules.md)의 "공용 셰이더", "WebGPU", "문서". 먼저 읽을 문서: [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md)
 - **결론:** 아홉 가지 모두 만들 수 있다. 새 렌더러 기능은 필요 없고, 새 스타일 세 가지 부품(뒷배경 읽기, 가장자리 빛, 광택 껍데기)을 더하면 된다. 메시는 구·둥근 큐브로 충분하다.
 
 ## 그림 읽기

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Box3, Euler, Matrix4, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
+import { Box3, Euler, Matrix4, Vector3 } from '../math';
 import {
   boxCorners,
   boxSize,
@@ -42,23 +42,25 @@ import {
   type Vec3,
 } from '.';
 
-/** 원점을 +z에서 보는 카메라의 투영 × 뷰 행렬 (three.js로 만들어 같은 꼴인지 본다) */
+/**
+ * 원점을 +z에서 보는 카메라의 투영 × 뷰 행렬 (three.js `PerspectiveCamera(40, 1.5, 0.1, 100)`과 같은 꼴: 위쪽 +y, 깊이 −1~1).
+ * `lib/math` `Matrix4`는 three판과 같은 값이다 (`lib/math/classes.test.ts`).
+ */
 function viewProjectionOf(position: [number, number, number], target: [number, number, number] = [0, 0, 0]) {
-  const camera = new PerspectiveCamera(40, 1.5, 0.1, 100);
-  camera.position.set(...position);
-  camera.lookAt(...target);
-  camera.updateMatrixWorld();
-  camera.updateProjectionMatrix();
-  return { camera, elements: new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements };
+  const camera = { near: 0.1, projection: new Matrix4().makePerspective((40 * Math.PI) / 180, 1.5, 0.1, 100, 'webgl'), view: new Matrix4().makeView(position, target, [0, 1, 0]) };
+  return { camera, elements: Array.from(new Matrix4().multiplyMatrices(camera.projection, camera.view).elements) };
 }
+
+/** 점을 행렬로 옮긴다 (w로 나눈다, three `Vector3.applyMatrix4`) */
+const apply = (m: Matrix4, p: Vector3): Vector3 => new Vector3().fromArray(m.transformPoint(p.toTuple()));
 
 const box = (min: [number, number, number], max: [number, number, number]): Aabb => ({ min, max });
 
 describe('고르기 계산', () => {
-  it('역행렬은 three.js와 같다', () => {
+  it('역행렬은 three.js와 같다 (three판과 같은 값인 lib/math로 본다)', () => {
     const { elements } = viewProjectionOf([1, 2, 5]);
     const ours = invert4(elements)!;
-    const theirs = new Matrix4().fromArray(elements).invert().elements;
+    const theirs = Matrix4.from(elements).invert().elements;
     ours.forEach((v, i) => expect(v).toBeCloseTo(theirs[i], 6));
     expect(invert4(new Array(16).fill(0))).toBeNull();
   });
@@ -73,7 +75,7 @@ describe('고르기 계산', () => {
   it('화면의 한 점에서 나간 광선은 그 점에 투영되는 물체를 지난다', () => {
     const { elements } = viewProjectionOf([2, 3, 6], [0, 0.5, 0]);
     const point = new Vector3(0.7, -0.4, 1.1);
-    const ndc = point.clone().applyMatrix4(new Matrix4().fromArray(elements));
+    const ndc = apply(Matrix4.from(elements), point);
     const ray = rayFromScreen(elements, ndc.x, ndc.y)!;
     const toPoint = point.clone().sub(new Vector3(...ray.origin));
     const along = toPoint.dot(new Vector3(...ray.direction));
@@ -108,25 +110,23 @@ describe('고르기 계산', () => {
     const width = 800;
     const height = 500;
     const { camera } = viewProjectionOf([2, 3, 6], [0, 0.5, 0]);
-    const ortho = new OrthographicCamera(-3, 3, 2, -2, 0.1, 50);
-    ortho.position.set(1, 2, 8);
-    ortho.lookAt(0, 0, 0);
-    ortho.updateMatrixWorld();
+    // 직교: three.js `OrthographicCamera(-3, 3, 2, -2, 0.1, 50)`을 (1, 2, 8)에서 원점으로 돌린 것과 같다
+    const ortho = { projection: new Matrix4().makeOrthographic(-3, 3, 2, -2, 0.1, 50, 'webgl'), view: new Matrix4().makeView([1, 2, 8], [0, 0, 0], [0, 1, 0]) };
     for (const view of [camera, ortho]) {
-      const projection = new Matrix4().multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse);
+      const projection = new Matrix4().multiplyMatrices(view.projection, view.view);
       const point = new Vector3(0.7, -0.4, 1.1);
-      const ndc = point.clone().applyMatrix4(projection);
-      const windowed = new Matrix4().fromArray(pickWindow(ndc.x, ndc.y, width, height)).multiply(projection);
-      const centered = point.clone().applyMatrix4(windowed);
+      const ndc = apply(projection, point);
+      const windowed = Matrix4.from(pickWindow(ndc.x, ndc.y, width, height)).multiply(projection);
+      const centered = apply(windowed, point);
       expect(centered.x).toBeCloseTo(0, 6);
       expect(centered.y).toBeCloseTo(0, 6);
       // 깊이는 그대로다 (앞뒤 가리기가 같다)
       expect(centered.z).toBeCloseTo(ndc.z, 9);
       // 반 픽셀 안은 창 안, 한 픽셀 옆은 창 밖
-      const inside = new Vector3(ndc.x + 0.9 / width, ndc.y - 0.9 / height, ndc.z).applyMatrix4(new Matrix4().copy(projection).invert());
-      const beside = new Vector3(ndc.x + 2.5 / width, ndc.y, ndc.z).applyMatrix4(new Matrix4().copy(projection).invert());
-      const a = inside.applyMatrix4(windowed);
-      const b = beside.applyMatrix4(windowed);
+      const inside = apply(projection.clone().invert(), new Vector3(ndc.x + 0.9 / width, ndc.y - 0.9 / height, ndc.z));
+      const beside = apply(projection.clone().invert(), new Vector3(ndc.x + 2.5 / width, ndc.y, ndc.z));
+      const a = apply(windowed, inside);
+      const b = apply(windowed, beside);
       expect(Math.abs(a.x) <= 1 && Math.abs(a.y) <= 1).toBe(true);
       expect(Math.abs(b.x)).toBeGreaterThan(1);
     }
@@ -156,36 +156,37 @@ describe('고르기 계산', () => {
   it('제 좌표 상자 + 행렬: 기운 판 위의 얇은 상자는 가운데가 월드, 크기가 판 좌표다', () => {
     // x축으로 60도 기운 판 위, 판 좌표 z 0~0.05의 얇은 판
     const tilt = new Matrix4().makeRotationX(-Math.PI / 3).setPosition(0, 0, -1);
-    const thin = { min: [-1, -1, 0] as const, max: [1, 1, 0.05] as const, matrix: tilt.elements };
-    const center = new Vector3(0, 0, 0.025).applyMatrix4(tilt);
-    // 같은 판을 월드 축 상자로 감싸면 훨씬 두껍다 (그래서 표시 상자는 제 좌표로 준다)
-    const world = new Box3(new Vector3(-1, -1, 0), new Vector3(1, 1, 0.05)).applyMatrix4(tilt);
-    expect(world.getSize(new Vector3()).z).toBeGreaterThan(1.5);
+    const thin = { min: [-1, -1, 0] as const, max: [1, 1, 0.05] as const, matrix: Array.from(tilt.elements) };
+    const center = apply(tilt, new Vector3(0, 0, 0.025));
+    // 같은 판을 월드 축 상자로 감싸면 훨씬 두껍다 (그래서 표시 상자는 제 좌표로 준다): 꼭짓점 여덟을 옮겨 감싼다 (three `Box3.applyMatrix4`)
+    const world = new Box3();
+    for (const corner of boxCorners(box([-1, -1, 0], [1, 1, 0.05]))) world.expandByPoint(...tilt.transformPoint(corner));
+    expect(world.getSize()[2]).toBeGreaterThan(1.5);
     const { size, center: c } = boxSize(thin);
     expect(size[2]).toBeCloseTo(0.05);
     expect(c[1]).toBeCloseTo(center.y, 6);
     expect(c[2]).toBeCloseTo(center.z, 6);
   });
 
-  it('행렬 곱은 three.js와 같고, 행렬 있는 상자도 화면에 옮긴다', () => {
+  it('행렬 곱은 three.js와 같고 (three판과 같은 값인 lib/math로 본다), 행렬 있는 상자도 화면에 옮긴다', () => {
     const a = new Matrix4().makeRotationY(0.4).setPosition(1, 2, 3);
     const b = new Matrix4().makeScale(2, 3, 4).setPosition(-1, 0, 1);
-    const ours = multiply4(a.elements, b.elements);
+    const ours = multiply4(Array.from(a.elements), Array.from(b.elements));
     const theirs = a.clone().multiply(b).elements;
     ours.forEach((v, i) => expect(v).toBeCloseTo(theirs[i], 9));
     const { elements } = viewProjectionOf([0, 0, 5]);
-    const moved = { min: [-0.2, -0.2, -0.2] as const, max: [0.2, 0.2, 0.2] as const, matrix: new Matrix4().makeTranslation(0.5, 0, 0).elements };
+    const moved = { min: [-0.2, -0.2, -0.2] as const, max: [0.2, 0.2, 0.2] as const, matrix: Array.from(new Matrix4().makeTranslation(0.5, 0, 0).elements) };
     const lines = projectBoxEdges(moved, elements, 300, 200);
     expect(Math.min(...lines.flatMap(([x0, , x1]) => [x0, x1]))).toBeGreaterThan(150);
   });
 
-  it('three.js Box3와 같은 꼭짓점·크기를 쓴다', () => {
+  it('three.js Box3와 같은 꼭짓점·크기를 쓴다 (three판과 같은 값인 lib/math Box3로 본다)', () => {
     const b = box([0, 1, 2], [3, 5, 7]);
     expect(boxCorners(b)).toHaveLength(8);
-    const three = new Box3(new Vector3(...b.min), new Vector3(...b.max));
+    const three = new Box3().set([...b.min], [...b.max]);
     const { size, center } = boxSize(b);
-    expect(size).toEqual(three.getSize(new Vector3()).toArray());
-    expect(center).toEqual(three.getCenter(new Vector3()).toArray());
+    expect(size).toEqual(three.getSize());
+    expect(center).toEqual(three.getCenter());
   });
 });
 
@@ -232,7 +233,7 @@ describe('편집 장면 등록부', () => {
 
 describe('기준 자리 옮기기', () => {
   // 눕힌 책상 판처럼 x축으로 기울고 위로 0.5 올라간 판
-  const frame = new Matrix4().makeRotationFromEuler(new Euler(-1.1, 0, 0)).setPosition(0, 0.5, 0).elements;
+  const frame = Array.from(new Matrix4().makeRotationFromEuler(new Euler(-1.1, 0, 0)).setPosition(0, 0.5, 0).elements);
 
   it('광선이 기운 판에 닿는 판 좌표를 구한다', () => {
     const [target] = framePoints(frame, [[1.2, -0.7]]);
@@ -285,7 +286,7 @@ describe('기준 자리 옮기기', () => {
 
   it('기준 자리 좌표계는 판 위 자리로 옮기고 돌린 것이다', () => {
     const local = new Matrix4().makeRotationZ(0.7).setPosition(1, -2, 0);
-    const expected = new Matrix4().fromArray(frame).multiply(local).elements;
+    const expected = Matrix4.from(frame).multiply(local).elements;
     placementFrame(frame, [1, -2, 0.7, 3, 0]).forEach((v, i) => expect(v).toBeCloseTo(expected[i], 9));
   });
 });
@@ -341,7 +342,7 @@ describe('구 표면 기준 자리', () => {
   });
 
   it('공간 묶음: 판은 판 좌표, 구는 월드 점이고 기준 자리 좌표계가 같은 꼴이다', () => {
-    const plane = { kind: 'plane', frame: new Matrix4().makeTranslation(1, 2, 3).toArray() } as const;
+    const plane = { kind: 'plane', frame: Array.from(new Matrix4().makeTranslation(1, 2, 3).elements) } as const;
     close(spaceHit(plane, { origin: [1.5, 2.5, 10], direction: [0, 0, -1] }) ?? [], [0.5, 0.5, 0]);
     close(spacePointToWorld(plane, [0.5, 0.5, 0]), [1.5, 2.5, 3]);
     close(placementFrameIn(plane, [0.5, 0.5, 0, 1, 0]), placementFrame(plane.frame, [0.5, 0.5, 0, 1, 0]));

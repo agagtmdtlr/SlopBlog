@@ -58,7 +58,6 @@ export function sceneContent(id: string, data: unknown): ContentDefinition {
   const tuning: SceneTuning = defineTuning(id, file.replace(/scene\.json$/, 'tuning.json'), scenePages(scene, file, book), {}, { look: SCENE_LOOK });
   return {
     id,
-    engines: ['gpu'],
     async preload() {
       gpuGraphics ??= await import('./graphics/gpu/sceneGpuScene');
     },
@@ -125,7 +124,6 @@ class SceneRunner implements ContentInstance {
   ) {
     ctx.own(new PlayScreen(ctx.session, screenText(title), CONTROLS));
     this.pointer = ctx.own(new PointerControls(ctx));
-    ctx.graphics.setSkybox(null);
     const render = ctx.graphics.renderContext;
     if (!gpuGraphics || !render) throw new Error('scenes: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const scene = new gpuGraphics.SceneGpuScene(render, () => tuning.values.ground);

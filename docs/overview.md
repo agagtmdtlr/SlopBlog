@@ -13,13 +13,13 @@
 - **메인 페이지:** 해 질 녘 방의 책상 3D 장면. CRT 모니터와 휴대용 게임기에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([content/home.md](content/home.md)).
 - **콘텐츠 (`?content=<id>`):** 잔디가 바람에 눕는 초원([content/meadow.md](content/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판과 그 홀로그램판([content/spheres.md](content/spheres.md)), Crytek Sponza를 PBR로 둘러보는 씬([content/sponza.md](content/sponza.md)), 소시지 캐릭터를 돌려 보고 노는 공간([content/sausage.md](content/sausage.md)), Rapier로 상자를 쌓고 공을 던지는 시험([content/boxStack.md](content/boxStack.md)), 스타일 재질 아홉 가지를 늘어놓은 재질 격자([content/materials.md](content/materials.md)), 돌·풀·버섯과 한 몸이 된 게임기([content/overgrown.md](content/overgrown.md)), 붓으로 땅을 빚는 작은 구 행성([content/planet.md](content/planet.md)), 편집기에서 만드는 데이터 씬([content/scenes.md](content/scenes.md)). 지운 콘텐츠는 [content/removed.md](content/removed.md).
 - **새 콘텐츠:** 씬이든 게임이든 실행 틀 위의 콘텐츠 하나로 더한다 ([engine/architecture.md](engine/architecture.md)).
-- **지원 환경:** 조작은 PC 브라우저의 키보드·마우스 전용이고 터치 조작은 없다 (2026-12-12 사용자 결정, [engine/input.md](engine/input.md)). 메인 페이지는 휴대폰에서도 열고 성능을 잰다 (아래 "공용 한계"의 성능). WebGPU도 WebGL2도 없으면 안내 화면.
+- **지원 환경:** 조작은 PC 브라우저의 키보드·마우스 전용이고 터치 조작은 없다 (2026-12-12 사용자 결정, [engine/input.md](engine/input.md)). 메인 페이지는 휴대폰에서도 열고 성능을 잰다 (아래 "공용 한계"의 성능). WebGPU가 없으면 안내 화면 (메인 페이지만 그래픽 없이 연다).
 
 ## 기술 구성
 
 | 항목 | 내용 |
 |---|---|
-| 그래픽스 | three.js가 그린다. 렌더러는 `WebGPURenderer` 하나이고 WebGPU·WebGL2는 three.js가 고른다. 셰이더는 TSL로 직접 쓰고 three.js가 WGSL·GLSL로 바꾼다. three.js와 우리 코드가 맡는 것은 [engine/rendering.md](engine/rendering.md) "three.js와 우리 코드의 경계". 공용 셰이더와 후처리는 `lib/shading/` ([lib/shading.md](lib/shading.md), [lib/screenPass.md](lib/screenPass.md)) |
+| 그래픽스 | WebGPU를 직접 부른다 (그래픽 라이브러리 없음, three.js는 2026-12-22 WebGPU 포팅 단계 8에 지웠다). gpu 층 `lib/gpu/`, render 층 `lib/render/`, scene 데이터 `lib/scene/` 등으로 나뉘고 셰이더는 WGSL로 쓴다. 층마다 맡는 일은 [engine/rendering.md](engine/rendering.md) "층과 맡는 일". 공용 셰이더와 후처리는 `lib/shading/` ([lib/shading/wgsl.md](lib/shading/wgsl.md), [lib/screenPass.md](lib/screenPass.md)) |
 | 물리 | 강체 물리 엔진 Rapier(WASM), 쓰는 콘텐츠만 내려받는다 ([lib/rapier.md](lib/rapier.md)) |
 | 개발 도구 | TypeScript, Vite, Vitest. 편집기 패널은 lil-gui (npm 개발 의존성, 개발 서버에서만) |
 | 리소스 | 그림·모델·영상은 git이 아니라 Cloudflare R2에 두고 `assets/manifest.json`으로 부른다 ([tools/assets.md](tools/assets.md)) |
@@ -38,7 +38,7 @@ npm run view                    # 이 폴더를 배포본과 같은 빌드로 �
 npm run demo -- [PR 번호]       # 열린 PR을 빌드해 편집기 없이 보기 (4173, 번호가 없으면 가장 최근 PR)
 npm test                        # 테스트 전부
 npm run test:only <이름…>       # 테스트 프로젝트 몇 개만 (이름 없이 치면 목록)
-npm run test:gpu                # 실제 WebGPU(Dawn)로 셰이더 컴파일·두 길 픽셀 비교 (준비: docs/lib/render/post.md "확인")
+npm run test:gpu                # 실제 WebGPU(Dawn)로 셰이더 컴파일·기록값 픽셀 비교 (준비: docs/lib/render/post.md "확인")
 npm run doc -- <문서> ["<절>"]  # 문서 목차나 한 절만 (map은 코드 지도, dev/reading.md)
 npm run build                   # 타입 검사 뒤 dist/ 생성
 npm run preview                 # 빌드 결과 미리 보기 (4173)
@@ -54,7 +54,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 | `src/main.ts` | 진입점: 실행 틀에 `?content=`의 콘텐츠를 올린다(없으면 메인 페이지). 개발 서버에서는 편집기를 붙인다 |
 | `src/runtime/` | 실행 틀: 프레임 고리, 놀이 상태, 원시 입력, 고정 간격, 렌더러, 조작·화면 모듈. 어떤 콘텐츠가 있는지 모른다 ([engine/architecture.md](engine/architecture.md)) |
 | `src/content/` | 콘텐츠: `home/`(메인 페이지), `meadow/`, `spheres/`(`holo/` 포함), `sponza/`, `box-stack/`, `sausage/`, `materials/`, `overgrown/`, `planet/`, `scenes/`(편집기에서 만든 씬 파일과 씬 실행기). 등록부 `index.ts` |
-| `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `heightField/`, `profiler/`, `culling/`, `cloth/`, `assets/`, `save/`, `storage/`, `resourceCache/`, `ransomText/`, `titleCard/`, `character/`, `camera/`, `physics/`, `rapier/`, `math/`, `tv/`, `linkMap/`, `contentFrame/`, `handheld/`, `gpu/`(순수 WebGPU 길, 포팅 중), `geometry/`·`texture/`(포팅의 scene 층 데이터) |
+| `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `heightField/`, `profiler/`, `culling/`, `cloth/`, `assets/`, `save/`, `storage/`, `resourceCache/`, `ransomText/`, `titleCard/`, `character/`, `camera/`, `physics/`, `rapier/`, `math/`, `tv/`, `linkMap/`, `contentFrame/`, `handheld/`, `gpu/`(gpu 층), `render/`(render 층), `scene/`·`geometry/`·`texture/`·`gltf/`(scene 데이터) |
 | `src/editorMain.ts`, `editor.html` | 편집기 시작 화면(씬 목록)의 입구, 개발 전용 ([tools/editor/sceneList.md](tools/editor/sceneList.md)) |
 | `src/editor/` | 셰이더·오브젝트 편집기, 개발 전용 ([tools/editor.md](tools/editor.md)) |
 | `src/layout/` | 편집기의 추상화 보기, 개발 전용 ([tools/abstractView.md](tools/abstractView.md)) |
@@ -89,4 +89,4 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 |---|---|
 | 성능 | 모바일 목표는 30fps (2026-12-14 사용자 결정). 메인 페이지 모바일 측정과 병목 기록은 [lib/profiler/bottlenecks.md](lib/profiler/bottlenecks.md), 휴대폰 로딩 5초 계획은 [plans/progressiveLoad.md](plans/progressiveLoad.md). 내장 그래픽 PC는 재지 않았다 |
 | 리소스 주소 | R2의 r2.dev 개발 주소라 요청 수 제한이 있고 CDN 캐시를 거치지 않는다 ([tools/r2.md](tools/r2.md)) |
-| 확인 못 한 것 | 실제 키보드·마우스 포인터 잠금, WebGPU·WebGL2 모두 없을 때의 안내 화면 |
+| 확인 못 한 것 | 실제 키보드·마우스 포인터 잠금, WebGPU가 없을 때의 안내 화면 |

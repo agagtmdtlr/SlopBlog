@@ -1,6 +1,6 @@
 # WebGL 측정 (lib/profiler)
 
-three.js `WebGLRenderer`를 붙였을 때만 도는 측정: GPU 어림값(`GpuSampler`)과 그리기 세기(`DrawCounter`). 지금 실행 틀은 `WebGPURenderer` 하나라(WebGL2 대체 백엔드 포함) 이 둘은 붙지 않고, WebGPU 렌더러는 타임스탬프 쿼리와 `info.render`를 읽는다. 허브 문서는 [profiler.md](../profiler.md).
+WebGL 렌더러를 붙였을 때만 도는 측정: GPU 어림값(`GpuSampler`)과 그리기 세기(`DrawCounter`). three.js `WebGLRenderer`를 쓰던 때(2026-12-14 전) 만들었다. 지금 실행 틀은 gpu 층만 붙여(WebGPU 포팅 단계 8e에 three.js를 지웠다) 이 둘은 돌지 않고, GPU 시간은 타임스탬프 쿼리, 그리기 세기는 gpu 층이 센 값이다 ([gpu.md](../gpu.md) "재기"). 허브 문서는 [profiler.md](../profiler.md).
 
 - **기준:** main `1cb2a73` (2026-12-21), 허브 문서에서 옮김
 - **규칙:** [rules.md](../../rules.md)의 "구조"

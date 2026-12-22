@@ -4,38 +4,37 @@
 
 [![한국어](https://img.shields.io/badge/lang-%ED%95%9C%EA%B5%AD%EC%96%B4-red.svg)](README.md) [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
-three.js로 3D를 그리는 TypeScript 정적 웹 앱입니다. 메인 페이지에서 3D 씬을 고르면 그 코드만 불러와 브라우저에서 실행합니다.
+WebGPU로 3D를 그리는 TypeScript 정적 웹 앱입니다. 메인 페이지에서 3D 씬을 고르면 그 코드만 불러와 브라우저에서 실행합니다.
 
 **배포 주소:** <https://agagtmdtlr.github.io/SlopBlog/>
 
 - 메인 페이지의 콘텐츠 목록은 `src/content/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
 - 조작은 PC 브라우저의 키보드와 마우스 전용이며 터치 조작은 없습니다. 메인 페이지는 휴대폰에서도 열리고 모바일 30fps를 목표로 잽니다.
 - 놀이 기록(점수와 진행 상태)은 브라우저 IndexedDB에 저장합니다 (`src/lib/save/`). 서버 저장은 없습니다.
-- WebGPU나 WebGL2를 지원하는 브라우저가 필요합니다. 어느 쪽으로 그릴지는 three.js가 고릅니다 (WebGPU가 없으면 WebGL2).
+- WebGPU를 지원하는 브라우저(Chrome·Edge 최신판, Safari 26 이상 등)가 필요합니다. WebGPU가 없으면 안내만 띄우고, 메인 페이지만 그래픽 없이 열립니다.
 
 ## 기술 구성
 
 | 항목 | 내용 |
 |---|---|
-| 렌더링 | [three.js](https://threejs.org/)가 그립니다. 렌더러 `WebGPURenderer` 하나가 WebGPU, 없으면 WebGL2를 씁니다. 셰이더는 TSL(`three/tsl`)로 쓰고 three.js가 WGSL·GLSL로 바꿉니다 |
+| 렌더링 | WebGPU를 직접 부릅니다 (그래픽 라이브러리 없음). gpu 층(`lib/gpu`)·render 층(`lib/render`)·scene 데이터로 나뉘고, 셰이더는 WGSL로 씁니다 |
 | 물리 | 강체 물리 엔진 [Rapier](https://rapier.rs/) (`@dimforge/rapier3d`, WASM). 쓰는 콘텐츠만 내려받습니다 |
 | 언어와 도구 | TypeScript, Vite, Vitest |
 | 리소스 | Cloudflare R2 (아래 "리소스: Cloudflare R2" 참고) |
 | 배포 | `main`에 반영되면 GitHub Actions가 리소스 검사(`assets:check`), 테스트, 빌드를 거쳐 GitHub Pages에 올립니다 |
 
-런타임 의존성은 `three`와 `@dimforge/rapier3d` 둘입니다. Rapier는 `src/lib/rapier/`에서만 가져옵니다.
+런타임 의존성은 `@dimforge/rapier3d` 하나입니다 (three.js는 2026-12 WebGPU 포팅에서 지웠습니다). Rapier는 `src/lib/rapier/`에서만 가져옵니다.
 
 ### 그래픽스
 
 ```mermaid
 flowchart LR
-    R["three.js WebGPURenderer<br/>WebGPU 또는 WebGL2 (three.js가 고름)"] --> layers
-    subgraph layers["콘텐츠 층: TSL 노드 재질 (손으로 쓴 GLSL 없음)"]
+    R["render 층 lib/render<br/>재질 타입 · 그리기 목록 · 렌더 그래프<br/>(gpu 층 lib/gpu → WebGPU)"] --> layers
+    subgraph layers["콘텐츠 scene 데이터: WGSL 재질 타입"]
         direction TB
         toon["툰 · 외곽선<br/>sRGB 계산"]
         shadow["빛 쪽 깊이 그림<br/>(그림자)"] --> pbr["PBR<br/>선형 → ACES · AgX"]
     end
-    batch["정적 묶음<br/>재질별 한 메시"] -.-> layers
     layers --> main["메인 타깃<br/>4× MSAA · 내부 해상도"]
     main --> post["후처리 체인<br/>SSAO · DoF · 빛줄기 · 블룸 · 렌즈<br/>레트로 · 필름 룩 · 제목 카드"]
     post --> out["화면<br/>sRGB · 픽셀 비율 ≤ 2"]
@@ -43,7 +42,7 @@ flowchart LR
     prof["디버그 패널 (기본)<br/>CPU · GPU · 메모리 · 구간"] -.-> out
 ```
 
-GPU API·파이프라인·셰이더 변환은 three.js가 맡고, 우리 코드는 장면·TSL 셰이더 내용·렌더 타깃·후처리 순서·다시 그리는 때를 정합니다. 경계 표는 [rendering](docs/engine/rendering.md) "three.js와 우리 코드의 경계"에 있습니다.
+장치·자원·파이프라인은 gpu 층이, 재질·그리는 차례·렌더 타깃·후처리는 render 층이, 장면은 콘텐츠의 scene 데이터가 맡습니다. 층마다 맡는 일은 [rendering](docs/engine/rendering.md) "층과 맡는 일"에 있습니다.
 
 자세히: [rendering](docs/engine/rendering.md) · [shading](docs/lib/shading.md) · [screenPass](docs/lib/screenPass.md) · [profiler](docs/lib/profiler.md)
 
@@ -53,10 +52,7 @@ GPU API·파이프라인·셰이더 변환은 three.js가 맡고, 우리 코드�
 | `?profile=0` / `?profile` | 디버그 패널(기본 켬) 끄기 / 다시 켜기 |
 | `?retro=off` | 메인 페이지 레트로 후처리 빼기 |
 | `?post=off` | 메인 페이지 후처리 빼기 (제목 카드만) |
-| `?batch=off` | 정적 묶음 끄기 |
-| `?progressive=off` | 소품 한 번에 컴파일 |
 | `?cache=off` / `clear` / `on` | 리소스 캐시 끄기 / 비우기 / 개발 서버에서 켜기 |
-| `?uber=1` | 우버 PBR 셰이더 켜기 |
 
 ## 콘텐츠 구조
 
@@ -68,20 +64,20 @@ flowchart LR
     home -- "콘텐츠 고르기" --> main["main.ts<br/>주소 읽기"]
     main -- "?content=id" --> scenes["content/index.ts<br/>CONTENT_LOADERS"]
     scenes --> scene["content/&lt;씬&gt;/<br/>ContentDefinition"]
-    scene -- "층·후처리<br/>등록" --> engine["runtime/<br/>씬 실행 틀 + 렌더러"]
+    scene -- "장면·후처리<br/>등록" --> engine["runtime/<br/>씬 실행 틀 + 렌더러"]
     lib["lib/<br/>모듈: 카메라, 캐릭터, 충돌,<br/>공용 셰이더, 기록 저장, 튜닝"] -.-> scene
     lib -.-> engine
 ```
 
 - **필요할 때만 불러오기:** 연 콘텐츠의 코드만 받습니다.
 - **폴더끼리 독립:** 콘텐츠끼리, 엔진과 콘텐츠가 서로 가져오지 않고 공용은 `lib/`에 둡니다 (`src/layers.test.ts`가 검사).
-- **브라우저 없이 테스트:** 월드 상태는 GPU·DOM에 기대지 않고, three.js는 정해진 폴더에서만 씁니다.
+- **브라우저 없이 테스트:** 월드 상태는 GPU·DOM에 기대지 않고, `navigator.gpu`는 gpu 층(`lib/gpu/`)만 만집니다.
 
 | 폴더 | 담는 것 |
 |---|---|
 | `src/runtime/` | 실행 틀: 고리·시계·렌더러·입력, 조작과 시작 화면 모듈 |
 | `src/content/home/` | 메인 페이지와 콘텐츠 목록(`contents.json`) |
-| `src/content/<씬>/` | 씬 하나: 월드, 그래픽 등록(`graphics/`), TSL 셰이더(`shaders/`) |
+| `src/content/<씬>/` | 씬 하나: 월드, 장면 짓기·WGSL 재질 타입(`graphics/gpu/`) |
 | `src/lib/` | 공용 모듈: 카메라, 물리, 셰이더 엔진·후처리(`shading/`), 프로파일러 등 |
 | `src/editor/`, `src/layout/` | 개발 전용 편집기 (배포본에 없음) |
 | `docs/` | 기능별 규칙과 구조 |

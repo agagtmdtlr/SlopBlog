@@ -4,38 +4,37 @@
 
 [![한국어](https://img.shields.io/badge/lang-%ED%95%9C%EA%B5%AD%EC%96%B4-red.svg)](README.md) [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
-A static TypeScript web app that draws its 3D with three.js. Picking a 3D scene on the main page loads only that content's code and runs it in the browser.
+A static TypeScript web app that draws its 3D with WebGPU. Picking a 3D scene on the main page loads only that content's code and runs it in the browser.
 
 **Deployed at:** <https://agagtmdtlr.github.io/SlopBlog/>
 
 - The main page's content list is `src/content/home/contents.json`, and entries most recently refreshed (`updated`) come first. Entries with `hidden: true` are left off the main page but still open by address.
 - Controls are keyboard and mouse in a PC browser only; there are no touch controls. The main page also opens on phones and is measured against a 30fps mobile target.
 - Play records (scores and progress) are stored in the browser's IndexedDB (`src/lib/save/`). There is no server-side storage.
-- Requires a browser with WebGPU or WebGL2 support. three.js picks which one to draw with (WebGL2 when WebGPU is missing).
+- Requires a browser with WebGPU support (recent Chrome or Edge, Safari 26 or later, and others). Without WebGPU only a notice is shown; the main page alone opens without graphics.
 
 ## Tech stack
 
 | Item | Details |
 |---|---|
-| Rendering | Drawn by [three.js](https://threejs.org/). One `WebGPURenderer` uses WebGPU, or WebGL2 when WebGPU is missing. Shaders are written in TSL (`three/tsl`), and three.js turns them into WGSL or GLSL |
+| Rendering | Calls WebGPU directly (no graphics library). It is split into a gpu layer (`lib/gpu`), a render layer (`lib/render`) and scene data; shaders are written in WGSL |
 | Physics | [Rapier](https://rapier.rs/) rigid-body physics engine (`@dimforge/rapier3d`, WASM), downloaded only by content that uses it |
 | Language and tools | TypeScript, Vite, Vitest |
 | Assets | Cloudflare R2 (see "Assets on Cloudflare R2" below) |
 | Deployment | When a change lands on `main`, GitHub Actions runs the asset check (`assets:check`), tests and build, then publishes to GitHub Pages |
 
-There are two runtime dependencies, `three` and `@dimforge/rapier3d`. Rapier is imported only from `src/lib/rapier/`.
+There is one runtime dependency, `@dimforge/rapier3d` (three.js was removed in the December 2026 WebGPU port). Rapier is imported only from `src/lib/rapier/`.
 
 ### Graphics
 
 ```mermaid
 flowchart LR
-    R["three.js WebGPURenderer<br/>WebGPU or WebGL2 (three.js picks)"] --> layers
-    subgraph layers["Content layers: TSL node materials (no hand-written GLSL)"]
+    R["render layer lib/render<br/>material types · draw list · render graph<br/>(gpu layer lib/gpu → WebGPU)"] --> layers
+    subgraph layers["Content scene data: WGSL material types"]
         direction TB
         toon["Toon · outline<br/>computed in sRGB"]
         shadow["Light-space depth<br/>(shadows)"] --> pbr["PBR<br/>linear → ACES · AgX"]
     end
-    batch["Static batching<br/>one mesh per material"] -.-> layers
     layers --> main["Main target<br/>4× MSAA · internal resolution"]
     main --> post["Post chain<br/>SSAO · DoF · light shafts · bloom · lens<br/>retro · film look · title card"]
     post --> out["Screen<br/>sRGB · pixel ratio ≤ 2"]
@@ -43,7 +42,7 @@ flowchart LR
     prof["Debug panel (default)<br/>CPU · GPU · memory · sections"] -.-> out
 ```
 
-three.js handles the GPU APIs, pipelines and shader translation; our code decides the scene, the TSL shader contents, render targets, the post-processing order and when things are redrawn. The full split is in [rendering](docs/engine/rendering.md), section "three.js와 우리 코드의 경계" (in Korean).
+The gpu layer owns the device, resources and pipelines; the render layer owns materials, draw order, render targets and post-processing; content owns its scene data. What each layer does is in [rendering](docs/engine/rendering.md), section "층과 맡는 일" (in Korean).
 
 More (in Korean): [rendering](docs/engine/rendering.md) · [shading](docs/lib/shading.md) · [screenPass](docs/lib/screenPass.md) · [profiler](docs/lib/profiler.md)
 
@@ -53,10 +52,7 @@ More (in Korean): [rendering](docs/engine/rendering.md) · [shading](docs/lib/sh
 | `?profile=0` / `?profile` | Debug panel (on by default) off / back on |
 | `?retro=off` | Drop main page retro post |
 | `?post=off` | Drop main page post (title card only) |
-| `?batch=off` | Static batching off |
-| `?progressive=off` | Compile all props at once |
 | `?cache=off` / `clear` / `on` | Resource cache off / clear / on in dev server |
-| `?uber=1` | Uber PBR shader on |
 
 ## Content structure
 
@@ -68,20 +64,20 @@ flowchart LR
     home -- "pick content" --> main["main.ts<br/>reads the address"]
     main -- "?content=id" --> scenes["content/index.ts<br/>CONTENT_LOADERS"]
     scenes --> scene["content/&lt;scene&gt;/<br/>ContentDefinition"]
-    scene -- "registers layers,<br/>post-processing" --> engine["runtime/<br/>scene runtime + renderer"]
+    scene -- "registers scenes,<br/>post-processing" --> engine["runtime/<br/>scene runtime + renderer"]
     lib["lib/<br/>modules: camera, character, collision,<br/>shared shading, saves, tuning"] -.-> scene
     lib -.-> engine
 ```
 
 - **Loaded on demand:** only the opened content's code is fetched.
 - **Isolated folders:** content, engine and other content never import each other; shared code lives in `lib/` (checked by `src/layers.test.ts`).
-- **Testable without a browser:** world state doesn't depend on the GPU or DOM, and three.js is used only in set folders.
+- **Testable without a browser:** world state doesn't depend on the GPU or DOM, and only the gpu layer (`lib/gpu/`) touches `navigator.gpu`.
 
 | Folder | Contents |
 |---|---|
 | `src/runtime/` | Runtime: loop, clock, renderer, input, control and start-screen modules |
 | `src/content/home/` | Main page and content list (`contents.json`) |
-| `src/content/<scene>/` | One scene: world, graphics registration (`graphics/`), TSL shaders (`shaders/`) |
+| `src/content/<scene>/` | One scene: world, scene building and WGSL material types (`graphics/gpu/`) |
 | `src/lib/` | Shared modules: camera, physics, shading engine and post-processing (`shading/`), profiler, and more |
 | `src/editor/`, `src/layout/` | Dev-only editor (not in the deployed build) |
 | `docs/` | Rules and architecture per feature |

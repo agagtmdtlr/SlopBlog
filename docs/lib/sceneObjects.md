@@ -11,7 +11,7 @@
 
 배치 파일을 `readLayout`이 검사해 읽고, `spawnLayout`이 종류의 `build`로 만든다. `layoutPage`가 튜닝 `objects` 페이지를 만들어 편집기가 자리를 바꾸면 `followTuning`이 `place`로 옮기고, 저장하면 `writeLayout`이 자리만 바꾼 파일을 저장 경로로 보낸다. `editableObjects`는 편집기에 올릴 고르기 목록이다.
 
-`lib/sceneObjects`는 three.js·DOM·엔진을 가져오지 않는다 (`lib/editable`·`lib/tuning`의 타입만). 그리기 방식(three.js 객체, 엔진 그리기 항목)은 종류가 만든 것(`instance`)을 콘텐츠가 그린다 (L6).
+`lib/sceneObjects`는 GPU·DOM·엔진을 가져오지 않는다 (`lib/editable`·`lib/tuning`의 타입만). 그리기 방식(scene 노드 따위)은 종류가 만든 것(`instance`)을 콘텐츠가 그린다 (L6).
 
 ## 구조·파일
 
@@ -55,7 +55,7 @@
 
 ## 데이터 흐름
 
-1. 콘텐츠가 종류 명세와 놓이는 곳을 `{ kinds, spaces }`로 묶는다 (메인 페이지 `DESK_REGISTRY`). 이 파일은 튜닝을 가져오지 않는다 (튜닝이 이것을 가져온다). three.js가 들면 보기 쪽이 `build`·`place`·`bounds`를 붙여 `KindDef`를 만든다.
+1. 콘텐츠가 종류 명세와 놓이는 곳을 `{ kinds, spaces }`로 묶는다 (메인 페이지 `DESK_REGISTRY`). 이 파일은 튜닝을 가져오지 않는다 (튜닝이 이것을 가져온다). 그리기가 들면 보기 쪽이 `build`·`place`·`bounds`를 붙여 `KindDef`를 만든다.
 2. `tuning.ts`: `layoutPage({ file, layout: readLayout(data, registry), ...registry, label, help? })`를 `objects` 페이지로 둔다. `kind: 'objects'`, `placement: true`, 저장된 값과 기본값(⌂)은 파일의 자리, 저장은 `store.write` → `writeLayout`.
 3. 상태·보기 코드: `spawnLayout(layout, kinds, TUNING.values.objects)`로 만들고, `followTuning(TUNING, 'objects', spawned, kinds, moved)`로 값 바뀜에 `place`를 부른다. 함께 옮길 것은 `moved`에서 (메인 페이지: 잡지가 움직이면 디스크 무더기를 다시 쌓는다).
 4. 편집 대상: `defineEditScene({ …, objects: () => editableObjects(spawned, { kinds, spaces, page: 'objects', group, materialsPage? }) })`. `bounds`가 없는 종류는 빠진다. 편집기용 `spaces`는 실제 판 행렬을 주는 것으로 따로 만든다 (메인 페이지 `look/deskEditing.ts`).

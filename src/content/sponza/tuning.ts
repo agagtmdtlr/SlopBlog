@@ -59,7 +59,7 @@ export const SPONZA_TUNING = defineTuning(
     },
     material: {
       label: 'PBR 재질',
-      files: ['../../lib/shading/styles/pbr/pbrNodeMaterial.ts'],
+      files: ['../../lib/shading/wgsl/pbrMaterial.wgsl'],
       params: {
         normalScale: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '노멀 맵 세기' },
         occlusionStrength: { type: 'number', default: 0.95, min: 0, max: 1, step: 0.01, label: '하늘 가림 세기', help: '회랑 안·기둥 뒤처럼 하늘이 덜 보이는 곳의 둘레 빛을 줄인다' },
@@ -76,22 +76,22 @@ export const SPONZA_TUNING = defineTuning(
     },
     hdrCamera: {
       label: 'HDR 카메라 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/hdrCamera.ts'],
+      files: ['../../lib/shading/post/gpu/hdrCamera.ts'],
       params: HDR_CAMERA_PARAMS,
     },
     bloom: {
       label: '블룸 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/bloom.ts'],
+      files: ['../../lib/shading/post/gpu/bloom.ts'],
       params: BLOOM_PARAMS,
     },
     lensDistortion: {
       label: '렌즈 왜곡 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/lensDistortion.ts'],
+      files: ['../../lib/shading/post/gpu/lensDistortion.ts'],
       params: LENS_DISTORTION_PARAMS,
     },
     filmLook: {
       label: '필름 룩 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/filmLook.ts'],
+      files: ['../../lib/shading/post/gpu/filmLook.ts'],
       params: FILM_LOOK_PARAMS,
     },
   },

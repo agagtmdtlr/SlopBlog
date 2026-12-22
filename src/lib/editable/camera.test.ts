@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Euler, PerspectiveCamera, Quaternion, Vector3 } from "three";
+import { Euler } from "../math";
 import {
   boxSize,
   flySpeed,
@@ -27,35 +27,29 @@ const elevation = (pose: CameraPose, up: Vec3) =>
 /** 롤이 없으면 화면 오른쪽이 기준 위에 수직이다 */
 const roll = (pose: CameraPose, up: Vec3) => dot(poseRight(pose), up);
 
-/** 요·피치(YXZ)로 돌린 three.js 카메라 방향 */
+/** 요·피치(YXZ)로 돌린 카메라 방향 (three.js `Quaternion().setFromEuler(Euler(pitch, yaw, 0, "YXZ"))`와 같은 값) */
 function yawPitch(yaw: number, pitch: number): CameraPose {
-  const q = new Quaternion().setFromEuler(new Euler(pitch, yaw, 0, "YXZ"));
-  return { position: [0, 0, 0], orientation: [q.x, q.y, q.z, q.w] };
+  return { position: [0, 0, 0], orientation: new Euler(pitch, yaw, 0, "YXZ").toQuaternion() };
 }
+
+/**
+ * 예전 three.js(r0.187) 카메라가 같은 요·피치에서 낸 사원수와 `getWorldDirection`·오른쪽·위
+ * (WebGPU 포팅 8e에 three를 지우기 전 기록)
+ */
+const THREE_CAMERAS = [
+  { yaw: 0, pitch: 0, orientation: [0, 0, 0, 1], forward: [0, 0, -1], right: [1, 0, 0], up: [0, 1, 0] },
+  { yaw: 0.7, pitch: -0.3, orientation: [-0.1403781039045709, 0.3390474346996321, 0.051242007975434455, 0.9288245698658071], forward: [-0.6154446635582735, -0.2955202066613396, -0.7306816499355125], right: [0.7648421872844885, -2.7755575615628914e-17, -0.6442176872376909], up: [-0.19037934406737267, 0.9553364891256061, -0.226026321249623] },
+  { yaw: -2.4, pitch: 1.1, orientation: [0.18939977056894872, -0.7945861763049882, 0.487164927099274, 0.30891887144978186], forward: [0.3063874788637865, 0.8912073600614354, 0.3344789293331043], right: [-0.7373937155412454, -5.551115123125783e-17, 0.675463180551151], up: [-0.6019777579576919, 0.45359612142557726, -0.6571707065534065] },
+];
 
 describe("자유 카메라 자리", () => {
   it("보는 방향·오른쪽·위가 three.js 카메라 쿼터니온과 같다", () => {
-    for (const [yaw, pitch] of [
-      [0, 0],
-      [0.7, -0.3],
-      [-2.4, 1.1],
-    ]) {
-      const pose = yawPitch(yaw, pitch);
-      const camera = new PerspectiveCamera();
-      camera.quaternion.set(...pose.orientation);
-      camera.updateMatrixWorld();
-      close(
-        poseForward(pose),
-        camera.getWorldDirection(new Vector3()).toArray(),
-      );
-      close(
-        poseRight(pose),
-        new Vector3(1, 0, 0).applyQuaternion(camera.quaternion).toArray(),
-      );
-      close(
-        poseUp(pose),
-        new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).toArray(),
-      );
+    for (const three of THREE_CAMERAS) {
+      const pose = yawPitch(three.yaw, three.pitch);
+      close(pose.orientation, three.orientation);
+      close(poseForward(pose), three.forward);
+      close(poseRight(pose), three.right);
+      close(poseUp(pose), three.up);
     }
   });
 

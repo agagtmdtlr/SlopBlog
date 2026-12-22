@@ -21,8 +21,8 @@
 
 창으로 든 바람에 휘날린다 (2026-12-13 사용자 요청: 천 시뮬레이션): 공용 천 시뮬레이션(`lib/cloth`, [cloth.md](../../lib/cloth.md))이 자락마다 성긴 격자(점 사이 약 6cm, 두 장 합쳐 점 약 300개)를 위치 기반 동역학으로 푼다. 점마다 중력·바람(면에 수직인 몫, 천에 대한 상대 속도)·제자리로 돌아가려는 약한 힘을 받고, 이웃 거리(가로는 늘어남만 단단히, 대각, 한 칸 건너 굽힘)와 봉까지의 끈(제 무게에 늘어나지 않게)으로 묶이며, 맨 윗줄은 봉에 걸려 있다. 벽·창턱 뒤로 가지 못하고 방 쪽으로는 약 14cm까지만 나간다(옆 의자에 닿지 않게). 시간은 1/60초 고정 걸음으로 풀고, 탭을 오래 떠났다 오면 따라잡지 않는다. 바람(`windAt`)은 트인 자리 앞에서 세고, 창이 열린 몫이 클수록 세어져(`wind.openGain`, 살짝 열면 0.5배·끝까지 열면 1.9배, 2026-12-17 사용자 요청) 활짝 열면 더 크게 펄럭이고, `gust`로 세졌다 잦아들며, 천을 타고 오르는 물결로 자리마다 들쭉날쭉하다. 고운 주름 격자(정점 약 5천)는 성긴 격자가 옮겨 간 몫을 쌍선형으로 나눠 받고, 천이 가로로 모인 만큼 주름이 깊어진다.
 
-책상에 떨어지는 커튼 그늘도 따라간다: 천이 3mm 넘게 움직였을 때 초당 12번까지 창빛 가림 그림의 커튼 몫을 다시 그린다(`animateCurtainShadow`, 창 구멍 그림은 그대로 두고 커튼 띠를 곱한다). `handheldView`가 그릴 때마다 `room.update(초)`를 부르며, 시뮬레이션과 고운 격자를 합쳐 한 화면에 약 0.5ms(Node 측정)다. 움직임 줄이기면 부르지 않아 늘어진 모양 그대로다.
+책상에 떨어지는 커튼 그늘도 따라간다: 천이 3mm 넘게 움직였을 때 초당 12번까지 창빛 가림 그림의 커튼 몫을 다시 그린다(창 구멍 그림은 그대로 두고 커튼 띠를 곱한다). 게임기 보기가 프레임마다 커튼을 갱신하며, 시뮬레이션과 고운 격자를 합쳐 한 화면에 약 0.5ms(Node 측정)다. 움직임 줄이기면 부르지 않아 늘어진 모양 그대로다.
 
-## 두 길
+## 그리기
 
-모양·재질·바람은 three 없는 한 벌(`look/curtain.ts`의 `curtainNodes`)이고 방 노드(`look/deskRoom.ts`)가 하늘 판 앞에 단다. 재질은 소품 재질 값 묶음(`homeSceneMaterial`)에 비침(`translucency`)·커튼 가림 그림(`lightMask: 'curtain'`)·바뀌는 노멀 세기(튜닝 uniform)·uv로 읽는 해짐(`wearUvScale`)을 더한 것이다. 바람에 흔든 고운 격자는 `markChanged`로 알리고, three 길 거울과 gpu 길이 그 `version`을 보고 다시 올린다 (경계 구도 그때 다시 잰다). 천이 움직이면 `update`가 커튼 그늘 층 값을 돌려주고, three 길은 창빛 가림 그림에 다시 그린다 (`animateCurtainShadow`). gpu 길은 그리기 길을 잇는 H5에서 `WindowMaskFeature`에 넘긴다. gpu 길 그리기는 `tools/gpu/curtain.gpucheck.ts`가 본다 (뒤가 창이면 비침으로 밝다, 흔든 모양을 다시 올린다).
+모양·재질·바람은 한 벌(`look/curtain.ts`의 `curtainNodes`)이고 방 노드(`look/deskRoom.ts`)가 하늘 판 앞에 단다. 재질은 소품 재질 값 묶음(`homeSceneMaterial`)에 비침(`translucency`)·커튼 가림 그림(`lightMask: 'curtain'`)·바뀌는 노멀 세기(튜닝 uniform)·uv로 읽는 해짐(`wearUvScale`)을 더한 것이다. 바람에 흔든 고운 격자는 `markChanged`로 알리고, render 층이 그 `version`을 보고 다시 올린다 (경계 구도 그때 다시 잰다). 천이 움직이면 `update`가 커튼 그늘 층 값을 돌려주고 `WindowMaskFeature`가 창빛 가림 그림에 다시 그린다 (three 길 거울과 `animateCurtainShadow`는 WebGPU 포팅 단계 8d에 지웠다). 그리기는 `tools/gpu/curtain.gpucheck.ts`가 본다 (뒤가 창이면 비침으로 밝다, 흔든 모양을 다시 올린다).

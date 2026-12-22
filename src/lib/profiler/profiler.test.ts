@@ -8,7 +8,7 @@ import { WorkWindow } from './workWindow';
 
 const FRAME = { fps: 60, averageMs: 16.7, worstMs: 18 };
 
-/** three.js `WebGLRenderer`의 `info.memory`와 그리기 API만 흉내 낸다. GPU 측정 확장은 없다. */
+/** WebGL 렌더러의 `info.memory`와 그리기 API만 흉내 낸다. GPU 측정 확장은 없다. */
 function fakeRenderer() {
   const gl = {
     getExtension: () => null,
@@ -22,23 +22,6 @@ function fakeRenderer() {
     getContext: () => gl as unknown as WebGL2RenderingContext,
   };
   return { renderer, gl };
-}
-
-/** three.js `WebGPURenderer`의 `info`와 타임스탬프 풀이만 흉내 낸다. 풀이는 손으로 끝낸다. */
-function fakeWebGpuRenderer(trackTimestamp: boolean) {
-  const render = { drawCalls: 0, triangles: 0, lines: 0, points: 0 };
-  const pending: ((ms: number) => void)[] = [];
-  const renderer: ProfiledRenderer = {
-    isWebGPURenderer: true,
-    backend: { trackTimestamp },
-    info: {
-      memory: { geometries: 5, textures: 2 },
-      render,
-      reset: () => Object.assign(render, { drawCalls: 0, triangles: 0, lines: 0, points: 0 }),
-    },
-    resolveTimestampsAsync: () => new Promise<number>((resolve) => pending.push(resolve)),
-  };
-  return { renderer, render, pending };
 }
 
 describe('WorkWindow', () => {
@@ -302,56 +285,6 @@ describe('브라우저가 주는 값', () => {
     expect(seen).toEqual(['serious']);
     stop!();
     expect(disconnected).toBe(true);
-  });
-});
-
-describe('Profiler (WebGPU 렌더러)', () => {
-  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-  it('three.js가 센 그리기 세기를 프레임마다 지우고 읽는다', () => {
-    let now = 0;
-    const profiler = new Profiler(() => now, () => () => {}, () => null);
-    const { renderer, render } = fakeWebGpuRenderer(false);
-    profiler.attach(renderer);
-    profiler.enable();
-    for (let i = 0; i < 2; i++) {
-      profiler.beginFrame();
-      profiler.beginGpu();
-      render.drawCalls += 7;
-      render.triangles += 100;
-      profiler.endGpu();
-      now += 5;
-      profiler.endFrame();
-    }
-    const stats = profiler.collect(FRAME);
-    expect(stats.renderer).toMatchObject({ calls: 7, triangles: 100, instances: 0, geometries: 5, textures: 2 });
-    expect(stats.gpuState).toBe('unsupported');
-  });
-
-  it('타임스탬프 풀이 하나를 그동안 그린 프레임 수로 나눠 넣는다', async () => {
-    let now = 0;
-    const profiler = new Profiler(() => now, () => () => {}, () => null);
-    const { renderer, pending } = fakeWebGpuRenderer(true);
-    profiler.attach(renderer);
-    profiler.enable();
-    const frame = () => {
-      profiler.beginFrame();
-      profiler.beginGpu();
-      profiler.endGpu();
-      now += 5;
-      profiler.endFrame();
-    };
-    frame(); // 첫 풀이 시작 (1프레임)
-    frame(); // 풀이 중이라 미룬다
-    frame();
-    pending.shift()!(4);
-    await flush();
-    frame(); // 미룬 2프레임 + 이번 = 3프레임 풀이
-    pending.shift()!(9);
-    await flush();
-    const stats = profiler.collect(FRAME);
-    expect(stats.gpuState).toBe('measuring');
-    expect(stats.gpu).toEqual({ averageMs: 3.25, worstMs: 4, totalMs: 13, samples: 4 });
   });
 });
 

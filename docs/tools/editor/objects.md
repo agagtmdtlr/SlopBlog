@@ -88,7 +88,7 @@
 
 - 목록 맨 앞은 "처음 재질"(`original`, 콘텐츠가 만든 그대로), 그 뒤는 슬롯 스타일(PBR)의 프리셋이다 ([shading.md](../../lib/shading.md) "재질 프리셋"). 고르면 바로 들어가고, 저장된 값과 다르면 칸 테두리가 강조색이다 (C6).
 - 표지 그림·키캡 글자는 남고 그 위에 프리셋의 바탕색·거칠기·금속성·결이 들어간다.
-- 콘텐츠 쪽: 튜닝 `onChange`에서 그 키의 슬롯에 `presetLook(값)`을 넣는다 (메인 페이지 three 길의 `deskMaterials.ts` `applyDeskSlot`은 WebGPU 포팅 단계 8d에 지웠다). PBR 재질은 `pbrLookSlot(...materials)`로 만든 슬롯이 uniform 넷(바탕색·거칠기·금속성·무늬)을 바꿔 끼우고, `original`이면 처음 uniform으로 되돌린다. 셰이더를 다시 짓지 않는다.
+- 콘텐츠 쪽: 튜닝 `onChange`에서 `presetLook(값)`을 재질 값(바탕색·거칠기·금속성·무늬)으로 옮긴다 (구체 들판). three 길의 재질 슬롯(`pbrLookSlot`, 메인 페이지 `deskMaterials.ts` `applyDeskSlot`)은 WebGPU 포팅 단계 8d·8e에 지웠고, 메인 페이지 튜닝 `materials`는 지금 화면에 걸리지 않는다 (값은 모두 `original`).
 
 ## 편집 대상 등록부 (`lib/editable/`)
 
@@ -104,7 +104,7 @@ const stop = defineEditScene({
 // 보기를 치울 때 stop()
 ```
 
-`lib/`이라 three.js·엔진·콘텐츠를 가져오지 않고 수만 다룬다 (three.js를 쓰는 고르기는 `graphics/`에 따로 두고 콘텐츠의 `graphics/` 쪽이 가져온다). `findEditScene`, `onEditScenesChanged`.
+`lib/`이라 엔진·콘텐츠를 가져오지 않고 수만 다룬다 (scene 노드를 고르는 `gpu/scenePicker.ts`는 콘텐츠의 `graphics/` 쪽이 가져온다). `findEditScene`, `onEditScenesChanged`.
 
 | 항목 | 뜻 |
 |---|---|

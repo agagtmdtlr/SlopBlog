@@ -1,12 +1,14 @@
 /**
- * 후처리 모듈 하나를 three 길(TSL)과 gpu 길(WGSL)에 같은 입력으로 그려 견주는 도구 (결정 N8). `post.gpucheck.ts`가 쓴다.
- * 입력은 식으로 만든 HDR 그림(밝은 점·1을 넘는 값 포함)과 깊이(장면 둘레는 먼 면 1.0)다. 두 길 모두 캔버스(8비트 sRGB)에 낸 픽셀을 읽는다.
+ * 후처리 모듈 하나를 gpu 길(WGSL)에 그려 예전 three 길(TSL)의 기록값과 견주는 도구 (결정 N8). `post.gpucheck.ts`가 쓴다.
+ * 입력은 식으로 만든 HDR 그림(밝은 점·1을 넘는 값 포함)과 깊이(장면 둘레는 먼 면 1.0)다. 캔버스(8비트 sRGB)에 낸 픽셀을 읽는다.
+ * three 길은 WebGPU 포팅 8e에 지웠다: 그 그림은 지우기 전에 Dawn으로 같은 입력·값으로 떠 둔 `post.reference.json`이다.
  */
+import { inflateSync } from 'node:zlib';
 import { installShading } from '../../src/lib/shading/wgsl';
 import { generateMips, PostProgram, PostRunner, RenderGraph, ShaderLibrary, type ScreenPass, type TextureHandle } from '../../src/lib/render';
 import { Camera } from '../../src/lib/scene';
-import type { NodeScreenPass } from '../../src/lib/shading/post/node/types';
-import { compareImages, headlessGpu, headlessThree, readTexture } from './headless';
+import { compareImages, headlessGpu, readTexture } from './headless';
+import REFERENCE from './post.reference.json';
 
 export const WIDTH = 160;
 export const HEIGHT = 96;
@@ -46,48 +48,38 @@ export interface CompareResult {
 }
 
 export interface CompareCase {
-  /** three 길 모듈 (만들 때 장면·렌더러를 받는다) */
-  three(THREE: typeof import('three/webgpu')): NodeScreenPass | Promise<NodeScreenPass>;
   gpu(): ScreenPass;
-  /** 프레임을 여러 번 그린다 (되먹임이 있는 모듈, 기본 1) */
+  /** 프레임을 여러 번 그린다 (되먹임이 있는 모듈, 기본 1. 기록할 때와 같은 수) */
   frames?: number;
-  /** 프레임마다 (두 길 모두) */
-  tick?(frame: number, passes: { three: NodeScreenPass; gpu: ScreenPass }): void;
+  /** 프레임마다 (기록할 때 three 길에도 같은 값을 넣었다) */
+  tick?(frame: number, pass: ScreenPass): void;
   /** 입력에 밉맵을 만든다 (밉맵을 읽는 모듈) */
   inputMips?: boolean;
   /** gpu 길 장치를 만든 뒤 */
   onGpu?(gpu: import('../../src/lib/gpu').GpuContext): void;
 }
 
-/** 한 모듈을 두 길로 그려 견준다 */
-export async function comparePass(test: CompareCase): Promise<CompareResult> {
+/** 기록값 그림 하나를 RGBA 바이트로 푼다 (줄마다 왼쪽 픽셀과의 차를 되돌리고, 알파는 255) */
+export function referenceImage(name: string): Uint8Array {
+  const encoded = (REFERENCE.images as Record<string, string>)[name];
+  if (!encoded) throw new Error(`기록값 없음: ${name}`);
+  const sub = inflateSync(Buffer.from(encoded, 'base64'));
+  const { width, height } = REFERENCE;
+  const out = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const d = (y * width + x) * 4;
+      for (let c = 0; c < 3; c++) out[d + c] = (sub[(y * width + x) * 3 + c] + (x ? out[d - 4 + c] : 0)) & 255;
+      out[d + 3] = 255;
+    }
+  return out;
+}
+
+/** 한 모듈을 gpu 길로 그려 기록값 `name`과 견준다 */
+export async function comparePass(name: string, test: CompareCase): Promise<CompareResult> {
   const errors: string[] = [];
   const frames = test.frames ?? 1;
-
-  // --- three 길 ---
-  const three = await headlessThree(WIDTH, HEIGHT);
-  const { THREE, renderer } = three;
-  const tsl = await import('three/tsl');
-  const quadUv = await import('../../src/lib/shading/post/node/quad');
-  const camera = new THREE.PerspectiveCamera(FOV_DEG, WIDTH / HEIGHT, NEAR, FAR);
-  camera.coordinateSystem = THREE.WebGPUCoordinateSystem;
-  camera.updateProjectionMatrix();
-  const input = new THREE.RenderTarget(WIDTH, HEIGHT, {
-    type: THREE.HalfFloatType,
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-    depthBuffer: true,
-    depthTexture: new THREE.DepthTexture(WIDTH, HEIGHT, THREE.FloatType),
-    ...(test.inputMips ? { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true } : {}),
-  });
-  const sourceMaterial = new THREE.MeshBasicNodeMaterial();
-  sourceMaterial.colorNode = inputColorTsl(tsl, quadUv.vUv);
-  sourceMaterial.depthNode = inputDepthTsl(tsl, quadUv.vUv);
-  sourceMaterial.depthTest = true;
-  sourceMaterial.depthWrite = true;
-  const sourceQuad = new THREE.QuadMesh(sourceMaterial);
-  const threePass = await test.three(THREE);
-  const size = new THREE.Vector2(WIDTH, HEIGHT);
+  const theirs = referenceImage(name);
 
   // --- gpu 길 ---
   const gpu = await headlessGpu(WIDTH, HEIGHT, errors);
@@ -120,15 +112,8 @@ export async function comparePass(test: CompareCase): Promise<CompareResult> {
   };
 
   for (let f = 0; f < frames; f++) {
-    test.tick?.(f, { three: threePass, gpu: gpuPass });
-    renderer.setRenderTarget(input);
-    renderer.setClearColor(0x000000, 1);
-    renderer.clear();
-    sourceQuad.render(renderer);
-    renderer.setRenderTarget(null);
-    threePass.render({ renderer, size, depth: input.depthTexture, camera }, { input: input.texture, output: null });
-
-    // gpu 길: 파이프라인이 다 될 때까지 (첫 프레임은 기다리는 것만 센다)
+    test.tick?.(f, gpuPass);
+    // 파이프라인이 다 될 때까지 (첫 프레임은 기다리는 것만 센다)
     for (let tries = 0; tries < 200; tries++) {
       drawGpu();
       await gpu.idle();
@@ -138,28 +123,9 @@ export async function comparePass(test: CompareCase): Promise<CompareResult> {
   }
   await gpu.idle();
   const ours = await readTexture(gpu.device, gpu.currentTexture());
-  const theirs = await readTexture(three.device, three.canvasTexture());
   const result = compareImages(ours, theirs);
-  threePass.dispose();
   gpuPass.dispose();
-  renderer.dispose();
   runner.dispose();
   graph.dispose();
   return { ...result, errors };
-}
-
-type Tsl = typeof import('three/tsl');
-type V2 = import('three/webgpu').Node<'vec2'>;
-
-/** `COLOR_WGSL`의 `inputColor`와 같은 식 (TSL) */
-function inputColorTsl(t: Tsl, uv: V2) {
-  const base = t.vec3(uv.x.mul(0.9), uv.y.mul(0.8), t.sin(uv.x.mul(21)).mul(t.cos(uv.y.mul(13))).mul(0.4).add(0.5));
-  const spot = t.step(0.92, t.fract(uv.x.mul(7)).mul(t.fract(uv.y.mul(5))));
-  const ring = t.smoothstep(0.02, 0, t.abs(t.length(uv.sub(t.vec2(0.3, 0.6))).sub(0.15)));
-  return base.mul(spot.mul(3).add(1)).add(t.vec3(2.5, 2.0, 1.2).mul(ring));
-}
-
-function inputDepthTsl(t: Tsl, uv: V2) {
-  const inside = uv.y.lessThan(0.72).and(t.length(uv.sub(t.vec2(0.8, 0.85))).greaterThan(0.08));
-  return t.select(inside, t.float(0.955).add(uv.x.mul(uv.x).mul(0.04)).add(t.sin(uv.y.mul(30)).mul(0.004)), t.float(1));
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createWearTexture, drawWearMap, WEAR_CHANNELS } from '.';
-import { createPbrNodeMaterial } from './node';
+import { drawWearMap, WEAR_CHANNELS } from '.';
 
 const SIZE = 128;
 
@@ -36,16 +35,5 @@ describe('해진 느낌 그림', () => {
       }
       expect(wrap, name).toBeLessThan(inside * 2 + 1);
     });
-  });
-
-  it('텍스처는 반복·밉맵이고 PBR 노드 재질이 해진 느낌을 받는다', () => {
-    const texture = createWearTexture(32);
-    expect(texture.generateMipmaps).toBe(true);
-    const strength = { value: 0.5 };
-    const material = createPbrNodeMaterial({ lightDir: [0, 1, 0], wear: { map: texture, weights: [0.1, -0.2, 0.3, -0.4], edge: 0.2, tile: 0.1, strength } });
-    expect((material as { isNodeMaterial?: boolean }).isNodeMaterial).toBe(true);
-    // 해진 느낌이 있으면 물체 좌표를 읽으므로 묶음용 쌍둥이를 만들 수 있다
-    expect((material.userData as { batchTwin?: unknown }).batchTwin).toBeTypeOf('function');
-    expect((createPbrNodeMaterial({ lightDir: [0, 1, 0] }).userData as { batchTwin?: unknown }).batchTwin).toBeUndefined();
   });
 });

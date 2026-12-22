@@ -5,6 +5,7 @@ import { ScreenPassList } from '../../lib/shading/post';
 import type { Vec3 } from '../../lib/math/math';
 import { cameraView } from './styles';
 import { MATERIALS_PASS_OPTIONS, MATERIALS_TUNING, TUNED } from './tuning';
+import type { ScreenPass } from '../../lib/render';
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/materialsGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
@@ -16,7 +17,6 @@ let gpuGraphics: { scene: typeof import('./graphics/gpu/materialsGpuScene'); pos
  */
 export const materialsContent: ContentDefinition = {
   id: 'materials',
-  engines: ['gpu'],
   async preload() {
     if (!gpuGraphics) {
       const [scene, post] = await Promise.all([import('./graphics/gpu/materialsGpuScene'), import('../../lib/shading/post/gpu')]);
@@ -43,21 +43,20 @@ class MaterialsContent implements ContentInstance {
     this.canvas = ctx.canvas;
     // 조작이 없는 고정 구도라 시작 화면 없이 바로 보인다 (index.html의 "불러오는 중" 카드를 걷는다).
     new ScreenCard().hide();
-    ctx.graphics.setSkybox(null);
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('materials: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const scene = new gpuGraphics.scene.MaterialsGpuScene(ctx.graphics.renderContext, ctx.canvas);
     ctx.own(() => scene.dispose());
     // 진흙 몸의 빛(세기 1.7, 하늘·땅)은 프레임 빛으로 넘긴다 (다른 재질은 빛 방향만 읽는다)
     this.view = { sync: (view) => scene.sync(view.camera), light: gpuGraphics.scene.CLAY_LIGHT };
-    const passes = ctx.own(new ScreenPassList(gpuGraphics.post.standaloneGpuPassFactories(TUNED), false));
+    const passes = ctx.own(new ScreenPassList<ScreenPass>(gpuGraphics.post.standaloneGpuPassFactories(TUNED), false));
     this.debug = { scene };
     const chain = () => {
       const names = TUNED.post.chain;
       for (const name of MATERIALS_PASS_OPTIONS) MATERIALS_TUNING.setActive(name, names.includes(name));
       return passes.update(names);
     };
-    ctx.graphics.setScreenPasses(chain() as never);
-    ctx.own(MATERIALS_TUNING.onChange(() => ctx.graphics.setScreenPasses(chain() as never), 'post', 'chain'));
+    ctx.graphics.setScreenPasses(chain());
+    ctx.own(MATERIALS_TUNING.onChange(() => ctx.graphics.setScreenPasses(chain()), 'post', 'chain'));
   }
 
   update(): void {}

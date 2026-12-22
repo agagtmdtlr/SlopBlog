@@ -1,6 +1,6 @@
 # GameBlog
 
-three.js로 그래픽스 작업을 플레이하는 공간으로 보여 주는 개인 사이트다. 지도는 [docs/overview.md](docs/overview.md), 규칙은 [docs/rules.md](docs/rules.md)에 있다.
+WebGPU로 그래픽스 작업을 플레이하는 공간으로 보여 주는 개인 사이트다. 지도는 [docs/overview.md](docs/overview.md), 규칙은 [docs/rules.md](docs/rules.md)에 있다.
 
 ## 작업 전 문서 확인
 

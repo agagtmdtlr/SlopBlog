@@ -56,22 +56,22 @@ export const HOLO_TUNING = defineTuning(
     },
     lensFlare: {
       label: '렌즈 플레어 (스크린 패스)',
-      files: ['../../../lib/shading/post/node/passes/lensFlare.ts'],
+      files: ['../../../lib/shading/post/gpu/lensFlare.ts'],
       params: LENS_FLARE_PARAMS,
     },
     bloom: {
       label: '블룸 (스크린 패스)',
-      files: ['../../../lib/shading/post/node/passes/bloom.ts'],
+      files: ['../../../lib/shading/post/gpu/bloom.ts'],
       params: BLOOM_PARAMS,
     },
     lensDistortion: {
       label: '렌즈 왜곡 (스크린 패스)',
-      files: ['../../../lib/shading/post/node/passes/lensDistortion.ts'],
+      files: ['../../../lib/shading/post/gpu/lensDistortion.ts'],
       params: LENS_DISTORTION_PARAMS,
     },
     filmLook: {
       label: '필름 룩 (스크린 패스)',
-      files: ['../../../lib/shading/post/node/passes/filmLook.ts'],
+      files: ['../../../lib/shading/post/gpu/filmLook.ts'],
       params: FILM_LOOK_PARAMS,
     },
   },

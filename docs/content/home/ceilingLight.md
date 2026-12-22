@@ -3,7 +3,7 @@
 메인 페이지 방 천장 가운데에 붙은 둥근 유리 등과 그 빛을 다룬다. 방 전체와 다른 빛은 [home.md](../home.md), 모니터 화면 빛은 [crtMonitor.md](crtMonitor.md)에 있다.
 
 - **기준:** main `c113a1c` (2026-12-13)
-- **규칙:** [rules.md](../../rules.md)의 "three.js"
+- **규칙:** [rules.md](../../rules.md)의 "WebGPU"
 
 경로는 `src/content/home/handheld/graphics/` 기준이다.
 

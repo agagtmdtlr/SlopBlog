@@ -39,6 +39,7 @@ import { ClearHousesButton } from './clearButton';
 import { openVillageBook, type VillageBook } from './records';
 import { editableObjects, followTuning, type Kinds, type SpawnedObject } from '../../lib/sceneObjects';
 import type { GpuRenderModes } from '../../lib/editable/gpu/renderModes';
+import type { ScreenPass } from '../../lib/render';
 
 const SCREEN_TEXT: PlayScreenText = {
   ready: ['작은 행성', '손바닥만 한 행성을 이리저리 돌려 봅니다.', '시작하기'],
@@ -74,9 +75,7 @@ interface PlanetEditView {
 }
 
 /** 후처리 모듈 하나: 미니어처 흐림은 초점을 받는다 */
-interface PlanetPass {
-  readonly name: string;
-  dispose(): void;
+interface PlanetPass extends ScreenPass {
   setFocus?(near: number, far: number): void;
 }
 
@@ -86,7 +85,6 @@ interface PlanetPass {
  */
 export const planetContent: ContentDefinition = {
   id: 'planet',
-  engines: ['gpu'],
   async preload() {
     if (!gpuGraphics) {
       const [scene, post] = await Promise.all([import('./graphics/gpu/planetGpuScene'), import('../../lib/shading/post/gpu')]);
@@ -122,7 +120,6 @@ class PlanetContent implements ContentInstance {
   constructor(ctx: RuntimeContext) {
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT, CONTROLS));
     this.pointer = ctx.own(new PointerControls(ctx));
-    ctx.graphics.setSkybox(null);
     this.field = savedTerrain();
     this.viewProjection = () => ctx.graphics.viewProjection();
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('planet: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
@@ -135,8 +132,8 @@ class PlanetContent implements ContentInstance {
     // 후처리: 순서는 튜닝 `post.chain`(처음 수채화). 편집기에서 바꾸면 새 순서로 다시 넘긴다 (빠진 모듈은 엔진이 지운다)
     debugControls.flag({ param: 'post', on: this.post });
     ctx.own(this.passes);
-    ctx.graphics.setScreenPasses(this.chain() as never);
-    ctx.own(PLANET_TUNING.onChange(() => ctx.graphics.setScreenPasses(this.chain() as never), 'post', 'chain'));
+    ctx.graphics.setScreenPasses(this.chain());
+    ctx.own(PLANET_TUNING.onChange(() => ctx.graphics.setScreenPasses(this.chain()), 'post', 'chain'));
     this.clearButton = ctx.own(new ClearHousesButton(ctx.session, () => scene.village.length, () => this.clearHouses()));
     let left = false;
     ctx.own(() => (left = true));
@@ -258,7 +255,7 @@ class PlanetContent implements ContentInstance {
         set: (mode: RenderMode) => {
           view.setRenderMode(mode);
           this.renderMode = mode;
-          graphics.setScreenPasses(this.chain() as never);
+          graphics.setScreenPasses(this.chain());
         },
       },
       sculpt,

@@ -23,7 +23,7 @@
 - **텍스처 다시 올리기:** `CanvasTexture`의 `needsUpdate`는 다음 그리기에서 그림 전체를 GPU로 다시 올린다. 1024² RGBA면 4 MB다.
 - **캔버스 필터:** 2D 캔버스의 `filter: blur(…)`는 모바일에서 CPU로 돌 수 있어 매우 비싸다.
 - **그림 읽기:** GPU 캔버스를 `drawImage`·`getImageData`로 읽으면 CPU가 GPU 일을 다 기다린다. 작은 캔버스(`willReadFrequently`)에서 한 번 재 두고 다시 쓴다.
-- **펼쳐진 셰이더 함수:** TSL `Fn`은 `setLayout` 없이는 부르는 자리마다 펼쳐져 셰이더와 노드 빌드가 수십 배로 커진다. 첫 화면 셰이더 준비(`home:compile`)가 길면 의심한다 ([shading.md](../shading.md) "함정·한계").
+- **펼쳐진 셰이더 함수 (three 길 때):** TSL `Fn`은 `setLayout` 없이는 부르는 자리마다 펼쳐져 셰이더와 노드 빌드가 수십 배로 커졌다 (TSL은 WebGPU 포팅 단계 8e에 지웠다). WGSL 조각은 진짜 함수라 이 일이 없다.
 - **버퍼 다시 올리기:** 정점이 많은 지오메트리의 `position.needsUpdate`(예: 정점 2만 개)는 매번 버퍼 전체를 올린다.
 - **평균에 묻히는 튐:** 몇 프레임에 한 번 도는 일(초당 12번 다시 그리기, 화면 갱신)은 평균이 작아도 그 프레임만 크게 튄다. 평균·최대만으로는 어느 구간이 튀었는지 찾기 어렵다 (2026-12-14 사용자 관찰). 튐은 `HITCH` 묶음과 `save trace`로 튄 프레임 하나를 잡아 본다 ([profiler.md](../profiler.md) "튄 프레임").
 

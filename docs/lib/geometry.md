@@ -3,14 +3,14 @@
 꼭짓점 속성·색인·재질 칸을 가진 순수 데이터 `Geometry`와, three.js와 같은 꼴을 내는 빌더·곡선·합치기·광선 닿기·종류 등록부. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 2이고, 네 층 중 scene 층이다.
 
 - **기준:** main `3ee2aaa` + 단계 2 (2026-12-21)
-- **규칙:** [rules.md](../rules.md)의 "구조", "three.js"(포팅 공존 기간의 예외)
+- **규칙:** [rules.md](../rules.md)의 "구조", "WebGPU"
 
 ## 한눈에
 
 - `Geometry`는 GPU 핸들을 갖지 않는다. 바꾸면 `version`이 오르고, render 층이 그 수를 보고 재질 타입이 읽는 속성만 끼운 흐름(`vertexStreams`)으로 GPU 짝을 만들거나 다시 올린다 ([render.md](render.md) "GPU 짝").
-- 빌더는 같은 값이면 three.js의 같은 이름 지오메트리와 꼭짓점·색인·재질 칸이 같다 (시험 `geometry.test.ts`가 three판과 견준다, Float32 반올림만 다르다). 그래서 콘텐츠를 옮길 때 모양은 그대로다.
+- 빌더는 같은 값이면 three.js의 같은 이름 지오메트리와 꼭짓점·색인·재질 칸이 같다 (옮길 때 시험 `geometry.test.ts`가 three판과 견줬고 Float32 반올림만 달랐다. WebGPU 포팅 단계 8e부터는 three판이 낸 기록값과 견준다). 그래서 콘텐츠를 옮길 때 모양은 그대로다.
 - 확장은 등록으로 한다: 새 종류는 `registerGeometryKind`, 새 속성은 이름 하나(표준 의미 밖은 콘텐츠가 정한 이름).
-- DOM과 three.js를 쓰지 않는다 (three 짝 `graphics/three.ts`는 WebGPU 포팅 단계 8d에 지웠다). gpu 층도 가져오지 않는다: 둘이 만나는 꼴(`VertexStream`)은 모양으로만 맞춘다 (`src/layers.test.ts`).
+- DOM을 쓰지 않는다 (three 짝 `graphics/three.ts`는 WebGPU 포팅 단계 8d에, three.js는 8e에 지웠다). gpu 층도 가져오지 않는다: 둘이 만나는 꼴(`VertexStream`)은 모양으로만 맞춘다 (`src/layers.test.ts`).
 - 식은 three.js r187에서 옮겼다 (결정 N5). 사용 허가는 `src/lib/geometry/THIRD_PARTY.md`.
 
 ## 파일
@@ -27,7 +27,7 @@
 | `merge.ts` | `mergeGeometries`, `mergeVertices` |
 | `raycast.ts` | `intersectGeometry`: 광선과 가장 가까운 닿음, `attributeAt`: 닿은 곳의 꼭짓점 값 |
 | `registry.ts` | 종류 등록부, `buildGeometry`, `geometryKey`, `GeometryCache` |
-| `geometry.test.ts` | three판과 견주기, 합치기, 고치는 도우미, 경계, 흐름, 광선, 등록부 |
+| `geometry.test.ts` | three판 기록값과 견주기, 합치기, 고치는 도우미, 경계, 흐름, 광선, 등록부 |
 
 ## 데이터 구조
 
@@ -86,7 +86,7 @@
 
 ## 함정·한계
 
-- 셰이더 자리가 정해진 것은 표준 의미뿐이다. 콘텐츠만의 속성을 gpu 길로 그리려면 재질 템플릿이 자리를 정해야 한다 (단계 4). 지금 `VertexLayout`은 표준 의미만 받는다.
+- 셰이더 자리가 정해진 것은 표준 의미뿐이다. 콘텐츠만의 속성을 그리려면 재질 템플릿이 자리를 정해야 한다 (단계 4). 지금 `VertexLayout`은 표준 의미만 받는다.
 - 다면체·둥근 상자·돌출은 색인이 없다 (three와 같다). 그리기 호출 수는 같지만 꼭짓점이 많다. 필요하면 `mergeVertices`.
 - `extrudePath`로 돌출하면 모서리 깎기는 꺼진다 (three와 같다).
 - `CurvePath.getPoint`는 t가 1을 조금 넘으면 three처럼 `null` 대신 끝점을 준다.

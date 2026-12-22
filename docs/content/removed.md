@@ -20,7 +20,7 @@ git checkout 492373c -- src/games/chess      # 코드 꺼내기
 ```
 
 - **미니 게임:** 게임 계층(`src/games/game.ts`·`index.ts`, `lib/gameShell/`, `main.ts`의 `?game=` 갈래, `index.html`의 `#play`, `style.css`의 `is-game` 절)은 걷었으므로 꺼내지 않는다. 게임을 `content/<id>/`의 `ContentDefinition`으로 옮겨 실행 틀에 올린다 ([architecture.md](../engine/architecture.md)): rAF 고리 → `update`/`fixedStep`(느린 박자는 `Ticker`), 놀이 상태 → `ctx.session`, 키·포인터 → `ctx.input`이나 조작 모듈, 렌더러 → `ctx.graphics` 층이나 `draw`, "메인으로" → 시작·멈춤 화면 모듈.
-- **행성 산책:** 엔진 그리기 경로를 `7cad6c5`에서 꺼내 그래픽 모듈(`RenderLayer`)로 만들어야 한다.
+- **행성 산책:** 엔진 그리기 경로를 `7cad6c5`에서 꺼내 콘텐츠의 재질 타입·scene 데이터로 다시 만들어야 한다 (`RenderLayer`는 WebGPU 포팅 단계 8e에 지웠다).
 - **함께 되돌릴 것:** 등록부 `CONTENT_LOADERS`, `contents.json` 항목, `style.css`의 그 절, `assets/manifest.json`의 미리 보기 항목.
 - **리소스:** 옛 미리 보기·스티커 파일은 기준 커밋의 목록이 가리키므로 `assets:gc`가 지우지 않는다 (전체 기록이 있는 클론에서 돌릴 때). 받을 수 없으면 다시 찍는다 ([home.md](home.md) "미리 보기 최신화").
 
@@ -65,7 +65,7 @@ git checkout 492373c -- src/games/chess      # 코드 꺼내기
 
 - **초원의 기차** (`?content=train`): 언덕에 멈춘 상자 기차를 내려다본다. 배치 값은 `tuning.json`.
 - **거인의 손** (`?content=giant-hand`): 원화 픽셀 좌표와 깊이로 큐브를 놓아 연못을 받쳐 든 손과 소녀를 잡는다. 이 방법은 옛 문서 "구도를 맞추는 방법"에 있다.
-- **되살리기:** 두 길(three·gpu) 그림 코드가 다 있어 폴더와 문서를 꺼내고 등록부 `src/content/index.ts`, `tools/gpu/content.gpucheck.ts`·`bundleSize.mjs`의 항목, 문서 색인을 되돌리면 된다.
+- **되살리기:** 폴더와 문서를 꺼내고 등록부 `src/content/index.ts`, `tools/gpu/content.gpucheck.ts`·`bundleSize.mjs`의 항목, 문서 색인을 되돌리면 된다. 지울 때는 두 길(three·gpu) 그림 코드가 다 있었지만, three.js를 지운 단계 8e 뒤로는 gpu 길(`graphics/gpu/`)만 살린다.
 
 ## 지운 메인 페이지 보기
 

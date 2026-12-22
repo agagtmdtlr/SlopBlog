@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Mesh as ThreeMesh, SkinnedMesh as ThreeSkinnedMesh, Vector3, type MeshStandardMaterial, type Object3D } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Material, Mesh, SkinnedMesh } from '../scene';
 import { buildGltfScene, parseGlb, readMaterials, withoutTextures, writeGlb, type GltfJson } from '.';
+import REFERENCE from './gltf.reference.json';
 
 /** 작은 시험 모델: 노드 셋(자리·회전·크기, 행렬, 자식), 프리미티브 둘인 메시, 끼워 넣은 꼭짓점, 재질 둘 */
 function sampleGlb(): ArrayBuffer {
@@ -56,23 +55,16 @@ function sampleGlb(): ArrayBuffer {
   return writeGlb(json, new Uint8Array(bytes));
 }
 
-/** three 속성 값 (끼워 넣은 버퍼도 원소 차례로) */
-const values = (a: { count: number; itemSize: number; getComponent(i: number, c: number): number }): number[] =>
-  Array.from({ length: a.count * a.itemSize }, (_, k) => a.getComponent(Math.floor(k / a.itemSize), k % a.itemSize));
-
-function threeParse(buffer: ArrayBuffer): Promise<Object3D> {
-  return new Promise((resolve, reject) => new GLTFLoader().parse(buffer, '', (gltf) => resolve(gltf.scene), reject));
-}
+/**
+ * 예전 three GLTFLoader가 같은 시험 모델로 지은 값 (`gltf.reference.json`, WebGPU 포팅 8e에 three를 지우기 전 기록).
+ * 메시는 three가 장면을 훑은 차례, 속성은 끼워 넣은 버퍼도 원소 차례다.
+ */
+const THREE = REFERENCE;
 
 describe('glTF 읽기', () => {
-  it('three GLTFLoader와 같은 메시·월드 행렬·꼭짓점·색인·재질 값을 짓는다', async () => {
+  it('three GLTFLoader와 같은 메시·월드 행렬·꼭짓점·색인·재질 값을 짓는다', () => {
     const buffer = sampleGlb();
-    const three = await threeParse(buffer);
-    three.updateMatrixWorld(true);
-    const threeMeshes: ThreeMesh[] = [];
-    three.traverse((o) => {
-      if (o instanceof ThreeMesh) threeMeshes.push(o);
-    });
+    const threeMeshes = THREE.meshes;
     const doc = parseGlb(buffer);
     const materials = readMaterials(doc);
     const ours = buildGltfScene(doc, (i) => new Material('pbr', {}, `m${i}`));
@@ -81,21 +73,21 @@ describe('glTF 읽기', () => {
     expect(ours.skipped).toEqual([]);
     ours.parts.forEach((part, k) => {
       const t = threeMeshes[k];
-      part.mesh.worldMatrix.elements.forEach((v, i) => expect(v).toBeCloseTo(t.matrixWorld.elements[i], 9));
+      part.mesh.worldMatrix.elements.forEach((v, i) => expect(v).toBeCloseTo(t.matrixWorld[i], 9));
       const position = part.mesh.geometry.attribute('position');
-      expect(Array.from(position.array as Float32Array)).toEqual(values(t.geometry.attributes.position));
-      expect(part.mesh.geometry.hasAttribute('normal')).toBe(!!t.geometry.attributes.normal);
-      if (t.geometry.attributes.normal) expect(Array.from(part.mesh.geometry.attribute('normal').array as Float32Array)).toEqual(values(t.geometry.attributes.normal));
-      if (t.geometry.index) expect(Array.from(part.mesh.geometry.index!)).toEqual(Array.from(t.geometry.index.array));
+      expect(Array.from(position.array as Float32Array)).toEqual(t.position);
+      expect(part.mesh.geometry.hasAttribute('normal')).toBe(!!t.normal);
+      if (t.normal) expect(Array.from(part.mesh.geometry.attribute('normal').array as Float32Array)).toEqual(t.normal);
+      if (t.index) expect(Array.from(part.mesh.geometry.index!)).toEqual(t.index);
       else expect(part.mesh.geometry.index).toBeNull();
       if (part.material < 0) return;
       const m = materials[part.material];
-      const s = t.material as MeshStandardMaterial;
-      expect([m.baseColor[0], m.baseColor[1], m.baseColor[2]]).toEqual([s.color.r, s.color.g, s.color.b]);
+      const s = t.material;
+      expect([m.baseColor[0], m.baseColor[1], m.baseColor[2]]).toEqual(s.color);
       expect(m.metallic).toBe(s.metalness);
       expect(m.roughness).toBeCloseTo(s.roughness, 6);
       expect(m.alphaCutoff).toBe(s.alphaTest);
-      expect(m.doubleSided).toBe(s.side === 2);
+      expect(m.doubleSided).toBe(s.doubleSided);
     });
     expect(ours.parts.every((p) => p.mesh instanceof Mesh)).toBe(true);
   });
@@ -168,9 +160,8 @@ function skinnedGlb(): ArrayBuffer {
 }
 
 describe('glTF 뼈와 셰이프 키', () => {
-  it('뼈·무게·셰이프 키로 옮긴 월드 꼭짓점이 three SkinnedMesh와 같다 (render 층 스킨 행렬 식)', async () => {
+  it('뼈·무게·셰이프 키로 옮긴 월드 꼭짓점이 three SkinnedMesh와 같다 (render 층 스킨 행렬 식)', () => {
     const buffer = skinnedGlb();
-    const three = await threeParse(buffer);
     const doc = parseGlb(buffer);
     const ours = buildGltfScene(doc, () => new Material('pbr'));
     const skinned = ours.parts[0].mesh as SkinnedMesh;
@@ -178,15 +169,7 @@ describe('glTF 뼈와 셰이프 키', () => {
     expect(ours.parts[0].morphs!.names).toEqual(['Wide']);
     // 같은 자세: 위 뼈를 z로 30도, 셰이프 키 0.5
     const turn: [number, number, number, number] = [0, 0, Math.sin(Math.PI / 12), Math.cos(Math.PI / 12)];
-    let threeMesh: ThreeSkinnedMesh | null = null;
-    three.traverse((o) => {
-      if (o.name === 'upper') o.quaternion.set(...turn);
-      if (o instanceof ThreeSkinnedMesh) threeMesh = o;
-    });
-    const t = threeMesh as unknown as ThreeSkinnedMesh;
-    t.morphTargetInfluences![0] = 0.5;
-    three.updateMatrixWorld(true);
-    t.skeleton.update();
+    // three는 같은 자세에서 `getVertexPosition(i).applyMatrix4(matrixWorld)`로 낸 값이다 (기록값)
     ours.root.traverse((n) => {
       if (n.name === 'upper') n.setQuaternion(turn);
     });
@@ -198,7 +181,7 @@ describe('glTF 뼈와 셰이프 키', () => {
     const index = skinned.geometry.attribute('skinIndex').array as Float32Array;
     const weight = skinned.geometry.attribute('skinWeight').array as Float32Array;
     for (let i = 0; i < 6; i++) {
-      const expected = t.getVertexPosition(i, new Vector3()).applyMatrix4(t.matrixWorld);
+      const [ex, ey, ez] = THREE.skinned[i];
       const out = [0, 0, 0];
       for (let k = 0; k < 4; k++) {
         const w = weight[i * 4 + k];
@@ -206,9 +189,9 @@ describe('glTF 뼈와 셰이프 키', () => {
         const [x, y, z] = [position[i * 3], position[i * 3 + 1], position[i * 3 + 2]];
         for (let c = 0; c < 3; c++) out[c] += w * (m[c] * x + m[4 + c] * y + m[8 + c] * z + m[12 + c]);
       }
-      expect(out[0]).toBeCloseTo(expected.x, 5);
-      expect(out[1]).toBeCloseTo(expected.y, 5);
-      expect(out[2]).toBeCloseTo(expected.z, 5);
+      expect(out[0]).toBeCloseTo(ex, 5);
+      expect(out[1]).toBeCloseTo(ey, 5);
+      expect(out[2]).toBeCloseTo(ez, 5);
     }
   });
 });

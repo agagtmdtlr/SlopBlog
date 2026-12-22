@@ -1,6 +1,6 @@
 # 게임기 모델 (`lib/handheld/`)
 
-세로형 휴대용 게임기의 치수와 모델이다. 메인 페이지 책상 위 게임기와 [content/overgrown.md](../content/overgrown.md)가 함께 쓴다. 재질은 쓰는 쪽이 준다. three.js를 가져오지 않는다 (three 길 파츠 `graphics/`는 WebGPU 포팅 단계 8d에 지웠다).
+세로형 휴대용 게임기의 치수와 모델이다. 메인 페이지 책상 위 게임기와 [content/overgrown.md](../content/overgrown.md)가 함께 쓴다. 재질은 쓰는 쪽이 준다. three 길 파츠 `graphics/`는 WebGPU 포팅 단계 8d에 지웠다.
 
 | 바꿀 것 | 자리 |
 |---|---|
