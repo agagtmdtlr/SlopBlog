@@ -359,7 +359,9 @@ describe('Profiler와 gpu 층 (순수 WebGPU 길)', () => {
   /** gpu 층 `GpuContext`가 프로파일러에 내주는 모양만 흉내 낸다 */
   function fakeGpuLayer(supported: boolean) {
     const totals = { calls: 0, instancedCalls: 0, instances: 0, vertices: 0, triangles: 0, lines: 0, points: 0 };
-    let listener: ((ms: number, names: readonly string[], times: readonly number[]) => void) | null = null;
+    let listener: Parameters<Extract<ProfiledRenderer, { isGpuLayer: true }>['setGpuTimeListener']>[0] = null;
+    let frame = 0;
+    const send = (times: number[], untimed = 0) => listener?.(times.reduce((sum, ms) => sum + ms, 0), ['scene', 'blur', 'blur'].slice(0, times.length), times, { frame, untimed });
     const renderer: ProfiledRenderer = {
       isGpuLayer: true,
       info: { memory: { geometries: 6, textures: 2, bytes: 3 * 1048576 } },
@@ -371,7 +373,13 @@ describe('Profiler와 gpu 층 (순수 WebGPU 길)', () => {
       },
       gpuTimeState: supported ? 'measuring' : 'unsupported',
     };
-    return { renderer, totals, emit: (...times: number[]) => listener?.(times.reduce((sum, ms) => sum + ms, 0), ['scene', 'blur', 'blur'].slice(0, times.length), times), listening: () => listener !== null };
+    return { renderer, totals, send,
+      nextFrame: () => frame++,
+      /** 새 프레임을 열어 한 번에 보낸다. 다음 `emit`이 이 프레임을 닫는다 */
+      emit: (...times: number[]) => {
+        frame++;
+        send(times);
+      }, listening: () => listener !== null };
   }
 
   it('이름이 같은 패스는 더하고, 한 간격 동안 돌지 않은 패스는 목록에서 뺀다', () => {
@@ -381,10 +389,29 @@ describe('Profiler와 gpu 층 (순수 WebGPU 길)', () => {
     profiler.enable();
     layer.emit(2, 1, 1);
     layer.emit(4);
+    layer.emit(4); // 아직 닫히지 않은 프레임 (다음 결과가 와야 센다)
     const passes = profiler.collect(FRAME).gpuPasses!;
     expect(passes.map((p) => [p.name, p.total.averageMs, p.total.worstMs])).toEqual([['scene', 3, 4], ['blur', 1, 2]]);
     layer.emit(4);
     expect(profiler.collect(FRAME).gpuPasses!.map((p) => p.name)).toEqual(['scene']);
+  });
+
+  it('한 프레임에 여러 번 보내도 한 프레임으로 더하고, 재지 못한 패스 수를 알린다', () => {
+    const profiler = new Profiler(() => 0, () => () => {}, () => null);
+    const layer = fakeGpuLayer(true);
+    profiler.attach(layer.renderer);
+    profiler.enable();
+    layer.nextFrame();
+    layer.send([3]);
+    layer.send([2, 1], 2);
+    layer.emit(1);
+    let stats = profiler.collect(FRAME);
+    expect(stats.gpu).toEqual({ averageMs: 6, worstMs: 6, totalMs: 6, samples: 1 });
+    expect(stats.gpuPasses!.map((p) => [p.name, p.total.averageMs])).toEqual([['scene', 5], ['blur', 1]]);
+    expect(stats.untimedPasses).toBe(2);
+    layer.emit(1);
+    stats = profiler.collect(FRAME);
+    expect(stats.untimedPasses).toBe(0);
   });
 
   it('캔버스 크기, 프레임마다 올린 바이트, 로딩 뒤에 만든 파이프라인을 낸다', () => {
@@ -404,6 +431,9 @@ describe('Profiler와 gpu 층 (순수 WebGPU 길)', () => {
       profiler.endFrame();
     };
     frame(100, 'early');
+    // 로딩이 끝났다는 표시가 없으면 0이 아니라 모름이다
+    expect(profiler.collect(FRAME).device!.latePipelines).toBeNull();
+    frame(100, 'early 2');
     loaded = true;
     frame(300);
     let stats = profiler.collect(FRAME);
@@ -435,6 +465,7 @@ describe('Profiler와 gpu 층 (순수 WebGPU 길)', () => {
     }
     layer.emit(2);
     layer.emit(4);
+    layer.emit(9); // 아직 닫히지 않은 프레임
     const stats = profiler.collect(FRAME);
     expect(stats.renderer).toEqual({ calls: 3, instancedCalls: 2, instances: 40, vertices: 1500, triangles: 500, lines: 0, points: 0, geometries: 6, textures: 2, gpuBytes: 3 * 1048576 });
     expect(stats.gpuState).toBe('measuring');

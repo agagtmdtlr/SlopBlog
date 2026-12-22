@@ -61,8 +61,10 @@ export interface GpuLayerProfiledRenderer {
   /** 실행 틀 프레임 처음에 이번 프레임 세기를 지운다 */
   resetFrameStats(): void;
   readonly frameTotals: Readonly<DrawTotals>;
-  /** GPU 시간(ms)과 패스마다의 이름·시간을 받을 곳을 정한다. 잴 수 있으면 `true`. 배열은 다시 쓰이므로 담아 두지 않는다 */
-  setGpuTimeListener(listener: ((ms: number, passNames: readonly string[], passMs: readonly number[]) => void) | null): boolean;
+  /** GPU 시간(ms)과 패스마다의 이름·시간을 받을 곳을 정한다. 잴 수 있으면 `true`. 한 프레임에 여러 번 보내면 같은 `info.frame`으로 여러 번 부른다. 받은 배열은 다시 쓰이므로 담아 두지 않는다 */
+  setGpuTimeListener(
+    listener: ((ms: number, passNames: readonly string[], passMs: readonly number[], info: { readonly frame: number; readonly untimed: number }) => void) | null,
+  ): boolean;
   readonly gpuTimeState: GpuTimerState;
 }
 
@@ -133,8 +135,8 @@ export interface DeviceStats {
   /** 한 프레임에 GPU로 올린 바이트의 평균과 최대 */
   readonly uploadAverageBytes: number;
   readonly uploadWorstBytes: number;
-  /** 로딩이 끝난 뒤 만들기 시작한 파이프라인(셰이더) 수. 0이 아니면 플레이 중 멈칫할 수 있다 */
-  readonly latePipelines: number;
+  /** 로딩이 끝난 뒤 만들기 시작한 파이프라인(셰이더) 수. 0이 아니면 플레이 중 멈칫할 수 있다. 로딩이 끝났다는 표시(`ready`)가 아직 없으면 `null` */
+  readonly latePipelines: number | null;
   /** 그중 마지막 것의 이름표. 없거나 이름이 없으면 빈 글 */
   readonly lastLatePipeline: string;
 }
@@ -169,6 +171,8 @@ export interface ProfileStats {
   readonly gpuState: GpuState;
   /** GPU 시간을 패스로 나눈 것, 그린 차례 (gpu 층이 타임스탬프로 잴 때만) */
   readonly gpuPasses?: readonly GpuPassStats[];
+  /** 한 프레임에서 자리가 모자라 재지 못한 패스 수. 0이 아니면 `gpu`가 실제보다 작다 */
+  readonly untimedPasses?: number;
   /** 올린 바이트와 늦은 셰이더 (WebGPU 장치가 있을 때만) */
   readonly device?: DeviceStats | null;
   /** 그리는 캔버스 버퍼의 픽셀 크기 */
@@ -205,6 +209,10 @@ export class Profiler {
   private readonly cpu = new WorkWindow();
   private readonly gpu = new WorkWindow();
   private readonly gpuPasses = new Map<string, { readonly window: WorkWindow; frame: number }>();
+  /** 결과를 모으는 중인 GPU 프레임 (`id`가 음수면 없음) */
+  private readonly gpuFrame = { id: -1, ms: 0, untimed: 0 };
+  /** 이번 간격에 자리가 모자라 재지 못한 패스 수의 최대 */
+  private untimedPasses = 0;
   private readonly device = new DeviceMeter();
   private uninstallDevice: (() => void) | null = null;
   /** 프레임마다 올린 바이트 (`WorkWindow`를 바이트로 쓴다) */
@@ -260,6 +268,7 @@ export class Profiler {
     this.webgpuFrames = 0;
     this.gpuSampler = null;
     this.gpuPasses.clear();
+    Object.assign(this.gpuFrame, { id: -1, ms: 0, untimed: 0 });
     this.releaseDevice();
     this.uninstallWaits?.();
     this.uninstallWaits = null;
@@ -287,8 +296,11 @@ export class Profiler {
     const renderer = this.renderer;
     if (!renderer) return;
     if (isGpuLayer(renderer)) {
-      renderer.setGpuTimeListener((ms, names, times) => {
-        this.gpu.add(ms);
+      renderer.setGpuTimeListener((ms, names, times, info) => {
+        if (info.frame !== this.gpuFrame.id) this.closeGpuFrame();
+        this.gpuFrame.id = info.frame;
+        this.gpuFrame.ms += ms;
+        this.gpuFrame.untimed += info.untimed;
         this.addGpuPasses(names, times);
       });
       this.meterDevice(renderer.device);
@@ -328,13 +340,27 @@ export class Profiler {
     this.uploads.clear();
   }
 
-  /** 한 프레임의 패스 시간을 이름별로 더해 넣는다. 이번에 돌지 않은 패스는 0으로 센다 */
+  /** 한 번 보낸 일의 패스 시간을 이름별로 지금 GPU 프레임에 더한다 */
   private addGpuPasses(names: readonly string[], times: readonly number[]): void {
     for (let i = 0; i < names.length; i++) {
       let pass = this.gpuPasses.get(names[i]);
       if (!pass) this.gpuPasses.set(names[i], (pass = { window: new WorkWindow(), frame: 0 }));
       pass.frame += times[i];
     }
+  }
+
+  /**
+   * 모은 GPU 프레임 하나를 닫아 평균에 넣는다. 한 프레임에 몇 번을 보내든 프레임마다 한 표본이 되게, 다음 프레임의 결과가 왔을 때 닫는다.
+   * 이번에 돌지 않은 패스는 0으로 센다.
+   */
+  private closeGpuFrame(): void {
+    const frame = this.gpuFrame;
+    if (frame.id < 0) return;
+    this.gpu.add(frame.ms);
+    this.untimedPasses = Math.max(this.untimedPasses, frame.untimed);
+    frame.id = -1;
+    frame.ms = 0;
+    frame.untimed = 0;
     for (const pass of this.gpuPasses.values()) {
       pass.window.add(pass.frame);
       pass.frame = 0;
@@ -544,6 +570,8 @@ export class Profiler {
       if (total.totalMs > 0) gpuPasses.push({ name, total });
       else this.gpuPasses.delete(name);
     }
+    const untimedPasses = this.untimedPasses;
+    this.untimedPasses = 0;
     const upload = this.uploads.take();
     const renderer = this.renderer;
     let rendererStats: RendererStats | null = null;
@@ -575,11 +603,12 @@ export class Profiler {
       gpu: this.detailed ? gpu : null,
       gpuState: this.gpuState(),
       gpuPasses,
+      untimedPasses,
       device: this.uninstallDevice
         ? {
             uploadAverageBytes: upload?.averageMs ?? 0,
             uploadWorstBytes: upload?.worstMs ?? 0,
-            latePipelines: this.device.pipelines - this.loadedPipelines,
+            latePipelines: this.loaded() ? this.device.pipelines - this.loadedPipelines : null,
             lastLatePipeline: this.lastLatePipeline,
           }
         : null,

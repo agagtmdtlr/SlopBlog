@@ -49,6 +49,8 @@ describe('panelGroups', () => {
       { name: 'upd', average: '1.0', worst: '2.0', share: 0.25 },
       { name: 'send', average: '3.0', worst: '4.0', share: 0.75 },
       { name: 'scene', average: '2.0', worst: '3.0', share: 0.5, section: false },
+      // 구간에 들지 않은 시간
+      { name: 'other', average: '2.0', worst: '', share: 0.5 },
     ]);
   });
 
@@ -58,7 +60,7 @@ describe('panelGroups', () => {
       cpuSplit: { wait: work(1, 5), update: work(1, 2), send: work(2, 4), gl: work(4.2, 6) },
       sections: [{ name: 'cloth', total: work(2, 3), gl: work(0.5, 1), wait: work(0.1, 1), on: true }],
     }, 'cpu');
-    expect(group.rows!.map((r) => r.name)).toEqual(['wait', 'upd', 'send', 'cloth']);
+    expect(group.rows!.map((r) => r.name)).toEqual(['wait', 'upd', 'send', 'cloth', 'other']);
     expect(group.rows![3].extra).toBe('gl 0.5 wait 0.1');
     expect(cells(group).gl).toBe('4.2 ms');
   });
@@ -75,6 +77,12 @@ describe('panelGroups', () => {
     expect(cells(group)).toEqual({ canvas: '2560x1600', pixels: '4.1M', upload: '2.0 KB', 'upload max': '4.0 MB', 'late shaders': '2', last: 'toon' });
     expect(group.cells!.find((c) => c.name === 'late shaders')!.level).toBe('warn');
     expect(group.rows).toMatchObject([{ name: 'scene', average: '3.0', worst: '4.0', share: 0.75 }]);
+  });
+
+  it('재지 못한 것을 숨기지 않는다: 모르는 늦은 셰이더는 --, 못 잰 패스는 빨갛게', () => {
+    const group = find({ ...base, untimedPasses: 3, device: { uploadAverageBytes: 0, uploadWorstBytes: 0, latePipelines: null, lastLatePipeline: '' } }, 'gpu');
+    expect(cells(group)).toMatchObject({ 'late shaders': '--', untimed: '3 pass' });
+    expect(group.cells!.find((c) => c.name === 'untimed')!.level).toBe('bad');
   });
 
   it('어림한 GPU는 est와 아래-위 범위로 적는다', () => {
@@ -118,6 +126,7 @@ describe('설명', () => {
       resolution: { width: 1, height: 1 },
       device: { uploadAverageBytes: 1, uploadWorstBytes: 1, latePipelines: 1, lastLatePipeline: 'x' },
       gpuPasses: [{ name: 'scene', total: work(3, 4) }],
+      untimedPasses: 1,
       hitches: { frames: 1, spanMs: 1, p50Ms: 1, p95Ms: 1, p99Ms: 1, maxMs: 1, low1Fps: 1, overBudget: 0, hitches: [], groups: [] },
     }, ['LOAD x', '  y']);
     const missing = groups.flatMap((g) => [g, ...(g.cells ?? []).map((c) => ({ ...c, title: `${g.id}.${c.name}` })), ...(g.rows ?? []).map((r) => ({ ...r, title: `${g.id}.${r.name}` }))])

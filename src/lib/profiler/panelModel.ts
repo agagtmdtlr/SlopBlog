@@ -133,6 +133,12 @@ function cpuGroup(stats: ProfileStats): PanelGroup {
       ...(metered ? { extra: `gl ${fixed(s.gl.averageMs)} wait ${fixed(s.wait.averageMs)}` } : {}),
     });
   }
+  // 어느 구간에도 들지 않은 시간. 구간을 달지 않은 새 일이 늘면 여기서 드러난다
+  if (cpu && stats.sections?.length) {
+    const measured = stats.sections.reduce((sum, s) => sum + s.total.averageMs, 0);
+    const other = Math.max(0, cpu.averageMs - measured);
+    rows.push({ name: 'other', average: fixed(other), worst: '', share: share(other, whole) });
+  }
   return { id: 'cpu', title: 'CPU', ...workSummary(cpu), cells, rows, open: true };
 }
 
@@ -165,9 +171,12 @@ function gpuDetails(stats: ProfileStats): Pick<PanelGroup, 'cells' | 'rows'> {
   }
   if (device) {
     cells.push({ name: 'upload', value: formatBytes(device.uploadAverageBytes) }, { name: 'upload max', value: formatBytes(device.uploadWorstBytes) });
-    cells.push({ name: 'late shaders', value: `${device.latePipelines}`, level: device.latePipelines > 0 ? 'warn' : 'ok' });
-    if (device.latePipelines > 0 && device.lastLatePipeline) cells.push({ name: 'last', value: device.lastLatePipeline });
+    const late = device.latePipelines;
+    cells.push({ name: 'late shaders', value: late === null ? '--' : `${late}`, level: late ? 'warn' : 'ok' });
+    if (late && device.lastLatePipeline) cells.push({ name: 'last', value: device.lastLatePipeline });
   }
+  // 재지 못한 패스가 있으면 GPU 시간이 실제보다 작으므로 숨기지 않는다
+  if (stats.untimedPasses) cells.push({ name: 'untimed', value: `${stats.untimedPasses} pass`, level: 'bad' });
   const whole = stats.gpu?.averageMs ?? 0;
   const rows = (stats.gpuPasses ?? []).map(({ name, total }) => ({
     name,

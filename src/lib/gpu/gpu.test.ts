@@ -11,7 +11,7 @@ import { ShaderModuleCache } from './shader';
 import { compareSortKeys, depthBits, sortDraws, SortBucket, writeSortKey } from './sortKey';
 import { GpuDrawStats } from './stats';
 import { textureBytes, mipCount } from './texture';
-import { GpuTimestamps, MAX_PENDING_READS, sumPassNanoseconds } from './timestamps';
+import { GpuTimestamps, MAX_PENDING_READS, MAX_TIMED_PASSES, sumPassNanoseconds } from './timestamps';
 import { UniformBlock, UniformLayout } from './uniformLayout';
 import { VertexLayout } from './vertexLayout';
 
@@ -389,13 +389,29 @@ describe('타임스탬프', () => {
     device.setMapped(new BigUint64Array([0n, 2_000_000n, 2_000_000n, 3_000_000n]));
     const timestamps = new GpuTimestamps(asDevice(device), true);
     const seen: unknown[] = [];
-    timestamps.setListener((ms, names, times) => seen.push([ms, [...names], [...times]]));
+    timestamps.setListener((ms, names, times, info) => seen.push([ms, [...names], [...times], { ...info }]));
+    timestamps.nextFrame();
     const frame = new GpuFrame({ device: asDevice(device), stats: new GpuDrawStats(), timestamps });
     frame.beginRenderPass({ label: 'scene', colorAttachments: [] });
     frame.beginRenderPass({ colorAttachments: [] });
     frame.submit();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(seen).toEqual([[3, ['scene', 'pass 2'], [2, 1]]]);
+    expect(seen).toEqual([[3, ['scene', 'pass 2'], [2, 1], { frame: 1, untimed: 0 }]]);
+  });
+
+  it('자리를 넘은 패스는 재지 못한 수로 알린다', async () => {
+    const device = fakeDevice();
+    const values = new BigUint64Array(MAX_TIMED_PASSES * 2);
+    values[1] = 1_000_000n;
+    device.setMapped(values);
+    const timestamps = new GpuTimestamps(asDevice(device), true);
+    const untimed: number[] = [];
+    timestamps.setListener((_ms, _names, _times, info) => untimed.push(info.untimed));
+    const frame = new GpuFrame({ device: asDevice(device), stats: new GpuDrawStats(), timestamps });
+    for (let i = 0; i < MAX_TIMED_PASSES + 3; i++) frame.beginRenderPass({ colorAttachments: [] });
+    frame.submit();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(untimed).toEqual([3]);
   });
 
   it('읽기가 밀리면 그 프레임은 재지 않고, 지원하지 않으면 늘 재지 않는다', () => {

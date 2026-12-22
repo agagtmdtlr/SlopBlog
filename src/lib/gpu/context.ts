@@ -110,6 +110,7 @@ export class GpuContext implements GpuFrameHost {
   /** 실행 틀 프레임 처음에 프로파일러가 부른다 */
   resetFrameStats(): void {
     this.stats.reset();
+    this.timestamps.nextFrame();
   }
 
   /** 이번 프레임의 그리기 세기 */

@@ -6,6 +6,7 @@
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(화면 글의 예외), "구조"
 - **디버그 패널:** 기본으로 켜진 자세한 표시, 접기·끄기, 씬 단추(`debugControls`), 비용은 [profiler/debugPanel.md](profiler/debugPanel.md)
 - **WebGL 측정:** WebGL 렌더러일 때만 붙는 GPU 어림값·그리기 세기는 [profiler/webgl.md](profiler/webgl.md)
+- **구조가 바뀌어도 맞게 재기:** 지표가 기대는 길목과 그것을 지키는 테스트는 [profiler/coverage.md](profiler/coverage.md)
 - **병목 찾기:** 이 값으로 느린 까닭을 찾아 고치는 절차와 2026-12-14 메인 페이지 모바일 사례는 [profiler/bottlenecks.md](profiler/bottlenecks.md)
 
 ## 쓰는 법
@@ -31,10 +32,10 @@
 | CPU `%` | 간격 동안 그 일이 메인 스레드를 차지한 몫 | CPU ms 합 ÷ 간격 길이 | 추정. 기기 CPU 사용률이 아니다 | 모두 |
 | CPU 단계 | `nominal`·`fair`·`serious`·`critical` | Compute Pressure API (`PressureObserver`, 1초마다) | 기기 전체의 거친 단계 | Chromium 데스크톱(125 이후)만. 없으면 줄에서 빠진다 |
 | GPU | 한 프레임 그리기 명령을 GPU가 처리한 평균·최대 ms | WebGL2 `EXT_disjoint_timer_query_webgl2` (`beginGpu`~`endGpu`). 결과는 몇 프레임 늦게 온다 | 가장 믿을 만하다. 그리기 사이 메인 스레드를 기다린 틈이 들 수 있고 브라우저가 정밀도를 낮출 수 있다. 끊김(disjoint) 결과는 버린다 | Chromium 데스크톱 대개. Firefox·Safari·많은 모바일은 확장이 없어 아래 어림으로 넘어간다 |
-| GPU 패스 표 | 렌더 패스 이름마다의 평균·최대 ms | 같은 타임스탬프를 패스마다 나눈다 (`GpuTimestamps`). 이름은 `beginRenderPass`의 `label`, 같은 이름은 더한다 | GPU 줄과 같다. 한 프레임 16패스까지. 간격 동안 돌지 않은 패스는 빠진다 | gpu 층 콘텐츠에 `timestamp-query`가 있을 때만. three.js 길은 합만 나온다 |
+| GPU 패스 표 | 렌더 패스 이름마다의 평균·최대 ms | 같은 타임스탬프를 패스마다 나눈다 (`GpuTimestamps`). 이름은 `beginRenderPass`의 `label`, 같은 이름은 더한다 | GPU 줄과 같다. 128패스를 넘으면 `untimed`가 뜬다. 간격 동안 돌지 않은 패스는 빠진다 | gpu 층 콘텐츠에 `timestamp-query`가 있을 때만. three.js 길은 합만 나온다 |
 | GPU `canvas`·`pixels` | 그리는 캔버스 버퍼의 크기와 픽셀 수 | 캔버스 `width`·`height` | 정확. 중간 렌더 타깃의 크기는 아니다 | 모두 |
 | GPU `upload`·`upload max` | 한 프레임에 GPU로 올린 바이트의 평균·최대 | 장치 대기열의 `writeBuffer`·`writeTexture`·`copyExternalImageToTexture`를 감싼다 (`DeviceMeter`, 아래 "GPU로 보낸 것") | 버퍼·바이트 텍스처는 정확, 그림은 rgba8로 어림 | WebGPU 장치 (WebGL2 대체는 칸이 빠진다) |
-| GPU `late shaders` | 로딩이 끝난 뒤 만들기 시작한 파이프라인 수, 마지막 이름(`last`) | 장치의 파이프라인 만들기 함수를 감싼다 | 수는 정확. 걸린 시간은 재지 않는다 | 위와 같다 |
+| GPU `late shaders` | 로딩이 끝난 뒤 만들기 시작한 파이프라인 수, 마지막 이름(`last`) | 장치의 파이프라인 만들기 함수를 감싼다 | 수는 정확. 걸린 시간은 재지 않는다 | 위와 같다. 로딩 끝 표시 전에는 `--` |
 | HITCH `1% low` | 최근 10초에서 가장 느린 1% 프레임(적어도 하나) 평균 간격의 FPS | `FrameTrace.report` | 정확. 100프레임이 안 되면 가장 느린 한 프레임이다 | 모두 |
 | GPU `est` | 확장이 없을 때 GPU 시간의 아래-위 어림 (ms) | 1초에 한 프레임, 그리기 앞뒤로 GPU를 비우고 시각을 잰다 (`GpuSampler`, [profiler/webgl.md](profiler/webgl.md) "GPU 어림값") | 추정. 범위 안 어디인지는 모른다. 재는 프레임이 조금 늦는다 | WebGL 렌더러가 있는 콘텐츠 모두 (확장이 없을 때만) |
 | MEM `JS` | 자바스크립트 힙 쓰는 양 / 상한 (MB) | 비표준 `performance.memory` | 추정. 거칠게 묶고 늦게 바뀐다. GPU 메모리가 아니다 | Chromium만 |
@@ -86,7 +87,7 @@
 - **갱신(`upd`):** `beginFrame`부터 `beginGpu`까지 빼기 그 사이 대기. 콘텐츠의 자바스크립트 일이다.
 - **보내기(`send`):** `beginGpu`부터 `endGpu`까지 빼기 그 사이 대기와 GPU 어림 표본이 일부러 기다린 시간. three.js가 그리기 명령을 만드는 일이다.
 - **읽는 법:** 처음 몇 초(셰이더 준비·업로드)가 지난 뒤 `wait`가 계속 크면 GPU가 병목이라 GPU 일(해상도, 후처리, 셰이더)을 줄여야 한다. `upd`·`send`가 크면 CPU 일(갱신 코드, 그리기 호출 수)을 줄인다. FPS가 화면 갱신보다 낮은데 셋이 모두 작으면, 브라우저가 GPU가 밀려 다음 프레임을 늦게 주는 것이라 CPU 줄에 드러나지 않는다 (역시 GPU 병목).
-- **한계:** 문턱보다 짧은 대기 여럿은 갱신·보내기에 섞인다. 휴대폰 브라우저 시계는 0.1 ms 안팎으로 거칠다. 모든 WebGL 호출마다 시계를 두 번 읽어 자세히 재면 CPU가 조금(호출 수천에 0.1~0.5 ms 어림, 재 보지 않음) 늘어난다. 확장 객체(`WEBGL_multi_draw` 따위)의 함수는 감싸지 않는다. 실기기에서 맞춰 본 적은 없다 (2026-12-14).
+- **한계:** 문턱보다 짧은 대기 여럿은 갱신·보내기에 섞인다. 휴대폰 브라우저 시계는 0.1 ms 안팎으로 거칠다. 모든 WebGL 호출마다 시계를 두 번 읽어 자세히 재면 CPU가 조금(호출 수천에 0.1~0.5 ms 어림, 재 보지 않음) 늘어난다.
 - **WebGPU 렌더러:** 지금 실행 틀은 `WebGPURenderer` 하나라 감싸기가 붙지 않는다 (`CpuSplit.metered` 거짓). 대기·`gl`은 잴 수 없어 빼고 `upd`·`send`만 적는다. 대기는 `send`나 다음 프레임에 섞인다.
 - **`gl`:** 프레임 동안 WebGL 호출 안에서 보낸 시간을 짧은 호출까지 모두 더한 것(대기 포함). `send`에서 `gl`을 빼면 대략 three.js 자바스크립트(장면 훑기, 행렬, 재질 고르기)다.
 - **외부 도구:** 더 자세히는 USB로 이은 휴대폰을 크롬 원격 디버깅(`chrome://inspect`) 성능 탭, Perfetto, Android GPU Inspector·Snapdragon Profiler·Arm Performance Studio로 본다 (아직 안 씀).
