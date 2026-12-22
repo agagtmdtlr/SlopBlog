@@ -11,7 +11,7 @@ import type { CameraView } from '../../../runtime/frame';
  * 바람은 아트리움을 가로지르는 산들바람 하나다: 방향이 천천히 돌고 세졌다 잦아들며, 천을 타고 오르는 물결로 펄럭인다.
  * 시뮬레이션은 월드 미터 단위의 천 틀(x 아트리움 쪽, y 천 폭, z 위)에서 하고 메시 자리·법선으로 되돌려 쓴다.
  * 카메라가 보는 쪽에 있고 `farthest`보다 가까운 천만 푼다 (나머지는 그 모양 그대로 멈춘다).
- * three.js를 쓰지 않는다: 두 그리기 길(three 길 `SponzaLayer`, gpu 길 `SponzaGpuScene`)이 메시 자리·법선 배열(`ClothSurface`)을 넘긴다.
+ * three.js를 쓰지 않는다: 장면(`SponzaGpuScene`)이 메시 자리·법선 배열(`ClothSurface`)을 넘긴다.
  */
 export const SPONZA_CLOTH = {
   /** glTF 재질 번호 (리소스 `sponza/model`. 이름이 없어 번호로 고른다): 1층 커튼, 2층 장식천 */
@@ -50,7 +50,7 @@ export function sponzaClothKind(material: number | undefined): SponzaClothKind |
 }
 
 /**
- * 천으로 움직일 메시 하나 (두 그리기 길이 넘긴다): 제 것인 자리·법선 배열(메시 좌표, 다른 메시와 나눠 쓰지 않는다),
+ * 천으로 움직일 메시 하나 (장면이 넘긴다): 제 것인 자리·법선 배열(메시 좌표, 다른 메시와 나눠 쓰지 않는다),
  * 메시의 월드 행렬(열 우선 16), 배열을 고쳐 쓴 뒤 부르는 알림(GPU에 다시 올리기)
  */
 export interface ClothSurface {

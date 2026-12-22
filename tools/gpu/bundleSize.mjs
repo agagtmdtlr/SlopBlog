@@ -11,29 +11,12 @@ import { gzipSync } from 'node:zlib';
 /** 두 길이 같이 받는 뿌리 (진입 + 실행 틀 + 등록부 + 배포의 룩 패널) */
 const COMMON = ['index.html', 'src/content/index.ts', 'src/runtime/app.ts', 'src/lib/lookPanel/index.ts'];
 
-/** 콘텐츠별 길의 뿌리. 단계마다 옮긴 콘텐츠를 더한다 */
+/** 콘텐츠별 길의 뿌리. 단계마다 옮긴 콘텐츠를 더하고, three 길을 지운 콘텐츠는 gpu 길만 둔다 (단계 8) */
 export const PATHS = {
   'box-stack': {
-    three: [
-      'src/content/box-stack/index.ts',
-      'node_modules/three/examples/jsm/capabilities/WebGL.js',
-      'src/runtime/render/renderer.ts',
-      'node_modules/three/build/three.webgpu.js',
-      'src/lib/shading/post/node/chain.ts',
-      'src/content/box-stack/graphics/boxStackLayer.ts',
-    ],
     gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/box-stack/index.ts', 'src/content/box-stack/graphics/gpu/boxStackGpuScene.ts'],
   },
   materials: {
-    three: [
-      'src/content/materials/index.ts',
-      'node_modules/three/examples/jsm/capabilities/WebGL.js',
-      'src/runtime/render/renderer.ts',
-      'node_modules/three/build/three.webgpu.js',
-      'src/lib/shading/post/node/chain.ts',
-      'src/content/materials/graphics/materialsLayer.ts',
-      'src/lib/shading/post/node.ts',
-    ],
     gpu: [
       'src/lib/gpu/index.ts',
       'src/runtime/render/gpuGraphics.ts',
@@ -43,16 +26,17 @@ export const PATHS = {
     ],
   },
   spheres: {
-    three: [
-      'src/content/spheres/index.ts',
-      'node_modules/three/examples/jsm/capabilities/WebGL.js',
-      'src/runtime/render/renderer.ts',
-      'node_modules/three/build/three.webgpu.js',
-      'src/lib/shading/post/node/chain.ts',
-      'src/content/spheres/graphics/sphereLayer.ts',
-      'src/content/spheres/graphics/shapeLayer.ts',
-    ],
     gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/spheres/index.ts', 'src/content/spheres/graphics/gpu/spheresGpuScene.ts'],
+  },
+  holo: {
+    gpu: [
+      'src/lib/gpu/index.ts',
+      'src/runtime/render/gpuGraphics.ts',
+      'src/content/spheres/holo/index.ts',
+      'src/content/spheres/graphics/gpu/spheresGpuScene.ts',
+      'src/content/spheres/holo/graphics/gpu/holoTypes.ts',
+      'src/lib/shading/post/gpu/index.ts',
+    ],
   },
   planet: {
     three: [
@@ -89,16 +73,6 @@ export const PATHS = {
     ],
   },
   sponza: {
-    three: [
-      'src/content/sponza/index.ts',
-      'node_modules/three/examples/jsm/capabilities/WebGL.js',
-      'src/runtime/render/renderer.ts',
-      'node_modules/three/build/three.webgpu.js',
-      'src/content/sponza/graphics/sponzaLayer.ts',
-      'src/content/sponza/graphics/skyDome.ts',
-      'src/lib/shading/post/node.ts',
-      'src/lib/shading/index.ts',
-    ],
     gpu: [
       'src/lib/gpu/index.ts',
       'src/runtime/render/gpuGraphics.ts',
@@ -108,13 +82,6 @@ export const PATHS = {
     ],
   },
   sausage: {
-    three: [
-      'src/content/sausage/index.ts',
-      'node_modules/three/examples/jsm/capabilities/WebGL.js',
-      'src/runtime/render/renderer.ts',
-      'node_modules/three/build/three.webgpu.js',
-      'src/content/sausage/graphics/sausageLayer.ts',
-    ],
     gpu: [
       'src/lib/gpu/index.ts',
       'src/runtime/render/gpuGraphics.ts',
@@ -123,13 +90,6 @@ export const PATHS = {
     ],
   },
   scenes: {
-    three: [
-      'src/content/scenes/index.ts',
-      'node_modules/three/examples/jsm/capabilities/WebGL.js',
-      'src/runtime/render/renderer.ts',
-      'node_modules/three/build/three.webgpu.js',
-      'src/content/scenes/graphics/sceneLayer.ts',
-    ],
     gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/scenes/index.ts', 'src/content/scenes/graphics/gpu/sceneGpuScene.ts'],
   },
   meadow: {

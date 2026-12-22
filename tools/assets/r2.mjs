@@ -6,7 +6,6 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
-import { AwsClient } from 'aws4fetch';
 import { REPO_ROOT, mainCheckoutRoot } from './paths.mjs';
 
 export { REPO_ROOT, mainCheckoutRoot };
@@ -91,29 +90,35 @@ export function r2Config(keysFile = findKeysFile()) {
 }
 
 export function createR2(config) {
-  const client = new AwsClient({
-    accessKeyId: config.accessKeyId,
-    secretAccessKey: config.secretAccessKey,
-    service: 's3',
-    region: 'auto',
-  });
+  // 쓸 때 읽는다: 편집기 실행기가 이 파일을 거쳐 가는데, 의존성을 설치하기 전에도 돌아야 한다 (tools/dev/modules.mjs)
+  let client = null;
+  const send = async (...request) => {
+    const { AwsClient } = await import('aws4fetch');
+    client ??= new AwsClient({
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+      service: 's3',
+      region: 'auto',
+    });
+    return client.fetch(...request);
+  };
   const endpoint = `https://${config.accountId}.r2.cloudflarestorage.com`;
   const objectUrl = (bucket, key) => `${endpoint}/${encodeURIComponent(bucket)}/${key.split('/').map(encodeURIComponent).join('/')}`;
 
   return {
     /** 객체가 있으면 true */
     async exists(bucket, key) {
-      const response = await client.fetch(objectUrl(bucket, key), { method: 'HEAD' });
+      const response = await send(objectUrl(bucket, key), { method: 'HEAD' });
       if (response.status === 404) return false;
       if (!response.ok) throw new Error(`HEAD ${bucket}/${key}: ${response.status} ${response.statusText}`);
       return true;
     },
     async put(bucket, key, bytes, headers) {
-      const response = await client.fetch(objectUrl(bucket, key), { method: 'PUT', body: bytes, headers });
+      const response = await send(objectUrl(bucket, key), { method: 'PUT', body: bytes, headers });
       if (!response.ok) throw new Error(`PUT ${bucket}/${key}: ${response.status} ${await response.text()}`);
     },
     async get(bucket, key) {
-      const response = await client.fetch(objectUrl(bucket, key));
+      const response = await send(objectUrl(bucket, key));
       if (!response.ok) throw new Error(`GET ${bucket}/${key}: ${response.status} ${response.statusText}`);
       return new Uint8Array(await response.arrayBuffer());
     },
@@ -124,7 +129,7 @@ export function createR2(config) {
       do {
         const query = new URLSearchParams({ 'list-type': '2', 'max-keys': '1000' });
         if (token) query.set('continuation-token', token);
-        const response = await client.fetch(`${endpoint}/${encodeURIComponent(bucket)}?${query}`);
+        const response = await send(`${endpoint}/${encodeURIComponent(bucket)}?${query}`);
         const xml = await response.text();
         if (!response.ok) throw new Error(`LIST ${bucket}: ${response.status} ${xml}`);
         const page = parseListObjects(xml);
@@ -134,7 +139,7 @@ export function createR2(config) {
       return objects;
     },
     async remove(bucket, key) {
-      const response = await client.fetch(objectUrl(bucket, key), { method: 'DELETE' });
+      const response = await send(objectUrl(bucket, key), { method: 'DELETE' });
       if (!response.ok && response.status !== 404) throw new Error(`DELETE ${bucket}/${key}: ${response.status} ${await response.text()}`);
     },
   };

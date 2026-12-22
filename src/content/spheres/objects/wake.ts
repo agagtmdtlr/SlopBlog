@@ -1,6 +1,6 @@
 import { add, normalize, scale, sub, type Vec3 } from '../../../lib/math/math';
 
-/** 물살 토막 수. 셰이더(TSL·WGSL)의 배열 크기와 같다 */
+/** 물살 토막 수. 셰이더의 배열 크기와 같다 */
 export const WAKE_SEGMENTS = 16;
 /** 토막 하나의 수: (눈 자리 xyz, 세기), (쓸기 시작 방향, 0), (끝 방향, 0) */
 export const WAKE_STRIDE = 12;
@@ -16,7 +16,7 @@ const STILL = 0.002;
 /**
  * 포인터에 반응하는 흐름 (docs/content/spheres.md "포인터 반응"). 화면에서 포인터가 가리키는 광선 둘레의 개체를 벌리고(`hover`),
  * 광선이 쓸고 간 자리를 짧은 토막으로 남겨(`segments`) 개체가 그쪽으로 흘렀다 돌아오게 한다.
- * 개체마다의 자리는 정점 셰이더가 이 값에서 구한다 (`shaders/wake.ts`, `graphics/gpu/fieldTypes.ts`의 `fieldWake`). GPU와 DOM에 의존하지 않는다.
+ * 개체마다의 자리는 정점 셰이더가 이 값에서 구한다 (`graphics/gpu/fieldTypes.ts`의 `fieldWake`). GPU와 DOM에 의존하지 않는다.
  */
 export class PointerWake {
   /** (포인터 방향 xyz, 벌리는 세기 0~1) */

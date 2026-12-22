@@ -1,8 +1,8 @@
 import type { MaterialType } from '../../../../lib/render';
 
 /**
- * Sponza gpu 길의 재질 타입 (docs/content/sponza.md "두 그리기 길"): 뚫린 지붕 위로 보이는 하늘 `sponza.sky`.
- * 식은 three 길 `SponzaSky`(TSL)와 같다: 높이^0.6 그러데이션(지평선 아래는 0.85배), HDR이면 밝기 배율과 해 원반을 더한다.
+ * Sponza gpu 길의 재질 타입 (docs/content/sponza.md "그리기 길"): 뚫린 지붕 위로 보이는 하늘 `sponza.sky`.
+ * 식: 높이^0.6 그러데이션(지평선 아래는 0.85배), HDR이면 밝기 배율과 해 원반을 더한다.
  * 하늘 구 안쪽(뒷면)을 깊이를 쓰지 않고 가장 먼저 그린다. 그림자·하늘 가림에는 들어가지 않는다.
  */
 export const SKY_MATERIAL: MaterialType = {

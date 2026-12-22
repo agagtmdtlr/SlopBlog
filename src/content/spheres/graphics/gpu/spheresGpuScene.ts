@@ -8,7 +8,7 @@ import {
   torusKnotGeometry,
 } from '../../../../lib/geometry';
 import { ChunkGrid, Frustum, VisibleRanges } from '../../../../lib/culling';
-import type { RenderContext } from '../../../../lib/render';
+import type { MaterialType, RenderContext } from '../../../../lib/render';
 import { InstanceSet, Material, Scene } from '../../../../lib/scene';
 import { installShading } from '../../../../lib/shading/wgsl';
 import type { CameraView } from '../../../../runtime/frame';
@@ -17,9 +17,9 @@ import { MESH_SHAPE_KINDS, type ShapeKind, type SphereField } from '../../object
 import type { PointerWake } from '../../objects/wake';
 import { TUNED } from '../../tuning';
 import { BurstCull, cullMatrix, emptyStats, sameMatrix, type CullStats } from '../cullView';
-import { FIELD_TYPES, packSrgb, SHAPE_MATERIAL, SPHERE_MATERIAL } from './fieldTypes';
+import { packSrgb, SHAPE_MATERIAL, SPHERE_MATERIAL } from './fieldTypes';
 
-/** 모양마다의 기본 지오메트리 (three 길 `BASE_GEOMETRY`와 같은 값). 감싸는 구가 원점 가운데 반지름 1이 되게 맞춘다 */
+/** 모양마다의 기본 지오메트리. 감싸는 구가 원점 가운데 반지름 1이 되게 맞춘다 */
 const BASE_GEOMETRY: Record<Exclude<ShapeKind, 'sphere'>, () => Geometry> = {
   cube: () => boxGeometry({ width: 1, height: 1, depth: 1 }),
   torus: () => torusGeometry({ radius: 1, tube: 0.36, radialSegments: 10, tubularSegments: 24 }),
@@ -27,6 +27,26 @@ const BASE_GEOMETRY: Record<Exclude<ShapeKind, 'sphere'>, () => Geometry> = {
   cylinder: () => cylinderGeometry({ radiusTop: 0.75, radiusBottom: 0.75, height: 1.4, radialSegments: 20 }),
   octahedron: () => octahedronGeometry({ radius: 1 }),
   torusKnot: () => torusKnotGeometry({ radius: 1, tube: 0.3, tubularSegments: 48, radialSegments: 6 }),
+};
+
+/**
+ * 구·도형의 음영 갈래: 두 재질 타입과, 프레임마다 그 갈래의 튜닝 값을 재질에 쓰는 일.
+ * 구체 들판은 개체별 재질(`SPHERES_LOOK`), 홀로그램 들판은 무지개빛 호일(`holo/graphics/gpu/holoTypes.ts`)이다.
+ */
+export interface FieldGpuLook {
+  readonly sphere: MaterialType;
+  readonly shape: MaterialType;
+  apply(material: Material): void;
+}
+
+/** 구체 들판의 갈래: 툰 단계·가장자리 빛·무늬 크기 (튜닝 `sphere`) */
+export const SPHERES_LOOK: FieldGpuLook = {
+  sphere: SPHERE_MATERIAL,
+  shape: SHAPE_MATERIAL,
+  apply(material) {
+    const look = TUNED.sphere;
+    material.set('toonEdges', look.toonEdges).set('toonLevels', look.toonLevels).set('rim', look.rim).set('rimEdge', look.rimEdge).set('patternScale', look.patternScale);
+  },
 };
 
 /** 구 인스턴스 한 칸: 가운데 xyz·반지름, 묶은 색·재질 번호 */
@@ -108,7 +128,7 @@ class FieldCull {
 }
 
 /**
- * 구 인스턴스 (three 길 `SphereLayer`의 gpu판). 칸 순서로 미리 끼워 둔 칸(`sorted`)에서 보이는 범위만 `InstanceSet` 앞쪽에 옮긴다.
+ * 구 인스턴스. 칸 순서로 미리 끼워 둔 칸(`sorted`)에서 보이는 범위만 `InstanceSet` 앞쪽에 옮긴다.
  * render 층이 바뀐 앞 `count`칸만 올린다.
  */
 class SphereInstances extends FieldCull {
@@ -160,7 +180,7 @@ class SphereInstances extends FieldCull {
   }
 }
 
-/** 도형 인스턴스 (three 길 `ShapeLayer`의 gpu판): 한 격자로 컬링하고 보이는 개체를 모양별 `InstanceSet`에 나눠 모은다 */
+/** 도형 인스턴스: 한 격자로 컬링하고 보이는 개체를 모양별 `InstanceSet`에 나눠 모은다 */
 class ShapeInstances extends FieldCull {
   readonly sets: InstanceSet[];
   private totals: number[] = [];
@@ -226,19 +246,27 @@ class ShapeInstances extends FieldCull {
 }
 
 /**
- * 구체 들판을 순수 WebGPU 길(`?engine=gpu`, docs/plans/webgpuPort.md 단계 6)의 scene 데이터로 둔다. three 길 `SphereLayer`·`ShapeLayer`와 같은 장면이다.
- * 컬링은 두 길이 같은 격자 코드(`lib/culling`)를 CPU에서 돌리고, 보이는 개체만 인스턴스 버퍼 앞쪽에 모은다. 재질 식은 `fieldTypes.ts`(WGSL).
+ * 구체 들판(과 홀로그램 들판)을 순수 WebGPU 길(docs/plans/webgpuPort.md)의 scene 데이터로 둔다. 음영 갈래는 `look`으로 고른다.
+ * 컬링은 격자 코드(`lib/culling`)를 CPU에서 돌리고, 보이는 개체만 인스턴스 버퍼 앞쪽에 모은다. 재질 식은 `fieldTypes.ts`(WGSL).
  */
 export class SpheresGpuScene {
   readonly scene = new Scene('spheres');
   readonly spheres: SphereInstances;
   readonly shapes: ShapeInstances;
-  private readonly material = new Material(SPHERE_MATERIAL.name, {}, 'spheres');
-  private readonly shapeMaterial = new Material(SHAPE_MATERIAL.name, {}, 'shapes');
+  private readonly material: Material;
+  private readonly shapeMaterial: Material;
 
-  constructor(render: RenderContext, canvas: HTMLCanvasElement, field: FieldParts, private readonly wake: PointerWake | null = null) {
+  constructor(
+    render: RenderContext,
+    canvas: HTMLCanvasElement,
+    field: FieldParts,
+    private readonly look: FieldGpuLook = SPHERES_LOOK,
+    private readonly wake: PointerWake | null = null,
+  ) {
     installShading(render);
-    for (const type of FIELD_TYPES) render.materials.register(type);
+    for (const type of [look.sphere, look.shape]) render.materials.register(type);
+    this.material = new Material(look.sphere.name, {}, 'spheres');
+    this.shapeMaterial = new Material(look.shape.name, {}, 'shapes');
     this.spheres = new SphereInstances(field.spheres, canvas, this.material, wake, field.burst);
     this.shapes = new ShapeInstances(field.shapes, canvas, this.shapeMaterial, wake, field.burst);
     this.scene.add(this.spheres.set, ...this.shapes.sets);
@@ -260,27 +288,20 @@ export class SpheresGpuScene {
     this.shapes.culling = on;
   }
 
-  /** 카메라로 컬링하고 튜닝 값·씬 시간(초, 도형이 도는 각)을 재질에 쓴다. 그리기 전에 부른다 */
+  /** 카메라로 컬링하고 튜닝 값·씬 시간(초, 도형이 도는 각, 홀로그램 물결 시각)을 재질에 쓴다. 그리기 전에 부른다 */
   sync(camera: CameraView, time: number): void {
     this.spheres.update(camera);
     this.shapes.update(camera);
-    const look = TUNED.sphere;
     const { radius, spread, flow, limit } = TUNED.wake;
     for (const material of [this.material, this.shapeMaterial]) {
-      material
-        .set('toonEdges', look.toonEdges)
-        .set('toonLevels', look.toonLevels)
-        .set('rim', look.rim)
-        .set('rimEdge', look.rimEdge)
-        .set('patternScale', look.patternScale)
-        .set('time', time)
-        .set('spinMax', TUNED.field.spinMax);
+      this.look.apply(material);
+      material.set('time', time).set('spinMax', TUNED.field.spinMax);
       if (this.wake) material.set('wakeHover', this.wake.hover).set('wakeShape', [radius, spread, flow, limit]).set('wakeSegments', this.wake.segments);
     }
   }
 }
 
-/** 감싸는 구가 원점 가운데 반지름 1이 되게 옮기고 줄인다 (three 길 `unitGeometry`). 법선은 방향이 같다. uv는 쓰지 않는다 */
+/** 감싸는 구가 원점 가운데 반지름 1이 되게 옮기고 줄인다. 법선은 방향이 같다. uv는 쓰지 않는다 */
 function unitGeometry(geometry: Geometry, label: string): Geometry {
   const { center } = geometry.boundingSphere;
   geometry.translate(-center.x, -center.y, -center.z);

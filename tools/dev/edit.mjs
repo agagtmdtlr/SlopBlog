@@ -7,6 +7,7 @@
 //   - 작업 워크트리에서: 미리 보기 자리(포트 25180)를 받아 그 워크트리의 서버를 띄운다. 저장은 그 워크트리 파일에, 반영은 커밋 뒤 task:pr.
 //   - 원래 폴더에서 --topic <주제>: 코드도 같이 고칠 때. 워크트리 `feature/<주제>`를 만들거나(있으면 그대로) 그 워크트리에서 위와 같이.
 // 서버를 띄우기 전에 최신 main을 받는다 (원래 폴더는 main 빨리 감기, 워크트리는 `resume.mjs`).
+// 의존성이 없거나 package-lock.json과 다르면 서버를 띄우기 직전에 설치한다 (`modules.mjs`).
 // 이 명령이 띄운 서버는 Ctrl+C로 끄고, 받은 미리 보기 자리도 그때 돌려준다.
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -16,6 +17,7 @@ import { findPr, runGh } from '../git/pr.mjs';
 import { TaskError, context, mainServerPort, portInUse, startTask } from '../git/task.mjs';
 import { BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, claimPreview, releasePreview, touchPreview, worktreesHome } from '../git/state.mjs';
 import { askChoice, contentChoices } from './menu.mjs';
+import { ensureModules } from './modules.mjs';
 import { catchUpView, followBranch, resumeSync } from './resume.mjs';
 import { SlotError, slotCommand } from './slot.mjs';
 
@@ -175,10 +177,6 @@ async function plan(options, log) {
   if (running) log('이 워크트리 서버가 이미 떠 있어 최신 main을 받지 않습니다. 받으려면 그 서버를 Ctrl+C로 끄고 다시 엽니다');
   else if (original) followBranch(ctx, { log });
   else resumeSync(ctx, { log });
-  if (!existsSync(join(ctx.top, 'node_modules/vite/bin/vite.js'))) {
-    releasePreview(ctx.dir, ctx.branch);
-    fail(`이 워크트리에 node_modules가 없습니다 (의존성이 main과 다름). ${ctx.top}에서 npm ci 뒤 다시 엽니다`);
-  }
   if (original) log(`${ctx.branch} (${ctx.top}) → 저장은 원래 폴더 파일에. main으로 돌아가기 전에 되돌리거나 이 브랜치에 커밋합니다`);
   else log(`${ctx.branch} (${ctx.top}) → 저장은 이 워크트리의 tuning.json에`);
   return {
@@ -228,6 +226,12 @@ export async function editTask({ argv = [], log = console.log, interactive = Boo
     log(`포트 ${server.port}에 서버가 이미 떠 있어 그대로 씁니다`);
     open();
     return;
+  }
+
+  // 서버가 떠 있지 않을 때만 설치한다 (떠 있으면 위에서 돌아갔다): Windows는 쓰는 중인 패키지 파일을 바꾸지 못한다
+  if (!ensureModules(server.root, { log })) {
+    server.release();
+    fail(`의존성을 설치하지 못했습니다. 위 오류와 인터넷 연결을 보고 다시 열거나 ${server.root}에서 npm ci`);
   }
 
   const child = server.spawnServer();

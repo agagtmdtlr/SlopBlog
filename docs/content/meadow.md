@@ -56,7 +56,7 @@
 
 ## 두 그리기 길
 
-WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 three 길(`graphics/meadowLayers.ts`의 층 모음), `?engine=gpu`면 순수 WebGPU 길(`graphics/gpu/meadowGpuScene.ts`)이다. `preload`가 고른 길의 그림 코드만 받는다. 편집기(튜닝 편집)는 three 길뿐이고, gpu 길도 튜닝 값을 프레임마다 읽는다.
+WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 순수 WebGPU 길(`graphics/gpu/meadowGpuScene.ts`), `?engine=three`면 three 길(`graphics/meadowLayers.ts`의 층 모음)이다. `preload`가 고른 길의 그림 코드만 받는다. 편집기(튜닝 편집)는 three 길뿐이고, gpu 길도 튜닝 값을 프레임마다 읽는다.
 
 | 자리 | 하는 일 |
 |---|---|

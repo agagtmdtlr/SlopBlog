@@ -1,6 +1,5 @@
 import type { CameraView, Environment } from '../../runtime/frame';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
-import type { Engine } from '../../runtime/engine';
 import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
 import { PointerControls, type Tap } from '../../runtime/controls/pointerControls';
 import { PlayScreen, WALK_SCREEN_TEXT, type PlayScreenText } from '../../runtime/ui/playScreen';
@@ -34,11 +33,10 @@ function buildField(): FieldParts {
   return { ...splitField(buildSphereField(spec)), burst: new BurstPool(TUNED.burst.capacity, spec) };
 }
 
-/** 고른 길의 그림 코드 (`preload`가 받는다). 다른 길의 코드는 받지 않는다 */
-let threeGraphics: { spheres: typeof import('./graphics/sphereLayer'); shapes: typeof import('./graphics/shapeLayer') } | null = null;
+/** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: typeof import('./graphics/gpu/spheresGpuScene') | null = null;
 
-/** 그리는 쪽 (두 길이 같은 꼴): 배치 바꾸기, 컬링 켜고 끄기, 프레임마다 카메라·씬 시간, 디버그 패널이 읽는 수 */
+/** 그리는 쪽: 배치 바꾸기, 컬링 켜고 끄기, 프레임마다 카메라·씬 시간, 디버그 패널이 읽는 수 */
 interface FieldView {
   setField(field: FieldParts): void;
   culling: boolean;
@@ -53,17 +51,13 @@ interface FieldView {
  * 수십만 개의 구와 여러 모양이 떠 있는 공간을 자유롭게 날아다니는 씬 (docs/content/spheres.md).
  * 구·정육면체·토러스·원뿔·원기둥·팔면체·토러스 매듭이 성운처럼 뭉친 무리와 흩어진 것으로 놓이고, 도형은 제 축으로 천천히 돈다.
  * 클릭하면 포인터가 가리키는 자리에서 새 개체들이 사방으로 터져 나와 들판에 남는다.
- * 카메라 시야 절두체 밖의 개체는 격자 칸 단위로 걸러 그리지 않는다.
+ * 카메라 시야 절두체 밖의 개체는 격자 칸 단위로 걸러 그리지 않는다. 순수 WebGPU 길로 그린다 (three 길은 WebGPU 포팅 단계 8b2에서 지웠다).
  */
 export const spheresContent: ContentDefinition = {
   id: 'spheres',
-  engines: ['three', 'gpu'],
-  async preload(engine: Engine) {
-    if (engine === 'gpu') gpuGraphics ??= await import('./graphics/gpu/spheresGpuScene');
-    else if (!threeGraphics) {
-      const [spheres, shapes] = await Promise.all([import('./graphics/sphereLayer'), import('./graphics/shapeLayer')]);
-      threeGraphics = { spheres, shapes };
-    }
+  engines: ['gpu'],
+  async preload() {
+    gpuGraphics ??= await import('./graphics/gpu/spheresGpuScene');
   },
   create(ctx) {
     return new SpheresContent(ctx);
@@ -108,7 +102,7 @@ class SpheresContent implements ContentInstance {
     this.canvas = ctx.canvas;
     graphics.setSkybox(null);
     this.field = buildField();
-    this.view = ctx.engine === 'gpu' ? gpuView(ctx, this.field, this.wake) : threeView(ctx, this.field, this.wake);
+    this.view = gpuView(ctx, this.field, this.wake);
     // 배치 값을 편집기에서 바꾸면 새로 뿌린다. 도는 빠르기(spinMax)는 다시 뿌리지 않고 다음 프레임에 보인다.
     const scatter = () => {
       this.field = buildField();
@@ -181,37 +175,10 @@ class SpheresContent implements ContentInstance {
   }
 }
 
-/** three 길: 임포스터 구 층과 인스턴싱 도형 층 (층은 실행 틀이 콘텐츠를 닫을 때 지운다) */
-function threeView(ctx: RuntimeContext, field: FieldParts, wake: PointerWake): FieldView {
-  if (!threeGraphics) throw new Error('spheres: three 길의 그림 코드를 먼저 받아야 한다 (preload)');
-  const spheres = new threeGraphics.spheres.SphereLayer(field.spheres, ctx.graphics.canvas, undefined, field.burst, wake);
-  const shapes = new threeGraphics.shapes.ShapeLayer(field.shapes, ctx.graphics.canvas, undefined, field.burst, wake);
-  ctx.graphics.addLayer(spheres);
-  ctx.graphics.addLayer(shapes);
-  return {
-    setField(next) {
-      spheres.setField(next.spheres, next.burst);
-      shapes.setField(next.shapes, next.burst);
-    },
-    get culling() {
-      return spheres.culling;
-    },
-    set culling(on: boolean) {
-      spheres.culling = on;
-      shapes.culling = on;
-    },
-    sync: (_camera, time) => shapes.set(time),
-    sphereStats: spheres.stats,
-    shapeStats: shapes.stats,
-    perShape: () => shapes.perShape(),
-    debug: { spheres, shapes },
-  };
-}
-
 /** gpu 길: scene 데이터 (`SpheresGpuScene`) */
 function gpuView(ctx: RuntimeContext, field: FieldParts, wake: PointerWake): FieldView {
   if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('spheres: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
-  const scene = new gpuGraphics.SpheresGpuScene(ctx.graphics.renderContext, ctx.graphics.canvas, field, wake);
+  const scene = new gpuGraphics.SpheresGpuScene(ctx.graphics.renderContext, ctx.graphics.canvas, field, undefined, wake);
   return {
     setField: (next) => scene.setField(next),
     get culling() {

@@ -17,5 +17,11 @@ describe('그리는 길 고르기', () => {
   it('WebGPU가 없으면 three 길로 간다 (그 길이 있을 때)', () => {
     expect(chooseEngine('?engine=gpu', ['three', 'gpu'], false)).toBe('three');
     expect(chooseEngine('', ['gpu'], false)).toBe('gpu');
+    expect(chooseEngine('', ['gpu', 'three'], false)).toBe('three');
+  });
+
+  it('gpu가 앞이면 기본은 gpu 길이고 ?engine=three로 옛 길을 연다 (포팅 단계 8a)', () => {
+    expect(chooseEngine('?content=sponza', ['gpu', 'three'], true)).toBe('gpu');
+    expect(chooseEngine('?content=sponza&engine=three', ['gpu', 'three'], true)).toBe('three');
   });
 });

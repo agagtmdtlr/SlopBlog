@@ -28,11 +28,11 @@ let gpuGraphics: {
  * 바람 부는 넓은 초원. 언덕진 분지를 빽빽한 잔디가 덮고, 바람 물결이 잔디를 눕히며 지나간다.
  * 하늘에는 플레이어 둘레에 절차적으로 스폰되는 검은 텔레비전들이 떠 있고, 바람에 비스듬히 비가 내리며, 하늘 곳곳에 번개가 쳐 초원을 번쩍 비춘다. 원경의 안개 속에는 거인들이 희미하게 서 있거나 걸어 다닌다.
  * 사람 눈높이의 1인칭 시점으로 걸어 다니고, 발치의 잔디가 갈라진다. 화면은 녹화 중인 옛날 캠코더처럼 보인다. 게임 규칙은 `MeadowWorld`가, 그래픽 등록은 `graphics/`가 맡는다.
- * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 three 길(`MeadowLayers`), `?engine=gpu`면 순수 WebGPU 길(`MeadowGpuScene`, 편집기 없음).
+ * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 순수 WebGPU 길(`MeadowGpuScene`, 편집기 없음), `?engine=three`면 three 길(`MeadowLayers`).
  */
 export const meadowContent: ContentDefinition = {
   id: 'meadow',
-  engines: ['three', 'gpu'],
+  engines: ['gpu', 'three'],
   async preload(engine: Engine) {
     if (engine === 'gpu') {
       if (!gpuGraphics) {

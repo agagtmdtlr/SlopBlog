@@ -61,7 +61,7 @@
 | 막, 정점 | `coat`, `position` | [modules.md](shading/modules.md) |
 | 천 | `sheen`(0), `sheenRoughness`(0.5), `translucency`(0) | `sheen`은 보풀 광택(Charlie 분포, Neubelt 가림): 면·벨벳처럼 윤곽 쪽이 부옇게 밝다. 직사광·화면 빛에 더하고, 둘레 빛에는 어림값(정면 0.15 ~ 윤곽 0.75 몫)을 더한다. `translucency`는 얇은 천·종이의 비침: 뒤에서 든 직사광이 바탕색 × 이 값 × −N·L(요철 없는 면 법선)만큼 앞으로 배어 나온다. 빛 가림 그림·그림자를 그대로 받으므로 양면 판에 뒤쪽 빛 그림을 주면 뒤가 창인 자리만 밝다. 0이면 계산하지 않는다 |
 
-**톤 매핑:** 옵션이 아니라 모든 PBR 재질이 함께 읽는 공유 uniform `PBR_TONE`(x 종류 `TONE_MAPPINGS`: 0 ACES 근사식, 1 AgX, 2 없음 / y AgX 노출 / z AgX 채도)이다. 기본은 ACES라 다른 콘텐츠는 그대로이고, 메인 페이지는 튜닝 `toneMapping`으로 AgX를, Sponza는 없음(스크린 패스 `hdrCamera`가 톤 매핑)을 고른다 (`agxFilm`은 three.js `AgXToneMapping` 식에 채도·대비를 더했다). 대비는 공유 uniform `PBR_TONE_CONTRAST`(기본 1)로, 시그모이드 값을 `AGX_CONTRAST_PIVOT`(0.6) 둘레로 거듭제곱해 어두운 쪽만 누른다.
+**톤 매핑:** 옵션이 아니라 모든 PBR 재질이 함께 읽는 공유 uniform `PBR_TONE`(x 종류 `TONE_MAPPINGS`: 0 ACES 근사식, 1 AgX, 2 없음 / y AgX 노출 / z AgX 채도)이다. 기본은 ACES라 다른 콘텐츠는 그대로이고, 메인 페이지는 튜닝 `toneMapping`으로 AgX를 고른다 (`agxFilm`은 three.js `AgXToneMapping` 식에 채도·대비를 더했다). 대비는 공유 uniform `PBR_TONE_CONTRAST`(기본 1)로, 시그모이드 값을 `AGX_CONTRAST_PIVOT`(0.6) 둘레로 거듭제곱해 어두운 쪽만 누른다.
 
 배열 uniform 길이는 재질 `defines`의 `PBR_OCCLUSION_VIEWS`로 넣는다. 받은 배열 길이가 16이면 그 배열을 참조하고, 아니면 채운 새 배열을 쓴다.
 
@@ -94,10 +94,9 @@
 |---|---|
 | 메인 페이지 책상·게임기 (`content/home/handheld/graphics/`) | `pbr` 스타일: 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`createNodeSceneEnvironment`), 창 모양 빛 가림 그림(`windowLight.ts`), 모니터 화면 빛과 그 그림자(`screenLight.ts`·`screenShadow.ts`), 햇빛 그림자(`sunShadow.ts`), 바탕 그림, 커튼의 보풀 광택·비침(`look/curtain.ts`), 소품마다의 해진 느낌(`wear.ts`). 재질 슬롯(`deskMaterials.ts`). [content/home.md](../content/home.md) |
 | 추상화 보기의 메인 페이지 장면 (`content/home/handheld/graphics/objects.ts`) | `outline` 스타일 (몸은 내장 `MeshToonMaterial`) |
-| Sponza (`content/sponza/graphics/sponzaLayer.ts`) | `pbr` 스타일: glTF 그림, 그림자, 하늘 가림 |
-| 구체 들판·홀로그램 들판 (`content/spheres/shaders/`) | `toon`·`pbr`·`surface` 함수 (`node.ts`). 재질 프리셋 값(`objects/materials.ts`의 `presetLook`) |
 | 초원 (`content/meadow/shaders/`) | `color` 함수 (`node.ts`) |
-| 상자 쌓기 (`content/box-stack/graphics/`) | `createToonNodeMaterial` |
+
+상자 쌓기·재질 격자·Sponza·소시지·씬 실행기(8b)와 구체 들판·홀로그램 들판(8b2)은 WebGPU 포팅 단계 8에서 three 길을 지워 WGSL판([shading/wgsl.md](shading/wgsl.md))만 쓴다.
 
 ## TSL 구현
 

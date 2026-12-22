@@ -1,28 +1,19 @@
 import type { Environment, FrameView } from '../../runtime/frame';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
-import type { Engine } from '../../runtime/engine';
 import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
 import { PlayScreen } from '../../runtime/ui/playScreen';
 import { assetUrl } from '../../lib/assets/assetUrl';
 import { FlyCamera } from '../../lib/camera/flyCamera';
 import { debugControls } from '../../lib/profiler';
 import { ScreenPassList } from '../../lib/shading/post';
-import type { SponzaLayer } from './graphics/sponzaLayer';
-import type { SponzaSky } from './graphics/skyDome';
 import type { SponzaGpuScene } from './graphics/gpu/sponzaGpuScene';
 import { clothEnabled } from './look';
 import { SPONZA_PASS_OPTIONS, SPONZA_TUNING, TUNED } from './tuning';
 
-/** 고른 길의 그림 코드 (`preload`가 받는다). 다른 길의 코드는 받지 않는다 */
-let threeGraphics: {
-  layer: typeof import('./graphics/sponzaLayer');
-  sky: typeof import('./graphics/skyDome');
-  post: typeof import('../../lib/shading/post/node');
-  shading: typeof import('../../lib/shading');
-} | null = null;
+/** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/sponzaGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
-/** 후처리 모듈 하나 (두 길이 같은 꼴) */
+/** 후처리 모듈 하나 */
 interface SponzaPass {
   readonly name: string;
   tick?(time: { clock: number; scene: number }): void;
@@ -32,25 +23,15 @@ interface SponzaPass {
 /**
  * 그래픽스 데모로 널리 쓰이는 Crytek Sponza 아트리움을 PBR로 그리고 자유 카메라로 둘러보는 씬 (docs/content/sponza.md).
  * 모델은 Khronos glTF Sponza를 줄여 묶은 리소스 `sponza/model`이다.
- * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 three 길(`SponzaLayer`·`SponzaSky`), `?engine=gpu`면 순수 WebGPU 길(`SponzaGpuScene`, 편집기 없음).
+ * 순수 WebGPU 길(`SponzaGpuScene`, 편집기 없음)로 그린다 (three 길은 WebGPU 포팅 단계 8b에서 지웠다).
  */
 export const sponzaContent: ContentDefinition = {
   id: 'sponza',
-  engines: ['three', 'gpu'],
-  async preload(engine: Engine) {
-    if (engine === 'gpu') {
-      if (!gpuGraphics) {
-        const [scene, post] = await Promise.all([import('./graphics/gpu/sponzaGpuScene'), import('../../lib/shading/post/gpu')]);
-        gpuGraphics = { scene, post };
-      }
-    } else if (!threeGraphics) {
-      const [layer, sky, post, shading] = await Promise.all([
-        import('./graphics/sponzaLayer'),
-        import('./graphics/skyDome'),
-        import('../../lib/shading/post/node'),
-        import('../../lib/shading'),
-      ]);
-      threeGraphics = { layer, sky, post, shading };
+  engines: ['gpu'],
+  async preload() {
+    if (!gpuGraphics) {
+      const [scene, post] = await Promise.all([import('./graphics/gpu/sponzaGpuScene'), import('../../lib/shading/post/gpu')]);
+      gpuGraphics = { scene, post };
     }
   },
   create(ctx) {
@@ -78,7 +59,7 @@ export function hdrActive(chain: readonly string[], hdrCameraEnabled: boolean, p
   return post && hdrCameraEnabled && chain.includes('hdrCamera');
 }
 
-/** 튜닝 `environment` 값으로 만든 엔진 환경 (배경색만 엔진이 쓴다. 빛은 층의 PBR 재질이 받는다) */
+/** 튜닝 `environment` 값으로 만든 엔진 환경 */
 export function sponzaEnvironment(): Environment {
   const e = TUNED.environment;
   return {
@@ -93,9 +74,8 @@ export function sponzaEnvironment(): Environment {
 class SponzaContent implements ContentInstance {
   private readonly controls: WalkFlyControls;
   private readonly camera = new FlyCamera(SPONZA_START.position, SPONZA_FLY);
-  /** three 길 층 또는 gpu 길 장면 (둘 다 천을 `advance`로 움직인다) */
-  private readonly sponza: SponzaLayer | SponzaGpuScene;
-  private readonly gpuScene: SponzaGpuScene | null = null;
+  /** gpu 길 장면 (천을 `advance`로 움직인다) */
+  private readonly sponza: SponzaGpuScene;
   private readonly passes: ScreenPassList<SponzaPass>;
   private hdr = false;
   readonly debug: Readonly<Record<string, unknown>>;
@@ -108,42 +88,21 @@ class SponzaContent implements ContentInstance {
     graphics.setSkybox(null);
     this.camera.yaw = SPONZA_START.yaw;
     this.camera.pitch = SPONZA_START.pitch;
-    let sky: SponzaSky | null = null;
-    let setTone: (hdr: boolean) => void;
-    if (ctx.engine === 'gpu') {
-      const render = graphics.renderContext;
-      if (!gpuGraphics || !render) throw new Error('sponza: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
-      const scene = new gpuGraphics.scene.SponzaGpuScene(render, {
-        source: () => fetch(assetUrl('sponza/model')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`sponza/model: ${r.status}`)))),
-        decode: gpuGraphics.scene.decodeImage,
-        cloth: clothEnabled(),
-        onError: ctx.onError,
-      });
-      this.sponza = this.gpuScene = scene;
-      ctx.own({ dispose: () => scene.dispose() });
-      this.passes = new ScreenPassList<SponzaPass>(gpuGraphics.post.standaloneGpuPassFactories(TUNED), false);
-      // HDR 카메라를 쓰면 재질은 톤 매핑하지 않은 밝기(HDR)를 낸다 (톤 없음 2), 안 쓰면 ACES(0)
-      setTone = (hdr) => {
-        render.tone = { kind: hdr ? 2 : 0 };
-      };
-    } else {
-      if (!threeGraphics) throw new Error('sponza: three 길의 그림 코드를 먼저 받아야 한다 (preload)');
-      const three = threeGraphics;
-      // 하늘은 층으로 그린다 (HDR 밝기와 해 원반). 가장 먼저 더해 모델이 그 위에 그려진다.
-      sky = new three.sky.SponzaSky();
-      graphics.addLayer(sky);
-      const layer = new three.layer.SponzaLayer(ctx.onError);
-      this.sponza = layer;
-      graphics.addLayer(layer);
-      this.passes = new ScreenPassList<SponzaPass>(three.post.standaloneNodePassFactories(TUNED), false);
-      const { PBR_TONE, TONE_MAPPINGS } = three.shading;
-      setTone = (hdr) => {
-        PBR_TONE.value.set(hdr ? TONE_MAPPINGS.none : TONE_MAPPINGS.aces, 1, 1);
-        if (sky) sky.hdr = hdr;
-      };
-      // 다른 콘텐츠로 가면 공유 톤 매핑을 기본(ACES)으로 되돌린다.
-      ctx.own(() => PBR_TONE.value.set(TONE_MAPPINGS.aces, 1, 1));
-    }
+    const render = graphics.renderContext;
+    if (!gpuGraphics || !render) throw new Error('sponza: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
+    const scene = new gpuGraphics.scene.SponzaGpuScene(render, {
+      source: () => fetch(assetUrl('sponza/model')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`sponza/model: ${r.status}`)))),
+      decode: gpuGraphics.scene.decodeImage,
+      cloth: clothEnabled(),
+      onError: ctx.onError,
+    });
+    this.sponza = scene;
+    ctx.own({ dispose: () => scene.dispose() });
+    this.passes = new ScreenPassList<SponzaPass>(gpuGraphics.post.standaloneGpuPassFactories(TUNED), false);
+    // HDR 카메라를 쓰면 재질은 톤 매핑하지 않은 밝기(HDR)를 낸다 (톤 없음 2), 안 쓰면 ACES(0)
+    const setTone = (hdr: boolean) => {
+      render.tone = { kind: hdr ? 2 : 0 };
+    };
 
     // 후처리: 순서는 튜닝 `post.chain`(처음 블룸 → HDR 카메라). 편집기에서 바꾸면 새 순서로 다시 넘긴다 (빠진 모듈은 엔진이 지운다).
     const post = postEnabled();
@@ -195,7 +154,7 @@ class SponzaContent implements ContentInstance {
       camera: view,
       environment: sponzaEnvironment(),
     };
-    this.gpuScene?.sync(frame, this.hdr);
+    this.sponza.sync(frame, this.hdr);
     return frame;
   }
 }

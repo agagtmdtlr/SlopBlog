@@ -1,0 +1,46 @@
+# WebGPU 포팅 단계 8: three 길 걷어내기
+
+계획서 [../webgpuPort.md](../webgpuPort.md) "단계"의 단계 8. three.js 의존성, TSL, `?engine`을 지우고 규칙·문서를 고친다. 계획서는 PR 하나로 잡았지만 시작할 때 three를 직접 가져오는 파일이 217개(약 2.2만 줄, 테스트 33개)라 PR 다섯으로 나눴다 (2026-12-22 사용자 승인 "진행", 계획 검토 문서는 Claude Doc).
+
+- **기준:** main `1df321d` (2026-12-22, 단계 7 끝 2026.12.22-31 뒤, 메인 페이지 gpu 길 색감 개선 fix/gpu-home-look 병합 뒤)
+
+## PR 나누기
+
+| PR | 하는 일 |
+|---|---|
+| 8a | 메인 페이지를 뺀 콘텐츠의 기본 길을 gpu로 (`engines: ['gpu', 'three']`). `?engine=three`와 WebGPU 없는 브라우저의 three 대체(N2 (c))는 그대로 |
+| 8b | 작은 콘텐츠 다섯(box-stack·materials·sponza·sausage·scenes)의 three 길: `graphics/*Layer.ts`, `index.ts`의 three 갈래, 그 테스트. gpu 길 확인 도구를 지우기 전 기록값과 견주게 바꾼다 |
+| 8b2 | 단계 6에서 빠진 holo(구체 들판의 무지개빛 크롬 파생 씬)를 gpu 길로 옮기고, spheres·holo의 three 길을 지운다 |
+| 8c | planet·overgrown·meadow의 three 길과 그 콘텐츠만 쓰던 공용 three 짝(`lib/heightField/graphics`, `lib/props/graphics`, `lib/tv`) |
+| 8d | 메인 페이지 기본 길을 gpu로 하고 three 길(`handheld/graphics/`의 three 쪽, `lib/handheld/graphics`, `lib/editable/graphics`)을 지운다. 사용자가 메인 gpu 화면을 괜찮다고 한 뒤에만 연다 |
+| 8e | `lib/shading` TSL, 실행 틀의 three 갈래(`renderer.ts`, `Graphics`의 three 부분, `?engine`, `chooseEngine`), `main.ts` 미리 받기, `three`·`@types/three`. WebGPU 없는 브라우저 안내(N2), 규칙·문서, 번들 크기 전후 |
+
+## 지키는 것
+
+- gpu 길 화면은 바뀌지 않는다. PR마다 지우기 전후 `npm run test:gpu`(Dawn) 결과가 같아야 한다.
+- 두 길이 같이 쓰던 값(예: three 쪽 `toonMaterial.ts`의 `TOON_DEFAULTS`)은 three 없는 파일로 옮겨 남긴다.
+- three 결과와 견주던 테스트(지오메트리·수학·텍스처)는 지우기 전에 three가 낸 값을 기록 파일로 남겨 계속 견준다.
+
+## WebGPU 없는 브라우저 (N2)
+
+8e 뒤로는 WebGPU가 없으면 안내만 띄운다. 2026-11 gpuweb 구현 현황표 기준으로 Firefox는 Windows(141~)·Apple 실리콘 Mac(145~)만 켜져 있고, Intel Mac·Linux·Android는 아직이다. Chrome은 Windows·macOS·ChromeOS·Android 12+, Safari는 26부터 켜져 있다. 사용자는 이대로 가기로 했다 (2026-12-22 "진행").
+
+## 8a 결과
+
+- 메인 페이지와 holo를 뺀 콘텐츠를 그냥 열면 gpu 길로 그린다 (기차·거인의 손은 같은 날 다른 작업에서 콘텐츠째 지웠다). `?engine=three`면 three 길, WebGPU가 없으면 three 길로 간다 (`chooseEngine`, 시험 `runtime/engine.test.ts`).
+- `main.ts`는 메인 페이지 밖에서 `?engine=three`일 때만 three 렌더러 모듈을 미리 받는다. WebGPU가 없어 three로 가는 브라우저는 길을 고른 뒤에 받는다.
+- 기본 길만 바뀌어 콘텐츠의 첫 번들이 줄어든다 (단계 6에서 잰 표, [contentPort.md](contentPort.md)). gpu 길 그림 코드는 그대로다.
+
+## 8b 결과
+
+- box-stack·materials·sponza·sausage·씬 실행기는 gpu 길만 있다 (`engines: ['gpu']`). three 길 층·TSL 셰이더 15파일을 지웠다 (box-stack `boxStackLayer.ts`, materials `materialsLayer.ts`·`labels.ts`·`shaders/{common,emissive,glass,metal}.ts`, sponza `sponzaLayer.ts`·`skyDome.ts`, sausage `sausageLayer.ts`·`shaders/casing.ts`, scenes `sceneLayer.ts`·`models.ts`).
+- WebGPU가 없는 브라우저에서 이 콘텐츠를 열면 "이 브라우저는 WebGPU를 지원하지 않습니다" 안내만 뜬다 (`runtime/app.ts`, N2).
+- 확인 도구 `tools/gpu/content.gpucheck.ts`는 three 길과 견주지 않고 기록값(`content.reference.json`, 8 × 8 칸 평균 24 × 16)과 견준다. 기록값은 지우기 전 main에서 적었고, 그때 같은 시험의 three 길 비교도 통과했다. 지우기 전후 gpu 그림 8장(materials·spheres 둘·planet·overgrown·scenes·meadow 둘)이 바이트까지 같았다. Sponza·소시지 시험은 모델 리소스가 있을 때만 돌아 기록값이 없다.
+- 번들(gzip JS·CSS, gpu 길): box-stack 167.4KB → 166.8KB, materials 153.0 → 151.8KB, sponza 153.8 → 152.5KB, sausage 126.9 → 126.2KB, scenes 139.5 → 138.7KB (콘텐츠 그림 코드에서 three 갈래가 빠진 만큼).
+
+## 8b2 결과
+
+- holo(홀로그램 들판)를 gpu 길로 옮겼다. 단계 6에서 빠져 three 길만 있던 콘텐츠다. 구체 들판 장면(`SpheresGpuScene`)이 음영 갈래(`FieldGpuLook`)를 받게 하고, 홀로그램 갈래를 WGSL로 옮겼다 (`spheres/holo/graphics/gpu/holoTypes.ts`, 재질 타입 `holo.sphere`·`holo.shape`). 구체 들판 재질 타입은 갈래를 끼워 만드는 꼴(`fieldMaterialTypes`)이 됐다.
+- three 길과 견줬다 (Dawn, 192 × 128): 시작 자리 평균 0.037/255(최대 3), 가까이 두 자리 0.144·0.181/255, 8 넘는 픽셀 0.27·0.33%. 구체 들판과 같은 수준이다 (반짝임 점 가장자리). 기록값 `holo`·`holo-close`·`holo-near`를 더했다.
+- 구체 들판·holo의 three 길(`sphereLayer.ts`·`shapeLayer.ts`·`fieldMaterial.ts`·`shaders/` 넷·`holoLook.ts`·`holo/shaders/holo.ts`)을 지웠다. 둘 다 `engines: ['gpu']`다. 구체 들판 gpu 그림은 바이트까지 같다.
+- 번들(gzip JS·CSS): holo 399.6KB(three) → 152.8KB, 구체 들판 130.5 → 130.0KB.

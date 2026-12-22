@@ -74,7 +74,7 @@ export function resumeSync(ctx, { log = console.log, fetch = fetchOrigin } = {})
     return { status: 'conflict', behind, committed: saves, files };
   }
   log(`main(${base.slice(0, 7)})의 ${behind}커밋을 받았습니다`);
-  syncModules(ctx, log);
+  syncModules(ctx, () => {}); // 정션이 떼어지면 edit.mjs가 이어서 설치한다 (modules.mjs)
   return { status: 'merged', behind, committed: saves };
 }
 
@@ -106,10 +106,8 @@ export function followBranch(ctx, { log = console.log, fetch = fetchOrigin } = {
     log(`바꾼 파일이 있어 원격 최신을 받지 않습니다: ${dirty.join(', ')}`);
     return 'dirty';
   }
-  const lock = tryGit(['rev-parse', 'HEAD:package-lock.json'], ctx.top);
   git(['merge', '--ff-only', '--quiet', remote], ctx.top);
   log(`원격 ${ctx.branch}의 최신 커밋(${remote.slice(0, 7)})을 받았습니다`);
-  if (tryGit(['rev-parse', 'HEAD:package-lock.json'], ctx.top) !== lock) log('  의존성(package-lock.json)이 바뀌었습니다. 서버가 뜨지 않으면 npm ci');
   return 'moved';
 }
 

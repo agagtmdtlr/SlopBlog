@@ -71,7 +71,7 @@
 
 ## 두 그리기 길
 
-WebGPU 포팅 단계 6 ([plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md) "overgrown"). 기본은 three 길이고 `?engine=gpu`가 새 길을 연다 (`engines: ['three', 'gpu']`, 고른 길의 그림 코드만 받는다).
+WebGPU 포팅 단계 6 ([plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md) "overgrown"). 기본은 gpu 길이고 `?engine=three`가 옛 길을 연다 (`engines: ['gpu', 'three']`, 고른 길의 그림 코드만 받는다).
 
 | 길 | 그림 | 재질 |
 |---|---|---|

@@ -24,7 +24,7 @@ import type { SceneObjectView } from '../../objects';
 
 const linear = (c: readonly number[]): Vec3 => [srgbToLinear(c[0]), srgbToLinear(c[1]), srgbToLinear(c[2])];
 
-/** 기본 도형의 한 칸 모양 (three 길 `shapeGeometry`와 같다: 가운데가 원점, 판은 바닥에 눕힌 얇은 판) */
+/** 기본 도형의 한 칸 모양 (가운데가 원점, 판은 바닥에 눕힌 얇은 판) */
 function shapeGeometry(kind: SceneShape, shape: Readonly<Record<string, number>>): Geometry {
   const sides = Math.round(shape.sides ?? 32);
   switch (kind) {
@@ -53,7 +53,7 @@ function shapeGeometry(kind: SceneShape, shape: Readonly<Record<string, number>>
   }
 }
 
-/** 같은 모양을 함께 쓰는 열쇠 (도형과 모양 값, three 길과 같다) */
+/** 같은 모양을 함께 쓰는 열쇠 (도형과 모양 값) */
 const shapeKey = (kind: SceneShape, shape: Readonly<Record<string, number>>): string =>
   [kind, ...Object.keys(shape).sort().map((name) => `${name}=${shape[name]}`)].join(' ');
 
@@ -62,7 +62,7 @@ interface LoadedModel {
   instance(): Node;
 }
 
-/** 놓인 오브젝트 하나의 그림 (three 길 `ObjectMesh`와 같은 꼴) */
+/** 놓인 오브젝트 하나의 그림 */
 interface ObjectNode {
   readonly root: Node;
   material: string;
@@ -77,7 +77,7 @@ interface ObjectNode {
 const ORIGINAL = 'sceneModelMaterial';
 
 /**
- * 씬 실행기의 gpu 길 장면 (docs/content/scenes.md "두 그리기 길", 포팅 단계 6). three 길 `SceneLayer`와 같은 바닥·오브젝트(기본 도형, 공용 소품, 모델 파일)·재질을
+ * 씬 실행기의 gpu 길 장면 (docs/content/scenes.md "그리기 길", 포팅 단계 6). 바닥·오브젝트(기본 도형, 공용 소품, 모델 파일)·재질을
  * scene 데이터로 짓는다. 오브젝트를 더하고 빼는 것은 실행기의 `SceneObjects`가 같은 꼴(`SceneObjectView`)로 부른다.
  * 빛은 실행기가 낸 프레임 환경(해·하늘·땅)을 그대로 받는다. 편집기 고르기는 scene 노드 광선(`ScenePicker`, 포팅 단계 7)이다.
  */
@@ -257,7 +257,7 @@ export class SceneGpuScene implements SceneObjectView {
   }
 
   /** 편집기 표시 상자: 자세를 뺀 제 좌표의 상자와 월드 행렬 */
-  /** 화면 한 점(NDC)에 보이는 오브젝트 id를 앞에서 뒤로 (편집기, three 길 `SceneLayer.pick`). 바닥이 앞을 가리면 거기서 멈춘다 */
+  /** 화면 한 점(NDC)에 보이는 오브젝트 id를 앞에서 뒤로 (편집기). 바닥이 앞을 가리면 거기서 멈춘다 */
   pick(ndcX: number, ndcY: number, limit: number, viewProjection: readonly number[] | null): string[] {
     const targets = [...this.meshes].map(([id, { root }]) => ({ id, node: root }));
     return this.picker.pick(this.scene, targets, viewProjection, ndcX, ndcY, limit);
@@ -314,7 +314,7 @@ export class SceneGpuScene implements SceneObjectView {
 
   /**
    * 모델에 든 재질을 그림·색·거칠기·금속성을 받은 공용 PBR로 바꾸고(같은 모델의 복제끼리 함께 쓴다), 가장 긴 변이 한 칸(1)이 되게 줄여
-   * 밑동 가운데를 원점에 두는 복제를 짓는다 (three 길 `ModelLibrary`와 같다).
+   * 밑동 가운데를 원점에 두는 복제를 짓는다.
    */
   private async prepareModel(buffer: ArrayBuffer, asset: string): Promise<LoadedModel> {
     const doc = parseGlb(buffer);

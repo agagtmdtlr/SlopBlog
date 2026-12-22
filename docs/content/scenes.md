@@ -84,7 +84,7 @@
 - **파일 꼴:** 오브젝트 `kind: "model"`, `asset`(리소스 이름, 모델에만 두고 꼭 있어야 한다), 모양 값 없음. id는 `model-<n>`, 이름 기본값은 리소스 이름.
 - **크기·자리:** 불러온 모델을 가장 긴 변이 한 칸(1)이 되게 줄이고, 자리는 밑동 가운데라 더하면 바닥에 앉는다. 크기 R은 그 위에 곱한다.
 - **재질:** 처음에는 **모델에 든 재질**(`material: "model"`, 그림·색·거칠기·금속성·노멀 그림을 공용 PBR로 옮긴 것)이다. 재질 칸에서 씬 재질 아무거나로 바꾸면 모든 메시에 그 재질 하나를 입히고, 다시 "모델에 든 재질"로 돌아올 수 있다. `model`은 재질 목록에 두지 않는 표시라 재질 id로 쓰지 않고, 기본 도형이 가리키면 기본 재질로 읽는다.
-- **그림:** `graphics/models.ts`의 `ModelLibrary`가 리소스마다 한 번 불러와(`GLTFLoader`, `findAssetUrl`) 오브젝트마다 복제한다 (뼈가 있으면 `SkeletonUtils.clone`). 도형·옮긴 재질은 같은 모델끼리 함께 쓴다. 불러오는 동안은 빈 자리이고, 그사이 지우거나 바꾸면 늦게 온 것은 버린다. 못 불러오면 콘솔에 알리고 빈 채로 둔다. 재질만 바꿀 때는 다시 부르지 않는다.
+- **그림:** `SceneGpuScene`이 리소스마다 한 번 불러와(`findAssetUrl`, three 없는 glTF 읽기) 오브젝트마다 새 복제를 짓는다 (`buildGltfScene`). 도형 배열·옮긴 재질은 같은 모델끼리 함께 쓴다. 불러오는 동안은 빈 자리이고, 그사이 지우거나 바꾸면 늦게 온 것은 버린다. 못 불러오면 콘솔에 알리고 빈 채로 둔다. 재질만 바꿀 때는 다시 부르지 않는다.
 
 ## 속성
 
@@ -103,7 +103,7 @@
 - 상자·판은 모양 값이 없고 파일에 `shape`를 적지 않는다. 빠진 모양 값은 기본값, 그 도형에 없는 값·범위 밖·정수가 아닌 면 수는 어느 값인지 적어 멈춘다.
 - 복제는 재질·모양 값을 잇고 이름은 새 번호로 둔다 (같은 이름이 둘이면 목록에서 헷갈린다).
 
-**구조:** 칸의 꼴은 `lib/sceneFile`의 `SCENE_SHAPES[kind].params`(모양 값)와 `propertyParams`(키 `<id>:<속성>`, `propertyKey`)가 정한다. 튜닝 `properties` 페이지(`kind: 'objects'`, 셰이더 탭에 안 나온다)가 오브젝트 페이지 뒤에 씬 파일을 써서(같은 파일을 쓰는 페이지는 차례로 `write`를 잇는다) 놓인 오브젝트에 값을 얹는다(`withProperties`). 이름과 재질 id는 값 종류 `text`(`TextParam`, 글 한 줄)다. 편집 대상의 `properties`(`EditableProperty`: 페이지·키·이름)가 칸을 밝히면 편집기 `objectsView.ts`의 `propertyField`가 튜닝 칸의 꼴대로(글·색·수·정수·참거짓·고르기) 그린다. 콘텐츠는 값 바뀜을 받아 재질을 갈아 끼우거나 모양을 바꿔 낀다(`SceneLayer.setLook`, 같은 모양 값끼리는 모양 하나를 함께 쓰고 아무도 안 쓰면 버린다).
+**구조:** 칸의 꼴은 `lib/sceneFile`의 `SCENE_SHAPES[kind].params`(모양 값)와 `propertyParams`(키 `<id>:<속성>`, `propertyKey`)가 정한다. 튜닝 `properties` 페이지(`kind: 'objects'`, 셰이더 탭에 안 나온다)가 오브젝트 페이지 뒤에 씬 파일을 써서(같은 파일을 쓰는 페이지는 차례로 `write`를 잇는다) 놓인 오브젝트에 값을 얹는다(`withProperties`). 이름과 재질 id는 값 종류 `text`(`TextParam`, 글 한 줄)다. 편집 대상의 `properties`(`EditableProperty`: 페이지·키·이름)가 칸을 밝히면 편집기 `objectsView.ts`의 `propertyField`가 튜닝 칸의 꼴대로(글·색·수·정수·참거짓·고르기) 그린다. 콘텐츠는 값 바뀜을 받아 재질을 갈아 끼우거나 모양을 바꿔 낀다(`SceneGpuScene.setLook`, 같은 모양 값끼리는 모양 하나를 함께 쓰고 아무도 안 쓰면 버린다).
 
 ## 재질
 
@@ -115,7 +115,7 @@
 - **1판 파일:** 오브젝트마다 적힌 색·거칠기·금속성은 읽을 때 재질로 옮긴다 (`migrateV1`: 같은 값끼리 한 재질 `material-<n>`, 이름 "<오브젝트 이름> 재질"). 저장하면 2판이 된다.
 - **읽기:** 빠진 `material`은 기본 재질, 목록에 없는 재질을 가리키면(손으로 고치거나 합치다 빠진 것) 기본 재질로 그린다. 기본 재질이 목록에 없으면 맨 앞에 넣는다. 200개까지.
 
-**구조:** `lib/sceneFile/materials.ts`(`SceneMaterial`, `readSceneMaterials`, `materialParams`, `materialsPage`). 재질 값은 튜닝 `materials` 페이지(`kind: 'objects'`, 키 `<재질 id>:<값>`, `materialKey`)에 있고 오브젝트 페이지 앞에 씬 파일을 쓴다. 재질 만들기·지우기는 `addParam`·`removeParam`과 `EditAction`이다 (`SceneObjects.materials()`가 편집 장면의 `materials`, `EditMaterials`). 메쉬의 재질 고르기는 편집 대상의 `material`(값이 재질 id인 글 칸)이다. 그림은 씬 재질마다 공용 PBR 재질 하나를 쓰는 메쉬가 함께 쓴다 (`SceneLayer.setMaterial`·`removeMaterial`).
+**구조:** `lib/sceneFile/materials.ts`(`SceneMaterial`, `readSceneMaterials`, `materialParams`, `materialsPage`). 재질 값은 튜닝 `materials` 페이지(`kind: 'objects'`, 키 `<재질 id>:<값>`, `materialKey`)에 있고 오브젝트 페이지 앞에 씬 파일을 쓴다. 재질 만들기·지우기는 `addParam`·`removeParam`과 `EditAction`이다 (`SceneObjects.materials()`가 편집 장면의 `materials`, `EditMaterials`). 메쉬의 재질 고르기는 편집 대상의 `material`(값이 재질 id인 글 칸)이다. 그림은 씬 재질마다 공용 PBR 재질 하나를 쓰는 메쉬가 함께 쓴다 (`SceneGpuScene.setMaterial`·`removeMaterial`).
 
 ## 카메라
 
@@ -123,15 +123,15 @@
 
 **구조:** 편집 장면 카메라 창구의 `saveStart`(`EditCamera.saveStart`, 있을 때만 단추가 보인다)를 씬 실행기의 `saveStart`가 채운다.
 
-## 두 그리기 길
+## 그리기 길
 
-WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 three 길(`SceneLayer`), `?engine=gpu`면 순수 WebGPU 길(`SceneGpuScene`)이다. `preload`가 고른 길의 그림 코드만 받는다.
+순수 WebGPU 길(`SceneGpuScene`)로 그린다. 그림 코드는 `preload`로 받는다. WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md))에서 옮겼고, three 길은 단계 8b에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)).
 
-- 두 길 모두 `SceneObjectView` 꼴이라 `SceneObjects`(튜닝 칸과 그림을 함께 더하고 빼는 일)는 그대로 쓴다. 빛은 두 길이 같은 `sceneEnvironment(light)`(프레임 환경)를 받는다.
-- 기본 도형은 `lib/geometry`, 공용 소품은 three 없는 `propParts`([../lib/props.md](../lib/props.md)), 모델 파일은 three 없는 glTF 읽기([../lib/gltf.md](../lib/gltf.md))로 짓는다. 모델 크기·자리 맞추기(메시 상자 꼭짓점 여덟을 월드로)와 재질 옮기기(바탕·노멀 그림, 색·거칠기·금속성)는 three 길 `ModelLibrary`와 같다.
+- `SceneGpuScene`은 `SceneObjectView` 꼴이라 `SceneObjects`(튜닝 칸과 그림을 함께 더하고 빼는 일)가 오브젝트를 더하고 뺀다. 빛은 실행기가 낸 `sceneEnvironment(light)`(프레임 환경: 해·하늘·땅)를 그대로 받는다.
+- 기본 도형은 `lib/geometry`, 공용 소품은 three 없는 `propParts`([../lib/props.md](../lib/props.md)), 모델 파일은 three 없는 glTF 읽기([../lib/gltf.md](../lib/gltf.md))로 짓는다. 모델 크기·자리는 메시 상자 꼭짓점 여덟을 월드로 옮겨 맞추고, 모델에 든 재질은 바탕·노멀 그림과 색·거칠기·금속성을 공용 PBR로 옮긴다.
 - 바닥 값(튜닝)은 그리기 전 `sync()`가 쓴다.
-- 편집기(고르기·자유 카메라·오브젝트 편집)는 두 길 모두 연다 (포팅 단계 7). gpu 길 고르기는 `SceneGpuScene.pick`(`ScenePicker`)이다.
-- 확인: `npm run test:gpu`의 `scenes`가 기본 도형 여섯·소품 셋·씬 재질 둘·모델 하나(소시지 의자, 그림 없이, `SAUSAGE_CHAIR`에 받아 둔 때만)를 놓은 시험 씬을 두 길로 견준다. 결과는 [plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md).
+- 편집기(고르기·자유 카메라·오브젝트 편집)를 연다 (포팅 단계 7). 고르기는 `SceneGpuScene.pick`(`ScenePicker`)이다.
+- 확인: `npm run test:gpu`(`tools/gpu/content.gpucheck.ts`)의 `scenes`가 기본 도형 여섯·소품 셋·씬 재질 둘·모델 하나(소시지 의자, 그림 없이, `SAUSAGE_CHAIR`에 받아 둔 때만)를 놓은 시험 씬을 그려 three 길을 지우기 전에 잰 기준값(`tools/gpu/content.reference.json`)과 견준다. 옮길 때 결과는 [plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md).
 
 ## 구조·파일
 
@@ -140,9 +140,7 @@ WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은
 | `src/lib/sceneFile/materials.ts` | 씬 재질 꼴, 재질 칸·페이지 (아래 "재질") |
 | `src/lib/sceneFile/index.ts` | 씬 파일 꼴: `readSceneFile`, `newSceneFile`, `scenePages`, `sceneFilePath`, `isSceneId`, 도형과 모양 값 `SCENE_SHAPES`, 속성 칸 `propertyParams`·`withProperties`, 룩 목록 `SCENE_LOOK`. three.js·DOM 없음 (편집기·실행기·테스트가 함께 쓴다) |
 | `src/content/scenes/index.ts` | 씬 실행기 `sceneContent(id, data)`: 튜닝을 올리고(`tuning.json` 대신 씬 파일에 저장), 도는 카메라(`orbitOf`, 끌기·바퀴), 시작 화면 |
-| `src/content/scenes/graphics/sceneLayer.ts` | 바닥·오브젝트(공용 PBR, 기본 도형은 모양을 함께 쓰고 공용 소품은 `PropShapes`로 짓는다, 오브젝트마다 재질)와 빛 묶음(`SceneLights`: 해·둘레 빛), 광선 고르기 |
-| `src/content/scenes/graphics/models.ts` | 모델 파일 불러오기·크기 맞추기·복제, 모델에 든 재질 옮기기 (위 "모델 파일") |
-| `src/content/scenes/graphics/gpu/sceneGpuScene.ts` | gpu 길: 바닥·오브젝트·모델을 scene 데이터로 (위 "두 그리기 길", three 없음) |
+| `src/content/scenes/graphics/gpu/sceneGpuScene.ts` | 바닥·오브젝트(공용 PBR, 기본 도형은 모양을 함께 쓰고 공용 소품은 `propParts`로 짓는다, 씬 재질마다 재질 하나)를 scene 데이터로, 모델 파일 불러오기·크기 맞추기·복제와 모델에 든 재질 옮기기 (위 "모델 파일"), 광선 고르기 (위 "그리기 길") |
 | `src/content/scenes/objects.ts` | `SceneObjects`: 튜닝 칸(자세·속성)과 그림을 함께 더하고 빼는 일, 속성 바뀜을 그림에, 편집 대상, `objectList` (GPU 없음) |
 | `src/lib/editable/pose.ts` | 3D 자세 계산: 사원수·돌린 각, 행렬, 옮기기·돌리기·크기, 고리·손잡이 모양 |
 | `src/content/index.ts` | `import.meta.glob('./scenes/*/scene.json')`로 씬 파일을 찾아 `SCENE_IDS`·`SCENE_LOADERS`. 코드 콘텐츠는 `BUILT_IN_LOADERS`(`BUILT_IN_IDS`), 둘을 합친 것이 `CONTENT_LOADERS`. 연 씬의 파일만 내려받는다 |

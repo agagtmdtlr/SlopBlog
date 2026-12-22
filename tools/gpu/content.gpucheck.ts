@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { compareContent, type ContentCase } from './contentCompare';
+import { compareThumbnails, renderContent, thumbnail, type ContentCase } from './contentCompare';
 import { loadDawn } from './headless';
 import type { FrameView } from '../../src/runtime/frame';
 import { materialsView } from '../../src/content/materials';
 import { spheresEnvironment } from '../../src/content/spheres';
+import { holoEnvironment } from '../../src/content/spheres/holo';
+import { TUNED as HOLO } from '../../src/content/spheres/holo/tuning';
 import { fieldSpec, splitField } from '../../src/content/spheres/field';
 import { buildSphereField } from '../../src/content/spheres/objects/sphereField';
 import { TUNED as SPHERES } from '../../src/content/spheres/tuning';
@@ -30,37 +32,27 @@ import { PLAYER_RADIUS } from '../../src/lib/character/player';
 
 
 /**
- * 옮긴 콘텐츠마다 같은 장면을 두 길로 그려 캔버스 픽셀을 견준다 (결정 N8, 포팅 단계 6, docs/lib/render/post.md "확인").
- * 기준: 평균 차이 1/255 아래, 8/255를 넘는 픽셀 1% 아래. 콘텐츠를 옮기면 여기에 한 줄을 더하고 결과를 docs/plans/webgpuPort/results.md에 적는다.
+ * 옮긴 콘텐츠마다 같은 장면을 gpu 길로 그려 기록값(`content.reference.json`)과 견준다 (docs/lib/render/post.md "확인").
+ * 단계 6에서는 three 길과 픽셀을 견줬다 (결정 N8: 평균 차이 1/255 아래, 8/255를 넘는 픽셀 1% 아래, 결과는 docs/plans/webgpuPort/contentPort.md).
+ * 단계 8b에서 three 길을 지우기 전에 그때의 gpu 길 그림을 기록값으로 적었다. 기준: 8 × 8 칸 평균의 차이가 평균 1/255 아래, 가장 큰 칸 16/255 아래.
+ * 화면을 일부러 바꿨으면 `GPU_REFERENCE=write npm run test:gpu -- content`로 기록값을 다시 적고 PR에 그 까닭을 쓴다.
  */
 const CASES: ContentCase[] = [
   {
-    // 시계를 멈춰 두 길의 칸 돌림·흐르는 무늬를 맞춘다. 이름표는 그림 그릴 문서가 없어 두 길 모두 뺀다
+    // 시계를 멈춰 칸 돌림·흐르는 무늬를 맞춘다. 이름표는 그림 그릴 문서가 없어 뺀다. 진흙 몸의 빛은 프레임 빛으로 넘긴다
     name: 'materials',
-    view: (aspect) => materialsView(aspect),
-    async three(graphics) {
-      const { MaterialsLayer } = await import('../../src/content/materials/graphics/materialsLayer');
-      graphics.addLayer(new MaterialsLayer(fakeCanvas(), { labels: false }));
-    },
+    view: (aspect) => materialsView(aspect, CLAY_VIEW_LIGHT),
     async gpu(render) {
       const { MaterialsGpuScene } = await import('../../src/content/materials/graphics/gpu/materialsGpuScene');
       const scene = new MaterialsGpuScene(render, fakeCanvas(), { labels: false });
       return { sync: () => scene.sync(materialsView(1.5).camera), dispose: () => scene.dispose() };
     },
-    viewGpu: (aspect) => materialsView(aspect, CLAY_VIEW_LIGHT),
     frozenClock: true,
   },
   {
     // 시작 자리(공간 바깥 +Z에서 가운데를 본다)의 들판 전체. 도형은 씬 시간 0 자세
     name: 'spheres',
     view: () => spheresView(),
-    async three(graphics) {
-      const { SphereLayer } = await import('../../src/content/spheres/graphics/sphereLayer');
-      const { ShapeLayer } = await import('../../src/content/spheres/graphics/shapeLayer');
-      const field = spheresField();
-      graphics.addLayer(new SphereLayer(field.spheres, fakeCanvas()));
-      graphics.addLayer(new ShapeLayer(field.shapes, fakeCanvas()));
-    },
     async gpu(render) {
       const { SpheresGpuScene } = await import('../../src/content/spheres/graphics/gpu/spheresGpuScene');
       const scene = new SpheresGpuScene(render, fakeCanvas(), spheresField());
@@ -71,13 +63,6 @@ const CASES: ContentCase[] = [
     // 들판 안쪽 가까이 (큰 개체의 재질 무늬·툰·안개를 본다)
     name: 'spheres-close',
     view: () => spheresView(SPHERES_CLOSE_Z),
-    async three(graphics) {
-      const { SphereLayer } = await import('../../src/content/spheres/graphics/sphereLayer');
-      const { ShapeLayer } = await import('../../src/content/spheres/graphics/shapeLayer');
-      const field = spheresField();
-      graphics.addLayer(new SphereLayer(field.spheres, fakeCanvas()));
-      graphics.addLayer(new ShapeLayer(field.shapes, fakeCanvas()));
-    },
     async gpu(render) {
       const { SpheresGpuScene } = await import('../../src/content/spheres/graphics/gpu/spheresGpuScene');
       const scene = new SpheresGpuScene(render, fakeCanvas(), spheresField());
@@ -89,10 +74,6 @@ const CASES: ContentCase[] = [
     name: 'planet',
     view: () => planetView(),
     frozenClock: true,
-    async three(graphics) {
-      const { PlanetLayer } = await import('../../src/content/planet/graphics/planetLayer');
-      graphics.addLayer(new PlanetLayer(savedTerrain()));
-    },
     async gpu(render) {
       const { PlanetGpuScene } = await import('../../src/content/planet/graphics/gpu/planetGpuScene');
       const scene = new PlanetGpuScene(render, savedTerrain());
@@ -100,13 +81,9 @@ const CASES: ContentCase[] = [
     },
   },
   {
-    // 액정·제목 스티커 그림은 그릴 문서가 없어 두 길 모두 숨긴다. 바람은 멈춘 자리(세기 0)
+    // 액정·제목 스티커 그림은 그릴 문서가 없어 숨긴다. 바람은 멈춘 자리(세기 0)
     name: 'overgrown',
     view: () => overgrownView(),
-    async three(graphics) {
-      const { OvergrownLayer } = await import('../../src/content/overgrown/graphics/overgrownLayer');
-      graphics.addLayer(new OvergrownLayer(graphics, { pictures: false }));
-    },
     async gpu(render) {
       const { OvergrownGpuScene } = await import('../../src/content/overgrown/graphics/gpu/overgrownGpuScene');
       const scene = new OvergrownGpuScene(render, null);
@@ -117,7 +94,7 @@ const CASES: ContentCase[] = [
 
 /**
  * Sponza 모델 (리소스 `sponza/model`, 21MB라 저장소에 없다): `SPONZA_GLB`(기본 /tmp/assets/sponza.glb)에 받아 둔 것이 있으면 견준다.
- * Node에는 그림 풀기가 없어 두 길 모두 그림을 뺀 같은 모델로 그린다 (재질 값·그림자·하늘 가림·하늘을 견준다).
+ * Node에는 그림 풀기가 없어 그림을 뺀 모델로 그린다 (재질 값·그림자·하늘 가림·하늘).
  */
 const SPONZA_GLB = await (async () => {
   const { existsSync, readFileSync } = await import('node:fs');
@@ -139,14 +116,6 @@ if (SPONZA_GLB) {
     CASES.push({
       name,
       view: () => sponzaView(at),
-      async three(graphics) {
-        const { SponzaLayer } = await import('../../src/content/sponza/graphics/sponzaLayer');
-        const { SponzaSky } = await import('../../src/content/sponza/graphics/skyDome');
-        graphics.addLayer(new SponzaSky());
-        const layer = new SponzaLayer((e) => { throw e; }, { source: glb.slice(0), cloth: false });
-        graphics.addLayer(layer);
-        await layer.ready;
-      },
       async gpu(render) {
         const { SponzaGpuScene } = await import('../../src/content/sponza/graphics/gpu/sponzaGpuScene');
         const scene = new SponzaGpuScene(render, { source: async () => glb.slice(0), decode: null, cloth: false, onError: (e) => { throw e; } });
@@ -198,13 +167,6 @@ if (SAUSAGE_GLB) {
     CASES.push({
       name,
       view: () => sausageView(distance),
-      async three(graphics) {
-        const { SausageLayer } = await import('../../src/content/sausage/graphics/sausageLayer');
-        const layer = new SausageLayer(graphics.canvas, (e) => { throw e; }, { model: glb.model.slice(0), chair: glb.chair.slice(0) });
-        graphics.addLayer(layer);
-        await layer.ready;
-        layer.sync(actorFor());
-      },
       async gpu(render) {
         const { SausageGpuScene } = await import('../../src/content/sausage/graphics/gpu/sausageGpuScene');
         const scene = new SausageGpuScene(render, { model: async () => glb.model.slice(0), chair: async () => glb.chair.slice(0) }, (e) => { throw e; });
@@ -224,7 +186,7 @@ if (SAUSAGE_GLB) {
 
 /**
  * 씬 실행기 (scenes): 기본 도형 여섯, 공용 소품, 씬 재질 둘, 모델 파일 하나(소시지 의자, 그림 없이)를 놓은 시험 씬.
- * 저장된 씬 파일이 아직 없어 시험이 씬 파일을 짓는다. 모델은 three 길이 주소로 받으므로 `GLTFLoader.loadAsync`를 의자 바이트 읽기로 바꿔 둔다.
+ * 저장된 씬 파일이 아직 없어 시험이 씬 파일을 짓는다. 모델은 의자 바이트를 바로 넘긴다.
  */
 const SCENE_CHAIR = SAUSAGE_GLB && withoutTextures(parseGlb(SAUSAGE_GLB.chair));
 function sceneSetup(id: string) {
@@ -274,22 +236,10 @@ async function untilModel(bounds: (id: string) => unknown): Promise<void> {
 }
 
 {
-  const three = sceneSetup('gpucheck-scene-three');
   const gpu = sceneSetup('gpucheck-scene-gpu');
   CASES.push({
     name: 'scenes',
-    view: three.view,
-    async three(graphics) {
-      const { SceneLayer } = await import('../../src/content/scenes/graphics/sceneLayer');
-      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-      const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockImplementation(function (this: InstanceType<typeof GLTFLoader>) {
-        return this.parseAsync(SCENE_CHAIR!.slice(0), '');
-      });
-      const layer = new SceneLayer(three.tuning);
-      graphics.addLayer(layer);
-      new SceneObjects(three.tuning, three.book, layer);
-      await untilModel((id) => layer.bounds(id)).finally(() => load.mockRestore());
-    },
+    view: gpu.view,
     async gpu(render) {
       const { SceneGpuScene } = await import('../../src/content/scenes/graphics/gpu/sceneGpuScene');
       const scene = new SceneGpuScene(render, () => gpu.tuning.values.ground, null, async () => SCENE_CHAIR!.slice(0));
@@ -325,10 +275,6 @@ for (const [name, pitch] of [['meadow', 0.32], ['meadow-grass', -0.35]] as const
   CASES.push({
     name,
     view: setup.view,
-    async three(graphics) {
-      const { MeadowLayers } = await import('../../src/content/meadow/graphics/meadowLayers');
-      new MeadowLayers(graphics, MEADOW_GROUND_COLOR, false).set(setup.input);
-    },
     async gpu(render) {
       const { MeadowGpuScene } = await import('../../src/content/meadow/graphics/gpu/meadowGpuScene');
       const scene = new MeadowGpuScene(render, MEADOW_GROUND_COLOR);
@@ -402,16 +348,55 @@ function fakeCanvas(): HTMLCanvasElement {
 
 const dawn = await loadDawn();
 
-describe.skipIf(!dawn)('옮긴 콘텐츠: three 길과 gpu 길의 캔버스 픽셀', () => {
+/**
+ * 홀로그램 들판 (holo): 구체 들판 배치에 무지개빛 호일 갈래. 시작 자리(시각 0)와 가까이 들어간 두 자리(물결이 흐른 시각).
+ * 단계 8b2에서 gpu 길로 옮기며 three 길과 견줬다 (평균 0.04~0.18/255, 8 넘는 픽셀 0.33% 아래).
+ */
+for (const [name, z, time] of [['holo', SPHERES.field.halfSize + 40, 0], ['holo-close', SPHERES_CLOSE_Z, 3.5], ['holo-near', 60, 7]] as const) {
+  const view = (): FrameView => {
+    const e = HOLO.environment;
+    return { camera: new FlyCamera([0, 0, z]).view(0, e.fovDegrees, e.far), environment: holoEnvironment() };
+  };
+  CASES.push({
+    name,
+    view,
+    async gpu(render) {
+      const { SpheresGpuScene } = await import('../../src/content/spheres/graphics/gpu/spheresGpuScene');
+      const { HOLO_TYPES, applyHoloLook } = await import('../../src/content/spheres/holo/graphics/gpu/holoTypes');
+      const scene = new SpheresGpuScene(render, fakeCanvas(), spheresField(), { ...HOLO_TYPES, apply: applyHoloLook });
+      return { sync: () => scene.sync(view().camera, time) };
+    },
+  });
+}
+
+/** 기록값 (`content.reference.json`): 시험 이름 → 작은 그림 (24 × 16 칸 RGB, `thumbnail`) */
+const REFERENCE_PATH = new URL('./content.reference.json', import.meta.url);
+const { existsSync, readFileSync, writeFileSync } = await import('node:fs');
+const reference: Record<string, number[]> = existsSync(REFERENCE_PATH) ? JSON.parse(readFileSync(REFERENCE_PATH, 'utf8')) : {};
+/** `GPU_REFERENCE=write`면 견주지 않고 지금 그림을 기록값으로 적는다 */
+const writing = process.env.GPU_REFERENCE === 'write';
+
+describe.skipIf(!dawn)('옮긴 콘텐츠: gpu 길 캔버스를 기록값과 견준다', () => {
   for (const test of CASES) {
     it(test.name, async () => {
       const clock = test.frozenClock ? vi.spyOn(performance, 'now').mockReturnValue(5000) : null;
-      const result = await compareContent(test).finally(() => clock?.mockRestore());
-      console.log(`${test.name}: 평균 ${result.mean.toFixed(3)} 최대 ${result.max} 8 넘음 ${(result.over * 100).toFixed(2)}% 밝기 ${result.level.toFixed(1)} 그리기 ${result.draws}`);
+      const result = await renderContent(test).finally(() => clock?.mockRestore());
       if (result.errors.length) console.log(result.errors.join("\n").slice(0, 3000));
       expect(result.errors).toEqual([]);
-      expect(result.mean).toBeLessThan(1);
-      expect(result.over).toBeLessThan(0.01);
+      expect(result.draws).toBeGreaterThan(0);
+      const ours = thumbnail(result.pixels);
+      if (writing) {
+        reference[test.name] = ours;
+        writeFileSync(REFERENCE_PATH, `{\n${Object.keys(reference).sort().map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(reference[k])}`).join(',\n')}\n}\n`);
+        return;
+      }
+      const theirs = reference[test.name];
+      // 리소스가 있어야 도는 시험(Sponza·소시지)은 기록값이 없을 수 있다: 오류 없이 그리는지만 본다
+      if (!theirs) return console.log(`${test.name}: 기록값 없음 (GPU_REFERENCE=write로 적는다). 그리기 ${result.draws}`);
+      const diff = compareThumbnails(ours, theirs);
+      console.log(`${test.name}: 기록값과 칸 평균 차이 ${diff.mean.toFixed(3)} 최대 ${diff.max} 그리기 ${result.draws}`);
+      expect(diff.mean).toBeLessThan(1);
+      expect(diff.max).toBeLessThan(16);
     }, 60_000);
   }
 });

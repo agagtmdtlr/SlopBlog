@@ -25,7 +25,7 @@ export const SPHERES_TUNING = defineTuning(
     },
     sphere: {
       label: '구체·도형',
-      files: ['shaders/sphere.ts', 'shaders/shape.ts', 'shaders/material.ts', 'shaders/fieldFrame.ts'],
+      files: ['graphics/gpu/fieldTypes.ts'],
       shared: ['environment.lightDirection', 'environment.background', 'environment.fogNear'],
       params: {
         toonEdges: { type: 'vec2', default: [0.45, 0.05], min: -1, max: 1, step: 0.01, label: '툰 경계', help: '밝음이 시작하는 N·L, 중간이 시작하는 N·L' },
@@ -58,7 +58,7 @@ export const SPHERES_TUNING = defineTuning(
     },
     wake: {
       label: '포인터 반응',
-      files: ['shaders/wake.ts'],
+      files: ['graphics/gpu/fieldTypes.ts'],
       params: {
         radius: { type: 'number', default: 0.3, min: 0.02, max: 1, step: 0.01, label: '폭', help: '포인터에서 이만큼(라디안) 떨어진 개체까지 반응한다. 화면에서 보이는 크기라 거리와 상관없다' },
         spread: { type: 'number', default: 6, min: 0, max: 12, step: 0.1, label: '벌어짐', help: '포인터를 대고 있을 때 둘레 개체가 밀려나는 정도' },

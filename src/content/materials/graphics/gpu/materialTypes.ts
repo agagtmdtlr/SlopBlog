@@ -3,10 +3,10 @@ import { CATHODE_PIXEL } from '../../shaders/constants';
 import { TITANIUM } from '../../shaders/constants';
 
 /**
- * 재질 격자의 gpu 길 재질 타입 (docs/content/materials.md, 포팅 단계 6). three 길 TSL판(`shaders/*.ts`)과 같은 식이다.
+ * 재질 격자의 gpu 길 재질 타입 (docs/content/materials.md, 포팅 단계 6).
  * 이름은 `materials.<이름>`. 공용 조각(`color`·`noise`·`pbr`)은 `installShading`이 넣는다.
  * 정점 단계는 모두 같은 꼴: 월드 자리·월드 법선(지오메트리 법선 그대로, three `normalWorldGeometry`)·보기 법선·물체 자리·물체 법선을 넘긴다.
- * 젤리 몸과 껍데기는 `JELLY` 변형으로 물체 자리·법선을 누른다 (`jellyPosition`과 같은 식).
+ * 젤리 몸과 껍데기는 `JELLY` 변형으로 물체 자리·법선을 누른다 (`jelly.ts` `squashMatrix`와 같은 식).
  */
 
 /** 정점 출력과 정점 단계 (젤리 누르기 포함) */
@@ -92,7 +92,7 @@ const body = (name: string, fragment: string, extra: Partial<MaterialType> = {})
   shader: `#import color, noise\n${VERTEX}\n${fragment}`,
 });
 
-/** 몸 밖으로 번지는 둘레 빛 껍데기 (createGlowShell): 뒷면만, 더하기 섞기 */
+/** 몸 밖으로 번지는 둘레 빛 껍데기: 뒷면만, 더하기 섞기 */
 export const SHELL_MATERIAL = body(
   'shell',
   /* wgsl */ `@fragment
@@ -111,7 +111,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   },
 );
 
-/** Frosted Membrane: 뒷배경을 밉 5로 흐려 읽고 푸른 색, 가장자리 밝게 (createFrostedMaterial) */
+/** Frosted Membrane: 뒷배경을 밉 5로 흐려 읽고 푸른 색, 가장자리 밝게 */
 export const FROSTED_MATERIAL = body(
   'frosted',
   /* wgsl */ `@fragment
@@ -127,7 +127,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   { state: { bucket: 'transparent', blend: 'alpha', depthWrite: false, readsScene: true } },
 );
 
-/** Jelly Squish: 덜 흐린 뒷배경 + 보라, 가장자리·광택 (createJellyMaterial). 정점은 `JELLY`로 누른다 */
+/** Jelly Squish: 덜 흐린 뒷배경 + 보라, 가장자리·광택. 정점은 `JELLY`로 누른다 */
 export const JELLY_MATERIAL = body(
   'jelly',
   /* wgsl */ `@fragment
@@ -145,7 +145,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   { state: { bucket: 'transparent', blend: 'alpha', depthWrite: false, readsScene: true } },
 );
 
-/** Quicksand Glow: 남색 몸, 흐르는 노이즈가 흔드는 노랑~주황 가장자리 (createQuicksandMaterial) */
+/** Quicksand Glow: 남색 몸, 흐르는 노이즈가 흔드는 노랑~주황 가장자리 */
 export const QUICKSAND_MATERIAL = body(
   'quicksand',
   /* wgsl */ `@fragment
@@ -159,7 +159,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 }`,
 );
 
-/** Aurora Edge: 검은 몸의 가장자리가 파랑 → 보라 → 분홍 (createAuroraMaterial) */
+/** Aurora Edge: 검은 몸의 가장자리가 파랑 → 보라 → 분홍 */
 export const AURORA_MATERIAL = body(
   'aurora',
   /* wgsl */ `@fragment
@@ -175,7 +175,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 }`,
 );
 
-/** Sunset Neon: 물체 높이로 위 노랑·아래 주황, 휜 경계, 흰 테두리 (createSunsetMaterial) */
+/** Sunset Neon: 물체 높이로 위 노랑·아래 주황, 휜 경계, 흰 테두리 */
 export const SUNSET_MATERIAL = body(
   'sunset',
   /* wgsl */ `@fragment
@@ -190,7 +190,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 
 /**
  * Cathode Tube: 겉면(`shellScale`)을 그려 화면 화소 칸마다 칸 가운데 광선을 둥근 큐브 거리장으로 따라가고, 닿지 않은 칸은 버린다.
- * 닿은 점의 깊이를 쓴다 (createCathodeMaterial, docs/content/materials.md "Cathode 계단 윤곽").
+ * 닿은 점의 깊이를 쓴다 (docs/content/materials.md "Cathode 계단 윤곽").
  */
 export const CATHODE_MATERIAL = body(
   'cathode',
@@ -253,8 +253,8 @@ fn fs(input: VertexOut) -> CathodeOut {
 );
 
 /**
- * Brushed Titanium: 결 방향으로 늘어나는 GGX 직사광과 방 환경 반사, 결 줄 (createTitaniumMaterial, docs/content/materials.md "티타늄 결").
- * 환경은 큐브 자리 `env`(방 환경 이름표). 톤 매핑은 프레임 `tone`(three 길 `PBR_TONE`·`PBR_TONE_CONTRAST`).
+ * Brushed Titanium: 결 방향으로 늘어나는 GGX 직사광과 방 환경 반사, 결 줄 (docs/content/materials.md "티타늄 결").
+ * 환경은 큐브 자리 `env`(방 환경 이름표). 톤 매핑은 프레임 `tone`.
  */
 export const TITANIUM_MATERIAL = body(
   'titanium',
@@ -321,7 +321,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   },
 );
 
-/** 이름표: 캔버스 그림(sRGB)을 그대로, 알파 섞기 (createMaterialLabels) */
+/** 이름표: 캔버스 그림(sRGB)을 그대로, 알파 섞기 */
 export const LABEL_MATERIAL: MaterialType = {
   name: 'materials.label',
   params: [],

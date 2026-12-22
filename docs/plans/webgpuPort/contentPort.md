@@ -2,7 +2,7 @@
 
 [../webgpuPort.md](../webgpuPort.md) 단계 6의 콘텐츠마다 무엇을 옮겼고 무엇을 쟀는지 적는다. 단계 0~5는 [results.md](results.md), 마지막 메인 페이지는 PR 여러 개로 나눠 [homePort.md](homePort.md)에 따로 적는다.
 
-계획의 차례대로 콘텐츠를 하나씩 gpu 길로 옮긴다 (콘텐츠당 PR 하나). 옮긴 콘텐츠도 기본은 three 길이고 `?engine=gpu`로 새 길을 연다 (단계 8 전까지 두 길을 같은 배포 버전에서 견준다). 두 길의 화면은 `tools/gpu/content.gpucheck.ts`가 견준다: 실행 틀의 three `Renderer`와 콘텐츠 층, `RenderContext`와 콘텐츠 scene 데이터를 같은 카메라·빛, MSAA 4로 그려 캔버스 픽셀을 비교한다 (192 × 128, Dawn + lavapipe).
+계획의 차례대로 콘텐츠를 하나씩 gpu 길로 옮긴다 (콘텐츠당 PR 하나). 옮긴 콘텐츠도 기본은 three 길이고 `?engine=gpu`로 새 길을 연다 (단계 8 전까지 두 길을 같은 배포 버전에서 견준다. 단계 8a부터는 기본이 gpu 길이고 `?engine=three`로 옛 길을 연다, [finishPort.md](finishPort.md)). 두 길의 화면은 `tools/gpu/content.gpucheck.ts`가 견준다: 실행 틀의 three `Renderer`와 콘텐츠 층, `RenderContext`와 콘텐츠 scene 데이터를 같은 카메라·빛, MSAA 4로 그려 캔버스 픽셀을 비교한다 (192 × 128, Dawn + lavapipe).
 
 `train`·`giant-hand`는 2026-12-22에 콘텐츠를 지웠다 ([../../content/removed.md](../../content/removed.md)). 아래 결과는 옮길 때의 기록이다.
 
