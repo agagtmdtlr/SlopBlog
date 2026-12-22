@@ -98,6 +98,7 @@ export const DESK_PLACES: Readonly<Record<DeskKind, { readonly space: DeskSpaceN
   chair: { space: 'room', rest: 'none' },
   mug: { space: 'desk', rest: 'mat' },
   fan: { space: 'room', rest: 'none' },
+  bed: { space: 'room', rest: 'none' },
   phone: { space: 'desk', rest: 'mat' },
   ringsPoster: { space: 'wall', rest: 'none' },
   heroPoster: { space: 'wall', rest: 'none' },

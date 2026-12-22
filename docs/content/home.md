@@ -37,13 +37,13 @@
 | `music.ts` | 배경 음악: 스피커로 켜고 끄기, 서서히 키우기·줄이기, 반복 잇기 ([home/sound.md](home/sound.md)) |
 | `clickSounds.ts` | 책상 키보드 키·마우스·게임기·모니터 버튼의 효과음 ([home/sound.md](home/sound.md)) |
 | `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세, 놓이는 곳(책상 판 `desk`, 방 바닥 `room`, 뒤 벽 `wall`, 창 벽 `windowWall`) ([sceneObjects.md](../lib/sceneObjects.md)) |
-| `handheld/cameraLayout.ts`, `cameraShake.ts` | 메인 카메라 값, 손에 든 카메라 |
+| `handheld/cameraLayout.ts`, `cameraShake.ts`, `cameraLook.ts` | 메인 카메라 값, 손에 든 카메라, 빈 곳을 끌어 둘러보기 |
 | `handheld/tuning.ts`, `tuning.json` | 튜닝(id `home`): `objects`, `materials`, `camera`, `handheldCamera`, `screenLight`, `post`와 패스 값 |
 | `handheld/view.ts` | 페이지 흐름과 3D 보기 사이의 타입 (`HandheldView`·`HandheldControl`·`MonitorSource`) |
 | `handheld/look/deskNodes.ts`, `look/deskEditing.ts`, `graphics/objects.ts` | 책상 장면 트리 / 편집 대상·놓이는 곳 / 추상화 보기 등록부 ([abstractView.md](../tools/abstractView.md)) |
 | `handheld/look/deskRoom.ts`, `look/outside.ts`, `look/window.ts`, `look/curtain.ts`·`look/curtainWeave.ts`, `look/room.ts`, `look/windowMask.ts`, `look/homeLights.ts`, `look/screenShadow.ts`, `look/ceilingLight.ts` | 방(벽), 창밖 풍경([outside.md](home/outside.md)), 미닫이 창, 커튼 자락과 천 시뮬레이션(공용 `lib/cloth`)·면 결, 방 치수, 창빛 가림 그림의 그늘 삼각형, 해 방향·빛 이름표, 모니터 화면 빛 그림자 카메라([screenShadow.md](home/screenShadow.md)), 천장 등([ceilingLight.md](home/ceilingLight.md)) |
 | `handheld/graphics/gpu/` | WebGPU 보기: `homeGpuView.ts`가 페이지(`handheldPage.ts`)의 보기, `homeGpuScene.ts`가 방 장면·빛·그림자·모델·움직임, `homeCamera.ts` 카메라, `homeModels.ts` 모델(게임기·CRT·이어폰·가디건), `homeTouch.ts`·`homeInput.ts` 장면 누르기·끌기(문턱 값 `touchGestures.ts`), `homePost.ts` 후처리, `homeOutside.ts` 창밖, `homeScreens.ts` 모니터 화면, `duskEnvironment.ts` 환경 맵, `windowMaskFeature.ts`·`curtainMask.ts` 창빛 가림 그림, `screenShadow.ts` 화면 빛 그림자, `titleMaskFeature.ts` 제목 가림, `homeTypes.ts` 재질 WGSL ([plans/webgpuPort/homePort.md](../plans/webgpuPort/homePort.md)) |
-| 그 밖의 `handheld/look/*`, `graphics/lofiLoop.ts` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [radio.md](home/radio.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md), [fan.md](home/fan.md)) |
+| 그 밖의 `handheld/look/*`, `graphics/lofiLoop.ts` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [radio.md](home/radio.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md), [fan.md](home/fan.md), [bed.md](home/bed.md)) |
 
 ## 콘텐츠 목록 (`contents.json`)
 
@@ -103,6 +103,7 @@
 ## 카메라
 
 - **메인 카메라 (결정 L5):** 소품과 따로 선 자리다. 값은 `layout.json`의 `camera`(`fovY`, `position`, `target`, 월드)이고 추상화 보기의 카메라 개체를 끌거나([abstractView.md](../tools/abstractView.md) "카메라 개체"), 튜닝 `camera`(셰이더 창 "메인 카메라") 숫자로 바꾸거나, 자유 카메라로 잡고 **지금 시점을 카메라로**를 누른다. 화면 위쪽은 책상 면 법선이라 자유 카메라에서 본 그대로 들어간다. 모니터를 옮겨도 카메라는 그대로이고, 피사계 심도·먼지 초점(`screenCenter`)만 모니터를 따라간다.
+- **둘러보기 (`cameraLook.ts`, 2026-12-23 사용자 요청: 책상 오른쪽 침대를 보려고 카메라를 조금 돌리기):** 누를 물건이 아닌 빈 곳(벽·바닥·책상 판·침대)을 끌면 카메라가 제자리에서 고개를 돌린다. 마우스와 터치 모두 되고 장면이 손가락을 따라간다. 좌우는 책상 면 법선 둘레로 돌려(`homeCamera.ts`의 `lookCamera`) 벽 세로선이 기울지 않는다. 범위는 오른쪽 40°·왼쪽 7°, 아래 20°·위 4°(`CAMERA_LOOK`)이고 방은 사방이 막혀 있어 방 밖이 드러나지 않는다. 용수철로 따라가고 놓으면 그 자리에 머문다 (다시 열면 처음 구도). 빈 곳 위 커서는 `grab`. 손떨림·포인터 고개는 그 위에 얹히고, 움직임 줄이기면 출렁임 없이 바로 돈다. 편집기 자유 카메라로 보는 동안에는 끌기를 받지 않는다. 침대는 [home/bed.md](home/bed.md).
 - **손에 든 카메라 (`cameraShake.ts`):** 노이즈 손떨림·기울기·숨·흘렀다 돌아오기와 포인터 쪽 고개(`followTarget`). 흔들려도 가장자리가 비지 않게 `zoom`을 `1 + overscan`으로 키우고 그림자는 넓은 시야(`shadowView`)로 맞춘다. 세기는 튜닝 `handheldCamera`, 모양·각 한계는 상수. 움직임 줄이기나 편집기 자유 카메라에서는 모두 없다.
 
 ## 로딩 화면

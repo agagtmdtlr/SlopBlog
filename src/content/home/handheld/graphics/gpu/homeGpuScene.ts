@@ -258,6 +258,7 @@ export class HomeGpuScene {
     const chair = this.nodes.objects.find((o) => o.instance.chair)?.instance.chair;
     if (chair && stepSwivel(this.chairTurn, dt)) chair.swivel.setRotation(0, 0, this.chairTurn.x);
     this.camera.step(seconds, dt, TUNED.handheldCamera);
+    this.camera.stepLook(dt);
     // 모니터 화면: 로파이 장이 바뀌면 옆 화면을 다시 올리고, 화면마다 번쩍임·깜빡임 시계를 맞춘다
     if (this.lofi?.update(seconds, still)) this.screens.get('monitor2')?.frameChanged();
     for (const screen of this.screens.values()) screen.update(seconds);

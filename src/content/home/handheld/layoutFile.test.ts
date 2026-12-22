@@ -9,16 +9,16 @@ import { HOME_TUNING } from './tuning';
 
 describe('책상 소품 배치 파일 (layout.json)', () => {
   // 자리 숫자는 추상화 보기에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않고 소품끼리 닿는지도 보지 않는다. 빠진 소품·책상 밖·꼴만 본다.
-  it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
+  it('소품이 모두 있고 책상 위에, 의자·선풍기·침대는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesCase', 'businessCard', 'stickyPads', 'diary', 'robot', 'webcam'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesCase', 'businessCard', 'stickyPads', 'diary', 'robot', 'webcam', 'bed'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
       expect(spot.every(Number.isFinite), id).toBe(true);
       // 바닥에 놓이는 종류는 의자·선풍기이고, 방 벽 안에 둔다. 벽에 붙는 종류(영화 포스터)는 뒤 벽의, 세계 지도 포스터는 창 벽(벽 x = 판 y)의 좌우·바닥~천장 안에 둔다 (y는 책상 윗면에서 잰 높이)
-      expect(space, id).toBe(kind === 'chair' || kind === 'fan' ? 'room' : WALL_KINDS.includes(kind as DeskKind) ? 'wall' : kind === 'worldMap' ? 'windowWall' : 'desk');
+      expect(space, id).toBe(kind === 'chair' || kind === 'fan' || kind === 'bed' ? 'room' : WALL_KINDS.includes(kind as DeskKind) ? 'wall' : kind === 'worldMap' ? 'windowWall' : 'desk');
       const edges =
         space === 'room'
           ? { left: ROOM.left, right: ROOM.right, front: ROOM.front, back: ROOM.back }
