@@ -13,14 +13,14 @@ import { createRandom } from '../math/random';
 import { PROP_COLORS, type PropKind } from '.';
 
 /**
- * 공용 소품의 모양, three 없는 판 (docs/lib/props.md "두 그리기 길"): `lib/geometry`로 짓는 조각 목록이다.
- * three 길 `graphics/propShapes.ts`와 같은 도형·자리·색이고, gpu 길(`lib/scene`)이 조각마다 메시를 단다. 칸 단위, 밑동이 원점이다.
+ * 공용 소품의 모양 (docs/lib/props.md "모양"): `lib/geometry`로 짓는 조각 목록이다.
+ * 쓰는 곳(`lib/scene`)이 조각마다 메시를 단다. 칸 단위, 밑동이 원점이다.
  */
 
 /** sRGB 16진 → 선형 RGB (`lib/math/color`) */
 export { linearHex };
 
-/** 파스텔 색 (선형, three 길 `PROP_LINEAR`와 같다) */
+/** 파스텔 색 (선형) */
 export const PROP_LINEAR_COLORS = {
   wall: linearHex(PROP_COLORS.wall),
   roofs: PROP_COLORS.roofs.map(linearHex),
@@ -48,7 +48,7 @@ function flatPiece(geometry: Geometry, x = 0, y = 0, z = 0): Geometry {
   return flat.computeVertexNormals();
 }
 
-/** 나무 한 그루의 줄기와 잎 도형 (three 길 `treeParts`와 같다) */
+/** 나무 한 그루의 줄기와 잎 도형 */
 export function treeShapes(kind: 'pine' | 'roundTree'): { trunk: Geometry; crown: Geometry } {
   if (kind === 'pine') {
     const tiers: [number, number, number][] = [
@@ -68,7 +68,7 @@ export function treeShapes(kind: 'pine' | 'roundTree'): { trunk: Geometry; crown
   };
 }
 
-/** 종류 하나의 조각들 (three 길 `PropShapes.build`와 같은 도형·자리). `seed`는 바위 모양 */
+/** 종류 하나의 조각들. `seed`는 바위 모양 */
 export function propParts(kind: PropKind, seed = 1): PropPart[] {
   const shape = (geometry: Geometry): Geometry => (geometry.index ? geometry.toNonIndexed() : geometry).computeVertexNormals();
   const fixed = (color: Vec3, roughness = 0.8) => ({ color, roughness });
@@ -108,7 +108,7 @@ export function propParts(kind: PropKind, seed = 1): PropPart[] {
   }
 }
 
-/** 씨앗으로 꼭짓점을 밀어 낸 바위 (three 길 `rockGeometry`와 같은 난수 차례) */
+/** 씨앗으로 꼭짓점을 밀어 낸 바위 */
 export function rockShape(seed: number): Geometry {
   const geometry = dodecahedronGeometry({ radius: 0.9, detail: 0 });
   const random = createRandom(seed * 977 + 13);

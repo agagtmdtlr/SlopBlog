@@ -3,9 +3,8 @@ import { pbrCoatMaterial } from '../../../../lib/shading/wgsl';
 import { DEVICE_HALF_WIDTH, DEVICE_TOP } from '../../objects/device';
 
 /**
- * 이끼 낀 게임기의 gpu 길 재질 타입 (docs/content/overgrown.md "두 그리기 길", 포팅 단계 6). 공용 PBR에 막을 단다:
+ * 이끼 낀 게임기의 재질 타입 (docs/content/overgrown.md "그리기 길"). 공용 PBR에 막을 단다:
  * 게임기 플라스틱 `overgrown.device`(이끼·녹물·흙때), 돌·통나무 `overgrown.nature`(위를 보는 면의 이끼), 잎·풀 `overgrown.foliage`(바람).
- * 식은 three 길 TSL판 `shaders/weather.ts`·`shaders/wind.ts`와 같다.
  */
 
 const f = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
@@ -79,7 +78,7 @@ fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) 
 }`,
 });
 
-/** 잎·풀 (`windPosition`): 끝(꼭짓점 `uv1.x`, 흔들리는 거리)이 바람에 흔들린다. 그림자 깊이에서는 멈춘 자리다 (three 길과 같다) */
+/** 잎·풀 (`windPosition`): 끝(꼭짓점 `uv1.x`, 흔들리는 거리)이 바람에 흔들린다. 그림자 깊이에서는 멈춘 자리다 */
 const foliage = pbrCoatMaterial({
   name: 'overgrown.foliage',
   params: [
@@ -106,7 +105,7 @@ const foliage = pbrCoatMaterial({
 export const FOLIAGE_MATERIAL: MaterialType = { ...foliage, optionalVertex: [...(foliage.optionalVertex ?? []), 'uv1'] };
 
 /**
- * 조명을 받지 않는 그림 (액정, 제목 스티커): sRGB 그림을 그대로 낸다 (three 길 `MeshBasicMaterial({ map, toneMapped: false })`).
+ * 조명을 받지 않는 그림 (액정, 제목 스티커): sRGB 그림을 톤 매핑 없이 그대로 낸다.
  * `transparent`가 1이면 그림의 알파로 섞고 깊이를 쓰지 않는다.
  */
 export const PICTURE_MATERIAL: MaterialType = {

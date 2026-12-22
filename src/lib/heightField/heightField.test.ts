@@ -298,20 +298,29 @@ describe('높이 그림 (등장방형)', () => {
   });
 });
 
-describe('두 그리기 길 (three 없는 메시·높이 그림)', () => {
-  it('SphereTerrainMesh·HeightData는 three 길 SphereTerrainGeometry·HeightTexture와 같은 자리·법선·반정밀도 높이를 굽는다', async () => {
+/** 형식 있는 배열의 바이트 해시 (FNV-1a 32비트) */
+function byteHash(a: ArrayBufferView): number {
+  const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) {
+    h ^= bytes[i];
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+describe('메시·높이 그림 (three 길 기록값)', () => {
+  // 기댓값은 WebGPU 포팅 단계 8c(docs/plans/webgpuPort/finishPort.md)에서 three 길(graphics/sphereTerrain.ts·graphics/heightTexture.ts)을 지우기 전에
+  // 그 구현이 같은 마당으로 구운 값을 [길이, 바이트 해시]로 적어 둔 것이다. 그때 두 길은 비트까지 같았다.
+  it('SphereTerrainMesh·HeightData는 three 길이 구운 것과 같은 자리·법선·색인·반정밀도 높이를 굽는다', async () => {
     const { SphereTerrainMesh, HeightData } = await import('./terrainData');
-    const { SphereTerrainGeometry } = await import('./graphics/sphereTerrain');
-    const { HeightTexture } = await import('./graphics/heightTexture');
     const field = new SphereHeightField(16, 0.2);
     new BrushStroke(field).apply({ tool: 'raise', angle: 0.4, strength: 1, hardness: 0 }, faceDirection(0, 1, 0) as unknown as Vec3, 0.5);
     const ours = new SphereTerrainMesh(field, 1);
-    const theirs = new SphereTerrainGeometry(field, 1);
-    expect([...ours.geometry.attribute('position').array]).toEqual([...theirs.geometry.getAttribute('position').array]);
-    expect([...ours.geometry.attribute('normal').array]).toEqual([...theirs.geometry.getAttribute('normal').array]);
-    expect(Array.from(ours.geometry.index as ArrayLike<number>)).toEqual(Array.from(theirs.geometry.getIndex()!.array));
-    const heights = new HeightData(field);
-    const texture = new HeightTexture(field);
-    expect(heights.texture.data).toEqual(texture.texture.image.data);
+    const print = (a: Float32Array | Uint32Array | Uint16Array) => [a.length, byteHash(a)];
+    expect(print(Float32Array.from(ours.geometry.attribute('position').array))).toEqual([5202, 2014925121]);
+    expect(print(Float32Array.from(ours.geometry.attribute('normal').array))).toEqual([5202, 3622540091]);
+    expect(print(Uint32Array.from(ours.geometry.index as ArrayLike<number>))).toEqual([9216, 2366349135]);
+    expect(print(Uint16Array.from(new HeightData(field).texture.data as ArrayLike<number>))).toEqual([524288, 3696494213]);
   });
 });

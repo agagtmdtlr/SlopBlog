@@ -44,3 +44,10 @@
 - three 길과 견줬다 (Dawn, 192 × 128): 시작 자리 평균 0.037/255(최대 3), 가까이 두 자리 0.144·0.181/255, 8 넘는 픽셀 0.27·0.33%. 구체 들판과 같은 수준이다 (반짝임 점 가장자리). 기록값 `holo`·`holo-close`·`holo-near`를 더했다.
 - 구체 들판·holo의 three 길(`sphereLayer.ts`·`shapeLayer.ts`·`fieldMaterial.ts`·`shaders/` 넷·`holoLook.ts`·`holo/shaders/holo.ts`)을 지웠다. 둘 다 `engines: ['gpu']`다. 구체 들판 gpu 그림은 바이트까지 같다.
 - 번들(gzip JS·CSS): holo 399.6KB(three) → 152.8KB, 구체 들판 130.5 → 130.0KB.
+
+## 8c 결과
+
+- 행성·수풀·초원은 gpu 길만 있다 (`engines: ['gpu']`). three 층·TSL 셰이더 32파일과, 이 콘텐츠만 쓰던 공용 three 짝(`lib/heightField/graphics`, `lib/props/graphics/propShapes.ts`, `lib/tv/tvGraphics.ts`)을 지웠다.
+- three 구현과 견주던 시험(수풀 모양·잎·붙어 자란 것, 높이장 메시·높이 그림, 소품 모양, 텔레비전 부품)은 지우기 전 three 구현이 낸 값을 지문(길이·합·제곱합 등)으로 시험에 적어 계속 견준다. 지울 때 우리 쪽과 three 쪽 값의 차이는 모든 칸에서 0이었다. three 층의 동작 시험(구름 돌기, 숲 그리기, 소품 행렬)은 gpu 장면으로 옮겼다. 초원 TSL 재질 만들기 시험만 지웠다 (gpu 장면 시험이 모든 층을 짓는다).
+- 지우기 전후 gpu 그림 11장이 바이트까지 같다.
+- 번들(gzip JS·CSS, gpu 길): 행성 243.6KB → 241.9KB, 수풀 174.9 → 173.0KB, 초원 172.7 → 170.7KB.

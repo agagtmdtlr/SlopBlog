@@ -7,7 +7,7 @@ import type { WindFrame } from '../objects/wind';
 import { TUNED } from '../tuning';
 
 /**
- * 초원 그림의 두 길(three `graphics/*Layer.ts`, gpu `graphics/gpu/`)이 함께 쓰는 모양·값 (docs/content/meadow.md "두 그리기 길").
+ * 초원 그림(`graphics/gpu/`)이 쓰는 모양·값 (docs/content/meadow.md "그리기 길").
  * three.js도 GPU도 모른다: 격자·잎·빗줄기·번개 마디의 꼭짓점 배열, 잎 색이 녹아드는 땅 색, 비가 흐른 거리.
  */
 

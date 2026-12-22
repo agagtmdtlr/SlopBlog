@@ -1,13 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { surfaceDirection } from '../../lib/editable';
 import { SphereHeightField, surfaceNormal } from '../../lib/heightField';
 import { MAX_TREES, scatterForest, type ForestRules } from './forest';
 import { savedTerrain } from './objects/terrain';
 import { LAYOUT } from './placement';
 import { TUNED } from './tuning';
-import { PlanetForest } from './graphics/forest';
-import { Matrix4, Vector3 } from 'three';
-import type { SceneLights } from '../../lib/shading';
+import { PlanetGpuScene } from './graphics/gpu/planetGpuScene';
+import { PLANET_RADIUS } from './objects/terrain';
+import { RenderContext } from '../../lib/render';
+import { fakeGpu } from '../../lib/render/testing/fakeGpu';
+import { InstanceSet } from '../../lib/scene';
 
 const rules = (change: Partial<ForestRules> = {}): ForestRules => ({ ...TUNED.forest, ...change });
 const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -66,24 +68,37 @@ describe('저절로 자라는 숲', () => {
   });
 
   it('그리는 쪽은 종류마다 줄기·잎에 같은 자리를 놓고, 나무 수만큼만 그린다', () => {
-    const lights: SceneLights = { sun: { direction: new Vector3(0, 1, 0), color: new Vector3(1, 1, 1) }, ambient: { sky: new Vector3(), ground: new Vector3(), up: new Vector3(0, 1, 0) } };
-    const forest = new PlanetForest(field, lights);
-    const trees = scatterForest(field, rules(), sea);
-    forest.setTrees(trees, TUNED.forest);
-    const meshes = forest.object.children as unknown as { count: number; name: string; getMatrixAt(i: number, m: Matrix4): void }[];
-    expect(meshes.reduce((n, m) => n + m.count, 0)).toBe(trees.length * 2);
-    const pineTrunk = meshes.find((m) => m.name === 'forest-pine-trunk')!;
-    const pineCrown = meshes.find((m) => m.name === 'forest-pine-crown')!;
-    const a = new Matrix4();
-    const b = new Matrix4();
-    pineTrunk.getMatrixAt(0, a);
-    pineCrown.getMatrixAt(0, b);
-    expect(a.elements).toEqual(b.elements);
-    const first = trees.find((t) => t.kind === 'pine')!;
-    const origin = new Vector3().setFromMatrixPosition(a);
-    expect(origin.clone().normalize().dot(new Vector3(...first.direction))).toBeCloseTo(1, 6);
-    forest.setTrees([], TUNED.forest);
-    expect(meshes.every((m) => m.count === 0)).toBe(true);
-    forest.dispose();
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const forest = TUNED.forest as { enabled: boolean };
+    const enabled = forest.enabled;
+    try {
+      const render = new RenderContext(fakeGpu().gpu, { onError: (e) => { throw e; } });
+      const scene = new PlanetGpuScene(render, field);
+      const sets = new Map<string, InstanceSet>();
+      scene.scene.traverse((n) => (n instanceof InstanceSet && n.name.startsWith('forest-') ? sets.set(n.name, n) : undefined));
+      expect(sets.size).toBe(4);
+      // 장면은 놓인 소품 둘레를 비우고 뿌린다
+      const keepOut = scene.props.map((p) => surfaceDirection(p.spot[0], p.spot[1]));
+      const trees = scatterForest(field, rules(), sea, keepOut, PLANET_RADIUS);
+      expect(trees.length).toBeGreaterThan(0);
+      expect([...sets.values()].reduce((n, set) => n + set.count, 0)).toBe(trees.length * 2);
+      const trunk = sets.get('forest-pine-trunk')!;
+      const crown = sets.get('forest-pine-crown')!;
+      const matrix = (set: InstanceSet) => [...set.data.subarray(set.offsetOf('instanceMatrix'), set.offsetOf('instanceMatrix') + 16)];
+      expect(matrix(trunk)).toEqual(matrix(crown));
+      const first = trees.find((t) => t.kind === 'pine')!;
+      const m = matrix(trunk);
+      const origin = [m[12], m[13], m[14]];
+      expect(dot(origin, first.direction) / Math.hypot(origin[0], origin[1], origin[2])).toBeCloseTo(1, 6);
+      // 숲을 끄면 다음 sync에 비운다
+      forest.enabled = false;
+      scene.markForest();
+      now.mockReturnValue(1000);
+      scene.sync([0, 1, 0]);
+      expect([...sets.values()].every((set) => set.count === 0)).toBe(true);
+    } finally {
+      forest.enabled = enabled;
+      now.mockRestore();
+    }
   });
 });

@@ -39,14 +39,6 @@ export const PATHS = {
     ],
   },
   planet: {
-    three: [
-      'src/content/planet/index.ts',
-      'node_modules/three/examples/jsm/capabilities/WebGL.js',
-      'src/runtime/render/renderer.ts',
-      'node_modules/three/build/three.webgpu.js',
-      'src/content/planet/graphics/planetLayer.ts',
-      'src/lib/shading/post/node.ts',
-    ],
     gpu: [
       'src/lib/gpu/index.ts',
       'src/runtime/render/gpuGraphics.ts',
@@ -56,14 +48,6 @@ export const PATHS = {
     ],
   },
   overgrown: {
-    three: [
-      'src/content/overgrown/index.ts',
-      'node_modules/three/examples/jsm/capabilities/WebGL.js',
-      'src/runtime/render/renderer.ts',
-      'node_modules/three/build/three.webgpu.js',
-      'src/content/overgrown/graphics/overgrownLayer.ts',
-      'src/lib/shading/post/node.ts',
-    ],
     gpu: [
       'src/lib/gpu/index.ts',
       'src/runtime/render/gpuGraphics.ts',
@@ -93,14 +77,6 @@ export const PATHS = {
     gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/scenes/index.ts', 'src/content/scenes/graphics/gpu/sceneGpuScene.ts'],
   },
   meadow: {
-    three: [
-      'src/content/meadow/index.ts',
-      'node_modules/three/examples/jsm/capabilities/WebGL.js',
-      'src/runtime/render/renderer.ts',
-      'node_modules/three/build/three.webgpu.js',
-      'src/content/meadow/graphics/meadowLayers.ts',
-      'src/lib/shading/post/node.ts',
-    ],
     gpu: [
       'src/lib/gpu/index.ts',
       'src/runtime/render/gpuGraphics.ts',

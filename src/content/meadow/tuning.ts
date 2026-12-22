@@ -69,7 +69,7 @@ export const MEADOW_TUNING = defineTuning(
     },
     ground: {
       label: '땅',
-      files: ['shaders/ground.ts', 'shaders/terrain.ts'],
+      files: ['graphics/gpu/meadowTypes.ts'],
       shared: ['environment.groundAlbedo', 'environment.fogNear', 'grass.saturation'],
       params: {
         swellStrength: {
@@ -86,7 +86,7 @@ export const MEADOW_TUNING = defineTuning(
     },
     grass: {
       label: '잔디',
-      files: ['shaders/grass.ts'],
+      files: ['graphics/gpu/meadowTypes.ts'],
       shared: ['environment.windHeading', 'environment.fogNear', 'environment.groundAlbedo'],
       params: {
         height: { type: 'vec2', default: [0.9, 1.6], min: 0, max: 4, step: 0.01, label: '키', help: '보통 잎의 키 범위', group: '잎' },
@@ -102,7 +102,7 @@ export const MEADOW_TUNING = defineTuning(
     },
     skyTv: {
       label: '하늘 텔레비전',
-      files: ['shaders/skyTv.ts'],
+      files: ['graphics/gpu/meadowTypes.ts'],
       shared: ['environment.fogNear'],
       params: {
         bodyColor: { type: 'color', default: [0.016, 0.016, 0.018], space: 'linear', label: '몸통', group: '색' },
@@ -115,14 +115,14 @@ export const MEADOW_TUNING = defineTuning(
     },
     skyTvGlow: {
       label: '텔레비전 빛 번짐',
-      files: ['shaders/skyTv.ts'],
+      files: ['graphics/gpu/meadowTypes.ts'],
       params: {
         glow: { type: 'number', default: 0.5, min: 0, max: 3, step: 0.01, label: '세기', help: '화면 앞 공기에 퍼지는 빛 (가산 혼합)' },
       },
     },
     skyTvString: {
       label: '텔레비전 매단 줄',
-      files: ['shaders/skyTv.ts'],
+      files: ['graphics/gpu/meadowTypes.ts'],
       params: {
         length: { type: 'number', default: 220, min: 0, max: 600, step: 1, label: '길이' },
         width: { type: 'number', default: 0.2, min: 0.005, max: 1, step: 0.005, label: '굵기' },
@@ -132,7 +132,7 @@ export const MEADOW_TUNING = defineTuning(
     },
     giant: {
       label: '거인',
-      files: ['shaders/giant.ts'],
+      files: ['graphics/gpu/meadowTypes.ts'],
       shared: ['environment.fogFar'],
       params: {
         color: { type: 'color', default: [0.035, 0.036, 0.04], space: 'linear', label: '몸 색' },
@@ -143,7 +143,7 @@ export const MEADOW_TUNING = defineTuning(
     },
     lightning: {
       label: '번개',
-      files: ['shaders/lightning.ts'],
+      files: ['graphics/gpu/meadowTypes.ts'],
       shared: ['environment.lightningColor'],
       params: {
         boltWidth: { type: 'vec2', default: [0.6, 5], min: 0, max: 20, step: 0.05, label: '줄기 폭', help: '심, 번짐', group: '줄기' },
@@ -156,7 +156,7 @@ export const MEADOW_TUNING = defineTuning(
     },
     rain: {
       label: '비',
-      files: ['shaders/rain.ts'],
+      files: ['graphics/gpu/meadowTypes.ts'],
       shared: ['environment.windCalm', 'environment.background'],
       params: {
         count: { type: 'int', default: 30000, min: 0, max: 100000, label: '빗줄기 수', group: '양' },
@@ -174,7 +174,7 @@ export const MEADOW_TUNING = defineTuning(
     },
     camcorder: {
       label: '캠코더 HUD',
-      files: ['shaders/camcorder.ts'],
+      files: ['graphics/gpu/camcorderHud.ts'],
       params: {
         margin: { type: 'number', default: 40, min: 0, max: 200, step: 1, label: '모서리 테 여백', group: 'HUD' },
         exposureKick: { type: 'number', default: 55, min: 0, max: 200, step: 1, label: '번개 때 노출 튐', group: 'HUD' },

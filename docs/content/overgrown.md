@@ -13,13 +13,13 @@
 | 덩굴·덤불·빨간 버섯·선반버섯·이끼의 자리 | `objects/growth.ts` (게임기 겉면 좌표) |
 | 게임기의 두께·묻힌 깊이·기운 각 | `objects/device.ts` (`DEVICE`) |
 | 섬 윤곽, 땅 높이 | `objects/terrain.ts` |
-| 돌·통나무·버섯·잎·풀 모양 | `graphics/shapes.ts` |
-| 잎 색, 잎 여러 장 한 번에 그리기 | `graphics/foliage.ts` |
-| 겉면의 이끼·녹물·흙때 | `shaders/weather.ts`, 짙기는 튜닝 `weather.moss` |
-| 잎과 풀의 바람 | `shaders/wind.ts`, 세기는 튜닝 `wind.strength` |
+| 섬·돌·통나무·버섯·잎·풀 모양 | `graphics/gpu/shapes.ts` |
+| 잎 색, 잎 여러 장 한 번에 그리기 | `graphics/foliageColors.ts`, `graphics/gpu/growth.ts` (인스턴스) |
+| 겉면의 이끼·녹물·흙때 | `graphics/gpu/overgrownTypes.ts` (`overgrown.device`·`overgrown.nature`), 짙기는 튜닝 `weather.moss` |
+| 잎과 풀의 바람 | `graphics/gpu/overgrownTypes.ts` (`overgrown.foliage`), 세기는 튜닝 `wind.strength` |
 | 화분 놀이의 규칙과 그림 | `objects/plantToy.ts`, 액정에 그리기는 `graphics/lcd.ts` |
 | 키와 누르기 | `index.ts` (`KEYS`) |
-| 재질, 해 그림자, 조립 | `graphics/overgrownLayer.ts` |
+| 재질, 해 그림자, 조립 | `graphics/gpu/overgrownGpuScene.ts` (`OvergrownGpuScene`) |
 | 빛, 배경, 시야각, 후처리 | `tuning.ts`·`tuning.json`, 카메라 시작 자리는 `index.ts` |
 
 ## 구도
@@ -35,14 +35,14 @@
 
 ## 겉면
 
-이끼와 얼룩은 공용 PBR의 `coat`([lib/shading/modules.md](../lib/shading/modules.md))로 바탕색과 거칠기만 바꾼다.
+이끼와 얼룩은 공용 PBR의 콘텐츠 막(`pbrCoatMaterial`, [lib/shading/wgsl.md](../lib/shading/wgsl.md))으로 바탕색과 거칠기만 바꾼다.
 
 - **게임기 (`deviceCoat`):** 이끼는 땅, 덤불 둘레, 덩굴이 붙은 모서리, 윗면에서 번진다. 앞면은 낮게만 오른다. 녹물은 선반버섯과 윗모서리 밑으로 흐른다. 좌표가 `onDevice`와 같아 게임기를 옮겨도 따라간다. 버튼과 렌즈에는 입히지 않는다.
 - **돌·통나무 (`natureCoat`):** 위를 보는 면과 땅에 닿은 둘레에 앉는다. 월드 좌표라 편집기로 옮기면 무늬가 바뀐다.
 
 ## 바람
 
-잎 모양의 정점 속성 `sway`가 끝에서 흔들리는 거리다. 이끼는 거의 움직이지 않는다. 버튼을 누르면 돌풍(`PRESS_GUST`)이 일었다가 잦아든다. 움직임 줄이기면 바람이 없다.
+잎 모양의 `sway`(둘째 uv `uv1.x`)가 끝에서 흔들리는 거리다. 이끼는 거의 움직이지 않는다. 버튼을 누르면 돌풍(`PRESS_GUST`)이 일었다가 잦아든다. 움직임 줄이기면 바람이 없다.
 
 ## 버튼
 
@@ -58,7 +58,7 @@
 
 ## 그림자
 
-해 그림자는 층이 `prepare`에서 깊이 그림으로 그린다. 해 방향이나 오브제 자리가 바뀔 때만 다시 그린다. 비치는 메시(렌즈, 오림 글자)는 그림자를 드리우지 않는다. 바람에 흔들린 잎의 그림자는 멈춘 자리 그대로다.
+해 그림자는 공용 `ShadowFeature`(빛 카메라: 원점에서 해 쪽 6, 앞뒤 0.5~12, 반 너비 2.2)가 깊이 그림으로 그린다. 해 방향이나 오브제 자리가 바뀔 때만 다시 그린다. 비치는 메시(렌즈, 오림 글자)는 그림자를 드리우지 않는다. 바람에 흔들린 잎의 그림자는 멈춘 자리 그대로다.
 
 ## 알려진 한계
 
@@ -69,17 +69,12 @@
 
 거리 7.2, `yaw` -0.56, `pitch` 0.4, 화분은 잎 단계.
 
-## 두 그리기 길
+## 그리기 길
 
-WebGPU 포팅 단계 6 ([plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md) "overgrown"). 기본은 gpu 길이고 `?engine=three`가 옛 길을 연다 (`engines: ['gpu', 'three']`, 고른 길의 그림 코드만 받는다).
+순수 WebGPU 길로만 그린다 (`engines: ['gpu']`, 그림 코드는 `preload`로 받는다). WebGPU 포팅 단계 6([plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md) "overgrown")에서 옮겼고, three 길은 단계 8c에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). WebGPU가 없는 브라우저는 안내만 본다.
 
-| 길 | 그림 | 재질 |
-|---|---|---|
-| three | `graphics/overgrownLayer.ts` 외 (`shapes`·`foliage`·`growth`) | TSL `shaders/weather.ts`·`wind.ts` |
-| gpu | `graphics/gpu/overgrownGpuScene.ts` (`OvergrownGpuScene`, 모양 `gpu/shapes.ts`, 잎·붙어 자란 것 `gpu/growth.ts`) | WGSL `graphics/gpu/overgrownTypes.ts` |
-
+- 그림: `graphics/gpu/overgrownGpuScene.ts`(`OvergrownGpuScene`, 모양 `gpu/shapes.ts`, 잎·붙어 자란 것 `gpu/growth.ts`). 재질: WGSL `graphics/gpu/overgrownTypes.ts`.
 - 재질 타입: 게임기 플라스틱 `overgrown.device`(이끼·녹물·흙때 막, 월드 → 게임기 행렬 `toDevice`), 돌·통나무 `overgrown.nature`, 잎·풀 `overgrown.foliage`(꼭짓점 막 `pbrWorld`로 바람, 흔들리는 거리는 둘째 uv `uv1.x`), 액정·제목 그림 `overgrown.picture`.
-- 게임기는 three 없는 공용 모델([lib/handheld.md](../lib/handheld.md) "두 그리기 길")이다. 버튼 고르기는 화면 광선과 메시 삼각형으로 한다 (`lib/geometry` `intersectGeometry`, 인스턴스인 풀·잎은 비켜 누른다).
-- 해 그림자는 공용 `ShadowFeature`에 three 길과 같은 빛 카메라(원점에서 해 쪽 6, 앞뒤 0.5~12, 반 너비 2.2)를 준다. 바람에 흔들린 잎의 그림자는 멈춘 자리다.
-- 편집기(오브젝트 배치)는 두 길 모두 연다 (포팅 단계 7). gpu 길은 `OvergrownGpuScene.pick`(`ScenePicker`)과 `editables`를 쓴다.
-- 시험: `overgrown.test.ts` "두 그리기 길"이 모양·잎 행렬·색·붙어 자란 것을 견주고, `tools/gpu/content.gpucheck.ts`의 `overgrown`이 화면을 견준다 (액정·제목 그림은 문서가 없어 두 길 모두 숨긴다).
+- 게임기는 three 없는 공용 모델(`lib/handheld/model.ts`, [lib/handheld.md](../lib/handheld.md) "두 그리기 길")이다. 버튼 고르기는 화면 광선과 메시 삼각형으로 한다 (`lib/geometry` `intersectGeometry`, 인스턴스인 풀·잎은 비켜 누른다).
+- 편집기(오브젝트 배치, 포팅 단계 7)는 `OvergrownGpuScene.pick`(`ScenePicker`)과 `editables`를 쓴다.
+- 확인: `tools/gpu/content.gpucheck.ts`의 `overgrown`이 gpu 길을 그려 three 길을 지우기 전에 잰 기준값(`tools/gpu/content.reference.json`)과 견준다 (액정·제목 그림은 문서가 없어 숨긴다).

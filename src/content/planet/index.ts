@@ -25,13 +25,11 @@ import { normalize } from '../../lib/math/math';
 import { debugControls } from '../../lib/profiler';
 import { ScreenPassList } from '../../lib/shading/post';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
-import type { Engine } from '../../runtime/engine';
 import { PointerControls } from '../../runtime/controls/pointerControls';
 import type { FrameView } from '../../runtime/frame';
 import type { Graphics } from '../../runtime/render/graphics';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
-import type { PlanetLayer } from './graphics/planetLayer';
 import type { PlanetGpuScene } from './graphics/gpu/planetGpuScene';
 import { PLANET_RADIUS, TERRAIN_FILE, savedTerrain } from './objects/terrain';
 import { PLANET_PASS_OPTIONS, PLANET_TUNING, TUNED } from './tuning';
@@ -57,11 +55,10 @@ const CENTER: Vec3 = [0, 0, 0];
 const OUTLINE_POINTS = 48;
 const OUTLINE_LIFT = 0.004;
 
-/** 고른 길의 그림 코드 (`preload`가 받는다). 다른 길의 코드는 받지 않는다 */
-let threeGraphics: { layer: typeof import('./graphics/planetLayer'); post: typeof import('../../lib/shading/post/node') } | null = null;
+/** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/planetGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
-/** 편집기가 그리는 쪽에 바라는 것 (두 길이 같은 꼴, `editScene`) */
+/** 편집기가 그리는 쪽에 바라는 것 (`editScene`) */
 interface PlanetEditView {
   readonly props: readonly SpawnedObject<unknown>[];
   readonly kinds: Kinds;
@@ -72,16 +69,7 @@ interface PlanetEditView {
   setRenderMode(mode: RenderMode): void;
 }
 
-/** three 길 층의 편집기 창구 */
-const threeEditView = (layer: PlanetLayer): PlanetEditView => ({
-  props: layer.props,
-  kinds: layer.propKinds.kinds,
-  terrainChanged: () => layer.terrainChanged(),
-  pick: (x, y, limit, aspect) => layer.pick(x, y, limit, aspect),
-  setRenderMode: (mode) => layer.setRenderMode(mode),
-});
-
-/** 후처리 모듈 하나 (두 길이 같은 꼴): 미니어처 흐림은 초점을 받는다 */
+/** 후처리 모듈 하나: 미니어처 흐림은 초점을 받는다 */
 interface PlanetPass {
   readonly name: string;
   dispose(): void;
@@ -90,21 +78,15 @@ interface PlanetPass {
 
 /**
  * 손바닥만 한 구 행성 디오라마 (docs/content/planet.md). 편집기 지형 탭으로 땅 높낮이를 고친다.
- * 두 길로 그린다 (WebGPU 포팅 단계 6, docs/plans/webgpuPort.md): 기본은 순수 WebGPU 길(`PlanetGpuScene`), `?engine=three`면 three 길(`PlanetLayer`).
- * 편집기는 두 길 모두 연다 (단계 7).
+ * 순수 WebGPU 길(`PlanetGpuScene`)로 그린다 (three 길은 WebGPU 포팅 단계 8c에서 지웠다).
  */
 export const planetContent: ContentDefinition = {
   id: 'planet',
-  engines: ['gpu', 'three'],
-  async preload(engine: Engine) {
-    if (engine === 'gpu') {
-      if (!gpuGraphics) {
-        const [scene, post] = await Promise.all([import('./graphics/gpu/planetGpuScene'), import('../../lib/shading/post/gpu')]);
-        gpuGraphics = { scene, post };
-      }
-    } else if (!threeGraphics) {
-      const [layer, post] = await Promise.all([import('./graphics/planetLayer'), import('../../lib/shading/post/node')]);
-      threeGraphics = { layer, post };
+  engines: ['gpu'],
+  async preload() {
+    if (!gpuGraphics) {
+      const [scene, post] = await Promise.all([import('./graphics/gpu/planetGpuScene'), import('../../lib/shading/post/gpu')]);
+      gpuGraphics = { scene, post };
     }
   },
   create(ctx) {
@@ -118,10 +100,7 @@ class PlanetContent implements ContentInstance {
   private readonly camera = new OrbitCamera({
     target: [0, 0, 0], distance: 5.2, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.45, minPitch: -1.45, maxPitch: 1.45,
   });
-  /** three 길 층 (gpu 길이면 null) */
-  private readonly layer: PlanetLayer | null = null;
-  /** gpu 길 장면 (three 길이면 null) */
-  private readonly gpuScene: PlanetGpuScene | null = null;
+  private readonly scene: PlanetGpuScene;
   private readonly field: SphereHeightField;
   private readonly passes: ScreenPassList<PlanetPass>;
   /** 마지막으로 끌거나 굴린 뒤 지난 초 (가만히 두면 저절로 돈다) */
@@ -136,29 +115,21 @@ class PlanetContent implements ContentInstance {
     this.pointer = ctx.own(new PointerControls(ctx));
     ctx.graphics.setSkybox(null);
     this.field = savedTerrain();
-    if (ctx.engine === 'gpu') {
-      if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('planet: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
-      const post = gpuGraphics.post;
-      const scene = (this.gpuScene = new gpuGraphics.scene.PlanetGpuScene(ctx.graphics.renderContext, this.field));
-      this.passes = new ScreenPassList<PlanetPass>({ ...post.standaloneGpuPassFactories(TUNED), depthOfField: () => post.createDepthOfFieldGpu(TUNED.depthOfField) }, false);
-      ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'forest'));
-      ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'sea', 'level'));
-      ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'speed' && key !== 'shadowRate' && scene.rebuildClouds(), 'clouds'));
-    } else {
-      if (!threeGraphics) throw new Error('planet: three 길의 그림 코드를 먼저 받아야 한다 (preload)');
-      const post = threeGraphics.post;
-      this.layer = new threeGraphics.layer.PlanetLayer(this.field);
-      ctx.graphics.addLayer(this.layer);
-      this.passes = new ScreenPassList<PlanetPass>({ ...post.standaloneNodePassFactories(TUNED), depthOfField: () => post.createDepthOfFieldNode(TUNED.depthOfField) }, false);
-    }
+    if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('planet: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
+    const post = gpuGraphics.post;
+    const scene = (this.scene = new gpuGraphics.scene.PlanetGpuScene(ctx.graphics.renderContext, this.field));
+    this.passes = new ScreenPassList<PlanetPass>({ ...post.standaloneGpuPassFactories(TUNED), depthOfField: () => post.createDepthOfFieldGpu(TUNED.depthOfField) }, false);
+    ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'forest'));
+    ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'sea', 'level'));
+    ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'speed' && key !== 'shadowRate' && scene.rebuildClouds(), 'clouds'));
     // 후처리: 순서는 튜닝 `post.chain`(처음 수채화). 편집기에서 바꾸면 새 순서로 다시 넘긴다 (빠진 모듈은 엔진이 지운다)
     debugControls.flag({ param: 'post', on: this.post });
     ctx.own(this.passes);
     ctx.graphics.setScreenPasses(this.chain() as never);
     ctx.own(PLANET_TUNING.onChange(() => ctx.graphics.setScreenPasses(this.chain() as never), 'post', 'chain'));
-    // 편집기(지형 붓·오브젝트 모드·렌더 모드, 개발 서버에서만). 두 길이 같은 창구(`PlanetEditView`)로 받는다
-    if (import.meta.env.DEV) ctx.own(this.editScene(ctx.graphics, this.layer ? threeEditView(this.layer) : this.gpuEditView(ctx.graphics, this.gpuScene!)));
-    this.debug = { camera: this.camera, layer: this.layer ?? this.gpuScene, field: this.field };
+    // 편집기(지형 붓·오브젝트 모드·렌더 모드, 개발 서버에서만)
+    if (import.meta.env.DEV) ctx.own(this.editScene(ctx.graphics, this.gpuEditView(ctx.graphics, scene)));
+    this.debug = { camera: this.camera, scene, field: this.field };
   }
 
   /** 지금 넣을 스크린 패스 */
@@ -169,8 +140,8 @@ class PlanetContent implements ContentInstance {
   }
 
   /**
-   * gpu 길의 편집기 창구 (WebGPU 포팅 단계 7): 고르기는 scene 노드 광선(`ScenePicker`), 렌더 모드는 render 층 바꿔 그리기(`GpuRenderModes`,
-   * 처음 켤 때 내려받는다). 소품을 옮기면 숲·그림자를 다시 한다 (three 길은 `PlanetLayer`가 스스로 따라간다)
+   * 편집기 창구 (WebGPU 포팅 단계 7): 고르기는 scene 노드 광선(`ScenePicker`), 렌더 모드는 render 층 바꿔 그리기(`GpuRenderModes`,
+   * 처음 켤 때 내려받는다). 소품을 옮기면 숲·그림자를 다시 한다
    */
   private gpuEditView(graphics: Graphics, scene: PlanetGpuScene): PlanetEditView & { dispose(): void } {
     const render = graphics.renderContext!;
@@ -313,7 +284,7 @@ class PlanetContent implements ContentInstance {
 
   render(): FrameView {
     const l = TUNED.light;
-    this.gpuScene?.sync(normalize(l.sunDirection) as Vec3);
+    this.scene.sync(normalize(l.sunDirection) as Vec3);
     return {
       camera: this.camera.view(TUNED.camera.fovDegrees, NEAR, FAR),
       environment: {

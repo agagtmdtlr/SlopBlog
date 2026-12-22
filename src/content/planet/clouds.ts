@@ -46,7 +46,7 @@ export interface CloudRules {
   readonly speed: number;
 }
 
-/** 해 그림자 상자 안에 들도록 구름 바깥 끝을 이 반지름 아래로 둔다 (`graphics/planetShadow.ts`의 상자 반폭 1.32) */
+/** 해 그림자 상자 안에 들도록 구름 바깥 끝을 이 반지름 아래로 둔다 (`graphics/gpu/planetGpuScene.ts`의 상자 반폭 `SHADOW_HALF` 1.32) */
 export const CLOUD_LIMIT = 1.3;
 
 /** 구름 띠를 만든다. 같은 규칙·씨앗이면 늘 같다 */

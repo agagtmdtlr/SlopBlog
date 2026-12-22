@@ -3,8 +3,8 @@ import { MEADOW } from '../../objects/meadowTerrain';
 import { SCREEN_CENTER, SCREEN_HALF, STRING_ATTACH } from '../look';
 
 /**
- * 초원의 gpu 길 재질 타입 (docs/content/meadow.md "두 그리기 길", 포팅 단계 6). three 길 TSL판(`shaders/*.ts`)과 같은 식이다.
- * 카메라·빛·하늘·땅·안개·배경은 프레임 uniform(`frame.cameraPosition`·`lightDirection`·`fog`·`background` …, three 길 `MeadowFrame`)에서,
+ * 초원의 재질 타입 (docs/content/meadow.md "그리기 길").
+ * 카메라·빛·하늘·땅·안개·배경은 프레임 uniform(`frame.cameraPosition`·`lightDirection`·`fog`·`background` …)에서,
  * 그 밖의 값은 재질 값에서 읽는다. 잔디·비는 인스턴스 버퍼 없이 `v.instanceIndex`로 갈라 그리고(`Mesh.instanceCount`),
  * 하늘 텔레비전·거인은 `InstanceSet`의 `instanceData`·`instanceData1`·`instanceTag`를 쓴다. 번개 마디는 꼭짓점 속성 자리를 빌린다
  * (`normal` 마디 끝, `uv` 모서리, `uv1` 줄기 무게·번짐).
@@ -15,7 +15,7 @@ const f = (n: number): string => {
   return /[.e]/.test(s) ? s : `${s}.0`;
 };
 
-/** 툰 단계·흐린 날 음영·안개 마감 (three 길 `shaders/toon.ts`·`frame.ts`, 공용 `DistanceFogFrame`) */
+/** 툰 단계·흐린 날 음영·안개 마감 (공용 `DistanceFogFrame`) */
 const MEADOW_SHADING = /* wgsl */ `#import color, hash, fog
 const MEADOW_PI = ${f(Math.PI)};
 
@@ -55,7 +55,7 @@ fn rotateByQuat(q: vec4f, v: vec3f) -> vec3f {
 }
 `;
 
-/** 땅 높이·너울·땅 위의 점 (three 길 `shaders/terrain.ts`, CPU `meadowTerrain.ts`와 같은 식). 재질 값 `swellTime`·`swellStrength`를 읽는다 */
+/** 땅 높이·너울·땅 위의 점 (CPU `meadowTerrain.ts`와 같은 식). 재질 값 `swellTime`·`swellStrength`를 읽는다 */
 const TERRAIN = (() => {
   const R = MEADOW.curvature;
   const swell = MEADOW.swells
@@ -102,7 +102,7 @@ const TERRAIN_PARAMS = [
   { name: 'swellStrength', type: 'f32', default: 1 },
 ] as const;
 
-/** 카메라 둘레 땅 격자 (three 길 `shaders/ground.ts`): 칸 번호(`position` xy)를 지금 너울 위로 올린다 */
+/** 카메라 둘레 땅 격자: 칸 번호(`position` xy)를 지금 너울 위로 올린다 */
 export const GROUND_MATERIAL: MaterialType = {
   name: 'meadow.ground',
   params: [...TERRAIN_PARAMS, { name: 'gridCenter', type: 'vec2f' }, { name: 'spacing', type: 'f32', default: 1 }, { name: 'albedo', type: 'vec3f' }, { name: 'saturation', type: 'f32', default: 1 }],
@@ -138,11 +138,11 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 `,
 };
 
-/** 정수 칸에서 0~1 둘 (three 길 `random2`: pcg2d, 소금 × 7919·104729) */
+/** 정수 칸에서 0~1 둘 (pcg2d, 소금 × 7919·104729) */
 const grassRandom = (cell: string, salt: number): string => `vec2f(pcg2d(vec2u(${cell}) + vec2u(${salt * 7919}u, ${salt * 104729}u))) * (1.0 / 4294967296.0)`;
 
 /**
- * 잔디 한 격자 (three 길 `shaders/grass.ts`). 인스턴스 번호 → 격자 칸 → 해시로 잎을 만들고, 바람과 몸 쪽으로 곡률이 일정한 호로 휜다.
+ * 잔디 한 격자. 인스턴스 번호 → 격자 칸 → 해시로 잎을 만들고, 바람과 몸 쪽으로 곡률이 일정한 호로 휜다.
  * 격자 값(`ringSize`·`spacing`·`band`·`widthScale`)은 격자마다 다른 재질 값이다.
  */
 export const GRASS_MATERIAL: MaterialType = {
@@ -327,7 +327,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 };
 
 /**
- * 거인의 캡슐 마디 (three 길 `shaders/giant.ts`). 한 변 1인 캡슐을 마디의 두 끝점 사이로 늘이고 반지름만큼 굵힌다.
+ * 거인의 캡슐 마디. 한 변 1인 캡슐을 마디의 두 끝점 사이로 늘이고 반지름만큼 굵힌다.
  * 인스턴스: `instanceData` (끝점 a, 반지름), `instanceData1` (끝점 b). 안개를 `haze`까지만 받아 실루엣으로 남고 `fadeOut`에서 사라진다.
  */
 export const GIANT_MATERIAL: MaterialType = {
@@ -424,8 +424,8 @@ fn tvSignal(time: f32, phase: f32) -> vec3f {
 `;
 
 /**
- * 하늘 텔레비전 본체 (three 길 `createSkyTvMaterial`). 부품 번호는 `uv1.x`(0 몸통, 1 테·손잡이, 2 조작판, 3 화면)이고 색은 재질 값이다
- * (three 길은 꼭짓점 색에 칠한다). 검은 플라스틱의 툰 음영·광택, 방송 화면과 앞면에 번지는 빛, 거리 안개.
+ * 하늘 텔레비전 본체. 부품 번호는 `uv1.x`(0 몸통, 1 테·손잡이, 2 조작판, 3 화면)이고 색은 재질 값이다.
+ * 검은 플라스틱의 툰 음영·광택, 방송 화면과 앞면에 번지는 빛, 거리 안개.
  */
 export const SKY_TV_MATERIAL: MaterialType = {
   name: 'meadow.skyTv',
@@ -525,7 +525,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 `,
 };
 
-/** 하늘 텔레비전 화면 앞의 빛 번짐 (three 길 `createSkyTvGlowMaterial`, 가산 혼합) */
+/** 하늘 텔레비전 화면 앞의 빛 번짐 (가산 혼합) */
 export const SKY_TV_GLOW_MATERIAL: MaterialType = {
   name: 'meadow.skyTvGlow',
   params: [
@@ -577,7 +577,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 `,
 };
 
-/** 하늘 텔레비전을 매단 줄 (three 길 `createSkyTvStringMaterial`): 카메라를 향한 얇은 띠, 멀면 최소 픽셀 폭으로 넓히고 옅게 */
+/** 하늘 텔레비전을 매단 줄: 카메라를 향한 얇은 띠, 멀면 최소 픽셀 폭으로 넓히고 옅게 */
 export const SKY_TV_STRING_MATERIAL: MaterialType = {
   name: 'meadow.skyTvString',
   params: [
@@ -629,7 +629,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 `,
 };
 
-/** 빗줄기 (three 길 `shaders/rain.ts`): 인스턴스 번호의 해시 자리, 카메라 둘레 상자로 되감기, 속도 방향으로 늘인 반투명 사각형 */
+/** 빗줄기: 인스턴스 번호의 해시 자리, 카메라 둘레 상자로 되감기, 속도 방향으로 늘인 반투명 사각형 */
 export const RAIN_MATERIAL: MaterialType = {
   name: 'meadow.rain',
   params: [
@@ -716,7 +716,7 @@ const LIGHTNING_PARAMS = [
 
 const LIGHTNING_STATE = { bucket: 'transparent', blend: 'additive', depthWrite: false, cull: 'none', castShadow: false } as const;
 
-/** 번개 줄기 (three 길 `createBoltMaterial`): 마디마다 카메라를 향한 사각형, 심과 번짐 두 벌. 꼭짓점: `position` 마디 시작, `normal` 끝, `uv` 모서리, `uv1` (무게, 번짐) */
+/** 번개 줄기: 마디마다 카메라를 향한 사각형, 심과 번짐 두 벌. 꼭짓점: `position` 마디 시작, `normal` 끝, `uv` 모서리, `uv1` (무게, 번짐) */
 export const BOLT_MATERIAL: MaterialType = {
   name: 'meadow.bolt',
   params: [...LIGHTNING_PARAMS],
@@ -768,7 +768,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 `,
 };
 
-/** 번개가 친 구름 속 번쩍임 (three 길 `createCloudGlowMaterial`): 구름 자리에 카메라를 향한 큰 사각형 */
+/** 번개가 친 구름 속 번쩍임: 구름 자리에 카메라를 향한 큰 사각형 */
 export const CLOUD_GLOW_MATERIAL: MaterialType = {
   name: 'meadow.cloudGlow',
   params: [...LIGHTNING_PARAMS],

@@ -29,7 +29,7 @@ export const PLANET_TUNING = defineTuning(
     },
     terrain: {
       label: '땅 색',
-      files: ['shaders/terrainColor.ts'],
+      files: ['graphics/gpu/planetTypes.ts'],
       params: {
         sand: { type: 'color', default: [0.84, 0.71, 0.45], space: 'linear', label: '모래', group: '색' },
         grass: { type: 'color', default: [0.34, 0.58, 0.25], space: 'linear', label: '풀', group: '색' },
@@ -47,7 +47,7 @@ export const PLANET_TUNING = defineTuning(
     },
     sea: {
       label: '바다',
-      files: ['shaders/seaColor.ts'],
+      files: ['graphics/gpu/planetTypes.ts'],
       params: {
         // 처음 땅(높이 0)과 겹쳐 깜빡이지 않게 조금 아래에 둔다. 땅을 내리면 바다가 드러난다
         level: { type: 'number', default: -0.02, min: -0.25, max: 0.25, step: 0.002, label: '해수면 (바탕 반지름에서)' },
@@ -65,7 +65,7 @@ export const PLANET_TUNING = defineTuning(
     },
     brush: {
       label: '붓 조각',
-      files: ['shaders/paintCells.ts'],
+      files: ['graphics/gpu/planetTypes.ts'],
       params: {
         enabled: { type: 'bool', default: true, label: '켜기' },
         strength: { type: 'number', default: 0.85, min: 0, max: 1, step: 0.01, label: '세기', help: '0이면 붓 조각 없이 높이대로 매끈하게 칠한다' },
@@ -120,7 +120,7 @@ export const PLANET_TUNING = defineTuning(
     // 씨앗과 규칙으로 나무를 뿌린다. 땅을 고치거나 소품을 옮기면 다시 뿌린다 (forest.ts)
     forest: {
       label: '숲 (저절로 자란다)',
-      files: ['forest.ts', 'graphics/forest.ts'],
+      files: ['forest.ts', 'graphics/gpu/planetGpuScene.ts'],
       params: {
         enabled: { type: 'bool', default: true, label: '켜기' },
         seed: { type: 'int', default: 1, min: 0, max: 9999, label: '씨앗', help: '바꾸면 같은 규칙으로 다른 숲이 자란다' },
@@ -143,7 +143,7 @@ export const PLANET_TUNING = defineTuning(
     // 행성 둘레를 도는 구름 띠 (clouds.ts)
     clouds: {
       label: '구름 띠',
-      files: ['clouds.ts', 'graphics/clouds.ts'],
+      files: ['clouds.ts', 'graphics/gpu/planetGpuScene.ts'],
       params: {
         enabled: { type: 'bool', default: true, label: '켜기' },
         seed: { type: 'int', default: 1, min: 0, max: 9999, label: '씨앗', help: '바꾸면 구름 자리와 모양이 바뀐다' },

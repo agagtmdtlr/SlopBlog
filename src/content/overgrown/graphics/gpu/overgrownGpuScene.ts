@@ -30,7 +30,7 @@ import { islandShape, leafShape, logShape, rockShape, tuftShape } from './shapes
 /** 게임기 너비 1이 9cm (플라스틱 결의 크기) */
 const DEVICE_METERS = 0.09;
 const SHADOW_SIZE = 2048;
-/** 그림자가 덮는 반 너비 (섬 전체), 빛 카메라 거리와 앞뒤 (three 길 `OvergrownLayer`와 같다) */
+/** 그림자가 덮는 반 너비 (섬 전체), 빛 카메라 거리와 앞뒤 */
 const SHADOW_HALF = 2.2;
 const SHADOW_DISTANCE = 6;
 const SHADOW_RANGE: readonly [number, number] = [0.5, 12];
@@ -48,7 +48,7 @@ export interface OvergrownPictures {
 type TextureImageLike = ConstructorParameters<typeof ImageTexture>[0];
 
 /**
- * 이끼 낀 게임기의 gpu 길 장면 (docs/content/overgrown.md "두 그리기 길", 포팅 단계 6). three 길 `OvergrownLayer`와 같은 섬·오브제·붙어 자란 것·빛·그림자를
+ * 이끼 낀 게임기의 장면 (docs/content/overgrown.md "그리기 길"). 섬·오브제·붙어 자란 것·빛·그림자를
  * scene 데이터로 짓는다. 편집기(오브젝트 배치)는 `pick`·`editables`로 잇고 (포팅 단계 7), 튜닝의 오브젝트 자리는 따라간다.
  */
 export class OvergrownGpuScene {
@@ -132,7 +132,7 @@ export class OvergrownGpuScene {
     this.updateDevice();
   }
 
-  /** 화면 한 점(NDC)에 보이는 오브제 id를 앞에서 뒤로 (편집기 오브젝트 모드, three 길 `OvergrownLayer`의 `RayPicker`와 같은 계획) */
+  /** 화면 한 점(NDC)에 보이는 오브제 id를 앞에서 뒤로 (편집기 오브젝트 모드) */
   pick(ndcX: number, ndcY: number, limit: number, viewProjection: readonly number[] | null): string[] {
     return this.picker.pick(this.scene, this.pickTargets, viewProjection, ndcX, ndcY, limit);
   }

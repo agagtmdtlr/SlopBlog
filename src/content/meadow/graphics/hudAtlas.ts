@@ -20,7 +20,7 @@ export const ATLAS_RECTS: readonly (readonly [number, number, number, number])[]
 });
 
 /**
- * 캠코더 HUD 글자 아틀라스 (두 그리기 길이 함께 쓴다, docs/content/meadow.md "두 그리기 길"). 녹화 시간·REC·4K·HD·RAW를 캔버스 2D에 써 두고,
+ * 캠코더 HUD 글자 아틀라스 (docs/content/meadow.md "그리기 길"). 녹화 시간·REC·4K·HD·RAW를 캔버스 2D에 써 두고,
  * 녹화 시간이 바뀔 때(초마다)만 다시 쓴다. 다시 쓰면 `version`이 오른다 (그리는 쪽이 텍스처를 다시 올린다). DOM이 필요하다.
  */
 export class HudAtlas {

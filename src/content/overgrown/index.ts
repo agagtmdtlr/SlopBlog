@@ -3,7 +3,6 @@ import { OrbitCamera } from '../../lib/camera/orbitCamera';
 import { normalize } from '../../lib/math/math';
 import { ScreenPassList } from '../../lib/shading/post';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
-import type { Engine } from '../../runtime/engine';
 import { PointerControls } from '../../runtime/controls/pointerControls';
 import type { Input } from '../../runtime/input';
 import type { FrameView } from '../../runtime/frame';
@@ -11,7 +10,6 @@ import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import type { HandheldControl } from '../../lib/handheld/model';
 import { createRansomCanvas } from '../../lib/ransomText';
-import type { OvergrownLayer } from './graphics/overgrownLayer';
 import type { OvergrownGpuScene } from './graphics/gpu/overgrownGpuScene';
 import { createLcdCanvas, paintLcd } from './graphics/lcd';
 import { OVERGROWN_PASS_OPTIONS, OVERGROWN_TUNING, TUNED } from './tuning';
@@ -44,11 +42,10 @@ const TAP_SECONDS = 0.14;
 const NEAR = 1;
 const FAR = 30;
 
-/** 고른 길의 그림 코드 (`preload`가 받는다). 다른 길의 코드는 받지 않는다 */
-let threeGraphics: { layer: typeof import('./graphics/overgrownLayer'); post: typeof import('../../lib/shading/post/node') } | null = null;
+/** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/overgrownGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
-/** 후처리 모듈 하나 (두 길이 같은 꼴) */
+/** 후처리 모듈 하나 */
 interface OvergrownPass {
   readonly name: string;
   dispose(): void;
@@ -56,20 +53,15 @@ interface OvergrownPass {
 
 /**
  * 돌·통나무·식물과 한 몸이 된 게임기의 작은 풀밭 섬 (docs/content/overgrown.md).
- * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 순수 WebGPU 길(`OvergrownGpuScene`), `?engine=three`면 three 길(`OvergrownLayer`). 편집기 오브젝트 모드는 두 길 모두 연다 (단계 7).
+ * 순수 WebGPU 길(`OvergrownGpuScene`)로 그린다 (three 길은 WebGPU 포팅 단계 8c에서 지웠다).
  */
 export const overgrownContent: ContentDefinition = {
   id: 'overgrown',
-  engines: ['gpu', 'three'],
-  async preload(engine: Engine) {
-    if (engine === 'gpu') {
-      if (!gpuGraphics) {
-        const [scene, post] = await Promise.all([import('./graphics/gpu/overgrownGpuScene'), import('../../lib/shading/post/gpu')]);
-        gpuGraphics = { scene, post };
-      }
-    } else if (!threeGraphics) {
-      const [layer, post] = await Promise.all([import('./graphics/overgrownLayer'), import('../../lib/shading/post/node')]);
-      threeGraphics = { layer, post };
+  engines: ['gpu'],
+  async preload() {
+    if (!gpuGraphics) {
+      const [scene, post] = await Promise.all([import('./graphics/gpu/overgrownGpuScene'), import('../../lib/shading/post/gpu')]);
+      gpuGraphics = { scene, post };
     }
   },
   create(ctx) {
@@ -83,9 +75,8 @@ class OvergrownContent implements ContentInstance {
     target: [0, 0.71, 0], distance: 7.9, minDistance: 3, maxDistance: 11, yaw: -0.68, pitch: 0.46, minPitch: 0.06, maxPitch: 1.3,
   });
   private readonly passes: ScreenPassList<OvergrownPass>;
-  /** 그리는 쪽 (three 길 층 또는 gpu 길 장면). 둘 다 같은 꼴로 누르기·나아가기를 받는다 */
-  private readonly layer: OvergrownLayer | OvergrownGpuScene;
-  private readonly gpuScene: OvergrownGpuScene | null = null;
+  /** 그리는 쪽: 누르기·나아가기를 받는다 */
+  private readonly layer: OvergrownGpuScene;
   private readonly input: Input;
   private readonly held = new Set<HandheldControl>();
   private tapped: { control: HandheldControl; left: number } | null = null;
@@ -97,34 +88,26 @@ class OvergrownContent implements ContentInstance {
     this.pointer = ctx.own(new PointerControls(ctx));
     ctx.graphics.setSkybox(null);
     this.input = ctx.input;
-    if (ctx.engine === 'gpu') {
-      if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('overgrown: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
-      const lcd = createLcdCanvas();
-      const pictures = { lcd, title: createRansomCanvas('Slop Blog', { letterSize: 72 }), paintLcd: (toy: Parameters<typeof paintLcd>[1]) => paintLcd(lcd, toy) };
-      const scene = new gpuGraphics.scene.OvergrownGpuScene(ctx.graphics.renderContext, pictures);
-      this.layer = this.gpuScene = scene;
-      ctx.own({ dispose: () => scene.dispose() });
-      // 편집기 오브젝트 모드 (개발 서버에서만, 포팅 단계 7). three 길은 `OvergrownLayer`가 스스로 연다
-      if (import.meta.env.DEV) {
-        const graphics = ctx.graphics;
-        ctx.own(
-          defineEditScene({
-            content: 'overgrown',
-            canvas: () => (graphics.canvas.isConnected ? graphics.canvas : null),
-            viewProjection: () => graphics.viewProjection(),
-            pick: (x, y, limit) => scene.pick(x, y, limit, graphics.viewProjection()),
-            objects: () => scene.editables,
-          }),
-        );
-      }
-      this.passes = new ScreenPassList<OvergrownPass>(gpuGraphics.post.standaloneGpuPassFactories(TUNED), false);
-    } else {
-      if (!threeGraphics) throw new Error('overgrown: three 길의 그림 코드를 먼저 받아야 한다 (preload)');
-      const layer = new threeGraphics.layer.OvergrownLayer(ctx.graphics);
-      this.layer = layer;
-      ctx.graphics.addLayer(layer);
-      this.passes = new ScreenPassList<OvergrownPass>(threeGraphics.post.standaloneNodePassFactories(TUNED), false);
+    if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('overgrown: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
+    const lcd = createLcdCanvas();
+    const pictures = { lcd, title: createRansomCanvas('Slop Blog', { letterSize: 72 }), paintLcd: (toy: Parameters<typeof paintLcd>[1]) => paintLcd(lcd, toy) };
+    const scene = new gpuGraphics.scene.OvergrownGpuScene(ctx.graphics.renderContext, pictures);
+    this.layer = scene;
+    ctx.own({ dispose: () => scene.dispose() });
+    // 편집기 오브젝트 모드 (개발 서버에서만, 포팅 단계 7)
+    if (import.meta.env.DEV) {
+      const graphics = ctx.graphics;
+      ctx.own(
+        defineEditScene({
+          content: 'overgrown',
+          canvas: () => (graphics.canvas.isConnected ? graphics.canvas : null),
+          viewProjection: () => graphics.viewProjection(),
+          pick: (x, y, limit) => scene.pick(x, y, limit, graphics.viewProjection()),
+          objects: () => scene.editables,
+        }),
+      );
     }
+    this.passes = new ScreenPassList<OvergrownPass>(gpuGraphics.post.standaloneGpuPassFactories(TUNED), false);
     ctx.own(this.passes);
     const chain = () => {
       const names = TUNED.post.chain;
@@ -178,7 +161,7 @@ class OvergrownContent implements ContentInstance {
         background: l.background,
       },
     };
-    this.gpuScene?.sync(view);
+    this.layer.sync(view);
     return view;
   }
 }

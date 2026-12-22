@@ -49,7 +49,7 @@
 | 프로파일러 | `lib/profiler/`, FPS 표시, 디버그 패널(기본 켬, `?profile=0`), 씬 단추 `debugControls`, 사이트 버전, CPU·GPU 시간, 그리기 호출 | [lib/profiler.md](lib/profiler.md) |
 | 로딩·초기화 계측 | `lib/profiler/loadTrace.ts`·`nodeBuildTrace.ts`, 단계별 시간·힙·자원·노드 빌드 시간, `?profile`의 LOAD 줄, 트레이스 `load` 줄 | [lib/loadTrace.md](lib/loadTrace.md) |
 | 코드로 만드는 리소스 캐시 | `lib/resourceCache/`, IndexedDB, `?cache=`, 그림 코드 해시 키, 안 쓴 항목 지우기·24MB 상한, `resourceKey` | [lib/resourceCache.md](lib/resourceCache.md) |
-| 공용 소품 | `lib/props/`, 집·등대·나무·바위, `PropShapes`, `treeParts`, 바꿀 색 `accent`, 칸 단위 | [lib/props.md](lib/props.md) |
+| 공용 소품 | `lib/props/`, 집·등대·나무·바위, `propParts`, `treeShapes`, 바꿀 색 `accent`, 칸 단위 | [lib/props.md](lib/props.md) |
 | 오브젝트 배치 데이터 | `lib/sceneObjects/`, `layout.json`, 종류·놓이는 곳, `spawnLayout` | [lib/sceneObjects.md](lib/sceneObjects.md) |
 | 구 표면 높이 마당 | `lib/heightField/`, 정육면체 구 격자, 붓(올리기·내리기·평탄화·부드럽게), `terrain.json`, 광선 닿기 | [lib/heightField.md](lib/heightField.md) |
 | 플레이어 캐릭터 | `lib/character/`, 구체 몸·다리, Blender 모델, 걷기, IK | [lib/character.md](lib/character.md) |

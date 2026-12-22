@@ -44,7 +44,7 @@ import {
   SKY_TV_STRING_MATERIAL,
 } from './meadowTypes';
 
-/** 이번 프레임에 초원 그림이 받는 값 (`MeadowWorld`가 낸다, three 길 층마다의 `set`과 같다) */
+/** 이번 프레임에 초원 그림이 받는 값 (`MeadowWorld`가 낸다) */
 export interface MeadowFrameInput {
   /** 씬 시간 (땅 너울·텔레비전 둥실거림) */
   readonly time: number;
@@ -58,7 +58,7 @@ export interface MeadowFrameInput {
   readonly giants: readonly GiantSegment[];
 }
 
-/** 프레임마다 값을 받는 그림 조각 하나 (three 길의 층 하나) */
+/** 프레임마다 값을 받는 그림 조각 하나 */
 interface MeadowPart {
   readonly node: Node;
   update(input: MeadowFrameInput, view: FrameView, drawHeight: number): void;
@@ -69,7 +69,7 @@ function cornerGeometry(corners: Float32Array, label: string): Geometry {
   return new Geometry(label).setAttribute('position', corners, 2);
 }
 
-/** 카메라 둘레의 땅 격자 (three 길 `GroundLayer`) */
+/** 카메라 둘레의 땅 격자 */
 class GroundPart implements MeadowPart {
   readonly material = new Material(GROUND_MATERIAL.name, { spacing: GROUND_GRID.spacing }, 'meadow ground');
   readonly node: Mesh;
@@ -91,7 +91,7 @@ class GroundPart implements MeadowPart {
   }
 }
 
-/** 잔디 격자 셋 (three 길 `GrassLayer`): 인스턴스 버퍼 없이 칸 수만큼 그린다 */
+/** 잔디 격자 셋: 인스턴스 버퍼 없이 칸 수만큼 그린다 */
 class GrassPart implements MeadowPart {
   readonly node = new Node('meadow-grass');
   private readonly rings: Material[];
@@ -142,7 +142,7 @@ class GrassPart implements MeadowPart {
 /** 담을 수 있는 거인 마디 수 (거인 7명 × 11마디보다 넉넉하다) */
 const GIANT_CAPACITY = 128;
 
-/** 원경의 거인 (three 길 `GiantLayer`): 캡슐 마디 인스턴스 */
+/** 원경의 거인: 캡슐 마디 인스턴스 */
 class GiantPart implements MeadowPart {
   readonly material = new Material(GIANT_MATERIAL.name, {}, 'meadow giant');
   readonly node = new InstanceSet(capsuleGeometry({ radius: 1, height: 1, capSegments: 6, radialSegments: 14 }), this.material, ['instanceData', 'instanceData1'], GIANT_CAPACITY, 'meadow-giants');
@@ -179,7 +179,7 @@ function skyTvGeometry(): Geometry {
   return mergeGeometries(numbered).translate(0, -CABINET_CENTER_Y, 0);
 }
 
-/** 하늘 텔레비전 (three 길 `SkyTvLayer`): 본체·줄·빛 번짐 셋이 같은 인스턴스 값을 쓴다 */
+/** 하늘 텔레비전: 본체·줄·빛 번짐 셋이 같은 인스턴스 값을 쓴다 */
 class SkyTvPart implements MeadowPart {
   readonly node = new Node('meadow-sky-tvs');
   private readonly tv = new Material(SKY_TV_MATERIAL.name, {}, 'meadow sky tv');
@@ -191,7 +191,7 @@ class SkyTvPart implements MeadowPart {
     const tv = new InstanceSet(skyTvGeometry(), this.tv, SKY_TV_INSTANCE, 512, 'meadow-sky-tv');
     const string = new InstanceSet(cornerGeometry(stringCorners(), 'meadow sky tv string'), this.string, SKY_TV_INSTANCE, 512, 'meadow-sky-tv-string');
     const glow = new InstanceSet(cornerGeometry(GLOW_CORNERS, 'meadow sky tv glow'), this.glow, SKY_TV_INSTANCE, 512, 'meadow-sky-tv-glow');
-    // three 길의 반투명 차례: 빛 번짐 → 줄 (뒤의 번개·비보다 먼저)
+    // 반투명 차례: 빛 번짐 → 줄 (뒤의 번개·비보다 먼저)
     glow.renderOrder = 0;
     string.renderOrder = 1;
     this.sets = [tv, string, glow];
@@ -239,7 +239,7 @@ class SkyTvPart implements MeadowPart {
   }
 }
 
-/** 카메라 둘레에 내리는 비 (three 길 `RainLayer`): 인스턴스 번호의 해시로 자리를 정한다 */
+/** 카메라 둘레에 내리는 비: 인스턴스 번호의 해시로 자리를 정한다 */
 class RainPart implements MeadowPart {
   private readonly material = new Material(RAIN_MATERIAL.name, {}, 'meadow rain');
   readonly node = new Mesh(cornerGeometry(RAIN_CORNERS, 'meadow rain streak'), this.material, 'meadow-rain');
@@ -247,7 +247,7 @@ class RainPart implements MeadowPart {
 
   constructor() {
     this.node.frustumCulled = false;
-    // three 길의 반투명 차례: 텔레비전 → 번개 → 비
+    // 반투명 차례: 텔레비전 → 번개 → 비
     this.node.renderOrder = 4;
   }
 
@@ -271,7 +271,7 @@ class RainPart implements MeadowPart {
   }
 }
 
-/** 번개 줄기와 구름 속 번쩍임 (three 길 `LightningLayer`). 번개가 바뀔 때만 줄기 지오메트리를 새로 짓는다 */
+/** 번개 줄기와 구름 속 번쩍임. 번개가 바뀔 때만 줄기 지오메트리를 새로 짓는다 */
 class LightningPart implements MeadowPart {
   readonly node = new Node('meadow-lightning');
   private readonly material = new Material(BOLT_MATERIAL.name, {}, 'meadow bolt');
@@ -318,8 +318,8 @@ class LightningPart implements MeadowPart {
 }
 
 /**
- * 초원의 gpu 길 장면 (docs/content/meadow.md "두 그리기 길", 포팅 단계 6). three 길의 층(땅·거인·텔레비전·잔디·번개·비)과 같은 그림을
- * scene 데이터와 초원 재질 타입(`meadowTypes.ts`)으로 짓는다. 조각마다 three 길 층 하나다 (`MeadowPart`).
+ * 초원의 장면 (docs/content/meadow.md "그리기 길"). 땅·거인·텔레비전·잔디·번개·비를
+ * scene 데이터와 초원 재질 타입(`meadowTypes.ts`)으로 짓는다. 그림 조각마다 `MeadowPart` 하나다.
  * 캠코더 HUD는 후처리 체인 끝의 덧입히기 모듈이다 (`camcorderHud.ts`).
  */
 export class MeadowGpuScene {

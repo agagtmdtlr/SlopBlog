@@ -1,11 +1,22 @@
-import { describe, expect, it } from 'vitest';
-import { Box3, Vector3 } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { RenderContext } from '../../lib/render';
+import { fakeGpu } from '../../lib/render/testing/fakeGpu';
+import { Mesh } from '../../lib/scene';
 import { CLOUD_LIMIT, cloudBand, type CloudRules } from './clouds';
-import { cloudGeometry, PlanetClouds } from './graphics/clouds';
+import { PlanetGpuScene } from './graphics/gpu/planetGpuScene';
+import { savedTerrain } from './objects/terrain';
 import { TUNED } from './tuning';
-import type { SceneLights } from '../../lib/shading';
 
 const rules = (change: Partial<CloudRules> = {}): CloudRules => ({ ...TUNED.clouds, ...change });
+
+/** 가짜 GPU 위의 행성 장면과 그 구름 메시들 (구름 띠는 `TUNED.clouds`로 짓는다) */
+function planetClouds(): { scene: PlanetGpuScene; clouds: Mesh[] } {
+  const render = new RenderContext(fakeGpu().gpu, { onError: (e) => { throw e; } });
+  const scene = new PlanetGpuScene(render, savedTerrain());
+  const clouds: Mesh[] = [];
+  scene.scene.traverse((n) => (n instanceof Mesh && n.name === 'planet-cloud' ? clouds.push(n) : undefined));
+  return { scene, clouds };
+}
 
 describe('구름 띠', () => {
   it('정한 수만큼, 위도 띠 안에, 그림자 상자 안 높이로 뜬다', () => {
@@ -31,29 +42,39 @@ describe('구름 띠', () => {
   });
 
   it('구름은 시각을 따라 행성 축 둘레를 돌고, 높이는 그대로다', () => {
-    const lights: SceneLights = { sun: { direction: new Vector3(0, 1, 0), color: new Vector3(1, 1, 1) } };
-    const view = new PlanetClouds(lights);
-    view.rebuild(rules(), TUNED.clouds);
-    expect(view.count).toBe(TUNED.clouds.count);
-    const mesh = view.object.children[0];
-    view.update(0);
-    const a = new Vector3().setFromMatrixPosition(mesh.matrix);
-    view.update(10);
-    const b = new Vector3().setFromMatrixPosition(mesh.matrix);
-    expect(b.length()).toBeCloseTo(a.length(), 6);
-    expect(b.y).toBeCloseTo(a.y, 6);
-    expect(b.distanceTo(a)).toBeGreaterThan(0.01);
-    view.dispose();
-    expect(view.count).toBe(0);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    try {
+      const { scene, clouds } = planetClouds();
+      expect(clouds.length).toBe(TUNED.clouds.count);
+      const at = (): [number, number, number] => {
+        const m = clouds[0].localMatrix!;
+        return [m[12], m[13], m[14]];
+      };
+      scene.sync([0, 1, 0]);
+      const a = at();
+      now.mockReturnValue(10_000);
+      scene.sync([0, 1, 0]);
+      const b = at();
+      expect(Math.hypot(...b)).toBeCloseTo(Math.hypot(...a), 6);
+      expect(b[1]).toBeCloseTo(a[1], 6);
+      expect(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])).toBeGreaterThan(0.01);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('뭉게 도형은 납작하고 옆으로 길다', () => {
-    const [cloud] = cloudBand(rules());
-    const geometry = cloudGeometry(cloud);
-    geometry.computeBoundingBox();
-    const size = geometry.boundingBox!.getSize(new Vector3());
-    expect(size.x).toBeGreaterThan(size.y);
-    expect(new Box3().copy(geometry.boundingBox!).isEmpty()).toBe(false);
-    geometry.dispose();
+    const { clouds } = planetClouds();
+    const position = clouds[0].geometry.attribute('position');
+    expect(position.count).toBeGreaterThan(0);
+    const min = [Infinity, Infinity];
+    const max = [-Infinity, -Infinity];
+    for (let i = 0; i < position.count; i++) {
+      for (let c = 0; c < 2; c++) {
+        min[c] = Math.min(min[c], position.get(i, c));
+        max[c] = Math.max(max[c], position.get(i, c));
+      }
+    }
+    expect(max[0] - min[0]).toBeGreaterThan(max[1] - min[1]);
   });
 });

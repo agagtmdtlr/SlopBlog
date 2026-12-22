@@ -4,11 +4,11 @@ import { equirectHeights } from './equirect';
 import { surfaceMesh, type SphereHeightField } from './sphereHeightField';
 
 /**
- * 높이 마당을 gpu 길(`lib/scene`)이 그리는 꼴로 (docs/lib/heightField.md "두 그리기 길"). three 길 `graphics/sphereTerrain.ts`·`graphics/heightTexture.ts`와 같은 값이다.
+ * 높이 마당을 scene 데이터(`lib/scene`)가 그리는 꼴로 (docs/lib/heightField.md "메시", "높이 그림").
  * three.js·DOM 없음.
  */
 
-/** 높이 그림 크기 (가로 = 경도, three 길 `HeightTexture`와 같다) */
+/** 높이 그림 크기 (가로 = 경도) */
 export const HEIGHT_DATA_SIZE = { width: 1024, height: 512 } as const;
 
 /** 높이 마당의 메시 (`lib/geometry`). 높이나 바탕 반지름이 바뀌면 `update`로 자리·법선을 다시 굽는다 */

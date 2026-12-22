@@ -436,36 +436,6 @@ describe('초원 튜닝', () => {
   });
 });
 
-describe('TSL 재질', () => {
-  it('GPU 없이 모든 층의 재질을 만들 수 있다', async () => {
-    const { MeadowFrame } = await import('./shaders/frame');
-    const { MeadowTerrain } = await import('./shaders/terrain');
-    const { createGroundMaterial, createGroundUniforms } = await import('./shaders/ground');
-    const { createGrassMaterial, createGrassUniforms } = await import('./shaders/grass');
-    const { createGiantMaterial, createGiantUniforms } = await import('./shaders/giant');
-    const { createRainMaterial, createRainUniforms } = await import('./shaders/rain');
-    const { createBoltMaterial, createCloudGlowMaterial, createLightningUniforms } = await import('./shaders/lightning');
-    const { createSkyTvMaterial, createSkyTvGlowMaterial, createSkyTvStringMaterial, createSkyTvUniforms } = await import('./shaders/skyTv');
-    const { GRASS_RINGS } = await import('./graphics/grassLayer');
-    const frame = new MeadowFrame();
-    const terrain = new MeadowTerrain();
-    const lightning = createLightningUniforms();
-    const tv = createSkyTvUniforms();
-    const materials = [
-      createGroundMaterial(frame, terrain, createGroundUniforms(1.25)),
-      ...GRASS_RINGS.map((ring) => createGrassMaterial(ring, frame, terrain, createGrassUniforms())),
-      createGiantMaterial(frame, createGiantUniforms()),
-      createRainMaterial(frame, createRainUniforms()),
-      createBoltMaterial(frame, lightning),
-      createCloudGlowMaterial(frame, lightning),
-      createSkyTvMaterial(frame, tv),
-      createSkyTvGlowMaterial(frame, tv),
-      createSkyTvStringMaterial(frame, tv),
-    ];
-    for (const material of materials) expect(material.fragmentNode).not.toBeNull();
-  });
-});
-
 describe('초원 gpu 길', () => {
   it('조각마다 그림을 짓고, 프레임 값을 재질·인스턴스로 옮긴다 (번개가 치면 줄기를 짓는다)', async () => {
     const { RenderContext } = await import('../../lib/render');
