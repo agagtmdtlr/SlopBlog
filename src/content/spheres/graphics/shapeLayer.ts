@@ -19,11 +19,13 @@ import type { RenderLayer } from '../../../runtime/render/graphics';
 import { ChunkGrid, Frustum, VisibleRanges } from '../../../lib/culling';
 import type { BurstPool } from '../objects/burst';
 import { MESH_SHAPE_KINDS, type ShapeKind, type SphereField } from '../objects/sphereField';
+import type { PointerWake } from '../objects/wake';
 import { TUNED } from '../tuning';
 import { BurstCull, cullMatrix, emptyStats, sameMatrix, type CullStats } from './cullView';
 import type { FieldLook } from './fieldMaterial';
 import { FieldFrame } from '../shaders/fieldFrame';
 import { FieldMaterialLook } from '../shaders/material';
+import { WakeUniforms } from '../shaders/wake';
 import { createShapeMaterial, createShapeSpin } from '../shaders/shape';
 
 /** 모양마다의 기본 지오메트리. 만든 뒤 감싸는 구가 원점 가운데 반지름 1이 되게 맞춘다. */
@@ -79,6 +81,7 @@ export class ShapeLayer implements RenderLayer {
   private dirty = true;
   /** 클릭 폭발로 생긴 개체 (없으면 배치만 그린다) */
   private burst: BurstCull | null = null;
+  private readonly wakeUniforms: WakeUniforms | null;
   private time = 0;
 
   constructor(
@@ -87,8 +90,11 @@ export class ShapeLayer implements RenderLayer {
     /** 음영 갈래. 기본은 개체별 재질 */
     private readonly look: FieldLook = new FieldMaterialLook(),
     burst: BurstPool | null = null,
+    /** 포인터 반응 (없으면 개체가 제자리에 있다) */
+    private readonly wake: PointerWake | null = null,
   ) {
-    this.material = createShapeMaterial(look, this.frame, this.spin);
+    this.wakeUniforms = wake && new WakeUniforms(wake);
+    this.material = createShapeMaterial(look, this.frame, this.spin, this.wakeUniforms);
     this.bases = MESH_SHAPE_KINDS.map((kind) => unitGeometry(BASE_GEOMETRY[kind]()));
     this.setField(field, burst);
   }
@@ -162,11 +168,12 @@ export class ShapeLayer implements RenderLayer {
     this.spin.spinMax.value = TUNED.field.spinMax;
     this.frame.update(camera, environment);
     this.look.update(environment);
+    this.wakeUniforms?.update();
   }
 
   /** 절두체 안의 개체를 모양별 버퍼 앞쪽에 나눠 모은다. 행렬이 지난번과 같으면 그대로 둔다. */
   private cull(camera: CameraView): void {
-    const matrix = cullMatrix(camera, this.canvas);
+    const matrix = cullMatrix(camera, this.canvas, this.wake);
     if (!this.dirty && !this.burst?.changed && this.culling === this.lastCulling && sameMatrix(matrix, this.lastMatrix)) return;
     this.lastMatrix.set(matrix);
     this.lastCulling = this.culling;

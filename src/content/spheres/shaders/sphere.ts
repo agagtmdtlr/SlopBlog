@@ -19,6 +19,7 @@ import {
 import { DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
 import type { FieldLook } from '../graphics/fieldMaterial';
 import type { FieldFrame } from './fieldFrame';
+import type { WakeUniforms } from './wake';
 
 
 /**
@@ -29,15 +30,16 @@ import type { FieldFrame } from './fieldFrame';
  *
  * 인스턴스 속성: `aSphere`(가운데 xyz, 반지름), `aColor`(sRGB 색, 바이트 정규화), `aMaterial`(재질 번호).
  */
-export function createSphereMaterial(look: FieldLook, frame: FieldFrame): MeshBasicNodeMaterial {
+export function createSphereMaterial(look: FieldLook, frame: FieldFrame, wake: WakeUniforms | null = null): MeshBasicNodeMaterial {
   const corner = attribute('position', 'vec2');
   const aSphere = attribute('aSphere', 'vec4');
   const aColor = attribute('aColor', 'vec4');
   const aMaterial = attribute('aMaterial', 'float');
   const cameraPos = frame.cameraPos;
 
-  const center = aSphere.xyz;
   const radius = aSphere.w;
+  // 포인터에 밀린 자리에 그린다. 무늬는 제자리 좌표(`vHome`)로 정해 흐르는 동안에도 개체에 붙어 있다
+  const center = wake ? aSphere.xyz.add(wake.offset(aSphere.xyz, radius, cameraPos)) : aSphere.xyz;
   const toCamera = cameraPos.sub(center);
   const dist = toCamera.length();
   // 사각형이 놓일 월드 자리
@@ -52,7 +54,8 @@ export function createSphereMaterial(look: FieldLook, frame: FieldFrame): MeshBa
   })();
 
   const vWorld = varying(world, 'vSphereWorld');
-  const vSphere = varying(aSphere, 'vSphereCenter').setInterpolation('flat');
+  const vSphere = varying(vec4(center, radius), 'vSphereCenter').setInterpolation('flat');
+  const vHome = varying(aSphere.xyz, 'vSphereHome').setInterpolation('flat');
   const vColor = varying(aColor.rgb, 'vSphereColor').setInterpolation('flat');
   const vMaterial = varying(aMaterial, 'vSphereMaterial').setInterpolation('flat');
 
@@ -80,7 +83,7 @@ export function createSphereMaterial(look: FieldLook, frame: FieldFrame): MeshBa
     });
     const n = hit.sub(vSphere.xyz).div(vSphere.w).toVar();
     // 구는 돌지 않으므로 개체 좌표는 가운데에서 본 자리다. 구마다 옮겨 무늬가 겹치지 않게 한다.
-    const localPos = hit.sub(vSphere.xyz).add(vSphere.xyz.mul(0.37));
+    const localPos = hit.sub(vSphere.xyz).add(vHome.mul(0.37));
     const color = look.shade({
       id: vMaterial.add(0.5).toInt(),
       cluster: vColor,

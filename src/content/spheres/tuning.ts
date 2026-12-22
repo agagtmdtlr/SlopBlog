@@ -56,6 +56,17 @@ export const SPHERES_TUNING = defineTuning(
         cellSize: { type: 'number', default: 64, min: 4, max: 400, step: 1, label: '컬링 칸 크기', help: '작을수록 컬링이 촘촘하고 칸 검사가 늘어난다', group: '컬링', apply: 'rebuild' },
       },
     },
+    wake: {
+      label: '포인터 반응',
+      files: ['shaders/wake.ts'],
+      params: {
+        radius: { type: 'number', default: 0.3, min: 0.02, max: 1, step: 0.01, label: '폭', help: '포인터에서 이만큼(라디안) 떨어진 개체까지 반응한다. 화면에서 보이는 크기라 거리와 상관없다' },
+        spread: { type: 'number', default: 6, min: 0, max: 12, step: 0.1, label: '벌어짐', help: '포인터를 대고 있을 때 둘레 개체가 밀려나는 정도' },
+        flow: { type: 'number', default: 2.6, min: 0, max: 8, step: 0.05, label: '흐름', help: '포인터를 움직일 때 개체가 그쪽으로 딸려 가는 정도' },
+        seconds: { type: 'number', default: 2, min: 0.2, max: 8, step: 0.1, label: '되돌아오는 시간(초)' },
+        limit: { type: 'number', default: 0.3, min: 0.01, max: 0.6, step: 0.01, label: '가장 멀리 옮기는 각', help: '크면 화면 밖에서 흘러들 개체까지 그려야 해서 그리는 수가 늘어난다' },
+      },
+    },
     burst: {
       label: '클릭 폭발',
       params: {

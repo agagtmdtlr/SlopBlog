@@ -5,11 +5,13 @@ import type { RenderLayer } from '../../../runtime/render/graphics';
 import { ChunkGrid, Frustum, VisibleRanges } from '../../../lib/culling';
 import type { BurstPool } from '../objects/burst';
 import type { SphereField } from '../objects/sphereField';
+import type { PointerWake } from '../objects/wake';
 import { TUNED } from '../tuning';
 import { BurstCull, cullMatrix, emptyStats, sameMatrix, type CullStats } from './cullView';
 import type { FieldLook } from './fieldMaterial';
 import { FieldFrame } from '../shaders/fieldFrame';
 import { FieldMaterialLook } from '../shaders/material';
+import { WakeUniforms } from '../shaders/wake';
 import { createSphereMaterial } from '../shaders/sphere';
 
 /**
@@ -40,6 +42,7 @@ export class SphereLayer implements RenderLayer {
   private dirty = true;
   /** 클릭 폭발로 생긴 개체 (없으면 배치만 그린다) */
   private burst: BurstCull | null = null;
+  private readonly wakeUniforms: WakeUniforms | null;
 
   constructor(
     field: SphereField,
@@ -47,10 +50,13 @@ export class SphereLayer implements RenderLayer {
     /** 음영 갈래. 기본은 개체별 재질 */
     private readonly look: FieldLook = new FieldMaterialLook(),
     burst: BurstPool | null = null,
+    /** 포인터 반응 (없으면 개체가 제자리에 있다) */
+    private readonly wake: PointerWake | null = null,
   ) {
+    this.wakeUniforms = wake && new WakeUniforms(wake);
     this.object = new Mesh(
       createQuadGeometry(),
-      createSphereMaterial(look, this.frame),
+      createSphereMaterial(look, this.frame, this.wakeUniforms),
     );
     this.object.frustumCulled = false;
     this.setField(field, burst);
@@ -92,11 +98,12 @@ export class SphereLayer implements RenderLayer {
 
     this.frame.update(camera, environment);
     this.look.update(environment);
+    this.wakeUniforms?.update();
   }
 
   /** 카메라 절두체 안의 구만 인스턴스 버퍼 앞쪽에 모은다. 행렬이 지난번과 같으면 그대로 둔다. */
   private cull(camera: CameraView): void {
-    const matrix = cullMatrix(camera, this.canvas);
+    const matrix = cullMatrix(camera, this.canvas, this.wake);
     if (!this.dirty && !this.burst?.changed && this.culling === this.lastCulling && sameMatrix(matrix, this.lastMatrix)) return;
     this.lastMatrix.set(matrix);
     this.lastCulling = this.culling;

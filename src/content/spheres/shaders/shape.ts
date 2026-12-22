@@ -17,6 +17,7 @@ import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { rotateByQuat } from '../../../lib/shading/node';
 import type { FieldLook } from '../graphics/fieldMaterial';
 import type { FieldFrame } from './fieldFrame';
+import type { WakeUniforms } from './wake';
 
 type V3 = Node<'vec3'>;
 
@@ -43,7 +44,7 @@ export function createShapeSpin(): ShapeSpin {
  *
  * 인스턴스 속성: `aOffset`(자리 xyz, 크기), `aRotation`(처음 자세 쿼터니언), `aColor`(sRGB 색, a: 도는 빠르기 0~1이 -최대~+최대, 바이트 정규화), `aMaterial`(재질 번호).
  */
-export function createShapeMaterial(look: FieldLook, frame: FieldFrame, spin: ShapeSpin): MeshBasicNodeMaterial {
+export function createShapeMaterial(look: FieldLook, frame: FieldFrame, spin: ShapeSpin, wake: WakeUniforms | null = null): MeshBasicNodeMaterial {
   const aOffset = attribute('aOffset', 'vec4');
   const aRotation = attribute('aRotation', 'vec4');
   const aColor = attribute('aColor', 'vec4');
@@ -51,7 +52,8 @@ export function createShapeMaterial(look: FieldLook, frame: FieldFrame, spin: Sh
 
   const angle = spin.time.mul(aColor.a.mul(2).sub(1)).mul(spin.spinMax);
   const place = (v: V3) => rotateByQuat(aRotation, spinY(angle, v));
-  const world = aOffset.xyz.add(place(positionGeometry).mul(aOffset.w));
+  const center = wake ? aOffset.xyz.add(wake.offset(aOffset.xyz, aOffset.w, frame.cameraPos)) : aOffset.xyz;
+  const world = center.add(place(positionGeometry).mul(aOffset.w));
 
   const vWorld = varying(world, 'vShapeWorld');
   const vNormal = varying(place(normalGeometry), 'vShapeNormal');

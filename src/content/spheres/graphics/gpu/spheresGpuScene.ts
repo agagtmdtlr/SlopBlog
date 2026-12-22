@@ -14,6 +14,7 @@ import { installShading } from '../../../../lib/shading/wgsl';
 import type { CameraView } from '../../../../runtime/frame';
 import type { BurstPool } from '../../objects/burst';
 import { MESH_SHAPE_KINDS, type ShapeKind, type SphereField } from '../../objects/sphereField';
+import type { PointerWake } from '../../objects/wake';
 import { TUNED } from '../../tuning';
 import { BurstCull, cullMatrix, emptyStats, sameMatrix, type CullStats } from '../cullView';
 import { FIELD_TYPES, packSrgb, SHAPE_MATERIAL, SPHERE_MATERIAL } from './fieldTypes';
@@ -73,11 +74,14 @@ class FieldCull {
   /** 클릭 폭발로 생긴 개체 (없으면 배치만 그린다) */
   burst: BurstCull | null = null;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {}
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly wake: PointerWake | null,
+  ) {}
 
   /** 행렬이 지난번과 같으면 `false` (아무것도 안 바뀜). 아니면 `ranges`를 채우고 `true` */
   run(camera: CameraView): boolean {
-    const matrix = cullMatrix(camera, this.canvas);
+    const matrix = cullMatrix(camera, this.canvas, this.wake);
     if (!this.dirty && !this.burst?.changed && this.culling === this.lastCulling && sameMatrix(matrix, this.lastMatrix)) return false;
     this.lastMatrix.set(matrix);
     this.lastCulling = this.culling;
@@ -111,8 +115,8 @@ class SphereInstances extends FieldCull {
   readonly set: InstanceSet;
   private sorted = new Float32Array(0);
 
-  constructor(field: SphereField, canvas: HTMLCanvasElement, material: Material, burst?: BurstPool) {
-    super(canvas);
+  constructor(field: SphereField, canvas: HTMLCanvasElement, material: Material, wake: PointerWake | null, burst?: BurstPool) {
+    super(canvas, wake);
     const quad = new Geometry('spheres quad').setAttribute('position', new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), 3);
     this.set = new InstanceSet(quad, material, ['instanceData', 'instanceTag'], 1, 'spheres');
     this.setField(field, burst);
@@ -163,8 +167,8 @@ class ShapeInstances extends FieldCull {
   private kinds = new Uint8Array(0);
   private sorted = new Float32Array(0);
 
-  constructor(field: SphereField, canvas: HTMLCanvasElement, material: Material, burst?: BurstPool) {
-    super(canvas);
+  constructor(field: SphereField, canvas: HTMLCanvasElement, material: Material, wake: PointerWake | null, burst?: BurstPool) {
+    super(canvas, wake);
     this.sets = MESH_SHAPE_KINDS.map((kind) => new InstanceSet(unitGeometry(BASE_GEOMETRY[kind](), kind), material, ['instanceData', 'instanceData1', 'instanceTag'], 1, kind));
     this.setField(field, burst);
   }
@@ -232,11 +236,11 @@ export class SpheresGpuScene {
   private readonly material = new Material(SPHERE_MATERIAL.name, {}, 'spheres');
   private readonly shapeMaterial = new Material(SHAPE_MATERIAL.name, {}, 'shapes');
 
-  constructor(render: RenderContext, canvas: HTMLCanvasElement, field: FieldParts) {
+  constructor(render: RenderContext, canvas: HTMLCanvasElement, field: FieldParts, private readonly wake: PointerWake | null = null) {
     installShading(render);
     for (const type of FIELD_TYPES) render.materials.register(type);
-    this.spheres = new SphereInstances(field.spheres, canvas, this.material, field.burst);
-    this.shapes = new ShapeInstances(field.shapes, canvas, this.shapeMaterial, field.burst);
+    this.spheres = new SphereInstances(field.spheres, canvas, this.material, wake, field.burst);
+    this.shapes = new ShapeInstances(field.shapes, canvas, this.shapeMaterial, wake, field.burst);
     this.scene.add(this.spheres.set, ...this.shapes.sets);
     render.addScene(this.scene);
   }
@@ -261,6 +265,7 @@ export class SpheresGpuScene {
     this.spheres.update(camera);
     this.shapes.update(camera);
     const look = TUNED.sphere;
+    const { radius, spread, flow, limit } = TUNED.wake;
     for (const material of [this.material, this.shapeMaterial]) {
       material
         .set('toonEdges', look.toonEdges)
@@ -270,6 +275,7 @@ export class SpheresGpuScene {
         .set('patternScale', look.patternScale)
         .set('time', time)
         .set('spinMax', TUNED.field.spinMax);
+      if (this.wake) material.set('wakeHover', this.wake.hover).set('wakeShape', [radius, spread, flow, limit]).set('wakeSegments', this.wake.segments);
     }
   }
 }

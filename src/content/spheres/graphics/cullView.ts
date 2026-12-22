@@ -2,6 +2,8 @@ import type { CameraView } from '../../../runtime/frame';
 import type { Frustum } from '../../../lib/culling';
 import { mat4LookAt, mat4Multiply, mat4Perspective } from '../../../lib/math/math';
 import type { BurstPool } from '../objects/burst';
+import type { PointerWake } from '../objects/wake';
+import { TUNED } from '../tuning';
 
 /** 한 프레임의 컬링 결과 (개발 콘솔 `__content.spheres.stats`, `__content.shapes.stats`) */
 export interface CullStats {
@@ -21,9 +23,17 @@ export const emptyStats = (): CullStats => ({ total: 0, visible: 0, cellsInside:
  * 컬링에 쓰는 투영 × 뷰 행렬. 렌더러와 같은 비율(캔버스 `clientWidth / clientHeight`)로 만들어야
  * 화면 가장자리 개체가 빠지지 않는다.
  */
-export function cullMatrix(camera: CameraView, canvas: HTMLCanvasElement): Float32Array {
-  const aspect = Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight);
-  return mat4Multiply(mat4Perspective(camera.fovY, aspect, camera.near, camera.far), mat4LookAt(camera.position, camera.target, camera.up));
+export function cullMatrix(camera: CameraView, canvas: HTMLCanvasElement, wake: PointerWake | null = null): Float32Array {
+  let aspect = Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight);
+  let { fovY } = camera;
+  if (wake?.flowing) {
+    // 물살은 정점 셰이더가 옮긴다: 화면 밖에서 흘러들 수 있는 개체까지 넣게 시야를 그만큼 넓힌다 (구석은 각이 더 벌어져 1.25배)
+    const widen = (tangent: number) => Math.tan(Math.min(1.5, Math.atan(tangent) + TUNED.wake.limit * 1.25));
+    const y = widen(Math.tan(fovY / 2));
+    aspect = widen(Math.tan(fovY / 2) * aspect) / y;
+    fovY = 2 * Math.atan(y);
+  }
+  return mat4Multiply(mat4Perspective(fovY, aspect, camera.near, camera.far), mat4LookAt(camera.position, camera.target, camera.up));
 }
 
 export function sameMatrix(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
