@@ -71,7 +71,7 @@
 - WebGPU가 없는 브라우저는 "이 브라우저는 WebGPU를 지원하지 않습니다 / Chrome·Edge 최신판이나 Safari 26 이상에서 열어 주세요." 안내만 보고 콘텐츠는 열리지 않는다 (N2). `graphics.optional`인 메인 페이지만 `NoGraphics`로 열어 평면 액정 그림을 보인다. 장치 손실 안내는 `engine=three`를 더 권하지 않는다.
 - `lib/shading`의 TSL을 지웠다: `node.ts`·`node/`, `post/node.ts`·`post/node/`, `styles/*/*NodeMaterial.ts`, 노드 빌드 공유 `pbrShareKey`·우버(`?uber`), 정적 묶음 `batching/`(`?batch`). 몇 파일(`environment.ts`·`uniforms.ts`·`sceneLights.ts`·`wear.ts` 등)의 three 부분도 뺐다. 남은 것은 three 없는 값·타입(옵션 기본값, 톤 매핑 값, 표면 무늬 번호, 재질 프리셋, 해진 느낌·붓결 그림 픽셀), WGSL판 `wgsl/`, 후처리 `post/gpu/`와 튜닝 조각 `post/passes/*/params.ts`다.
 - 프로파일러는 gpu 층(`GpuContext`)만 읽는다. three 렌더러의 `info`·타임스탬프 읽기를 뺐다.
-- 확인 도구: `tools/gpu/headless.ts`의 `headlessThree`를 지웠다. three와 견주던 gpu 확인은 지우기 전 three 구현이 낸 값을 기록값(`tools/gpu/*.reference.json`)으로 떠 두고 견준다. 지운 뒤 `npm run test:gpu` 13파일 44개 통과, `npm test` 167파일 1310개 통과(1개 건너뜀). 지운 시험 38개는 three 기계(TSL·묶음 그리기·three 렌더러 재기)만 보던 것이다.
+- 확인 도구: `tools/gpu/headless.ts`의 `headlessThree`를 지웠다. three와 견주던 gpu 확인은 지우기 전 three 구현이 낸 값을 기록값(`tools/gpu/*.reference.json`)으로 떠 두고 견준다. 지운 뒤 `npm run test:gpu` 13파일 44개 통과, `npm test` 171파일 1333개 통과(1개 건너뜀). 지운 시험 38개는 three 기계(TSL·묶음 그리기·three 렌더러 재기)만 보던 것이다.
 - `three`·`@types/three` 꾸러미를 `package.json`에서 뺐다. 이제 어떤 파일도 three.js를 가져오지 않는다.
 - 규칙·문서: [rules.md](../../rules.md)의 "WebGPU" 절(옛 three.js 절)을 고쳐 썼다 (새 코드는 three.js를 가져오지 않는다). [engine/rendering.md](../../engine/rendering.md)를 WebGPU 엔진 문서로 다시 쓰고, 구조·lib·콘텐츠 문서에서 three 길·TSL·`?engine`·정적 묶음 설명을 뺐다 (정적 묶음 문서 `lib/batching.md`는 지웠다).
 - 8d에서 적은 three 길에만 있던 것(정적 묶음, 점진 공개 2단, 편집기 재질 슬롯 프리셋)은 gpu 길에 없는 채로 둔다. 필요하면 따로 만든다.

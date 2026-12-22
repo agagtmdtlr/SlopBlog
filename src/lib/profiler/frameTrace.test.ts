@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { barKind } from './frameGraph';
-import { FrameTrace, formatHitchLines, groupHitches, selectNth, TRACE_FRAMES, type Hitch } from './frameTrace';
+import { FrameTrace, groupHitches, selectNth, TRACE_FRAMES, type Hitch } from './frameTrace';
 import { Profiler } from './profiler';
 
 interface FakeFrame {
@@ -112,7 +112,7 @@ describe('FrameTrace', () => {
   });
 });
 
-describe('튄 프레임 묶기와 표시', () => {
+describe('튄 프레임 묶기', () => {
   const hitch = (name: string | null, excess: number): Hitch => ({
     at: 0,
     intervalMs: 16.7 + excess,
@@ -128,19 +128,14 @@ describe('튄 프레임 묶기와 표시', () => {
       { name: '?', count: 1, averageExcessMs: 9 },
     ]);
   });
+});
 
-  it('요약 줄, 원인 묶음 줄, 마지막 튄 프레임 줄을 적는다', () => {
-    const hitches = [hitch('outside', 30), hitch('winlight', 14.1)];
-    const lines = formatHitchLines({
-      frames: 600, spanMs: 10_000, p50Ms: 16.7, p95Ms: 33.4, p99Ms: 50.1, maxMs: 66.8, overBudget: 0.04,
-      hitches, groups: groupHitches(hitches),
-    });
-    expect(lines).toEqual([
-      'HITCH 2 in 10s  p50 16.7  p95 33.4  p99 50.1  max 66.8  >33ms 4%',
-      '  outside x1 +30.0  winlight x1 +14.1',
-      '  last 30.8 ms: winlight +14.1',
-    ]);
-    expect(formatHitchLines(null)).toEqual([]);
+describe('1% 최저 FPS', () => {
+  it('가장 느린 1% 프레임(올림, 적어도 하나)의 평균 간격으로 낸다', () => {
+    const trace = new FrameTrace();
+    const now = feed(trace, Array.from({ length: 151 }, (_, i) => ({ interval: i === 20 ? 60 : i === 90 ? 40 : 10, work: 1 })));
+    // 간격이 닫힌 150프레임의 1%는 둘: (60 + 40) / 2 = 50 ms
+    expect(trace.report(now)!.low1Fps).toBeCloseTo(20);
   });
 });
 

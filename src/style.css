@@ -182,7 +182,7 @@ kbd {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
-/* 휴대용 게임기 보기 (src/content/home/handheldPage.ts). 게임기는 three.js 3D 모델(src/content/home/handheld/graphics/)로 그린다. */
+/* 휴대용 게임기 보기 (src/content/home/handheldPage.ts). 게임기는 WebGPU 3D 장면(src/content/home/handheld/graphics/gpu/)으로 그린다. */
 .handheld-stage {
   position: absolute;
   inset: 0;
@@ -542,6 +542,17 @@ kbd {
   user-select: none;
 }
 
+/* 디버그 패널 (lib/profiler, docs/lib/profiler/debugPanel.md): 값이 바뀌어도 흔들리지 않게 폭을 고정하고, 화면보다 길면 안에서 굴린다. */
+.frame-counter.is-panel:not(.is-collapsed) {
+  box-sizing: border-box;
+  width: 270px;
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: rgba(10, 10, 20, 0.78);
+}
+
 /* 디버그 패널 단추 줄 (lib/profiler): 접기(접어도 남아 다시 펼 수 있다)와 save trace. 휴대폰에서 누르기 쉽게 높이 32px 이상. */
 .frame-counter-bar {
   display: flex;
@@ -578,7 +589,233 @@ kbd {
   background: rgba(0, 0, 0, 0.35);
 }
 
-/* 디버그 패널 단추 줄 (lib/profiler, docs/lib/profiler/debugPanel.md "디버그 패널"): 구간 `sec`, 씬 값 `scene`, 주소 값 `url`. 이 줄만 누를 수 있다. */
+/* 측정 묶음: 제목 줄은 접어도 남아 요약을 보이고, 누르면 펼친다. 색은 상태(`data-level`)에만 쓴다. */
+.profile-group {
+  --level: #e6e6f0;
+  border-top: 1px solid rgba(154, 154, 176, 0.25);
+}
+
+.profile-group[data-level='warn'],
+.profile-cell[data-level='warn'] {
+  --level: #e0b040;
+}
+
+.profile-group[data-level='bad'],
+.profile-cell[data-level='bad'] {
+  --level: #ff7a7a;
+}
+
+.profile-cell[data-level='ok'] {
+  --level: #e6e6f0;
+}
+
+.profile-group-head,
+.profile-row {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.profile-group-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 22px;
+  padding: 0;
+  font-size: 11px;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.profile-group-head::before {
+  width: 8px;
+  color: #9a9ab0;
+  content: '▸';
+}
+
+.profile-group-head[aria-expanded='true']::before {
+  content: '▾';
+}
+
+.profile-group-head[aria-disabled='true'] {
+  cursor: help;
+}
+
+.profile-group-head[aria-disabled='true']::before {
+  visibility: hidden;
+}
+
+.profile-group-title {
+  color: #9a9ab0;
+}
+
+.profile-group-summary {
+  overflow: hidden;
+  margin-left: auto;
+  color: var(--level);
+  text-overflow: ellipsis;
+}
+
+/* 30fps 한 프레임(33.3 ms)에서 쓴 몫. 가운데 금은 60fps(16.7 ms) */
+.profile-budget {
+  height: 3px;
+  margin-bottom: 3px;
+  background:
+    linear-gradient(#0a0a14, #0a0a14) 50% 0 / 1px 100% no-repeat,
+    linear-gradient(var(--level), var(--level)) 0 0 / calc(var(--bar, 0) * 100%) 100% no-repeat,
+    rgba(154, 154, 176, 0.25);
+}
+
+.profile-group-body {
+  padding: 1px 0 5px 14px;
+}
+
+.profile-cells {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 12px;
+}
+
+.profile-cell {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  min-width: 0;
+  line-height: 14px;
+}
+
+.profile-name,
+.profile-worst,
+.profile-extra {
+  color: #9a9ab0;
+}
+
+.profile-value {
+  overflow: hidden;
+  color: var(--level);
+  text-overflow: ellipsis;
+}
+
+/* 시간 표: 이름, 평균, 최대(흐리게). 줄 바탕 막대는 전체에서 차지한 몫 */
+.profile-row {
+  display: grid;
+  grid-template-columns: 1fr 44px 44px;
+  margin-top: 1px;
+  padding: 1px 3px;
+  border-radius: 2px;
+  background: linear-gradient(rgba(120, 140, 220, 0.35), rgba(120, 140, 220, 0.35)) 0 0 / calc(var(--bar, 0) * 100%) 100% no-repeat;
+}
+
+.profile-row > .profile-name {
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+}
+
+.profile-row > .profile-value,
+.profile-row > .profile-worst {
+  color: inherit;
+  text-align: right;
+}
+
+.profile-row > .profile-worst {
+  color: #9a9ab0;
+}
+
+.profile-row > .profile-extra {
+  grid-column: 1 / -1;
+  padding-left: 8px;
+}
+
+/* 누를 수 있는 구간 줄 (`profiler.time`): 누르면 그 구간을 끄고 켠다 */
+.profile-row[aria-pressed] {
+  min-height: 18px;
+  align-items: center;
+  outline: 1px solid rgba(106, 106, 128, 0.7);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.profile-row[aria-pressed='false'] {
+  background: #3a1a1a;
+  color: #b08080;
+  text-decoration: line-through;
+}
+
+.profile-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.profile-group [hidden] {
+  display: none;
+}
+
+.frame-counter-version {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+  color: #9a9ab0;
+  white-space: pre-wrap;
+}
+
+/* 설명 풍선이 있는 칸·줄·글 (lib/profiler/panelTip.ts) */
+.profile-cell[data-help],
+.profile-row[data-help],
+.profile-text[data-help] {
+  pointer-events: auto;
+}
+
+.profile-cell[data-help],
+.profile-row[aria-disabled='true'],
+.profile-text[data-help] {
+  cursor: help;
+}
+
+.profile-group-head:hover,
+.profile-cell[data-help]:hover,
+.profile-row:hover,
+.profile-text[data-help]:hover {
+  background-color: rgba(154, 154, 176, 0.18);
+}
+
+.profile-tip {
+  position: fixed;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid #6a6a80;
+  border-radius: 4px;
+  background: #1c1c28;
+  color: #e6e6f0;
+  font: 12px/1.5 system-ui, sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.profile-tip[hidden] {
+  display: none;
+}
+
+/* 손가락으로 누르는 기기: 누르는 줄을 키운다 */
+@media (pointer: coarse) {
+  .profile-group-head {
+    min-height: 32px;
+  }
+
+  .profile-row[aria-pressed] {
+    min-height: 28px;
+    margin-top: 3px;
+  }
+}
+
+/* 디버그 패널 단추 줄 (lib/profiler, docs/lib/profiler/debugPanel.md "디버그 패널"): 씬 값 `scene`, 주소 값 `url`. */
 .frame-counter-toggles {
   display: flex;
   flex-wrap: wrap;
