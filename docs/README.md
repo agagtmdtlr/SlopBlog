@@ -10,8 +10,8 @@
 | [rules.md](rules.md) | 지켜야 할 규칙: 컨셉, 구조, 플레이 기록, WebGPU, 공용 셰이더, 캐릭터, 리소스, 병렬 작업, 문서, 완료 조건 |
 | [plans/assetGuard.md](plans/assetGuard.md) | 진행 중 계획: 리소스 git 유입 막기 (결정 G1~G5 대기) |
 | [plans/progressiveLoad.md](plans/progressiveLoad.md) | 진행 중 계획: 메인 페이지 점진 공개로 휴대폰 로딩 5초 ((b) 1단/2단 구현됨, 나머지 결정 대기) |
-| [plans/webgpuPort.md](plans/webgpuPort.md) | 끝난 계획 (2026-12-22): three.js → 순수 WebGPU 포팅 (네 층 gpu·render·scene·콘텐츠, 단계 0~8, 결정 N1~N10, 단계 0~5 결과, 단계 6 콘텐츠 이식 `webgpuPort/contentPort.md`·`homePort.md`, 단계 7 편집기·도구 `webgpuPort/toolsPort.md`, 단계 8 three 걷어내기·번들 전후 `webgpuPort/finishPort.md`) |
-| [plans/staticBatch.md](plans/staticBatch.md) | 진행 중 계획: gpu 길 정적 묶음 그리기 (멈춘 같은 재질 메시 합치기), 메인 방 후보 숫자, 단계 1 측정·2 묶음·3 재질 나눠 쓰기 |
+| [plans/webgpuPort.md](plans/webgpuPort.md) | 끝난 계획: 순수 WebGPU 포팅의 네 층 구조, 결정 N1~N10, 단계별 결과 |
+| [plans/staticBatch.md](plans/staticBatch.md) | 진행 중 계획: 정적 묶음 그리기 (측정·묶음 끝남, 재질 나눠 쓰기와 다른 콘텐츠 남음) |
 | [plans/materialStyles.md](plans/materialStyles.md) | 진행 중 계획: 9가지 스타일 재질(반투명·네온·CRT·툰 등) 구현 방안, 레이어 분해, 용어집 (결정 X1~X4 정해짐, 첫 판은 재질 격자) |
 
 ## 개발 흐름
