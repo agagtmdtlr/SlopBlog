@@ -117,6 +117,12 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   base = coat.base;
   roughness = coat.roughness;
   metallic = coat.metallic;
+  // 편집기의 광원 보기: 받은 빛만 보이게 같은 회색 흙으로 바꾼다 (three 길 `PBR_CLAY`, render 층 `DrawOverride.clay`)
+  if (frame.clay > 0.5) {
+    base = vec3f(0.6);
+    metallic = 0.0;
+    roughness = 0.85;
+  }
 
   let l = frame.lightDirection;
   // 재질마다 해를 받는 배율 (three 길 `lightColor` 덮어쓰기와 같다: 해 색 × 배율)

@@ -1,3 +1,5 @@
+import type { EditableObject } from '../../../../lib/editable';
+import { ScenePicker, type ScenePickTarget } from '../../../../lib/editable/gpu/scenePicker';
 import { boxGeometry, type Geometry, intersectGeometry } from '../../../../lib/geometry';
 import { createHandheldScene, type HandheldControl, type HandheldScene, type HandheldSceneSkin } from '../../../../lib/handheld/model';
 import { BEZEL, BODY, MODEL_SCALE, SCREEN, toModel } from '../../../../lib/handheld/layout';
@@ -10,7 +12,7 @@ import { Ray } from '../../../../lib/math/ray';
 import { Vector3 } from '../../../../lib/math/vector';
 import { ShadowFeature, type RenderContext } from '../../../../lib/render';
 import { InstanceSet, Material, Mesh, Node, Scene, SceneLights } from '../../../../lib/scene';
-import { followTuning, spawnLayout, type KindDef, type KindSpec, type Kinds, type SpawnedObject, type Spot } from '../../../../lib/sceneObjects';
+import { editableObjects, followTuning, spawnLayout, type KindDef, type KindSpec, type Kinds, type SpawnedObject, type Spot } from '../../../../lib/sceneObjects';
 import { SURFACE_KINDS } from '../../../../lib/shading/surfaceKinds';
 import { installShading, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
 import { ImageTexture } from '../../../../lib/texture';
@@ -18,7 +20,7 @@ import type { FrameView } from '../../../../runtime/frame';
 import { DEVICE, DEVICE_HALF_DEPTH, DEVICE_HALF_WIDTH } from '../../objects/device';
 import { PlantToy } from '../../objects/plantToy';
 import { groundHeight, onIsland } from '../../objects/terrain';
-import { KIND_SPECS, LAYOUT, type LogShape, type RockShape, type SproutShape } from '../../placement';
+import { KIND_SPECS, LAYOUT, SPACES, type LogShape, type RockShape, type SproutShape } from '../../placement';
 import { OVERGROWN_TUNING, TUNED } from '../../tuning';
 import { GREENS } from '../foliageColors';
 import { createGrowthScene, leafInstanceSet, linearOf, type SceneLeaf } from './growth';
@@ -47,7 +49,7 @@ type TextureImageLike = ConstructorParameters<typeof ImageTexture>[0];
 
 /**
  * 이끼 낀 게임기의 gpu 길 장면 (docs/content/overgrown.md "두 그리기 길", 포팅 단계 6). three 길 `OvergrownLayer`와 같은 섬·오브제·붙어 자란 것·빛·그림자를
- * scene 데이터로 짓는다. 편집기(오브젝트 배치)는 three 길뿐이고, 튜닝의 오브젝트 자리는 따라간다.
+ * scene 데이터로 짓는다. 편집기(오브젝트 배치)는 `pick`·`editables`로 잇고 (포팅 단계 7), 튜닝의 오브젝트 자리는 따라간다.
  */
 export class OvergrownGpuScene {
   readonly scene = new Scene('overgrown');
@@ -74,6 +76,10 @@ export class OvergrownGpuScene {
   private lastMoss = Number.NaN;
   private eye: Vec3 = [0, 0, 1];
   private readonly toDevice = new Matrix4();
+  /** 편집기 오브젝트 모드: 섬 위 오브제 (고르기 대상과 편집 목록) */
+  readonly editables: readonly EditableObject[];
+  private readonly pickTargets: readonly ScenePickTarget[];
+  private readonly picker = new ScenePicker();
 
   constructor(
     private readonly render: RenderContext,
@@ -92,6 +98,8 @@ export class OvergrownGpuScene {
     const objects = spawnLayout<Node>(LAYOUT, kinds, TUNED.objects);
     for (const o of objects) this.scene.add(o.instance);
     this.stops.push(followTuning<Node>(OVERGROWN_TUNING, 'objects', objects as SpawnedObject<Node>[], kinds, () => this.shadow.invalidate()));
+    this.pickTargets = objects.map((o) => ({ id: o.id, node: o.instance }));
+    this.editables = editableObjects(objects, { kinds, spaces: SPACES, page: 'objects', group: '섬 위 오브제' });
     this.scene.traverse((node) => {
       if (node instanceof Mesh || node instanceof InstanceSet) node.castShadow = node.receiveShadow = true;
     });
@@ -122,6 +130,11 @@ export class OvergrownGpuScene {
       for (const m of [...this.natureMaterials, ...this.deviceMaterials]) m.set('moss', moss);
     }
     this.updateDevice();
+  }
+
+  /** 화면 한 점(NDC)에 보이는 오브제 id를 앞에서 뒤로 (편집기 오브젝트 모드, three 길 `OvergrownLayer`의 `RayPicker`와 같은 계획) */
+  pick(ndcX: number, ndcY: number, limit: number, viewProjection: readonly number[] | null): string[] {
+    return this.picker.pick(this.scene, this.pickTargets, viewProjection, ndcX, ndcY, limit);
   }
 
   /** 화면의 한 점(NDC)에 보이는 버튼. 통나무나 돌이 가리면 없다. 풀과 잎(인스턴스)은 비켜 누른다 */

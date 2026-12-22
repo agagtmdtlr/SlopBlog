@@ -26,7 +26,7 @@ const srgbToLinear = ([r, g, b]: readonly number[]): Vec3 => [channelToLinear(r)
  * 씬 실행기 (docs/content/scenes.md). 편집기에서 만든 씬 파일(`scenes/<id>/scene.json`, `lib/sceneFile`) 하나를 읽어 그린다.
  * 씬마다 코드가 없다: 등록부(`content/index.ts`)가 폴더의 씬 파일을 찾아 id마다 `sceneContent`로 콘텐츠를 만든다.
  * 값(카메라·하늘과 빛·바닥)은 튜닝 페이지로 고치고 저장 단추로 씬 파일에 쓴다.
- * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 three 길(`SceneLayer`), `?engine=gpu`면 순수 WebGPU 길(`SceneGpuScene`, 편집기 없음).
+ * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 three 길(`SceneLayer`), `?engine=gpu`면 순수 WebGPU 길(`SceneGpuScene`). 편집기는 두 길 모두 연다 (단계 7).
  */
 
 const CONTROLS: readonly ControlHint[] = [
@@ -149,13 +149,17 @@ class SceneRunner implements ContentInstance {
     this.camera = orbitOf(tuning.values.camera);
     // 카메라 값을 고치면 그 자리에서 다시 본다
     ctx.own(tuning.onChange(() => (this.camera = orbitOf(tuning.values.camera)), 'camera'));
-    // 편집기(고르기·자유 카메라)는 three 길뿐이다
-    if (import.meta.env.DEV && this.layer) ctx.own(this.editScene(ctx.graphics, this.layer));
+    // 편집기(고르기·자유 카메라, 개발 서버에서만)는 두 길 모두 연다 (포팅 단계 7)
+    if (import.meta.env.DEV) {
+      const pick = (x: number, y: number, limit: number, aspect: number) =>
+        this.layer ? this.layer.pick(x, y, limit, aspect) : (this.gpuScene?.pick(x, y, limit, ctx.graphics.viewProjection()) ?? []);
+      ctx.own(this.editScene(ctx.graphics, pick));
+    }
     this.debug = { tuning, layer: view, objects: this.objects };
   }
 
   /** 편집기 장면: 놓인 오브젝트(3D 자세), 더하기·복제·빼기, 자유 카메라 (개발 서버에서만) */
-  private editScene(graphics: Graphics, layer: SceneLayer): () => void {
+  private editScene(graphics: Graphics, pickAt: (ndcX: number, ndcY: number, limit: number, aspect: number) => string[]): () => void {
     const editables = () => this.objects.editables();
     let listed = editables();
     const refresh = () => (listed = editables());
@@ -179,7 +183,7 @@ class SceneRunner implements ContentInstance {
       viewProjection: () => graphics.viewProjection(),
       pick: (x, y, limit) => {
         const { clientWidth, clientHeight } = graphics.canvas;
-        return layer.pick(x, y, limit, clientWidth / Math.max(1, clientHeight));
+        return pickAt(x, y, limit, clientWidth / Math.max(1, clientHeight));
       },
       objects: () => listed,
       camera: {

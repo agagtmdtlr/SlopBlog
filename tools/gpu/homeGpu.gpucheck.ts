@@ -44,6 +44,41 @@ describe('메인 페이지 gpu 길 장면', () => {
     render.dispose();
   });
 
+  it('편집기 렌더 모드(광원·와이어·노멀)로 오류 없이 그리고, 광원 표시를 놓는다 (포팅 단계 7)', async () => {
+    const { HomeGpuScene } = await import('../../src/content/home/handheld/graphics/gpu/homeGpuScene');
+    const { GpuRenderModes } = await import('../../src/lib/editable/gpu/renderModes');
+    const fake = fakeGpu({ width: 320, height: 240 });
+    const errors: unknown[] = [];
+    const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
+    const scene = new HomeGpuScene(render, 'GameBlog');
+    const modes = new GpuRenderModes(render);
+    const draws: Record<string, number> = {};
+    for (const mode of ['lit', 'lighting', 'wireframe', 'normals', 'lit'] as const) {
+      modes.set(mode, scene.debugLights());
+      let stats = render.render(scene.view());
+      for (let i = 0; i < 20 && stats.pending > 0; i++) {
+        await flush();
+        stats = render.render(scene.view());
+      }
+      expect(stats.pending, mode).toBe(0);
+      draws[mode] = stats.draws;
+    }
+    console.log('렌더 모드 그리기', draws);
+    expect(errors).toEqual([]);
+    // 광원 표시: 판 광원 셋(모니터 둘·천장 등)과 노을 창빛
+    expect(scene.debugLights().length).toBe(4);
+    expect(draws.lighting).toBeGreaterThan(draws.lit);
+    // 와이어·노멀은 더하는 빛판·외곽선 껍데기·김 같은 것을 숨긴다
+    expect(draws.wireframe).toBeLessThan(draws.lit);
+    // 노멀은 창유리(`debugClear`)도 빼 창밖이 보인다
+    expect(draws.normals).toBeLessThan(draws.wireframe);
+    expect(fake.calls.some((c) => c === 'setPipeline debug.wire')).toBe(true);
+    expect(fake.calls.some((c) => c === 'setPipeline debug.normals')).toBe(true);
+    modes.dispose();
+    scene.dispose();
+    render.dispose();
+  });
+
   it('모델 소품을 불러 제자리에 달고 메시 이름대로 재질을 입힌다 (모니터 화면 유리, 가디건 단추)', async () => {
     // 모든 모델 주소에 삼각형 둘짜리 GLB를 낸다: 노드 `crt_screen`(모니터 화면)과 `cardigan_buttons`(단추)
     const glb = tinyGlb(['crt_screen', 'cardigan_buttons']);

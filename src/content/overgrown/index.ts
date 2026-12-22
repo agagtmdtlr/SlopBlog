@@ -1,3 +1,4 @@
+import { defineEditScene } from '../../lib/editable';
 import { OrbitCamera } from '../../lib/camera/orbitCamera';
 import { normalize } from '../../lib/math/math';
 import { ScreenPassList } from '../../lib/shading/post';
@@ -55,7 +56,7 @@ interface OvergrownPass {
 
 /**
  * 돌·통나무·식물과 한 몸이 된 게임기의 작은 풀밭 섬 (docs/content/overgrown.md).
- * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 three 길(`OvergrownLayer`), `?engine=gpu`면 순수 WebGPU 길(`OvergrownGpuScene`, 편집기 없음).
+ * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 three 길(`OvergrownLayer`), `?engine=gpu`면 순수 WebGPU 길(`OvergrownGpuScene`). 편집기 오브젝트 모드는 두 길 모두 연다 (단계 7).
  */
 export const overgrownContent: ContentDefinition = {
   id: 'overgrown',
@@ -103,6 +104,19 @@ class OvergrownContent implements ContentInstance {
       const scene = new gpuGraphics.scene.OvergrownGpuScene(ctx.graphics.renderContext, pictures);
       this.layer = this.gpuScene = scene;
       ctx.own({ dispose: () => scene.dispose() });
+      // 편집기 오브젝트 모드 (개발 서버에서만, 포팅 단계 7). three 길은 `OvergrownLayer`가 스스로 연다
+      if (import.meta.env.DEV) {
+        const graphics = ctx.graphics;
+        ctx.own(
+          defineEditScene({
+            content: 'overgrown',
+            canvas: () => (graphics.canvas.isConnected ? graphics.canvas : null),
+            viewProjection: () => graphics.viewProjection(),
+            pick: (x, y, limit) => scene.pick(x, y, limit, graphics.viewProjection()),
+            objects: () => scene.editables,
+          }),
+        );
+      }
       this.passes = new ScreenPassList<OvergrownPass>(gpuGraphics.post.standaloneGpuPassFactories(TUNED), false);
     } else {
       if (!threeGraphics) throw new Error('overgrown: three 길의 그림 코드를 먼저 받아야 한다 (preload)');

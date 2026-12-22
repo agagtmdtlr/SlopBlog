@@ -5,6 +5,7 @@ import { HeightData, SphereTerrainMesh, type SphereHeightField } from '../../../
 import type { Vec3 } from '../../../../lib/math/math';
 import { pickIndex, type PropKind } from '../../../../lib/props';
 import { PROP_LINEAR_COLORS, propParts, treeShapes } from '../../../../lib/props/shapes';
+import { ScenePicker } from '../../../../lib/editable/gpu/scenePicker';
 import { ShadowFeature, type RenderContext } from '../../../../lib/render';
 import { InstanceSet, Material, Mesh, Node, Scene, SceneLights } from '../../../../lib/scene';
 import { spawnLayout, type KindDef, type Kinds, type SpawnedObject, type Spot } from '../../../../lib/sceneObjects';
@@ -71,7 +72,7 @@ function cloudGeometry(cloud: Cloud): Geometry {
 /**
  * 작은 행성을 순수 WebGPU 길(`?engine=gpu`, docs/plans/webgpuPort.md 단계 6)의 scene 데이터로 둔다. three 길 `PlanetLayer`와 같은 장면이다:
  * 높이 마당 땅 메시와 반투명 바다 구(공용 PBR + 콘텐츠 막, `planetTypes.ts`), 손으로 놓은 소품, 저절로 자라는 숲(인스턴싱), 도는 구름 띠, 해 그림자(4096², 바뀔 때만 다시 그린다).
- * 빛은 장면 광원 묶음 하나(`render.lights`)이고 둘레 빛의 위쪽은 해 쪽이다. 편집기(지형 붓·오브젝트 모드)는 three 길에서만 쓴다.
+ * 빛은 장면 광원 묶음 하나(`render.lights`)이고 둘레 빛의 위쪽은 해 쪽이다. 편집기(지형 붓·오브젝트 모드·렌더 모드)는 콘텐츠가 `pick`·`propsMoved`·`terrainChanged`로 잇는다 (포팅 단계 7).
  */
 export class PlanetGpuScene {
   readonly scene = new Scene('planet');
@@ -84,7 +85,8 @@ export class PlanetGpuScene {
   private readonly sea: Material;
   private readonly seaMesh: Mesh;
   readonly props: SpawnedObject<GpuProp>[];
-  private readonly propKinds: Kinds;
+  /** 소품 종류 (편집기 오브젝트 모드·배치 따라가기) */
+  readonly propKinds: Kinds;
   private readonly materials = new Map<string, Material>();
   private readonly forest: Record<TreeKind, { trunk: InstanceSet; crown: InstanceSet }>;
   private trees: readonly Tree[] = [];
@@ -95,6 +97,8 @@ export class PlanetGpuScene {
   private heightsBaked = performance.now();
   private forestDirty = false;
   private forestGrown = 0;
+  /** 편집기 고르기: 바다는 반투명이라 뒤를 가리지 않는다 */
+  private readonly picker = new ScenePicker((material) => material === this.sea);
 
   constructor(
     render: RenderContext,
@@ -125,6 +129,18 @@ export class PlanetGpuScene {
     this.scene.add(groundMesh, this.seaMesh, propRoot, forestRoot, this.cloudNode);
     this.growForest();
     render.addScene(this.scene);
+  }
+
+  /** 소품을 옮겼다 (편집기, 배치 따라가기): 숲이 새 빈터를 비우게 다시 뿌리고 그림자를 다시 그린다 */
+  propsMoved(): void {
+    this.forestDirty = true;
+    this.shadow.invalidate();
+  }
+
+  /** 화면 한 점(NDC)에 보이는 소품 id를 앞에서 뒤로 (편집기 오브젝트 모드, three 길 `PlanetLayer.pick`). 땅이 앞을 가리면 거기서 멈춘다 */
+  pick(ndcX: number, ndcY: number, limit: number, viewProjection: readonly number[] | null): string[] {
+    const targets = this.props.map((p) => ({ id: p.id, node: p.instance.node }));
+    return this.picker.pick(this.scene, targets, viewProjection, ndcX, ndcY, limit);
   }
 
   /** 땅 높이가 바뀌었다 (three 길 `terrainChanged`) */

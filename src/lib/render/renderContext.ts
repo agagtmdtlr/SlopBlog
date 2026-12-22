@@ -2,6 +2,7 @@ import type { GpuContext, GpuTexture } from '../gpu';
 import type { Scene, SceneLights, TextureRef } from '../scene';
 import type { FrameView } from '../../runtime/frame';
 import { MaterialRegistry } from './materialType';
+import type { DrawOverride } from './drawOverride';
 import type { RenderFeature } from './renderFeature';
 import { DEFAULT_TONE, NO_TIMER, SceneRenderer, type RenderStats, type RenderTimer, type ToneMapping } from './sceneRenderer';
 import { ShaderLibrary } from './shaderLibrary';
@@ -31,6 +32,8 @@ export class RenderContext {
   lights: SceneLights | null = null;
   /** 톤 매핑 (프레임 uniform `tone`, 공용 PBR이 읽는다) */
   tone: ToneMapping = DEFAULT_TONE;
+  /** 메인 패스를 바꿔 그리기 (편집기 렌더 모드, `DrawOverride`). 없으면 그대로 */
+  override: DrawOverride | null = null;
   /** 기능이 만든 텍스처 (scene 층 이름표 `TextureRef` → GPU 텍스처). 재질 텍스처 자리에 이름표를 꽂으면 이것으로 묶는다 */
   readonly textures = new Map<TextureRef, GpuTexture>();
   /** 후처리 체인 기능 (`setScreenPasses`가 켜고 끈다) */
@@ -109,7 +112,7 @@ export class RenderContext {
 
   /** 한 프레임을 그린다 */
   render(view: FrameView): RenderStats {
-    const stats = this.renderer.render(this.sceneList, view, this.featureList, (now() - this.startedAt) / 1000, this.lights, this.tone);
+    const stats = this.renderer.render(this.sceneList, view, this.featureList, (now() - this.startedAt) / 1000, this.lights, this.tone, this.override);
     const elements = this.renderer.camera.viewProjection.elements;
     for (let i = 0; i < 16; i++) this.lastViewProjection[i] = elements[i];
     this.drawnOnce = true;
@@ -158,6 +161,7 @@ export class RenderContext {
     this.shaders.resetContent();
     this.lights = null;
     this.tone = DEFAULT_TONE;
+    this.override = null;
     this.textures.clear();
     for (const pass of this.screenPasses) pass.dispose();
     this.screenPasses = [];

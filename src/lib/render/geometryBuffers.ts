@@ -1,5 +1,5 @@
 import { BufferUsage, type GpuBuffer, type GpuContext, type VertexBufferDesc } from '../gpu';
-import type { AttributeName, Geometry } from '../geometry';
+import { wireframeIndex, type AttributeName, type Geometry } from '../geometry';
 import type { InstanceSet } from '../scene';
 
 /** GPU에 올린 지오메트리 하나 (속성 고르기 하나마다) */
@@ -56,15 +56,18 @@ export class GeometryBuffers {
     this.frame = frame;
   }
 
-  /** `semantics` 속성만 끼운 흐름 하나로 올린 지오메트리. 지오메트리에 속성이 없으면 예외를 던진다 */
-  geometry(geometry: Geometry, semantics: readonly AttributeName[]): GpuGeometry {
+  /**
+   * `semantics` 속성만 끼운 흐름 하나로 올린 지오메트리. 지오메트리에 속성이 없으면 예외를 던진다.
+   * `lines`면 삼각형의 변을 `line-list`로 그리는 색인을 따로 올린다 (편집기 와이어 렌더 모드, `wireframeIndex`)
+   */
+  geometry(geometry: Geometry, semantics: readonly AttributeName[], lines = false): GpuGeometry {
     let byKey = this.geometries.get(geometry);
     if (!byKey) this.geometries.set(geometry, (byKey = new Map()));
-    const key = semantics.join(',');
+    const key = lines ? `${semantics.join(',')}|lines` : semantics.join(',');
     let entry = byKey.get(key);
     if (!entry || entry.version !== geometry.version) {
       if (entry) destroyGeometry(entry.gpu);
-      entry = { version: geometry.version, gpu: this.upload(geometry, semantics), lastFrame: this.frame };
+      entry = { version: geometry.version, gpu: this.upload(geometry, semantics, lines), lastFrame: this.frame };
       byKey.set(key, entry);
     }
     entry.lastFrame = this.frame;
@@ -126,20 +129,20 @@ export class GeometryBuffers {
     this.instances.clear();
   }
 
-  private upload(geometry: Geometry, semantics: readonly AttributeName[]): GpuGeometry {
+  private upload(geometry: Geometry, semantics: readonly AttributeName[], lines: boolean): GpuGeometry {
     for (const name of semantics) {
       if (!geometry.hasAttribute(name)) throw new Error(`지오메트리 ${geometry.label || '(이름 없음)'}에 ${name} 속성이 없습니다`);
     }
     const [stream] = geometry.vertexStreams([semantics]);
     const label = geometry.label || 'geometry';
-    const index = geometry.index;
+    const index = lines ? wireframeIndex(geometry) : geometry.index;
     const desc: VertexBufferDesc = { stride: stream.stride, attributes: stream.attributes as VertexBufferDesc['attributes'] };
     return {
       vertices: this.gpu.bufferWithData(BufferUsage.VERTEX, stream.data, `${label} vertices`),
-      index: index ? this.gpu.bufferWithData(BufferUsage.INDEX, index, `${label} indices`) : null,
-      indexFormat: geometry.indexFormat,
-      count: geometry.drawCount,
-      topology: geometry.topology,
+      index: index ? this.gpu.bufferWithData(BufferUsage.INDEX, index, `${label} ${lines ? 'wire ' : ''}indices`) : null,
+      indexFormat: index instanceof Uint32Array ? 'uint32' : 'uint16',
+      count: index ? index.length : geometry.vertexCount,
+      topology: lines ? 'line-list' : geometry.topology,
       stream: desc,
       streamKey: describe(desc),
     };

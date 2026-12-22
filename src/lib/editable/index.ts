@@ -20,6 +20,7 @@ import type { RigPose } from './rig';
 import type { EditSculpt } from './sculpt';
 
 export * from './camera';
+export * from './debugLight';
 export * from './gizmo';
 export * from './pick';
 export * from './place';

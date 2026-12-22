@@ -1,3 +1,4 @@
+import { ScenePicker } from '../../../../lib/editable/gpu/scenePicker';
 import { findAssetUrl } from '../../../../lib/assets/assetUrl';
 import type { Bounds } from '../../../../lib/editable/pick';
 import { poseMatrix } from '../../../../lib/editable/pose';
@@ -78,7 +79,7 @@ const ORIGINAL = 'sceneModelMaterial';
 /**
  * 씬 실행기의 gpu 길 장면 (docs/content/scenes.md "두 그리기 길", 포팅 단계 6). three 길 `SceneLayer`와 같은 바닥·오브젝트(기본 도형, 공용 소품, 모델 파일)·재질을
  * scene 데이터로 짓는다. 오브젝트를 더하고 빼는 것은 실행기의 `SceneObjects`가 같은 꼴(`SceneObjectView`)로 부른다.
- * 빛은 실행기가 낸 프레임 환경(해·하늘·땅)을 그대로 받는다. 편집기(오브젝트 고르기·편집)는 three 길뿐이다.
+ * 빛은 실행기가 낸 프레임 환경(해·하늘·땅)을 그대로 받는다. 편집기 고르기는 scene 노드 광선(`ScenePicker`, 포팅 단계 7)이다.
  */
 export class SceneGpuScene implements SceneObjectView {
   readonly scene = new Scene('scene');
@@ -91,6 +92,7 @@ export class SceneGpuScene implements SceneObjectView {
   private readonly fixed = new Map<string, Material>();
   private readonly models = new Map<string, Promise<LoadedModel>>();
   private tickets = 0;
+  private readonly picker = new ScenePicker();
 
   constructor(
     private readonly render: RenderContext,
@@ -255,6 +257,12 @@ export class SceneGpuScene implements SceneObjectView {
   }
 
   /** 편집기 표시 상자: 자세를 뺀 제 좌표의 상자와 월드 행렬 */
+  /** 화면 한 점(NDC)에 보이는 오브젝트 id를 앞에서 뒤로 (편집기, three 길 `SceneLayer.pick`). 바닥이 앞을 가리면 거기서 멈춘다 */
+  pick(ndcX: number, ndcY: number, limit: number, viewProjection: readonly number[] | null): string[] {
+    const targets = [...this.meshes].map(([id, { root }]) => ({ id, node: root }));
+    return this.picker.pick(this.scene, targets, viewProjection, ndcX, ndcY, limit);
+  }
+
   bounds(id: string): Bounds | null {
     const found = this.meshes.get(id);
     if (!found) return null;

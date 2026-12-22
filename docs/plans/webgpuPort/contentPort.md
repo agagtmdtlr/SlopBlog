@@ -29,7 +29,7 @@
 
 **spheres.** 30만 개(구 임포스터 + 도형 6가지 인스턴싱)를 CPU 격자로 컬링해 보이는 것만 인스턴스 버퍼 앞쪽에 모으는 틀을 그대로 옮겼다. 컬링 코드(`lib/culling`)는 두 길이 같이 쓰고, gpu 길은 칸 순서로 미리 끼운 인스턴스 칸을 `InstanceSet.data`에 옮긴다. 구는 사각형 하나에 광선-구 교차와 조각 깊이(`frag_depth`), 재질 표(툰·PBR·절차 무늬)와 거리 안개는 WGSL 한 조각으로 두 타입이 같이 쓴다. 새로 필요했던 것: 인스턴스 자유 값 의미 둘(`instanceTag` 2·`instanceData1` 4, 자리 14·15). 한 칸 바이트(구 24B·도형 40B)를 three 길과 같게 하려고 sRGB 바이트 셋과 재질 번호를 f32 정수로 묶어 넘긴다. 비교는 시작 자리(들판 전체)와 들판 안쪽 두 곳이고, 안쪽의 최대 148은 화소보다 작은 개체 몇 개의 가장자리다. 홀로그램 들판(`holo`)은 아직 three 길뿐이다. 다른 콘텐츠 gpu 번들이 2KB쯤 늘었는데(기차 104.8KB → 106.6KB) 공용 지오메트리·셰이더 덩이가 콘텐츠 사이에서 다시 나뉜 몫이다.
 
-**planet.** 땅·바다는 공용 PBR에 콘텐츠 막을 단 재질 타입(`planet.ground`·`planet.sea`, `pbrCoatMaterial`, [../../lib/shading/wgsl.md](../../lib/shading/wgsl.md) "콘텐츠 막")이고, 붓 조각은 보로노이 조각(`voronoi`, 행성이 제 조각으로 등록한다)과 높이 그림·붓결 그림을 읽는다. 소품·숲·구름은 공용 PBR 메시와 인스턴스다. 새로 필요했던 것: 값 그림(`DataTexture`·`GpuDataTexture`, 반정밀도 높이 그림과 밉 달린 붓결 그림, [../../lib/texture.md](../../lib/texture.md) "값 그림"), three 없는 지형 메시·높이 그림(`lib/heightField/terrainData.ts`)과 소품 모양(`lib/props/shapes.ts`), 해 그림자의 `distance`·`softness`와 바뀔 때만 다시 그리기(`redraw: 'changed'`, [../../lib/render.md](../../lib/render.md) "그림자"). 편집기(지형 붓·오브젝트 모드)는 아직 three 길뿐이다.
+**planet.** 땅·바다는 공용 PBR에 콘텐츠 막을 단 재질 타입(`planet.ground`·`planet.sea`, `pbrCoatMaterial`, [../../lib/shading/wgsl.md](../../lib/shading/wgsl.md) "콘텐츠 막")이고, 붓 조각은 보로노이 조각(`voronoi`, 행성이 제 조각으로 등록한다)과 높이 그림·붓결 그림을 읽는다. 소품·숲·구름은 공용 PBR 메시와 인스턴스다. 새로 필요했던 것: 값 그림(`DataTexture`·`GpuDataTexture`, 반정밀도 높이 그림과 밉 달린 붓결 그림, [../../lib/texture.md](../../lib/texture.md) "값 그림"), three 없는 지형 메시·높이 그림(`lib/heightField/terrainData.ts`)과 소품 모양(`lib/props/shapes.ts`), 해 그림자의 `distance`·`softness`와 바뀔 때만 다시 그리기(`redraw: 'changed'`, [../../lib/render.md](../../lib/render.md) "그림자"). 편집기(지형 붓·오브젝트 모드)는 단계 7에서 gpu 길에도 이었다.
 
 처음 비교는 평균 2.5/255·8 넘는 픽셀 16%였다. 나눠 끄며 찾은 것:
 
@@ -52,7 +52,7 @@
 
 처음 비교부터 표의 값이었다: 시작 자리, 손 흔들며 입 벌린 자세, 얼굴 가까이 셋 모두 최대 차이 1~2/255. 뼈 번호를 실수로 바꾸기 전에는 한 흐름에 정수·실수 배열을 섞을 수 없어 캐릭터가 빠졌다 (평균 3.5). 다른 콘텐츠 gpu 번들은 0.9KB쯤 늘었다 (머리의 뼈 읽기, 뼈 버퍼). 재질 WGSL 736벌(뼈 흐름 포함)은 Tint와 naga로 컴파일된다.
 
-**scenes.** 편집기에서 만든 씬을 그리는 실행기를 옮겼다. 새 그림 기능은 없다: 기본 도형은 `lib/geometry`, 공용 소품은 행성 때 만든 `propParts`, 모델 파일은 Sponza·소시지 때 만든 glTF 읽기를 쓴다. Sponza에 있던 glTF 그림 풀기를 `lib/gltf`의 `gltfTextures`·`decodeImage`로 옮겨 씬 실행기와 함께 쓴다. 두 길이 같은 `SceneObjectView` 꼴이라 오브젝트 더하기·빼기·속성(`SceneObjects`)은 그대로다. 편집기는 three 길뿐이다.
+**scenes.** 편집기에서 만든 씬을 그리는 실행기를 옮겼다. 새 그림 기능은 없다: 기본 도형은 `lib/geometry`, 공용 소품은 행성 때 만든 `propParts`, 모델 파일은 Sponza·소시지 때 만든 glTF 읽기를 쓴다. Sponza에 있던 glTF 그림 풀기를 `lib/gltf`의 `gltfTextures`·`decodeImage`로 옮겨 씬 실행기와 함께 쓴다. 두 길이 같은 `SceneObjectView` 꼴이라 오브젝트 더하기·빼기·속성(`SceneObjects`)은 그대로다. 편집기는 단계 7에서 gpu 길에도 이었다.
 
 저장된 씬 파일이 아직 없어 확인 도구가 시험 씬을 짓는다 (기본 도형 여섯, 집·소나무·바위, 씬 재질 둘, 그림을 뺀 소시지 의자). 처음 비교부터 표의 값이었다. 소시지 gpu 번들은 1.2KB 늘었다 (glTF 그림 풀기가 같은 조각에 들었다). 다른 콘텐츠는 그대로다.
 

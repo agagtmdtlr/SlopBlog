@@ -35,6 +35,7 @@ export { polyhedronGeometry, tetrahedronGeometry, octahedronGeometry, icosahedro
 export { roundedBoxGeometry, type RoundedBoxOptions } from './builders/roundedBox';
 export { tubeGeometry, type TubeOptions } from './builders/tube';
 export { edgesGeometry } from './builders/edges';
+export { wireframeIndex } from './wireframe';
 export { shapeGeometry, extrudeGeometry, type ExtrudeOptions } from './builders/shape';
 export { Curve, Curve2, Curve3, type CurveVector, type FrenetFrames } from './curves/curve';
 export {

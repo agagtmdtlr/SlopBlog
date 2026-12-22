@@ -15,11 +15,12 @@ import { abs, float, frontFacing, mix, normalView, normalWorldGeometry, select, 
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial, type Node, type Renderer } from 'three/webgpu';
 import { srgbToLinear } from '../../shading/node/color';
 import { PBR_CLAY } from '../../shading/styles/pbr/pbrMaterial';
-import type { Vec3 } from '../pick';
 import type { RenderMode } from '..';
-import { debugLightColor, planDebugDraw, type DebugMaterial } from './debugPlan';
+import { debugLightColor, type DebugLight } from '../debugLight';
+import { planDebugDraw, type DebugMaterial } from './debugPlan';
 
-export { debugLightColor, planDebugDraw, type DebugDraw } from './debugPlan';
+export { planDebugDraw, type DebugDraw } from './debugPlan';
+export { debugLightColor, type DebugLight } from '../debugLight';
 
 /**
  * 편집기 렌더 모드의 그리기 (개발 서버에서만, docs/tools/editor.md "렌더 모드"). 콘텐츠가 실제 화면 대신 부른다.
@@ -31,19 +32,6 @@ export { debugLightColor, planDebugDraw, type DebugDraw } from './debugPlan';
  *
  * 정점을 셰이더에서 옮기는 재질(`positionNode`)은 그 노드를 새 재질에 넘겨 같은 모양으로 그린다. 정점 단계를 통째로 쓰는 재질(`vertexNode`)은 숨긴다.
  */
-
-/** 광원 표시 하나 (월드). 공 하나와, 방향이 있으면 빛이 나가는 쪽으로 선 하나 */
-export interface DebugLight {
-  readonly position: Vec3;
-  /** 빛이 나가는 방향 (단위 벡터). 없으면 공만 */
-  readonly direction?: Vec3;
-  /** 빛 색 (선형, 세기 포함). 표시는 가장 큰 성분을 1로 맞춘 색이다 */
-  readonly color: Vec3;
-  /** 공 반지름 (월드) */
-  readonly radius: number;
-  /** 선 길이 (월드). 없으면 반지름의 8배 */
-  readonly length?: number;
-}
 
 export interface DebugView {
   /** 이 모드로 장면을 캔버스에 그린다. `lights`는 광원 보기에서만 그린다 */
