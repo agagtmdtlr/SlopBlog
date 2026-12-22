@@ -58,7 +58,7 @@ fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) 
   var base = mix(surface.base, DIRT, dirt);
   base = mix(base, RUST, rust);
   base = mix(base, mossColor(p), moss);
-  return CoatSurface(base, mix(surface.roughness, 0.95, max(moss, rust * 0.6)), surface.metallic);
+  return CoatSurface(base, mix(surface.roughness, 0.95, max(moss, rust * 0.6)), surface.metallic, surface.normal);
 }`,
 });
 
@@ -74,7 +74,7 @@ fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) 
   let moss = ragged(max(up, low), noise) * material.moss;
   var base = surface.base * mix(0.72, 1.12, fbm3(world * 21.0));
   base = mix(base, mossColor(world), moss);
-  return CoatSurface(base, mix(surface.roughness, 0.95, moss), surface.metallic);
+  return CoatSurface(base, mix(surface.roughness, 0.95, moss), surface.metallic, surface.normal);
 }`,
 });
 

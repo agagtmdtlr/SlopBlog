@@ -31,10 +31,29 @@ describe('붓결 그림', () => {
     expect(columnGap(size - 1, 0)).toBeLessThan(inside * 2.5);
   });
 
-  it('RGBA 픽셀은 네 채널이 같은 값이고 불투명하다', () => {
-    const pixels = drawBrushStrokeMap(16, 3);
-    expect(pixels.length).toBe(16 * 16 * 4);
-    expect(pixels[0]).toBe(pixels[1]);
+  it('R은 붓결 값, G·B는 두께 기울기(평균이 평평)이고 불투명하다', () => {
+    const pixels = drawBrushStrokeMap(size, 7);
+    expect(pixels.length).toBe(size * size * 4);
+    let clipped = 0;
+    for (const channel of [1, 2]) {
+      let sum = 0;
+      for (let k = 0; k < size * size; k++) {
+        const slope = pixels[k * 4 + channel] - 128;
+        sum += slope;
+        if (Math.abs(slope) === 127) clipped++;
+      }
+      // 이어 붙는 그림이라 기울기를 다 더하면 0이다 (밉맵 끝에서 평평해진다)
+      expect(Math.abs(sum / (size * size))).toBeLessThan(1);
+    }
+    expect(clipped / (size * size)).toBeLessThan(0.02);
+    // 털이 가로로 흘러 세로 기울기가 가로 기울기보다 크다
+    const energy = (channel: number) => {
+      let sum = 0;
+      for (let k = 0; k < size * size; k++) sum += Math.abs(pixels[k * 4 + channel] - 128);
+      return sum;
+    };
+    expect(energy(2)).toBeGreaterThan(energy(1) * 1.3);
+    expect(pixels[0]).toBe(Math.round(values[0] * 255));
     expect(pixels[3]).toBe(255);
   });
 });

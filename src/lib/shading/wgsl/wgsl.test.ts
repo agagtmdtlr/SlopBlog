@@ -110,7 +110,7 @@ describe('콘텐츠 막 PBR (pbrCoatMaterial)', () => {
       name: 'test.coat',
       params: [{ name: 'tint', type: 'vec3f', default: [1, 0, 0] }],
       textures: [{ name: 'pattern' }],
-      coat: 'fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface {\n  return CoatSurface(surface.base * material.tint, surface.roughness, surface.metallic);\n}',
+      coat: 'fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface {\n  return CoatSurface(surface.base * material.tint, surface.roughness, surface.metallic, surface.normal);\n}',
     });
     expect(coat.params.map((p) => p.name).slice(-1)).toEqual(['tint']);
     expect(coat.params.length).toBe(PBR_MATERIAL.params.length + 1);
