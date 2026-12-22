@@ -9,7 +9,7 @@ A static TypeScript web app that draws its 3D with WebGPU. Picking a 3D scene on
 **Deployed at:** <https://agagtmdtlr.github.io/SlopBlog/>
 
 - The main page's content list is `src/content/home/contents.json`, and entries most recently refreshed (`updated`) come first. Entries with `hidden: true` are left off the main page but still open by address.
-- Controls are keyboard and mouse in a PC browser only; there are no touch controls. The main page also opens on phones and is measured against a 30fps mobile target.
+- Content is controlled by keyboard and mouse in a PC browser only. The main page also works by touch on phones and is measured against a 30fps mobile target.
 - Play records (scores and progress) are stored in the browser's IndexedDB (`src/lib/save/`). There is no server-side storage.
 - Requires a browser with WebGPU support (recent Chrome or Edge, Safari 26 or later, and others). Without WebGPU only a notice is shown; the main page alone opens without graphics.
 
@@ -23,7 +23,7 @@ A static TypeScript web app that draws its 3D with WebGPU. Picking a 3D scene on
 | Assets | Cloudflare R2 (see "Assets on Cloudflare R2" below) |
 | Deployment | When a change lands on `main`, GitHub Actions runs the asset check (`assets:check`), tests and build, then publishes to GitHub Pages |
 
-There is one runtime dependency, `@dimforge/rapier3d` (three.js was removed in the December 2026 WebGPU port). Rapier is imported only from `src/lib/rapier/`.
+There is one runtime dependency, `@dimforge/rapier3d`.
 
 ### Graphics
 
@@ -50,8 +50,10 @@ More (in Korean): [rendering](docs/engine/rendering.md) · [shading](docs/lib/sh
 |---|---|
 | `?content=<id>` | Open content directly |
 | `?profile=0` / `?profile` | Debug panel (on by default) off / back on |
+| `?look` | Open the look value panel on the deployed site |
 | `?retro=off` | Drop main page retro post |
-| `?post=off` | Drop main page post (title card only) |
+| `?post=off` | Drop post on the main page (title card stays) and some content |
+| `?batch=off` | Turn off static batching on the main page |
 | `?cache=off` / `clear` / `on` | Resource cache off / clear / on in dev server |
 
 ## Content structure
@@ -80,6 +82,7 @@ flowchart LR
 | `src/content/<scene>/` | One scene: world, scene building and WGSL material types (`graphics/gpu/`) |
 | `src/lib/` | Shared modules: camera, physics, shading engine and post-processing (`shading/`), profiler, and more |
 | `src/editor/`, `src/layout/` | Dev-only editor (not in the deployed build) |
+| `tools/` | Command tools: editor launch, task workflow, assets, tests |
 | `docs/` | Rules and architecture per feature |
 
 New scenes follow "새 콘텐츠 추가 절차" in [docs/engine/architecture.md](docs/engine/architecture.md); shaders follow [docs/lib/shading.md](docs/lib/shading.md) (both in Korean).
@@ -112,15 +115,22 @@ An editor attached only to the dev server lets you change values while watching 
 | What it changes | How to open | Saved to |
 |---|---|---|
 | Shader, post-processing and material values | `npm run edit [content]` | Save button → `tuning.json` |
-| Object placement and the main camera | Objects tab of the same editor | Automatically → `layout.json` |
-| Preview of an open PR | `npm run demo -- <PR number>` | Nothing (same build as the site, no editor) |
+| Object placement and the main camera | Object window of the same editor | Save button → `layout.json` |
+| Terrain | `npm run sculpt` | Save button → `terrain.json` |
+
+To look at the same build as the site, without the editor:
+
+| What to see | How to open |
+|---|---|
+| The current folder (including unpublished editor values) | `npm run view` |
+| An open PR | `npm run demo -- <PR number>` |
 
 | Scope of the change | Server | How it reaches `main` |
 |---|---|---|
 | Value files only | Original folder (`main`) | **main에 반영** (publish to main) button at the bottom of the editor |
 | Code as well | Task worktree (`--topic <topic>`) | PR (`npm run task:pr`) |
 
-More: [docs/dev/environments.md](docs/dev/environments.md) (ports, shortcut `npm run launch:shortcut`, PR preview) · [docs/tools/editor.md](docs/tools/editor.md) (usage, publish to main) · [docs/tools/abstractView.md](docs/tools/abstractView.md) (graphics and abstract views)
+More: [docs/dev/environments.md](docs/dev/environments.md) (ports, shortcut `npm run launch:shortcut`, build view, PR preview) · [docs/tools/editor.md](docs/tools/editor.md) (usage, publish to main) · [docs/tools/abstractView.md](docs/tools/abstractView.md) (graphics and abstract views)
 
 ## Parallel work with agents
 
@@ -128,7 +138,7 @@ Several agent sessions work at the same time. No session pushes to `main` direct
 
 ```mermaid
 flowchart LR
-    local["Local session<br/>task:start → worktree"] -- "task:pr" --> pr
+    local["Local session<br/>worktree"] -- "task:pr" --> pr
     cloud["Cloud session<br/>claude/ branch"] -- "push, PR" --> pr
     pr["PR workflow pr.yml<br/>merge onto latest main → check → push"] -- "conflict or failure" --> back["Session resolves with task:sync and retries"]
     pr -- "passes" --> main["main"]
@@ -138,7 +148,7 @@ flowchart LR
 
 | Session | Branch and place | How it lands | Procedure |
 |---|---|---|---|
-| Local (owner's PC) | `feature/…`, `fix/…`, `docs/…`, worktree `../GameBlog-wt/<topic>` | `npm run task:pr` | [workflow.md](docs/dev/workflow.md) · [workflow/pr.md](docs/dev/workflow/pr.md) |
+| Local (owner's PC) | `worktree-…`, `feature/…`, `fix/…`, `docs/…`, worktree `.claude/worktrees/<name>` | `npm run task:pr` | [workflow.md](docs/dev/workflow.md) · [workflow/pr.md](docs/dev/workflow/pr.md) |
 | Cloud (Claude Code on the web) | `claude/<topic>` | Push, then a PR. A non-draft PR merges by itself once checks pass | [cloud.md](docs/dev/cloud.md) |
 
 Hotspots that several sessions edit are covered in [docs/rules.md](docs/rules.md) "병렬 작업" (parallel work), and the merge drivers that resolve conflicts in [docs/dev/workflow/internals.md](docs/dev/workflow/internals.md) "핫스팟과 병합 드라이버" (hotspots and merge drivers), both in Korean. [CLAUDE.md](CLAUDE.md) has the whole flow.

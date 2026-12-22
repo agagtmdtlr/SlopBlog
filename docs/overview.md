@@ -2,7 +2,7 @@
 
 무엇을 만드는지, 무엇으로 만드는지, 어디에 무엇이 있는지 적는 지도다. 기능별 세부는 [README.md](README.md) 색인의 문서에 있다.
 
-- **기준:** main `9121f7a` (2026-12-17)
+- **기준:** main `34a0d35` (2026-12-23)
 - **공개 사이트:** <https://agagtmdtlr.github.io/SlopBlog/>
 - **관리:** 폴더 지도, 명령, 테스트 프로젝트, 공용 한계가 바뀌면 같은 변경에서 고친다. 콘텐츠 하나의 세부는 그 콘텐츠 문서에만 적는다.
 
@@ -13,18 +13,18 @@
 - **메인 페이지:** 해 질 녘 방의 책상 3D 장면. CRT 모니터와 휴대용 게임기에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([content/home.md](content/home.md)).
 - **콘텐츠 (`?content=<id>`):** 잔디가 바람에 눕는 초원([content/meadow.md](content/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판([content/spheres.md](content/spheres.md)), 바닥의 홀로그래피 천을 구기고 펴는 씬([content/holo.md](content/holo.md)), Crytek Sponza를 PBR로 둘러보는 씬([content/sponza.md](content/sponza.md)), 소시지 캐릭터를 돌려 보고 노는 공간([content/sausage.md](content/sausage.md)), Rapier로 상자를 쌓고 공을 던지는 시험([content/boxStack.md](content/boxStack.md)), 스타일 재질 아홉 가지를 늘어놓은 재질 격자([content/materials.md](content/materials.md)), 돌·풀·버섯과 한 몸이 된 게임기([content/overgrown.md](content/overgrown.md)), 붓으로 땅을 빚는 작은 구 행성([content/planet.md](content/planet.md)), 3D 벡터 필드를 타고 흐르는 빛 파티클([content/flowField.md](content/flowField.md)), 편집기에서 만드는 데이터 씬([content/scenes.md](content/scenes.md)). 지운 콘텐츠는 [content/removed.md](content/removed.md).
 - **새 콘텐츠:** 씬이든 게임이든 실행 틀 위의 콘텐츠 하나로 더한다 ([engine/architecture.md](engine/architecture.md)).
-- **지원 환경:** 조작은 PC 브라우저의 키보드·마우스 전용이고 터치 조작은 없다 (2026-12-12 사용자 결정, [engine/input.md](engine/input.md)). 메인 페이지는 휴대폰에서도 열고 성능을 잰다 (아래 "공용 한계"의 성능). WebGPU가 없으면 안내 화면 (메인 페이지만 그래픽 없이 연다).
+- **지원 환경:** 콘텐츠 조작은 PC 브라우저의 키보드·마우스 전용이다 (2026-12-12 사용자 결정, [engine/input.md](engine/input.md)). 메인 페이지는 휴대폰에서 터치로도 쓰고 성능을 잰다 (아래 "공용 한계"의 성능). WebGPU가 없으면 안내 화면 (메인 페이지만 그래픽 없이 연다).
 
 ## 기술 구성
 
 | 항목 | 내용 |
 |---|---|
-| 그래픽스 | WebGPU를 직접 부른다 (그래픽 라이브러리 없음, three.js는 2026-12-22 WebGPU 포팅 단계 8에 지웠다). gpu 층 `lib/gpu/`, render 층 `lib/render/`, scene 데이터 `lib/scene/` 등으로 나뉘고 셰이더는 WGSL로 쓴다. 층마다 맡는 일은 [engine/rendering.md](engine/rendering.md) "층과 맡는 일". 공용 셰이더와 후처리는 `lib/shading/` ([lib/shading/wgsl.md](lib/shading/wgsl.md), [lib/screenPass.md](lib/screenPass.md)) |
+| 그래픽스 | WebGPU를 직접 부른다 (그래픽 라이브러리 없음). gpu 층 `lib/gpu/`, render 층 `lib/render/`, scene 데이터 `lib/scene/` 등으로 나뉘고 셰이더는 WGSL로 쓴다. 층마다 맡는 일은 [engine/rendering.md](engine/rendering.md) "층과 맡는 일". 공용 셰이더와 후처리는 `lib/shading/` ([lib/shading/wgsl.md](lib/shading/wgsl.md), [lib/screenPass.md](lib/screenPass.md)) |
 | 물리 | 강체 물리 엔진 Rapier(WASM), 쓰는 콘텐츠만 내려받는다 ([lib/rapier.md](lib/rapier.md)) |
 | 개발 도구 | TypeScript, Vite, Vitest. 편집기 패널은 lil-gui (npm 개발 의존성, 개발 서버에서만) |
 | 리소스 | 그림·모델·영상은 git이 아니라 Cloudflare R2에 두고 `assets/manifest.json`으로 부른다 ([tools/assets.md](tools/assets.md)) |
 | 기록 | 이 기기의 IndexedDB ([lib/save.md](lib/save.md)) |
-| 배포 | `main`에 반영되면 GitHub Actions(`deploy.yml`)가 검사·빌드 뒤 GitHub Pages에 올린다. 클라우드 PR은 `pr.yml`이 검사·병합·배포한다 ([dev/cloud.md](dev/cloud.md)) |
+| 배포 | `main`에 반영되면 GitHub Actions(`deploy.yml`)가 검사·빌드 뒤 GitHub Pages에 올린다. PR은 로컬·클라우드 모두 `pr.yml`이 검사·병합·배포한다 ([dev/workflow/pr.md](dev/workflow/pr.md)) |
 
 ## 명령
 
@@ -33,9 +33,10 @@
 ```bash
 npm run dev                     # 개발 서버. 인자 없이 치면 vite 기본 포트 5173 (편집기 주소는 &edit 또는 ` 키)
 npm run edit                    # 편집기 시작 화면(씬 목록)을 서버(25173)와 함께 연다. 이름을 주면 그 콘텐츠
-npm run launch                  # 바로가기가 부르는 것. 편집기 씬 목록을 전용 창으로 열기 (launch:shortcut은 편집·PR 보기·빌드 보기 바로가기를 만든다)
+npm run launch                  # 바로가기가 부르는 것. 편집기 씬 목록을 전용 창으로 열기 (launch:shortcut은 편집·지형 편집·PR 보기·빌드 보기 바로가기를 만든다)
+npm run sculpt                  # 작은 행성을 편집기의 지형 도구로 열기
 npm run view                    # 이 폴더를 배포본과 같은 빌드로 띄우기 (localhost:4173)
-npm run demo -- [PR 번호]       # 열린 PR을 빌드해 편집기 없이 보기 (4173, 번호가 없으면 가장 최근 PR)
+npm run demo -- [PR 번호]       # 열린 PR을 빌드해 편집기 없이 보기 (4173, 번호가 없으면 가장 최근 PR). --edit를 붙이면 편집기로 (25181)
 npm test                        # 테스트 전부
 npm run test:only <이름…>       # 테스트 프로젝트 몇 개만 (이름 없이 치면 목록)
 npm run test:gpu                # 실제 WebGPU(Dawn)로 셰이더 컴파일·기록값 픽셀 비교 (준비: docs/lib/render/post.md "확인")
@@ -55,13 +56,14 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 | `src/runtime/` | 실행 틀: 프레임 고리, 놀이 상태, 원시 입력, 고정 간격, 렌더러, 조작·화면 모듈. 어떤 콘텐츠가 있는지 모른다 ([engine/architecture.md](engine/architecture.md)) |
 | `src/content/` | 콘텐츠: `home/`(메인 페이지), `meadow/`, `spheres/`, `holo/`, `sponza/`, `box-stack/`, `sausage/`, `materials/`, `overgrown/`, `planet/`, `flow-field/`, `scenes/`(편집기에서 만든 씬 파일과 씬 실행기). 등록부 `index.ts` |
 | `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `heightField/`, `vectorField/`, `particles/`, `profiler/`, `culling/`, `cloth/`, `assets/`, `save/`, `storage/`, `resourceCache/`, `ransomText/`, `titleCard/`, `character/`, `camera/`, `physics/`, `rapier/`, `math/`, `tv/`, `linkMap/`, `contentFrame/`, `handheld/`, `gpu/`(gpu 층), `render/`(render 층), `scene/`·`geometry/`·`texture/`·`gltf/`(scene 데이터) |
+| `src/lib/props/`, `sceneFile/`, `lookPanel/` | 그 밖의 공용 모듈: 공용 소품 ([lib/props.md](lib/props.md)), 편집기 씬 파일 읽기 ([content/scenes.md](content/scenes.md)), 배포 룩 패널 ([tools/lookPanel.md](tools/lookPanel.md)) |
 | `src/editorMain.ts`, `editor.html` | 편집기 시작 화면(씬 목록)의 입구, 개발 전용 ([tools/editor/sceneList.md](tools/editor/sceneList.md)) |
 | `src/editor/` | 셰이더·오브젝트 편집기, 개발 전용 ([tools/editor.md](tools/editor.md)) |
 | `src/layout/` | 편집기의 추상화 보기, 개발 전용 ([tools/abstractView.md](tools/abstractView.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 ([rules.md](rules.md)의 "구조") |
 | `assets/` | 리소스 목록 `manifest.json`과 명령 안내 ([assets/README.md](../assets/README.md)) |
-| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 빌드 보기, 미리 보기 자리), `docs/`(문서 절 읽기·코드 지도), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장·main에 반영), `version/`(사이트 버전명), `gpu/`(포팅 번들 크기 표), `blender/`, `sponza/` |
-| `.github/workflows/` | `deploy.yml`(main 검사·빌드·배포), `pr.yml`(클라우드 PR 검사·병합) |
+| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 빌드 보기, 미리 보기 자리), `docs/`(문서 절 읽기·코드 지도), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장·main에 반영), `version/`(사이트 버전명), `gpu/`(실제 GPU 시험 `test:gpu`, 번들 크기 표), `textures/`(그림 리소스를 그리는 스크립트), `blender/`, `sponza/` |
+| `.github/workflows/` | `deploy.yml`(main 검사·빌드·배포), `pr.yml`(PR 검사·병합·배포 부르기) |
 | `.claude/` | Claude Code 설정: 가드 훅(`settings.json`), 미리 보기 서버 설정(`launch.json`), 스킬 `land`·`pr`·`new-content`·`perf`·`tuning-page` ([dev/reading.md](dev/reading.md)) |
 | `docs/` | 문서. [README.md](README.md) 색인부터 본다 |
 
@@ -79,7 +81,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 
 - 콘텐츠 프로젝트는 `tools/test/projects.mjs`가 `src/content/`의 폴더에서 만든다. 콘텐츠 폴더를 더하면 프로젝트도 저절로 생긴다.
 - `test:only`는 모르는 이름을 받으면 목록을 보여 주고 실패한다.
-- 렌더러, 입력, UI, `runtime/app.ts`, 그래픽 등록(`graphics/`)은 단위 테스트가 없다. 렌더링이 바뀌면 브라우저로 본다 ([rules.md](rules.md)의 "완료 조건").
+- 입력, UI, `runtime/app.ts`는 단위 테스트가 없다. 셰이더 컴파일과 픽셀은 `npm run test:gpu`(CI에서는 돌지 않는다)로 보고, 렌더링이 바뀌면 브라우저로도 본다 ([rules.md](rules.md)의 "완료 조건").
 
 ## 공용 한계
 
