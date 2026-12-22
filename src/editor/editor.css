@@ -654,8 +654,10 @@
 }
 
 .te .te-mode {
-  flex: 1;
+  flex: 1 0 auto;
   height: 28px;
+  padding: 0 4px;
+  white-space: nowrap;
 }
 
 /* 맨 위 한 줄 (docs/tools/editor/panel.md "패널 배치"): 씬 메뉴, 접기 */
@@ -834,21 +836,74 @@
   display: none;
 }
 
-.te:not(.te-mode-objects) .te-objects,
-.te.te-mode-objects .te-find,
-.te.te-mode-objects .te-page-list,
-.te.te-mode-sculpt .te-find,
-.te.te-mode-sculpt .te-page-list,
-.te.te-mode-objects .te-head,
-.te.te-mode-objects .te-meta,
-.te.te-mode-objects .te-sound,
-.te.te-mode-objects .te-body,
-.te:not(.te-mode-sculpt) .te-sculpt,
-.te.te-mode-sculpt .te-head,
-.te.te-mode-sculpt .te-meta,
-.te.te-mode-sculpt .te-sound,
-.te.te-mode-sculpt .te-body {
+/* 패널 가운데: 고른 오브젝트, 경계, 값 페이지, 지형 붓. 탭에 맞는 것만 보인다 */
+.te-main,
+.te-pages {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.te:not(.te-mode-objects):not(.te-mode-split) .te-objects,
+.te:not(.te-mode-split) .te-divider,
+.te.te-mode-objects .te-pages,
+.te.te-mode-sculpt .te-pages,
+.te:not(.te-mode-sculpt) .te-sculpt {
   display: none;
+}
+
+/* 함께 탭: 위는 고른 오브젝트, 아래는 셰이더 값. 고른 것의 값을 맨 위에 두고 카메라 줄은 그 아래로 내린다 */
+.te-mode-split .te-objects {
+  flex: 0 0 var(--te-split);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.te-mode-split .te-objects > * {
+  flex: none;
+}
+
+.te-mode-split .te-object-info {
+  order: -1;
+  margin: 0 0 10px;
+  padding: 0 0 10px;
+  border-top: none;
+  border-bottom: 1px solid var(--te-line);
+}
+
+/* 바꿀 칸이 먼저 보이게 id·상자 크기와 도움말은 오브젝트 탭에만 둔다 */
+.te-mode-split .te-objects .te-object-facts,
+.te-mode-split .te-objects .te-chain-help {
+  display: none;
+}
+
+.te-mode-split .te-object-title {
+  display: block;
+  margin-bottom: 6px;
+}
+
+/* 칸이 낮으니 페이지 목록은 값 칸보다 넓어지지 않는다 */
+.te-mode-split .te-page-list {
+  flex: none;
+  max-height: 30%;
+}
+
+.te-divider {
+  flex: none;
+  height: 7px;
+  border-top: 1px solid var(--te-line);
+  border-bottom: 1px solid var(--te-line);
+  background: var(--te-surface);
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.te-divider:hover,
+.te-divider:focus-visible {
+  background: var(--te-accent);
+  outline: none;
 }
 
 /* 지형 탭: 붓 고르기, 반경·세기·단단함 막대, 자동 저장 줄 */

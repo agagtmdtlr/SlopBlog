@@ -24,7 +24,7 @@ import { ObjectsView } from './objectsView';
 import { SculptView } from './sculptView';
 import { UndoHistory, type UndoChange } from './undo';
 import { ViewBar } from './viewBar';
-import { autoStep, displayColor, initialPage, insertWhereValid, matchesAll, moveItem, searchTokens, stepPage, storedColor, type SceneChoice } from './state';
+import { autoStep, clampSplitRatio, displayColor, initialPage, insertWhereValid, matchesAll, moveItem, searchTokens, SPLIT_RATIO, stepPage, storedColor, type SceneChoice } from './state';
 import {
   applySnapshot,
   coverCrop,
@@ -109,8 +109,13 @@ const button = (className: string, text: string, title: string, onClick: () => v
 };
 
 /** 편집기 모드: 셰이더 값(지금까지의 패널), 오브젝트 고르기, 소리, 지형 붓 (docs/tools/editor.md) */
-export type EditorMode = 'shader' | 'objects' | 'sound' | 'sculpt';
+export type EditorMode = 'split' | 'shader' | 'objects' | 'sound' | 'sculpt';
 /** 셰이더 페이지를 넘기지 않는 모드 (오브젝트·지형) */
+/** 마지막에 고른 탭이 함께 탭이었는지 (이 브라우저에 기억) */
+const SPLIT_KEY = storageKey('gameblog.tuningEditor.split');
+/** 함께 탭에서 위 칸의 몫 (이 브라우저에 기억) */
+const SPLIT_RATIO_KEY = storageKey('gameblog.tuningEditor.splitRatio');
+
 const isPageless = (mode: EditorMode) => mode === 'objects' || mode === 'sculpt';
 
 /**
@@ -252,6 +257,7 @@ export class EditorPanel {
   private renderScene: EditRenderModes | null = null;
   private readonly shotButtons: HTMLButtonElement[] = [];
   private readonly modes = el('nav', 'te-modes');
+  private readonly splitTab: HTMLButtonElement;
   private readonly shaderTab: HTMLButtonElement;
   private readonly objectTab: HTMLButtonElement;
   private readonly soundTab: HTMLButtonElement;
@@ -267,8 +273,13 @@ export class EditorPanel {
   private readonly stopPreviews: () => void;
   private readonly objects: ObjectsView;
   private modeValue: EditorMode = 'shader';
-  /** 탭마다 마지막에 보던 페이지 */
-  private readonly lastPages: Partial<Record<EditorMode, string>> = {};
+  /** 마지막에 보던 셰이더 페이지와 소리 페이지 */
+  private readonly lastPages: { shader?: string; sound?: string } = {};
+  /** 패널 가운데: 고른 오브젝트, 경계, 값 페이지, 지형 붓. 함께 탭에서는 앞의 셋이 위아래로 나온다 */
+  private readonly main = el('div', 'te-main');
+  private readonly pages = el('div', 'te-pages');
+  private readonly divider = el('div', 'te-divider');
+  private splitRatio = clampSplitRatio(Number.parseFloat(storage()?.getItem(SPLIT_RATIO_KEY) ?? ''));
   /** 주소로 열 때 바란 모드·오브젝트. 편집 장면이 나중에 올라와도(메인 페이지) 그때 맞춘다. */
   private wantedMode: EditorMode | null = null;
   private wantedObject: string | null = null;
@@ -309,12 +320,14 @@ export class EditorPanel {
   ) {
     this.root.setAttribute('aria-label', '편집기');
     this.buildScenes(scenes);
-    this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.setMode('shader'));
-    this.objectTab = button('te-mode', '오브젝트', '화면이나 목록에서 오브젝트를 고른다', () => this.setMode('objects'));
-    this.soundTab = button('te-mode', '소리', '소리 값 페이지', () => this.setMode('sound'));
-    this.sculptTab = button('te-mode', '지형', '붓으로 땅 높낮이를 고친다', () => this.setMode('sculpt'));
+    this.splitTab = button('te-mode', '함께', '', () => this.chooseMode('split'));
+    this.splitTab.disabled = true;
+    this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.chooseMode('shader'));
+    this.objectTab = button('te-mode', '오브젝트', '화면이나 목록에서 오브젝트를 고른다', () => this.chooseMode('objects'));
+    this.soundTab = button('te-mode', '소리', '소리 값 페이지', () => this.chooseMode('sound'));
+    this.sculptTab = button('te-mode', '지형', '붓으로 땅 높낮이를 고친다', () => this.chooseMode('sculpt'));
     this.sculptTab.disabled = true;
-    this.modes.append(this.shaderTab, this.objectTab, this.soundTab, this.sculptTab);
+    this.modes.append(this.splitTab, this.shaderTab, this.objectTab, this.soundTab, this.sculptTab);
     this.autoPlay.type = 'checkbox';
     this.autoPlay.checked = true;
     this.soundRow.hidden = true;
@@ -329,7 +342,7 @@ export class EditorPanel {
       () => this.tuning,
       (dragging) => (this.action = dragging ? ++this.actions : undefined),
       (page) => {
-        this.setMode('shader');
+        if (this.modeValue !== 'split') this.setMode('shader');
         this.show(page);
       },
       (action) => this.recordEdit(action),
@@ -441,7 +454,10 @@ export class EditorPanel {
     // 바닥은 늘 보이는 한 줄과 상태 글뿐이다. 부딪힘·최신 받기는 생길 때만, 서랍은 ⋯로 연다 (docs/tools/editor.md "패널 배치")
     this.foot.append(this.conflictBox, this.behindRow, this.drawer, this.footBar, this.status);
 
-    this.root.append(el('div', 'te-resizer'), this.bar, ...(this.newScene ? [this.newScene.root] : []), this.leaveRow, this.modes, this.viewNote, this.find, this.pageList, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.sculpt.root, this.foot);
+    this.root.append(el('div', 'te-resizer'), this.bar, ...(this.newScene ? [this.newScene.root] : []), this.leaveRow, this.modes, this.main, this.foot);
+    this.pages.append(this.viewNote, this.find, this.pageList, this.head, this.meta, this.soundRow, this.body);
+    this.main.append(this.objects.root, this.divider, this.pages, this.sculpt.root);
+    this.setupDivider();
     this.renderModes();
     this.setView('graphics');
     window.addEventListener('beforeunload', this.onBeforeUnload);
@@ -588,7 +604,7 @@ export class EditorPanel {
     this.soundTab.disabled = sounds.length === 0;
     this.soundTab.title = sounds.length > 0 ? '소리 값 페이지' : '이 콘텐츠에는 편집할 소리가 없다';
     // 주소나 앞에 보던 페이지가 소리 페이지면 소리 탭으로 연다
-    if (!isPageless(this.modeValue)) this.modeValue = this.wanted !== null && sounds.includes(this.wanted) ? 'sound' : 'shader';
+    if (!isPageless(this.modeValue) && this.modeValue !== 'split') this.modeValue = this.wanted !== null && sounds.includes(this.wanted) ? 'sound' : 'shader';
     this.renderModes();
     this.renderJump();
     this.renderLookPaste();
@@ -641,11 +657,15 @@ export class EditorPanel {
     if (scene && this.objects.selection) this.wantedObject = null;
     this.objectTab.disabled = !scene;
     this.objectTab.title = scene ? '화면이나 목록에서 오브젝트를 고른다' : '이 콘텐츠는 아직 오브젝트를 올리지 않았다';
-    if (!scene && this.modeValue === 'objects') {
+    this.splitTab.disabled = !scene;
+    this.splitTab.title = scene ? '고른 오브젝트와 셰이더 값을 위아래로 함께 본다' : '이 콘텐츠는 아직 오브젝트를 올리지 않았다';
+    const wanted = this.wantedMode;
+    if (!scene && this.editsObjects) {
+      const left = this.modeValue;
       this.setMode('shader');
-      this.wantedMode = 'objects';
-    } else if (scene && this.wantedMode === 'objects' && this.modeValue !== 'objects') {
-      this.setMode('objects');
+      this.wantedMode = left;
+    } else if (scene && (wanted === 'objects' || wanted === 'split') && this.modeValue !== wanted) {
+      this.setMode(wanted);
     }
     // 지형 탭: 덮는 장면(추상화 보기)에는 땅이 없다
     const sculpt = scene?.sculpt ?? null;
@@ -703,53 +723,108 @@ export class EditorPanel {
     return renderModePages(shaderPageIds(this.tuning), mode, this.renderScene?.lightPages);
   }
 
+  /** 오브젝트 편집이 켜져 있는지: 겹 캔버스·하이라키·자유 카메라와 그 단축키가 돈다 (오브젝트 탭과 함께 탭) */
+  private get editsObjects(): boolean {
+    return this.modeValue === 'objects' || this.modeValue === 'split';
+  }
+
+  /** 탭을 눌러 고른다. 함께 탭을 골랐는지를 기억해 다음에 그 탭으로 연다 */
+  private chooseMode(mode: EditorMode): void {
+    storage()?.setItem(SPLIT_KEY, mode === 'split' ? '1' : '0');
+    this.setMode(mode);
+  }
+
+  /** 주소에 탭이 없을 때: 마지막에 함께 탭을 골랐으면 그 탭으로 연다. 소리 페이지로 연 주소는 그대로 둔다 */
+  restoreMode(): void {
+    if (this.modeValue === 'shader' && storage()?.getItem(SPLIT_KEY) === '1') this.setMode('split');
+  }
+
+  /** 함께 탭의 두 칸 사이 경계: 끌거나 위아래 화살표로 몫을 바꾼다 */
+  private setupDivider(): void {
+    const { divider } = this;
+    const apply = (ratio: number) => {
+      this.splitRatio = clampSplitRatio(ratio);
+      this.main.style.setProperty('--te-split', `${this.splitRatio * 100}%`);
+      divider.setAttribute('aria-valuenow', String(Math.round(this.splitRatio * 100)));
+    };
+    const keep = () => storage()?.setItem(SPLIT_RATIO_KEY, String(this.splitRatio));
+    divider.tabIndex = 0;
+    divider.title = '끌어서 두 칸의 높이를 바꾼다';
+    divider.setAttribute('role', 'separator');
+    divider.setAttribute('aria-orientation', 'horizontal');
+    divider.setAttribute('aria-label', '오브젝트와 셰이더 칸의 경계');
+    divider.setAttribute('aria-valuemin', String(SPLIT_RATIO.min * 100));
+    divider.setAttribute('aria-valuemax', String(SPLIT_RATIO.max * 100));
+    divider.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      divider.setPointerCapture(event.pointerId);
+    });
+    divider.addEventListener('pointermove', (event) => {
+      if (!divider.hasPointerCapture(event.pointerId)) return;
+      const box = this.main.getBoundingClientRect();
+      apply((event.clientY - box.top) / box.height);
+    });
+    divider.addEventListener('lostpointercapture', keep);
+    divider.addEventListener('keydown', (event) => {
+      const step = event.key === 'ArrowUp' ? -0.05 : event.key === 'ArrowDown' ? 0.05 : 0;
+      if (step === 0) return;
+      event.preventDefault();
+      apply(this.splitRatio + step);
+      keep();
+    });
+    apply(this.splitRatio);
+  }
+
   setMode(mode: EditorMode): void {
     this.wantedMode = mode;
-    if (mode === 'objects' && this.objectTab.disabled) mode = 'shader';
+    if ((mode === 'objects' || mode === 'split') && this.objectTab.disabled) mode = 'shader';
     if (mode === 'sound' && this.soundTab.disabled) mode = 'shader';
     if (mode === 'sculpt' && this.sculptTab.disabled) mode = 'shader';
     const last = this.pageId;
-    if (last && !isPageless(this.modeValue)) this.lastPages[this.modeValue] = last;
+    if (last && !isPageless(this.modeValue)) this.lastPages[this.modeValue === 'sound' ? 'sound' : 'shader'] = last;
     this.modeValue = mode;
     this.renderModes();
-    // 셰이더와 소리는 넘기는 페이지가 다르다: 그 탭에서 마지막에 보던 페이지로 간다
+    // 셰이더(함께 탭도)와 소리는 넘기는 페이지가 다르다: 그 탭에서 마지막에 보던 페이지로 간다
     const ids = this.pageIds();
     if (!isPageless(mode) && this.tuning && (!last || !ids.includes(last))) {
       this.renderJump();
-      this.show(initialPage(ids, this.lastPages[mode] ?? null));
+      this.show(initialPage(ids, this.lastPages[mode === 'sound' ? 'sound' : 'shader'] ?? null));
     } else this.renderSound();
-    this.objects.setActive(mode === 'objects');
+    // 오브젝트 탭과 함께 탭 사이에서는 켜진 채라 자유 카메라가 그대로다
+    this.objects.setActive(this.editsObjects);
     this.sculpt.setActive(mode === 'sculpt');
     this.onPageChange(this.page);
   }
 
   /** 오브젝트 모드에서 끌어 바꿀 것 (W·E·R). 오브젝트 모드가 아니면 `false` */
   setPlaceTool(tool: PlaceTool): boolean {
-    if (this.modeValue !== 'objects') return false;
+    if (!this.editsObjects) return false;
     this.objects.setTool(tool);
     return true;
   }
 
   /** 오브젝트 모드에서 고른 것을 복제(Ctrl+D)하거나 지운다(Delete). 장면이 받지 않으면 `false` */
   editObject(what: 'duplicate' | 'remove'): boolean {
-    if (this.modeValue !== 'objects') return false;
+    if (!this.editsObjects) return false;
     return this.objects.editSelected(what);
   }
 
   /** 오브젝트 모드의 카메라 키 (F 고른 것 보기, 자유 카메라 날기)와 지형 탭의 붓 키 (1~4, [ ]). 받았으면 `true` */
   cameraKey(event: KeyboardEvent, down: boolean): boolean {
     if (this.modeValue === 'sculpt') return this.sculpt.key(event, down);
-    return this.modeValue === 'objects' && this.objects.cameraKey(event, down);
+    return this.editsObjects && this.objects.cameraKey(event, down);
   }
 
   /** 오브젝트 모드에서 고르기를 푼다 (Esc). 풀 것이 있었으면 `true` */
   clearSelection(): boolean {
-    if (this.modeValue !== 'objects' || this.objects.selection === null) return false;
+    if (!this.editsObjects || this.objects.selection === null) return false;
     this.objects.select(null);
     return true;
   }
 
   private renderModes(): void {
+    this.root.classList.toggle('te-mode-split', this.modeValue === 'split');
+    this.splitTab.classList.toggle('te-on', this.modeValue === 'split');
     this.root.classList.toggle('te-mode-objects', this.modeValue === 'objects');
     this.shaderTab.classList.toggle('te-on', this.modeValue === 'shader');
     this.objectTab.classList.toggle('te-on', this.modeValue === 'objects');
