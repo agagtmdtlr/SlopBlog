@@ -10,6 +10,7 @@
 - 개체 30만 개가 한 변 1400 정육면체에 놓인다. 75%는 성운처럼 뭉친 무리 90개(무리마다 팔레트 색 하나), 나머지는 흩어진 흰 것. 작은 것이 더 많다.
 - 절반은 도형(정육면체, 토러스, 원뿔, 원기둥, 팔면체, 토러스 매듭)이고 제 축으로 천천히 돈다. 개체마다 재질이 하나 붙는다: 툰, 유광·무광 플라스틱, 솔질한 금속, 크롬, 금, 나무, 돌, 도자기 흙.
 - 중력·충돌 없이 난다: 마우스 보기, W·S 바라보는 쪽 앞뒤, A·D 옆, E·Q 곧장 위·아래, Shift 빠르게 (공용 `lib/camera/flyCamera.ts`의 `FLY`). 공간 바깥 +Z에서 가운데를 보고 시작한다.
+- 포인터를 대면 그 둘레 개체가 벌어지고, 움직이면 물살처럼 딸려 흐르다 제자리로 돌아온다 (2026-12-22 사용자 요청, 아래 "포인터 반응").
 - 클릭하면 포인터가 가리키는 자리에서 새 개체 3천 개가 사방으로 터져 나와 멈춘 뒤 들판에 남는다 (2026-12-22 사용자 요청, 아래 "클릭 폭발").
 - 시야 밖 개체는 격자 칸 단위로 걸러 그리지 않는다 ([culling.md](../lib/culling.md)).
 - 디버그 보기: 따로 패널을 띄우지 않고 공용 디버그 패널([profiler/debugPanel.md](../lib/profiler/debugPanel.md))에 `CULL` 줄(컬링 켬·끔과 시간, 전체·층·모양별 그린 수 / 전체 수, 칸 안·걸침·밖)을 적고 `scene` 줄에 `culling` 단추를 올린다. `C` 키로도 컬링을 켜고 끈다. 패널이 기본이라 배포 사이트에도 뜬다. 숨기기는 패널의 접기(`F3`는 없앴다, 2026-12-21).
@@ -18,9 +19,10 @@
 
 | 자리 | 하는 일 |
 |---|---|
-| `tuning.ts`, `tuning.json` | `environment`(빛, 안개, 시야 끝·시야각), `sphere`(툰 단계, 가장자리 빛, 무늬 크기), `materials`(재질 비중), `field`(수, 씨앗, 공간, 무리, 반지름, 도형 몫, 색, 컬링 칸), `burst`(클릭 폭발의 수·거리·시간·터지는 자리·남겨 두는 수). `materials`·`field`는 바꾸면 다시 뿌린다(`spinMax`만 바로 보인다) |
+| `tuning.ts`, `tuning.json` | `environment`(빛, 안개, 시야 끝·시야각), `sphere`(툰 단계, 가장자리 빛, 무늬 크기), `materials`(재질 비중), `field`(수, 씨앗, 공간, 무리, 반지름, 도형 몫, 색, 컬링 칸), `wake`(포인터 반응의 폭·벌어짐·흐름·시간), `burst`(클릭 폭발의 수·거리·시간·터지는 자리·남겨 두는 수). `materials`·`field`는 바꾸면 다시 뿌린다(`spinMax`만 바로 보인다) |
 | `index.ts`, `field.ts` | 씬 정의·조명 / 튜닝 → 배치 값(`fieldSpec`), 구·도형 나누기(`splitField`). 홀로그램 들판과 함께 쓴다 |
 | `objects/sphereField.ts` | 모양 목록 `SHAPE_KINDS`(0이 구), 뿌리기 `buildSphereField`(같은 값이면 같은 배치) |
+| `objects/wake.ts` | 포인터 반응: 포인터 방향과 물살 토막 `PointerWake`. 개체를 옮기는 것은 `fieldTypes.ts`의 `fieldWake` |
 | `objects/burst.ts`, `objects/aim.ts`, `aimDot.ts` | 클릭 폭발로 생긴 개체 `BurstPool` / 누른 자리의 방향과 처음 닿는 개체 / 잠긴 포인터의 조준점 |
 | `objects/materials.ts` | `FIELD_MATERIALS`(공용 프리셋, 무리 색 몫 `tint`, 바래 보이는 프리셋의 `base`). 배치와 다른 난수 줄이라 비중을 바꿔도 자리·모양은 그대로다 |
 | `graphics/gpu/fieldTypes.ts` | 구·도형 재질 타입(WGSL): 임포스터 구 `spheres.sphere`(카메라를 보는 사각형에 픽셀마다 광선-구 교차로 면·법선·깊이 `frag_depth`), 인스턴싱 도형 `spheres.shape`(자기 Y축으로 돈 뒤 처음 자세). 음영 갈래(`FieldShaderLook`의 `fieldShade`)를 끼워 타입을 만든다(`fieldMaterialTypes`). 구체 들판 갈래는 개체별 재질 표(툰 또는 공용 PBR + 절차 무늬), 마감은 톤 매핑 → sRGB 거리 안개 |
@@ -28,6 +30,14 @@
 | `graphics/cullView.ts`, `debugPanel.ts` | 구·도형이 함께 쓰는 컬링 행렬·통계, 폭발 개체 고르기 `BurstCull` / 공용 패널에 올리는 줄·단추(`SpheresDebug`) |
 
 개발 콘솔: `__content.spheres.stats`, `__content.shapes.stats`, `.culling = false`, `__content.camera`.
+
+## 포인터 반응
+
+- **포인터:** 잠겨 있으면 화면 가운데(시점을 돌리는 것이 곧 쓸기다), 아니면 커서 자리다. 그 방향의 광선 둘레가 거리와 상관없이 화면에서 같은 크기로 반응한다.
+- **상태:** `PointerWake`가 고정 걸음에서 포인터 방향을 조금 늦게 따라가고(`hover`), 쓸고 간 자리를 토막 16개로 남긴다. 토막은 차올랐다 `seconds`에 걸쳐 잦아든다. 개체마다의 상태는 없다. 일시 정지하면 함께 멈춘다.
+- **옮기기:** 정점 셰이더(`fieldWake`)가 개체 가운데를 옮긴다. 벌어짐은 한가운데에서 0이라 포인터가 개체를 지나가도 튀지 않는다. 큰 개체는 덜 움직인다.
+- **컬링:** CPU 컬링은 옮긴 자리를 모른다. 토막이 살아 있는 동안(`flowing`)만 컬링 시야를 `limit`만큼 넓혀 화면 밖에서 흘러드는 개체를 넣는다. 그동안 `CULL` 줄의 그린 수가 늘어난다. 벌어짐은 포인터 바깥쪽으로만 밀어 넓히지 않아도 된다.
+- 클릭 폭발의 자리는 밀리기 전 자리로 고른다 (`nearestHit`). 홀로그램 들판에는 없다 (`SpheresGpuScene`에 `PointerWake`를 넘기지 않으면 셰이더 값이 0이라 제자리에 있다).
 
 ## 클릭 폭발
 

@@ -3,6 +3,7 @@ import { FlyCamera } from '../../lib/camera/flyCamera';
 import { fieldSpec, splitField } from './field';
 import { aimDirection, nearestHit } from './objects/aim';
 import { BurstPool } from './objects/burst';
+import { PointerWake, WAKE_SEGMENTS, WAKE_STRIDE } from './objects/wake';
 import { MESH_SHAPE_KINDS, buildSphereField } from './objects/sphereField';
 import { SPHERES_TUNING } from './tuning';
 
@@ -196,6 +197,64 @@ describe('클릭 폭발', () => {
     expect(nearestHit(bounds, 4, [0, 0, 0], [0, 0, -1], 100)).toBeCloseTo(19, 5);
     expect(nearestHit(bounds, 4, [0, 0, 0], [0, 0, -1], 15)).toBeNull();
     expect(nearestHit(bounds, 4, [0, 0, 0], [0, 1, 0], 100)).toBeNull();
+  });
+});
+
+describe('포인터 반응', () => {
+  const at = (yaw: number) => [Math.sin(yaw), 0, -Math.cos(yaw)] as const;
+  const sweep = (wake: PointerWake, from: number, to: number, seconds: number) => {
+    const n = Math.round(seconds * 120);
+    for (let i = 1; i <= n; i++) wake.step(1 / 120, [0, 0, 0], at(from + ((to - from) * i) / n), 2);
+  };
+  const strengths = (wake: PointerWake) => Array.from({ length: WAKE_SEGMENTS }, (_, i) => wake.segments[i * WAKE_STRIDE + 3]);
+
+  it('대고 있으면 벌어지기만 하고, 움직이면 물살이 남았다가 잦아든다', () => {
+    const wake = new PointerWake();
+    sweep(wake, 0.3, 0.3, 1.5);
+    expect(wake.hover[0]).toBeCloseTo(Math.sin(0.3), 5);
+    expect(wake.hover[3]).toBeGreaterThan(0.95);
+    expect(wake.flowing).toBe(false);
+    sweep(wake, 0.3, 1, 0.5);
+    expect(wake.flowing).toBe(true);
+    expect(Math.max(...strengths(wake))).toBeGreaterThan(0.3);
+    sweep(wake, 1, 1, 3);
+    expect(wake.flowing).toBe(false);
+    expect(Math.max(...strengths(wake))).toBe(0);
+    for (let i = 0; i < 240; i++) wake.step(1 / 120, [0, 0, 0], null, 2);
+    expect(wake.hover[3]).toBeLessThan(0.01);
+  });
+
+  it('세기는 튀지 않고, 자리를 돌려 쓸 때도 이미 잦아든 토막만 바꾼다', () => {
+    const wake = new PointerWake();
+    let before = strengths(wake);
+    for (let i = 0; i < 1200; i++) {
+      wake.step(1 / 120, [0, 0, 0], at(Math.sin(i / 40)), 2);
+      const now = strengths(wake);
+      for (let k = 0; k < WAKE_SEGMENTS; k++) expect(Math.abs(now[k] - before[k])).toBeLessThan(0.05);
+      before = now;
+    }
+  });
+
+  it('흐르는 동안에만 컬링 시야를 넓힌다', async () => {
+    const { cullMatrix } = await import('./graphics/cullView');
+    const view = new FlyCamera([0, 0, 0]).view(1, 70, 450);
+    const canvas = { clientWidth: 160, clientHeight: 90 } as HTMLCanvasElement;
+    const wake = new PointerWake();
+    sweep(wake, 0, 0, 0.5);
+    expect(cullMatrix(view, canvas, wake)).toEqual(cullMatrix(view, canvas));
+    sweep(wake, 0, 0.5, 0.5);
+    const wide = cullMatrix(view, canvas, wake);
+    const plain = cullMatrix(view, canvas);
+    expect(wide[0]).toBeLessThan(plain[0]);
+    expect(wide[5]).toBeLessThan(plain[5]);
+  });
+
+  it('셰이더의 토막 자리가 `PointerWake`의 값과 같은 크기다', async () => {
+    const { SHAPE_MATERIAL, SPHERE_MATERIAL } = await import('./graphics/gpu/fieldTypes');
+    for (const type of [SPHERE_MATERIAL, SHAPE_MATERIAL]) {
+      const slot = type.params.find((p) => p.name === 'wakeSegments');
+      expect((slot?.count ?? 0) * 4).toBe(new PointerWake().segments.length);
+    }
   });
 });
 

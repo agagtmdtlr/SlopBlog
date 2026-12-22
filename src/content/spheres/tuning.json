@@ -35,6 +35,13 @@
     "scatterColor": [0.86, 0.86, 0.92],
     "cellSize": 64
   },
+  "wake": {
+    "radius": 0.3,
+    "spread": 6,
+    "flow": 2.6,
+    "seconds": 2,
+    "limit": 0.3
+  },
   "burst": {
     "count": 3000,
     "reach": 45,

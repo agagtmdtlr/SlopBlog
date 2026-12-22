@@ -4,7 +4,7 @@ import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
 import { PointerControls, type Tap } from '../../runtime/controls/pointerControls';
 import { PlayScreen, WALK_SCREEN_TEXT, type PlayScreenText } from '../../runtime/ui/playScreen';
 import { FlyCamera } from '../../lib/camera/flyCamera';
-import { add, scale } from '../../lib/math/math';
+import { add, scale, type Vec3 } from '../../lib/math/math';
 import { AimDot } from './aimDot';
 import type { CullStats } from './graphics/cullView';
 import { SpheresDebug } from './graphics/debugPanel';
@@ -12,11 +12,12 @@ import { fieldSpec, splitField } from './field';
 import { aimDirection, nearestHit } from './objects/aim';
 import { BurstPool } from './objects/burst';
 import { buildSphereField, type SphereField } from './objects/sphereField';
+import { PointerWake } from './objects/wake';
 import { SPHERES_TUNING, TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
   ...WALK_SCREEN_TEXT,
-  ready: ['날아 보세요', '클릭하면 그 자리에서 폭발이 퍼지며 새 개체가 생깁니다.', '시작하기'],
+  ready: ['날아 보세요', '포인터를 움직이면 개체들이 물살처럼 흐르고, 클릭하면 그 자리에서 폭발이 퍼지며 새 개체가 생깁니다.', '시작하기'],
 };
 
 /** 그릴 것: 배치를 나눈 구와 도형, 클릭 폭발로 생기는 개체 */
@@ -83,6 +84,7 @@ class SpheresContent implements ContentInstance {
   private readonly pointer: PointerControls;
   private readonly canvas: HTMLCanvasElement;
   private field: FieldParts;
+  private readonly wake = new PointerWake();
   private readonly view: FieldView;
   /** 플레이한 시간 (초). 도형이 도는 각을 정한다. */
   private time = 0;
@@ -100,7 +102,7 @@ class SpheresContent implements ContentInstance {
     this.canvas = ctx.canvas;
     graphics.setSkybox(null);
     this.field = buildField();
-    this.view = gpuView(ctx, this.field);
+    this.view = gpuView(ctx, this.field, this.wake);
     // 배치 값을 편집기에서 바꾸면 새로 뿌린다. 도는 빠르기(spinMax)는 다시 뿌리지 않고 다음 프레임에 보인다.
     const scatter = () => {
       this.field = buildField();
@@ -110,7 +112,7 @@ class SpheresContent implements ContentInstance {
     ctx.own(SPHERES_TUNING.onChange(({ key }) => key === 'capacity' && scatter(), 'burst'));
     // 재질 비중을 바꾸면 재질만 다시 고른다 (자리·모양은 같은 난수라 그대로).
     ctx.own(SPHERES_TUNING.onChange(scatter, 'materials'));
-    this.debug = { camera: this.camera, ...this.view.debug };
+    this.debug = { camera: this.camera, wake: this.wake, ...this.view.debug };
     this.panel = ctx.own(new SpheresDebug(
       () => ({ spheres: this.view.sphereStats, shapes: this.view.shapeStats, perShape: this.view.perShape(), culling: this.view.culling }),
       (on) => {
@@ -131,23 +133,30 @@ class SpheresContent implements ContentInstance {
     this.camera.fixedStep(dt);
     this.time += dt;
     this.field.burst.step(dt);
+    const { position } = this.pointer;
+    this.wake.step(dt, this.camera.position, position && this.aim(position), TUNED.wake.seconds);
+  }
+
+  /** 화면의 한 점이 가리키는 월드 방향 */
+  private aim(at: Tap): Vec3 {
+    const { fovDegrees, far } = TUNED.environment;
+    const aspect = Math.max(1, this.canvas.clientWidth) / Math.max(1, this.canvas.clientHeight);
+    return aimDirection(this.camera.view(1, fovDegrees, far), at.x, at.y, aspect);
   }
 
   /** 누른 자리의 개체에서 터뜨린다. 개체가 없으면 그 방향의 허공에서 터뜨린다 */
   private explodeAt(tap: Tap): void {
     const { spheres, shapes, burst } = this.field;
-    const { fovDegrees, far } = TUNED.environment;
     const { aimDistance, aimReach } = TUNED.burst;
-    const view = this.camera.view(1, fovDegrees, far);
-    const aspect = Math.max(1, this.canvas.clientWidth) / Math.max(1, this.canvas.clientHeight);
-    const direction = aimDirection(view, tap.x, tap.y, aspect);
+    const eye = this.camera.position;
+    const direction = this.aim(tap);
     const hits = [
-      nearestHit(spheres.bounds, spheres.kinds.length, view.position, direction, aimReach),
-      nearestHit(shapes.bounds, shapes.kinds.length, view.position, direction, aimReach),
-      nearestHit(burst.field.bounds, burst.count, view.position, direction, aimReach),
+      nearestHit(spheres.bounds, spheres.kinds.length, eye, direction, aimReach),
+      nearestHit(shapes.bounds, shapes.kinds.length, eye, direction, aimReach),
+      nearestHit(burst.field.bounds, burst.count, eye, direction, aimReach),
     ].filter((hit) => hit !== null);
     const distance = hits.length > 0 ? Math.min(...hits) : aimDistance;
-    burst.explode(add(view.position, scale(direction, distance)), TUNED.burst);
+    burst.explode(add(eye, scale(direction, distance)), TUNED.burst);
   }
 
   update(): void {
@@ -167,9 +176,9 @@ class SpheresContent implements ContentInstance {
 }
 
 /** gpu 길: scene 데이터 (`SpheresGpuScene`) */
-function gpuView(ctx: RuntimeContext, field: FieldParts): FieldView {
+function gpuView(ctx: RuntimeContext, field: FieldParts, wake: PointerWake): FieldView {
   if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('spheres: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
-  const scene = new gpuGraphics.SpheresGpuScene(ctx.graphics.renderContext, ctx.graphics.canvas, field);
+  const scene = new gpuGraphics.SpheresGpuScene(ctx.graphics.renderContext, ctx.graphics.canvas, field, undefined, wake);
   return {
     setField: (next) => scene.setField(next),
     get culling() {

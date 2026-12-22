@@ -1,6 +1,7 @@
 import type { MaterialType } from '../../../../lib/render';
 import type { UniformField } from '../../../../lib/gpu';
 import { materialTable } from '../../objects/materials';
+import { WAKE_SEGMENTS, WAKE_STRIDE } from '../../objects/wake';
 
 /**
  * 구체 들판의 재질 타입 (docs/content/spheres.md "그리기 길"):
@@ -64,10 +65,46 @@ fn fieldShade(id: i32, clusterSrgb: vec3f, n: vec3f, v: vec3f, worldPos: vec3f, 
 }
 `;
 
-/** 구·도형 타입이 늘 받는 재질 값: 도형이 도는 시각(초, 음영 갈래의 물결 시각이기도 하다)과 가장 빠른 각속도 */
-const SPIN_PARAMS: readonly UniformField[] = [
+/** 포인터 반응: 개체 가운데를 옮길 월드 벡터 (docs/content/spheres.md "포인터 반응") */
+const FIELD_WAKE = /* wgsl */ `
+fn fieldWake(center: vec3f, radius: f32) -> vec3f {
+  let width = material.wakeShape.x;
+  let toCenter = center - frame.cameraPosition;
+  let dist = max(length(toCenter), 1e-4);
+  let off = toCenter / dist - material.wakeHover.xyz;
+  let rest = max(1.0 - length(off) / width, 0.0);
+  var moved = off * (rest * rest * material.wakeShape.y * material.wakeHover.w * dist);
+  for (var i = 0; i < ${WAKE_SEGMENTS}; i++) {
+    let head = material.wakeSegments[i * 3];
+    if (head.w <= 0.0) {
+      continue;
+    }
+    let a = material.wakeSegments[i * 3 + 1].xyz;
+    let sweep = material.wakeSegments[i * 3 + 2].xyz - a;
+    let toHere = center - head.xyz;
+    let away = max(length(toHere), 1e-4);
+    let p = toHere / away - a;
+    let t = clamp(dot(p, sweep) / dot(sweep, sweep), 0.0, 1.0);
+    let q = length(p - sweep * t) / width;
+    if (q < 1.0) {
+      let fade = 1.0 - q * q;
+      moved += sweep * (fade * fade * (1.0 - 1.5 * q * q) * head.w * material.wakeShape.z * away);
+    }
+  }
+  moved = moved / (1.0 + radius * 0.15);
+  let ratio = length(moved) / max(material.wakeShape.w * dist, 1e-4);
+  return moved / sqrt(1.0 + ratio * ratio);
+}
+`;
+
+/** 구·도형 타입이 늘 받는 재질 값: 도형이 도는 시각(초, 음영 갈래의 물결 시각이기도 하다)과 가장 빠른 각속도, 포인터 반응 */
+const SHARED_PARAMS: readonly UniformField[] = [
   { name: 'time', type: 'f32', default: 0 },
   { name: 'spinMax', type: 'f32', default: 0 },
+  // 포인터 반응 (objects/wake.ts): (포인터 방향, 세기), (폭, 벌어짐, 흐름, 가장 멀리 옮기는 각), 물살 토막. 안 넣으면 개체가 제자리에 있다
+  { name: 'wakeHover', type: 'vec4f', default: [0, 0, -1, 0] },
+  { name: 'wakeShape', type: 'vec4f', default: [1, 0, 0, 1] },
+  { name: 'wakeSegments', type: 'vec4f', count: (WAKE_SEGMENTS * WAKE_STRIDE) / 4 },
 ];
 
 /** 구체 들판 갈래의 재질 값: 툰 단계·가장자리 빛·무늬 크기 (튜닝 `sphere`) */
@@ -99,24 +136,25 @@ export const FIELD_LOOK_SHADER: FieldShaderLook = { prefix: 'spheres', shading: 
 function sphereType(look: FieldShaderLook): MaterialType {
   return {
   name: `${look.prefix}.sphere`,
-  params: [...SPIN_PARAMS, ...look.params],
+  params: [...SHARED_PARAMS, ...look.params],
   vertex: ['position'],
   state: { cull: 'none' },
-  shader: /* wgsl */ `${FIELD_COMMON}${look.shading}
+  shader: /* wgsl */ `${FIELD_COMMON}${look.shading}${FIELD_WAKE}
 struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) @interpolate(flat) sphere: vec4f,
   @location(2) @interpolate(flat) color: vec3f,
   @location(3) @interpolate(flat) materialId: f32,
+  @location(4) @interpolate(flat) home: vec3f,
 }
 
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
   let s = instanceData(v);
   let tag = instanceTag(v);
-  let center = s.xyz;
   let radius = s.w;
+  let center = s.xyz + fieldWake(s.xyz, radius);
   let toCamera = frame.cameraPosition - center;
   let dist = length(toCamera);
   let forward = toCamera / dist;
@@ -129,7 +167,8 @@ fn vs(v: VertexIn) -> VertexOut {
   var out: VertexOut;
   out.clip = select(frame.viewProjection * vec4f(world, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), dist <= radius * 1.001);
   out.world = world;
-  out.sphere = s;
+  out.sphere = vec4f(center, radius);
+  out.home = s.xyz;
   out.color = unpackSrgb(tag.x);
   out.materialId = tag.y;
   return out;
@@ -154,8 +193,8 @@ fn fs(input: VertexOut) -> SphereOut {
     discard;
   }
   let n = (hit - input.sphere.xyz) / input.sphere.w;
-  // 구는 돌지 않으므로 개체 좌표는 가운데에서 본 자리다. 구마다 옮겨 무늬가 겹치지 않게 한다
-  let localPos = hit - input.sphere.xyz + input.sphere.xyz * 0.37;
+  // 구는 돌지 않으므로 개체 좌표는 가운데에서 본 자리다. 구마다 (밀리기 전 자리로) 옮겨 무늬가 겹치지 않게 한다
+  let localPos = hit - input.sphere.xyz + input.home * 0.37;
   let color = fieldShade(i32(input.materialId + 0.5), input.color, n, -dir, hit, localPos, n);
   var out: SphereOut;
   out.color = fieldFinish(color, t);
@@ -170,9 +209,9 @@ fn fs(input: VertexOut) -> SphereOut {
 function shapeType(look: FieldShaderLook): MaterialType {
   return {
   name: `${look.prefix}.shape`,
-  params: [...SPIN_PARAMS, ...look.params],
+  params: [...SHARED_PARAMS, ...look.params],
   vertex: ['position', 'normal'],
-  shader: /* wgsl */ `${FIELD_COMMON}${look.shading}
+  shader: /* wgsl */ `${FIELD_COMMON}${look.shading}${FIELD_WAKE}
 struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -202,7 +241,7 @@ fn vs(v: VertexIn) -> VertexOut {
   let spin = f32(packed & 255u) / 255.0;
   let angle = material.time * (spin * 2.0 - 1.0) * material.spinMax;
   let normal = vertexNormal(v);
-  let world = offset.xyz + rotateByQuat(rotation, spinY(angle, v.position)) * offset.w;
+  let world = offset.xyz + fieldWake(offset.xyz, offset.w) + rotateByQuat(rotation, spinY(angle, v.position)) * offset.w;
   var out: VertexOut;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   out.world = world;

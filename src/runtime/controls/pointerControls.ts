@@ -28,9 +28,10 @@ const TAP_SLOP = 5;
 export class PointerControls {
   private frame: PointerFrame = { dragX: 0, dragY: 0, wheel: 0, tap: null };
   private active: { id: number; x: number; y: number; moved: number } | null = null;
+  private hover: Tap | null = null;
   private readonly abort = new AbortController();
 
-  constructor(ctx: Pick<RuntimeContext, 'canvas' | 'session'>) {
+  constructor(private readonly ctx: Pick<RuntimeContext, 'canvas' | 'session'>) {
     const { canvas, session } = ctx;
     const signal = this.abort.signal;
     canvas.addEventListener(
@@ -54,6 +55,7 @@ export class PointerControls {
     canvas.addEventListener(
       'pointermove',
       (event) => {
+        this.hover = place(canvas, event);
         const active = this.active;
         if (active?.id !== event.pointerId) return;
         const dx = event.clientX - active.x;
@@ -74,14 +76,11 @@ export class PointerControls {
         if (active?.id !== event.pointerId) return;
         this.active = null;
         if (active.moved > TAP_SLOP || !session.playing) return;
-        const box = canvas.getBoundingClientRect();
-        this.frame.tap = {
-          x: ((event.clientX - box.left) / box.width) * 2 - 1,
-          y: 1 - ((event.clientY - box.top) / box.height) * 2,
-        };
+        this.frame.tap = place(canvas, event);
       },
       { signal },
     );
+    canvas.addEventListener('pointerleave', () => (this.hover = null), { signal });
     canvas.addEventListener('pointercancel', () => (this.active = null), { signal });
     canvas.addEventListener(
       'wheel',
@@ -91,6 +90,11 @@ export class PointerControls {
       },
       { signal, passive: false },
     );
+  }
+
+  /** 포인터가 지금 가리키는 자리 (잠겨 있으면 화면 가운데). 캔버스 밖이거나 아직 움직인 적이 없으면 `null` */
+  get position(): Tap | null {
+    return document.pointerLockElement === this.ctx.canvas ? { x: 0, y: 0 } : this.hover;
   }
 
   /** 이번 프레임의 조작. 읽으면 비운다 */
@@ -103,4 +107,13 @@ export class PointerControls {
   dispose(): void {
     this.abort.abort();
   }
+}
+
+/** 포인터 이벤트가 난 자리를 정규 장치 좌표로 */
+function place(canvas: HTMLCanvasElement, event: PointerEvent): Tap {
+  const box = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - box.left) / box.width) * 2 - 1,
+    y: 1 - ((event.clientY - box.top) / box.height) * 2,
+  };
 }
