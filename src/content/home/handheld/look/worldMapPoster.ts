@@ -30,7 +30,7 @@ import { newCanvas, FONT_STACKS } from '../../canvasArt';
  * (저녁빛 청록 바다와 바닷가를 따라 겹겹이 그은 물결선, 겨자·테라코타·모래·올리브 계열의 따뜻한 대륙 색과 옅은 빗금, 경위선, 적도·회귀선 점선,
  * 눈금을 번갈아 칠한 옛 지도 테두리), 서울에서 파리·뉴욕으로 가는 빨간 점선과 핀, 남태평양의 겨자색 나침반,
  * 아래 띠에 70년대풍 줄무늬 노을 해·제목·네 빛깔 줄·축척, 네 귀퉁이 마스킹 테이프.
- * 지도 위쪽에는 꼬마전구 줄과 거기 집게로 단 사진, 오른쪽 끝에 비행기표가 붙는다 (`deskWorldMapDecor.ts`).
+ * 지도 위쪽에는 꼬마전구 줄과 거기 집게로 단 사진, 오른쪽 끝에 비행기표가 붙는다 (`worldMapDecor.ts`).
  * 글자는 모두 영문이다 (2026-12-13 사용자 요청). 가장자리는 노이즈 맵으로 찢어지고 해졌다 (`tearDepth`, 알파로 잘라 벽이 보인다).
  * 방문자 시간대의 대표 도시에 "YOU ARE HERE" 핀을 꽂는다 (`visitorPlace`, 기기 안에서만 읽고 보내지 않는다).
  * 한국에는 주인이 빨간 사인펜으로 친 손글씨 동그라미와 "I'm here!" 낙서가 있다 (`drawHomeDoodle`).
@@ -38,7 +38,7 @@ import { newCanvas, FONT_STACKS } from '../../canvasArt';
  *
  * 포스터는 메시 하나(판, 그리기 호출 1, 그림자 없음, 알파 자르기)이고 테이프로 붙인 귀퉁이 사이가 벽에서 살짝 부푼다. 둘레 소품은 메시 둘을 더한다.
  * 자리: 그룹 원점은 포스터 가운데, x는 벽을 따라 오른쪽(방 안에서 벽을 볼 때), y는 위, 앞면은 +z(방 쪽)다.
- * 창 벽 놓이는 곳(`windowWall`, `deskObjects.ts`)이 그룹을 벽 면에 세운다. 월드 1 = 9cm.
+ * 창 벽 놓이는 곳(`windowWall`, `deskNodes.ts`)이 그룹을 벽 면에 세운다. 월드 1 = 9cm.
  */
 export const WORLD_MAP_POSTER = {
   /** 종이 크기 (약 54 × 36cm) */
@@ -53,7 +53,7 @@ export const WORLD_MAP_POSTER = {
   tear: { min: 4, max: 58, worn: 26, alphaTest: 0.5 },
   /** 지도 틀 바깥 옛 지도 테두리 띠 너비 (px) */
   neatline: 10,
-  /** 꼬마전구 줄에 집게로 단 사진이 덮는 위쪽 띠 (px, 그림 위 끝부터). 방문자 꼬리표는 이보다 아래에 단다 (`deskWorldMapDecor.ts`) */
+  /** 꼬마전구 줄에 집게로 단 사진이 덮는 위쪽 띠 (px, 그림 위 끝부터). 방문자 꼬리표는 이보다 아래에 단다 (`worldMapDecor.ts`) */
   clearTop: 220,
   /** 종이 거칠기, 방 빛(환경 맵) 배율 (창 아래 벽은 창빛이 닿지 않아 벽과 같은 몫보다 조금 더 받는다) */
   roughness: 0.82,
@@ -85,7 +85,7 @@ const ROUTE = '#d9553a';
 /** 70년대풍 노을 줄무늬 (겨자, 주황, 테라코타, 자두) */
 const SUNSET_STRIPES = ['#e9b54a', '#e3864a', '#c9563f', '#86384a'] as const;
 
-/** 세계 지도 포스터 하나 (scene 노드). 자리는 부르는 쪽이 정한다 (창 벽 위, `deskObjects.ts`) */
+/** 세계 지도 포스터 하나 (scene 노드). 자리는 부르는 쪽이 정한다 (창 벽 위, `deskNodes.ts`) */
 export function worldMapNode(): Node {
   const group = new Node('worldMap');
   const material = finishMaterial({

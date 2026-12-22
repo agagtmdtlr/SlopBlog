@@ -2,7 +2,7 @@ import { type Spring, stepSpring } from './cameraShake';
 
 /**
  * 의자 돌리기 (2026-12-14 사용자 요청: 마우스를 드래그해서 의자를 일정 범위 돌릴 수 있게). three.js·DOM 없이 각(라디안)만 낸다.
- * 좌판 위(좌판·등받이·가디건)가 기둥 축으로 돌고 다섯 발 받침은 그대로다. 모양은 `graphics/deskChair.ts`, 누르기 연결은 `graphics/handheldView.ts`.
+ * 좌판 위(좌판·등받이·가디건)가 기둥 축으로 돌고 다섯 발 받침은 그대로다. 모양은 `look/chair.ts`, 누르기 연결은 `graphics/gpu/homeTouch.ts`.
  * docs/content/home/chair.md "돌리기"
  */
 export const CHAIR_SWIVEL = {

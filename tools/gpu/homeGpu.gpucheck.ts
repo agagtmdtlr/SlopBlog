@@ -19,6 +19,10 @@ describe('메인 페이지 gpu 길 장면', () => {
     const errors: unknown[] = [];
     const render = new RenderContext(fake.gpu, { onError: (e) => errors.push(e) });
     const scene = new HomeGpuScene(render, 'GameBlog');
+    // 톤 매핑은 튜닝 `toneMapping`(AgX·노출·채도·대비)을 프레임 uniform으로 잇는다 (three 길 `watchToneMapping` 시험을 옮겼다)
+    const { HOME_TUNING } = await import('../../src/content/home/handheld/tuning');
+    const tone = HOME_TUNING.values.toneMapping;
+    expect(render.tone).toEqual({ kind: 1, exposure: tone.exposure, saturation: tone.saturation, contrast: tone.contrast });
     let stats = render.render(scene.view());
     for (let i = 0; i < 20 && stats.pending > 0; i++) {
       await flush();

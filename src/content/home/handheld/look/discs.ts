@@ -25,7 +25,7 @@ import { deskPlacement, type DeskPlacement } from './placement';
  * 단위: 월드 1 = 9cm (게임기 몸체 너비). 자리는 게임기 가운데 기준 눕힌 판의 x·y다.
  */
 export const DISCS = {
-  // 무더기 가운데(게임기 오른쪽, 잡지 아래쪽 위, 오른쪽 아래로 화면 밖까지 흘러내린다)와 돌린 각은 튜닝 `objects.discs` (`deskPlacement.ts`)
+  // 무더기 가운데(게임기 오른쪽, 잡지 아래쪽 위, 오른쪽 아래로 화면 밖까지 흘러내린다)와 돌린 각은 튜닝 `objects.discs` (`placement.ts`)
   /** 주얼 케이스 (14.2 × 12.5 × 1.0cm): 가로, 세로, 두께, 왼쪽 경첩 너비 */
   caseWidth: 1.58,
   caseDepth: 1.39,

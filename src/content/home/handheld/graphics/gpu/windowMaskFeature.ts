@@ -4,7 +4,7 @@ import type { TextureRef } from '../../../../../lib/scene';
 import { gaussianWeights, type ShadowTriangles } from '../../look/windowMask';
 
 /**
- * 창빛 가림 그림 (gpu 길, three 길 `shaders/windowMask.ts`의 `WindowMaskNodeRenderer`와 같은 차례, docs/content/home/outside.md "창빛 가림 그림"):
+ * 창빛 가림 그림 (docs/content/home/outside.md "창빛 가림 그림"):
  * 1. 그늘 층: 흰 바탕에 커튼 띠(덮어 칠하기)와 잎·가지·움직이는 창짝(곱하기) 삼각형 (`look/windowMask.ts`의 `shadowTriangles`)
  * 2. 가로 가우스 흐림 → 3. 세로 가우스 흐림에 창 구멍 그림(처음 한 번 올린 캔버스)을 곱해 결과에 낸다.
  * 결과는 이름표(`HOME_LIGHT_MASK`)에 걸어 재질의 `LIGHT_MASK` 변형이 `windowMaskMatrix`로 구한 uv를 그대로(WebGPU 줄 차례) 읽는다.

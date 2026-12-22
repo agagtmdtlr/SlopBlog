@@ -126,7 +126,7 @@ export function hosePath(): CatmullRomCurve3 {
   ]);
 }
 
-/** 벽걸이 에어컨 하나 (scene 노드). 자리는 부르는 쪽이 정한다 (뒤 벽, `deskObjects.ts`의 `placeOnWall`). */
+/** 벽걸이 에어컨 하나 (scene 노드). 자리는 부르는 쪽이 정한다 (뒤 벽, `deskNodes.ts`). */
 export function airconNode(): Node {
   const { width, height, cap, bevel, panel, band, display, louver, hose, colors } = AIRCON;
   const lit = { boost: 1, fill: AIRCON.fill };

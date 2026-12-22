@@ -231,12 +231,12 @@ export function repeatTile(tile: Uint8Array, size: number, repeat: number): Uint
 
 /**
  * 면 결 노멀 맵 텍스처 (선형, 반복, 밉맵). `repeat`면 그 수만큼 이어 붙인다: 날염 무늬 그림이 결보다 넓은 자리를 덮는데
- * 공용 PBR은 그림마다 uv를 따로 늘리지 않아, 노멀 맵을 무늬 그림과 같은 넓이로 맞춘다 (`deskCurtain.ts`의 `PRINT`).
+ * 공용 PBR은 그림마다 uv를 따로 늘리지 않아, 노멀 맵을 무늬 그림과 같은 넓이로 맞춘다 (`curtain.ts`의 `PRINT`).
  */
 export function weaveNormalMap(tileMeters: number, source: WeaveSource = weaveField, repeat = 1): DataTexture {
   const one = typeof source === 'function' ? WEAVE.normalSize : source.size;
   const tile = cached(source, { id: 'home/curtain-weave-normal', key: resourceKey(WEAVE, tileMeters, one) }, () => drawWeaveNormals(tileMeters, fieldOf(source)));
   const size = one * repeat;
-  // 선형, 되풀이, 밉맵 (three 길 짝은 `linkThreeDataTexture`가 같은 설정으로 짓는다)
+  // 선형, 되풀이, 밉맵
   return new DataTexture(repeatTile(tile, one, repeat), size, size, 'rgba8unorm', { repeat: true, mipmaps: true, anisotropy: 8, colorSpace: 'linear', label: 'curtainWeave' });
 }

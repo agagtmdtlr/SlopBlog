@@ -32,7 +32,7 @@ export const CHAIR = {
   garment: { scale: 1 / 0.09, sheen: 0.06, neck: 0x8c2c38, rib: 0xc79238, relief: 1, fill: 1.6 },
 } as const;
 
-/** 의자 scene 노드: 받침(`group`)과 그 안에서 z축으로 도는 윗부분(`swivel`). 걸친 옷은 three 길이 불러와 단다 */
+/** 의자 scene 노드: 받침(`group`)과 그 안에서 z축으로 도는 윗부분(`swivel`). 걸친 옷은 `graphics/gpu/homeModels.ts`가 불러와 단다 */
 export interface ChairNodes {
   readonly group: Node;
   readonly swivel: Node;
@@ -40,7 +40,7 @@ export interface ChairNodes {
   readonly pvc: Material;
 }
 
-/** 학생 회전의자 하나 (scene 노드). 자리는 부르는 쪽이 정한다 (방 바닥 위, `deskObjects.ts`) */
+/** 학생 회전의자 하나 (scene 노드). 자리는 부르는 쪽이 정한다 (방 바닥 위, `deskNodes.ts`) */
 export function chairNodes(): ChairNodes {
   const { seat, back, base } = CHAIR;
   // 앞을 보는 면이 창빛을 받지 않아 책상 몸통과 같은 배율로 방 빛을 받는다
@@ -125,7 +125,7 @@ export function chairNodes(): ChairNodes {
 
 /**
  * 부품을 재질마다 한 메시로 합친다 (scene 판): 그리기 호출이 재질 수만큼만 든다 (의자는 받침 1 + 돌아가는 윗부분 5). 부품 자리는 정점에 굽는다.
- * 모두 그림자를 드리운다. 선풍기(`deskFan.ts`)도 쓴다.
+ * 모두 그림자를 드리운다. 선풍기(`fan.ts`)도 쓴다.
  */
 export function mergeByMaterial(parts: Node): Node {
   parts.updateWorld(true);
@@ -156,7 +156,7 @@ function cylinder(radius: number, height: number, material: Material): Mesh {
 export const GARMENT_MODEL = { asset: 'handheld/chair-cardigan', buttons: 'cardigan_buttons' } as const;
 
 /**
- * 가디건 메시 이름 → 재질 값 (니트 그림·노멀 맵, 보풀 광택, 방 빛 배율). three 길 `graphics/deskChair.ts`와 같은 값이다.
+ * 가디건 메시 이름 → 재질 값 (니트 그림·노멀 맵, 보풀 광택, 방 빛 배율).
  * 몸판은 아가일, 고무단·목둘레는 립 니트에 색을 곱한다. 이름이 없는 메시는 몸판(`cardigan`)을 쓴다
  */
 export function garmentFinishes(): Record<'cardigan' | 'cardigan_rib' | 'cardigan_neck', FinishOptions> {

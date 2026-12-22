@@ -22,7 +22,7 @@ export const MAGAZINE = {
   width: 2.33,
   height: 3.1,
   thickness: 0.03,
-  // 책상(바닥) 위 자리는 배치 파일 `layout.json`의 `magazine` (`deskObjects.ts`가 놓는다)
+  // 책상(바닥) 위 자리는 배치 파일 `layout.json`의 `magazine` (`deskNodes.ts`가 놓는다)
   /** 광택 코팅 표지의 거칠기 */
   coverRoughness: 0.3,
   /** 인쇄면 요철 높이 (미터, 굵은 글자·그림 자리가 살짝 도드라진다) */

@@ -5,7 +5,7 @@ import { ROOM, WINDOW } from './room';
 /**
  * 해 질 녘 방 환경 큐브 맵의 방 (three 없음, docs/plans/webgpuPort/homePort.md "빛"): 실제 방(`ROOM`)과 같은 상자를 판 좌표로 만들어 판 기울기만큼 눕힌 것.
  * 벽·천장·바닥 색, 노을 하늘 그림을 비친 창, 뒤 벽의 노을빛 자국, 화면 렌즈의 사선 반사띠 판. 밝기는 선형 값이고 환경 세기 1로 그대로 쓴다.
- * three 길은 이 값으로 장면을 지어 `CubeCamera`로 굽고(`graphics/duskRoom.ts`), gpu 길은 같은 판을 광선으로 찾는 WGSL(`duskEnvironmentWgsl`)로 굽는다.
+ * gpu 길은 이 판을 광선으로 찾는 WGSL(`duskEnvironmentWgsl`)로 굽는다 (`graphics/gpu/duskEnvironment.ts`).
  */
 export const DUSK_ROOM_LIGHT = {
   wall: [0.09, 0.06, 0.065],

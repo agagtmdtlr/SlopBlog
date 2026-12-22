@@ -43,7 +43,6 @@ import {
   edgesGeometry,
   type GeometrySemantic,
 } from '.';
-import { fromThreeGeometry, toThreeGeometry } from './graphics/three';
 
 /** 같은 입력에서 three판과 속성·색인·재질 칸이 같다 (계획 단계 2의 확인 방법). 값은 Float32 반올림 차이만 허용한다 */
 function expectSame(ours: Geometry, theirs: THREE.BufferGeometry, tolerance = 1e-5): void {
@@ -262,20 +261,6 @@ describe('Geometry', () => {
     ours.translate(0, 5, 0);
     expect(ours.version).toBeGreaterThan(before);
     expect(ours.boundingBox.min.y).toBeCloseTo(theirs.boundingBox!.min.y + 5, 5);
-  });
-
-  it('three 짝 맞추기가 값을 그대로 옮긴다 (끼워 넣은 속성 포함)', () => {
-    const three = new THREE.CylinderGeometry(1, 0.5, 2, 7);
-    expectSame(fromThreeGeometry(three), three);
-    expectSame(cylinderGeometry({ radiusTop: 1, radiusBottom: 0.5, height: 2, radialSegments: 7 }), toThreeGeometry(fromThreeGeometry(three)));
-    const interleaved = new THREE.InterleavedBuffer(new Float32Array([0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1]), 5);
-    const source = new THREE.BufferGeometry();
-    source.setAttribute('position', new THREE.InterleavedBufferAttribute(interleaved, 3, 0));
-    source.setAttribute('uv', new THREE.InterleavedBufferAttribute(interleaved, 2, 3));
-    const ours = fromThreeGeometry(source);
-    expect(ours.vertexCount).toBe(3);
-    expect(ours.attribute('uv').get(1, 0)).toBe(1);
-    expect(Array.from(toThreeGeometry(ours).attributes.position.array)).toEqual([0, 0, 0, 1, 0, 0, 0, 1, 0]);
   });
 
   it('색인은 65,535를 넘게 가리키면 32비트', () => {

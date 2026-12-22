@@ -6,13 +6,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export const RESOURCE_SOURCES = [
-  'src/content/home/handheld/graphics/studentDesk.ts',
+  'src/content/home/handheld/look/studentDesk.ts',
   'src/content/home/handheld/deskPaint.ts',
   'src/content/home/handheld/knitPaint.ts',
   'src/content/home/handheld/look/curtainWeave.ts',
   'src/lib/shading/wearMap.ts',
   'src/lib/resourceCache/browserCodec.ts',
-  'src/lib/resourceCache/graphics/geometry.ts',
+  'src/lib/resourceCache/geometry.ts',
 ];
 
 export function resourceSourceHash(root = process.cwd(), files = RESOURCE_SOURCES) {

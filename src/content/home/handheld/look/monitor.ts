@@ -2,7 +2,7 @@ import { SURFACE_KINDS } from '../../../../lib/shading/surfaceKinds';
 import { homeMaterialSpec, type HomeMaterialSpec } from './homeMaterial';
 import { ROOM_BOOST } from './roomBoost';
 
-/** CRT 모니터의 크기·색 값 (모양과 화면은 `graphics/deskMonitor.ts`, docs/content/home/crtMonitor.md). 케이스와 한 벌인 소품(`caseMaterial.ts`)과 로봇 자리가 함께 쓴다 */
+/** CRT 모니터의 크기·색 값 (모델과 화면은 `graphics/gpu/homeModels.ts`·`graphics/gpu/homeScreens.ts`, docs/content/home/crtMonitor.md). 케이스와 한 벌인 소품(`caseMaterial.ts`)과 로봇 자리가 함께 쓴다 */
 export const MONITOR = {
   /** 모델 단위(미터) → 월드 */
   scale: 1 / 0.09,
@@ -44,7 +44,7 @@ export function monitorButtonAt(x: number, y: number, z: number): (typeof MONITO
 
 /**
  * 뒤 몸통 윗면 (미터, 그룹 좌표): 앞·뒤 끝의 y, 그곳의 윗면 높이 z와 반폭. `tools/blender/crtMonitor.py`의 `back` 몸통(`TUBE_*`)과 맞춘다.
- * 위에 태엽 양철 로봇(`deskRobot.ts`)이 서고, 테스트가 로봇 자리를 이것으로 잰다
+ * 위에 태엽 양철 로봇(`robot.ts`)이 서고, 테스트가 로봇 자리를 이것으로 잰다
  */
 export const MONITOR_TOP = {
   front: { y: 0.116, z: 0.41, halfWidth: 0.15 },

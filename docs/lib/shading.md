@@ -92,7 +92,7 @@
 
 | 곳 | 쓰는 것 |
 |---|---|
-| 메인 페이지 책상·게임기 (`content/home/handheld/graphics/`) | `pbr` 스타일: 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`createNodeSceneEnvironment`), 창 모양 빛 가림 그림(`windowLight.ts`), 모니터 화면 빛과 그 그림자(`screenLight.ts`·`screenShadow.ts`), 햇빛 그림자(`sunShadow.ts`), 바탕 그림, 커튼의 보풀 광택·비침(`look/curtain.ts`), 소품마다의 해진 느낌(`wear.ts`). 재질 슬롯(`deskMaterials.ts`). [content/home.md](../content/home.md) |
+| 메인 페이지 책상·게임기 (`content/home/handheld/graphics/gpu/`, WGSL만) | 공용 PBR(`pbr`): 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`gpu/duskEnvironment.ts`), 창 모양 빛 가림 그림(`gpu/windowMaskFeature.ts`), 모니터 화면 빛과 그 그림자(`gpu/homeGpuScene.ts`·`gpu/screenShadow.ts`), 햇빛 그림자, 바탕 그림, 커튼의 보풀 광택·비침(`look/curtain.ts`), 소품마다의 해진 느낌(`look/homeSceneMaterial.ts`). TSL 길은 단계 8d에 지웠다. [content/home.md](../content/home.md) |
 | 추상화 보기의 메인 페이지 장면 (`content/home/handheld/graphics/objects.ts`) | `outline` 스타일 (몸은 내장 `MeshToonMaterial`) |
 
 상자 쌓기·재질 격자·Sponza·소시지·씬 실행기(8b), 구체 들판·홀로그램 들판(8b2), 행성·수풀·초원(8c)은 WebGPU 포팅 단계 8에서 three 길을 지워 WGSL판([shading/wgsl.md](shading/wgsl.md))만 쓴다.
@@ -142,7 +142,7 @@ three는 재질마다 노드 id로 캐시 키를 만들어, 모습이 같아도 
 
 - 환경 맵 밉맵이 상자 필터라 아주 거친 면의 반사는 실제 사전 필터보다 덜 고르다.
 - 공용 툰은 three.js 그림자 맵을 받지 않는다. 그림자가 필요한 툰은 내장 `MeshToonMaterial`을 쓴다.
-- 재질 `dispose`는 `map` 등 텍스처를 버리지 않는다. 넘긴 쪽이 버린다 (메인 페이지 `handheldView`의 정리가 그림을 버린다).
+- 재질 `dispose`는 `map` 등 텍스처를 버리지 않는다. 넘긴 쪽이 버린다.
 - **`Fn`은 `setLayout` 없이는 부르는 자리마다 펼쳐진다.** 그 안에서 또 부르는 `Fn`도 펼쳐져, 여러 번 부르는 작은 함수(해시·노이즈·fbm)가 셰이더를 수십 배로 키운다. 표면 무늬 함수가 그랬다: `switchableSurface` PBR 조각 셰이더가 WGSL 약 21만 7천 자, 노드 빌드 약 100ms였고 메인 페이지 재질마다 따로 지어 첫 화면 셰이더 준비가 31초 걸렸다 (2026-12-15 휴대폰). `surfaceHash`·`surfaceNoise`·`surfaceFbm`(지금 `hash3`·`valueNoise3`·`fbm3`)·`surfacePlane`에 `setLayout`을 달아 진짜 셰이더 함수로 만들자 약 2만 2천 자, 약 11ms가 됐다 (같은 식이라 모습은 같다). 여러 번 부르는 공용 `Fn`에는 `setLayout`을 단다. 화면 미분(`dFdx`)을 쓰는 함수는 펼친 채 둔다.
 - TSL `mat3`에 숫자 9개를 주면 행 순서다 (열 순서로 쓰려면 `vec3` 열 셋). 한 그리기에 꼭짓점 버퍼 8개 한도, WebGPU 점은 1px (네모 실례로 그린다).
 

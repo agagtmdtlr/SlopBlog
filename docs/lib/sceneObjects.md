@@ -19,7 +19,7 @@
 |---|---|
 | 배치 파일 `src/content/(home/)<이름>/layout.json` | 콘텐츠의 정적인 오브젝트 (메인 페이지 `home/handheld/layout.json`, `overgrown/layout.json`, `planet/layout.json`) |
 | 종류 명세 `KindSpec` | 이름·도움말·축·재질 슬롯·모양 값 검사. GPU 없이 돈다 (튜닝이 가져온다). 메인 페이지 `handheld/deskLayout.ts`의 `DESK_KIND_SPECS` |
-| 종류 `KindDef` | 명세 + `build`·`place`·`bounds`. 메인 페이지 `handheld/graphics/deskObjects.ts`의 `deskKinds()` |
+| 종류 `KindDef` | 명세 + `build`·`place`·`bounds`. 메인 페이지 `handheld/look/deskNodes.ts`의 `kinds` |
 | 놓이는 곳 `SpaceDef` | 파일의 자리 ↔ 기준 자리 값, 편집기 공간. `planeSpace`(판)·`sphereSpace`(구 표면, 작은 행성 `surface`). 메인 페이지 `deskSpace`(책상 판, `extent: 10`, `scale: [0.5, 2]`)와 `roomSpace`(방 바닥, `extent: 20`, 의자·선풍기), `wallSpace`(뒤 벽을 세운 판, `extent: 20`, 영화 포스터·벽걸이 에어컨), `windowWallSpace`(창 벽을 세운 판, `extent: 20`, 세계 지도 포스터) |
 | `lib/sceneObjects/index.ts` | `readLayout`, `writeLayout`, `layoutPage`, `spawnLayout`, `placeSpawned`, `followTuning`, `editableObjects`, `planeSpace`, `sphereSpace`, `noParams`, `LAYOUT_APP_CONTENTS`·`placedInLayoutApp` |
 | `tools/tuning/save.mjs` | 저장 경로가 `layout.json`을 받는다 (`LAYOUT_FILE`, `formatLayout`) |
@@ -58,7 +58,7 @@
 1. 콘텐츠가 종류 명세와 놓이는 곳을 `{ kinds, spaces }`로 묶는다 (메인 페이지 `DESK_REGISTRY`). 이 파일은 튜닝을 가져오지 않는다 (튜닝이 이것을 가져온다). three.js가 들면 보기 쪽이 `build`·`place`·`bounds`를 붙여 `KindDef`를 만든다.
 2. `tuning.ts`: `layoutPage({ file, layout: readLayout(data, registry), ...registry, label, help? })`를 `objects` 페이지로 둔다. `kind: 'objects'`, `placement: true`, 저장된 값과 기본값(⌂)은 파일의 자리, 저장은 `store.write` → `writeLayout`.
 3. 상태·보기 코드: `spawnLayout(layout, kinds, TUNING.values.objects)`로 만들고, `followTuning(TUNING, 'objects', spawned, kinds, moved)`로 값 바뀜에 `place`를 부른다. 함께 옮길 것은 `moved`에서 (메인 페이지: 잡지가 움직이면 디스크 무더기를 다시 쌓는다).
-4. 편집 대상: `defineEditScene({ …, objects: () => editableObjects(spawned, { kinds, spaces, page: 'objects', group, materialsPage? }) })`. `bounds`가 없는 종류는 빠진다. 편집기용 `spaces`는 실제 판 행렬을 주는 것으로 따로 만든다 (메인 페이지 `deskScene.ts`).
+4. 편집 대상: `defineEditScene({ …, objects: () => editableObjects(spawned, { kinds, spaces, page: 'objects', group, materialsPage? }) })`. `bounds`가 없는 종류는 빠진다. 편집기용 `spaces`는 실제 판 행렬을 주는 것으로 따로 만든다 (메인 페이지 `look/deskEditing.ts`).
 5. 편집기 저장: `writeLayout`이 자리(`transform`)만 바꾸고 다른 값과 키 차례는 그대로 둔 파일 전체를 만들어 다시 읽어 검사한다. 같은 파일의 `camera` 페이지와는 `base`로 이어 한 내용이 된다. 저장 경로가 `layout.json`에 쓴다.
 
 **종류 (`KindSpec<P>` + `KindDef<P, I>`)**

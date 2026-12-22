@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Material } from '../../../lib/scene';
-import { CURTAIN, type CurtainPanel, curtainPanel, gust, windAt } from './graphics/deskCurtain';
-import { WINDOW, setWindowOpenAmount, windowOpenAmount } from './graphics/windowLight';
+import { CURTAIN, type CurtainPanel, curtainPanel, gust, windAt } from './look/curtain';
+import { WINDOW } from './look/room';
+import { setWindowOpenAmount, windowOpenAmount } from './look/sash';
 import { drawWeaveNormals, repeatTile, weaveField } from './look/curtainWeave';
-import { DESK } from './graphics/studentDesk';
+import { DESK } from './look/studentDesk';
 import { HOME_TUNING } from './tuning';
 
 const make = () => WINDOW.curtain.panels.map((p, i) => curtainPanel(p.y[0], p.y[1], p.fold, p.depth, i * 7 + 3, i ? CURTAIN.gatheredSway : 1, new Material('pbr')));

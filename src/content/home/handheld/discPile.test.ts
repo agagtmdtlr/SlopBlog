@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dropPile, footprintPoints, PILE_SEARCH, type PileItem, type PilePose, type PileSupport } from './look/discPile';
-import { discPileItems, pileSupports } from './graphics/deskDiscs';
+import { discPileItems, pileSupports } from './look/discs';
 
 const box = (x: number, y: number, turn = 0): PileItem => ({ shape: { kind: 'box', width: 1, depth: 1 }, thickness: 0.1, x, y, turn });
 

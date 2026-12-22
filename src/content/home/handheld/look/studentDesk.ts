@@ -144,7 +144,7 @@ export interface FinishOptions {
   readonly metallic?: number;
   /** 그림 알파가 이보다 작은 곳은 그리지 않는다 (0이면 끔. 세계 지도 포스터의 찢어진 가장자리) */
   readonly alphaTest?: number;
-  /** 해진 느낌 묶음 (`wear.ts`). 없으면 표면 무늬로 고르고, 무늬도 없으면 넣지 않는다 */
+  /** 해진 느낌 묶음 (`homeMaterial.ts`의 `WEAR_PROFILES`). 없으면 표면 무늬로 고르고, 무늬도 없으면 넣지 않는다 */
   readonly wear?: WearKind;
   /** 보풀 광택 세기와 퍼짐 (털·천의 윤곽이 부옇게 밝다). 기본 없음 */
   readonly sheen?: number;

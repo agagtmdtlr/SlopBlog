@@ -70,7 +70,7 @@ export const PRINT = { weaves: 2, size: 1024 } as const;
 /** 무늬 그림 한 장이 덮는 길이 (월드) */
 const PRINT_TILE = CURTAIN.weaveTile * PRINT.weaves;
 
-/** 창턱 (`WINDOW.sill`, `deskWindow.ts`가 만든다): 방 쪽 앞 끝 x, 윗면 z, y 범위 */
+/** 창턱 (`WINDOW.sill`, `window.ts`가 만든다): 방 쪽 앞 끝 x, 윗면 z, y 범위 */
 const SILL = {
   front: WINDOW.wallX + WINDOW.sill.reach,
   top: WINDOW.z[0] + WINDOW.sill.rise,
@@ -433,7 +433,7 @@ export function curtainPanel(from: number, to: number, fold: number, depth: numb
   };
 
   shape();
-  // 경계 구는 그릴 때마다 지금 자리로 다시 잰다 (three 길 거울·gpu 길 모두 `version`을 보고 다시 계산한다)
+  // 경계 구는 그릴 때마다 지금 자리로 다시 잰다 (`version`을 보고 다시 계산한다)
   const mesh = new Mesh(geometry, material, 'curtainPanel');
   return {
     mesh,

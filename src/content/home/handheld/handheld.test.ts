@@ -2,12 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, MODEL_SCALE, PILLS, SCREEN, dpadDirection, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 import { HOME_TUNING, withoutPost, withoutRetro } from './tuning';
-import { watchToneMapping } from './graphics/toneMapping';
-import { PBR_TONE, PBR_TONE_CONTRAST, TONE_MAPPINGS } from '../../../lib/shading';
 import { DESK_LAYOUT } from './deskLayout';
 import LAYOUT_DATA from './layout.json';
-import { DESK_EDGES } from './graphics/studentDesk';
-import { ROOM, WINDOW } from './graphics/windowLight';
+import { DESK_EDGES } from './look/studentDesk';
+import { ROOM, WINDOW } from './look/room';
 import { SOCKET, circle, cross, dedupe, handheldSockets, stadium, type Point } from '../../../lib/handheld/sockets';
 
 // 소품의 모양과 서로 닿는지는 떠 둔 자리(`layoutSample.json`)로 본다. 실제 자리는 사용자가 편집기로 옮겨 바로 반영하는 값이라
@@ -69,7 +67,7 @@ describe('액정 텍스처', () => {
 
 describe('책상 위 옛 키보드', () => {
   it('키는 키 배열 안에 겹치지 않게 놓인다', async () => {
-    const { KEY_AREA, keyboardLayout } = await import('./graphics/deskKeyboard');
+    const { KEY_AREA, keyboardLayout } = await import('./look/keyboard');
     const keys = keyboardLayout();
     expect(keys.length).toBe(101);
     for (const key of keys) {
@@ -89,7 +87,7 @@ describe('책상 위 옛 키보드', () => {
   });
 
   it('키캡은 윗 케이스 위로 나오고, 끝까지 눌러도 키 밑 판에 닿지 않는다', async () => {
-    const { KEYBOARD } = await import('./graphics/deskKeyboard');
+    const { KEYBOARD } = await import('./look/keyboard');
     const plateTop = -0.012 + 0.014;
     const capTop = -0.012 + KEYBOARD.capRest + KEYBOARD.capHeight * KEYBOARD.unit;
     const rimTop = KEYBOARD.topCase.height - KEYBOARD.topCase.sink;
@@ -100,7 +98,7 @@ describe('책상 위 옛 키보드', () => {
 
 describe('책상 위 볼 마우스', () => {
   it('버튼 판은 몸체 윤곽 안, 곡면 위에 있고 옆면이 파인 버튼 자리 밑까지 내려온다', async () => {
-    const { MOUSE, buttonGeometry, outlineRadius, surfaceHeight } = await import('./graphics/deskMouse');
+    const { MOUSE, buttonGeometry, outlineRadius, surfaceHeight } = await import('./look/mouse');
     const { rim, lift, skirt, recess, bevel, dish } = MOUSE.buttons;
     expect(skirt).toBeGreaterThan(lift);
     for (const side of [-1, 1] as const) {
@@ -118,7 +116,7 @@ describe('책상 위 볼 마우스', () => {
   });
 
   it('버튼 윗면은 위를 보고, 둘레는 둥글게 내려가며 손가락 자리가 오목하다', async () => {
-    const { MOUSE, buttonGeometry, buttonEdgeDistance, buttonTopHeight, surfaceHeight } = await import('./graphics/deskMouse');
+    const { MOUSE, buttonGeometry, buttonEdgeDistance, buttonTopHeight, surfaceHeight } = await import('./look/mouse');
     const { bevel, lift, dish } = MOUSE.buttons;
     for (const side of [-1, 1] as const) {
       const geometry = buttonGeometry(side, 16, 22);
@@ -137,7 +135,7 @@ describe('책상 위 볼 마우스', () => {
   });
 
   it('끝까지 누른 버튼 앞 끝도 파인 버튼 자리 바닥 위에 있다', async () => {
-    const { MOUSE, buttonFront, buttonTopHeight, surfaceHeight } = await import('./graphics/deskMouse');
+    const { MOUSE, buttonFront, buttonTopHeight, surfaceHeight } = await import('./look/mouse');
     const { recess, start } = MOUSE.buttons;
     // 경첩이라 앞 끝에서 가장 많이 (많아야 travel) 내려간다
     for (const x of [0.02, 0.1, 0.2]) {
@@ -148,7 +146,7 @@ describe('책상 위 볼 마우스', () => {
   });
 
   it('윤곽 고리는 윤곽 몫이 맞고, 손바닥 쪽이 넓고 쥐는 자리에 허리가 들어간다', async () => {
-    const { MOUSE, halfWidthAt, outlinePoint, outlineRadius } = await import('./graphics/deskMouse');
+    const { MOUSE, halfWidthAt, outlinePoint, outlineRadius } = await import('./look/mouse');
     for (const s of [0.5, 0.86, 0.97, 1]) {
       for (let k = 0; k < 24; k++) {
         const [x, y] = outlinePoint((k / 24) * Math.PI * 2 + 0.1, s);
@@ -162,7 +160,7 @@ describe('책상 위 볼 마우스', () => {
   });
 
   it('위·아래 껍데기 이음선은 옆 벽 안에서 안으로 파인 홈이다', async () => {
-    const { MOUSE, bodyWallProfile } = await import('./graphics/deskMouse');
+    const { MOUSE, bodyWallProfile } = await import('./look/mouse');
     const profile = bodyWallProfile();
     const { seam } = MOUSE;
     for (let i = 1; i < profile.length; i++) expect(profile[i][1]).toBeGreaterThan(profile[i - 1][1]);
@@ -175,7 +173,7 @@ describe('책상 위 볼 마우스', () => {
   });
 
   it('선은 몸체 안에서 고무 꼭지로 나오고, 꼭지는 선보다 굵다', async () => {
-    const { MOUSE, bootProfile, cablePoints, outlineRadius, surfaceHeight } = await import('./graphics/deskMouse');
+    const { MOUSE, bootProfile, cablePoints, outlineRadius, surfaceHeight } = await import('./look/mouse');
     const { radius, exitHeight, boot } = MOUSE.cable;
     const [first] = cablePoints();
     expect(outlineRadius(first.x, first.y)).toBeLessThan(1);
@@ -195,7 +193,7 @@ describe('책상 위 볼 마우스', () => {
   });
 
   it('끌어 옮긴 자리는 사분면마다 다른 타원 범위 안으로 잘린다', async () => {
-    const { MOUSE, clampSlide } = await import('./graphics/deskMouse');
+    const { MOUSE, clampSlide } = await import('./look/mouse');
     const { left, right, front, back } = MOUSE.slide;
     expect(clampSlide(0.1, -0.05)).toEqual([0.1, -0.05]);
     expect(clampSlide(-5, 0)[0]).toBeCloseTo(-left, 6);
@@ -208,7 +206,7 @@ describe('책상 위 볼 마우스', () => {
   });
 
   it('끌 때 선은 꼭지 쪽이 마우스를 따라가고 책상 뒤 끝은 제자리다', async () => {
-    const { MOUSE, cablePoints, clampSlide, outlineRadius } = await import('./graphics/deskMouse');
+    const { MOUSE, cablePoints, clampSlide, outlineRadius } = await import('./look/mouse');
     const rest = cablePoints();
     const moved = cablePoints(-0.5, 0.3);
     expect(MOUSE.cableFollow).toHaveLength(rest.length);
@@ -230,13 +228,13 @@ describe('책상 위 볼 마우스', () => {
   });
 
   it('끌어 옮기는 범위: 어디까지 끌어도 키보드·물컵·포스트잇·명함꽂이·본체에 닿지 않고 장패드 위다', async () => {
-    const { MOUSE, clampSlide, outlinePoint, outlineRadius } = await import('./graphics/deskMouse');
-    const { keyboardSize } = await import('./graphics/deskKeyboard');
-    const { GLASS } = await import('./graphics/deskGlass');
-    const { stickyPadLayers } = await import('./graphics/deskStickyPads');
-    const { businessCardFootprint } = await import('./graphics/deskBusinessCard');
-    const { COMPUTER } = await import('./graphics/deskComputer');
-    const { DESK_MAT } = await import('./graphics/deskMat');
+    const { MOUSE, clampSlide, outlinePoint, outlineRadius } = await import('./look/mouse');
+    const { keyboardSize } = await import('./look/keyboard');
+    const { GLASS } = await import('./look/glass');
+    const { stickyPadLayers } = await import('./look/stickyPads');
+    const { businessCardFootprint } = await import('./look/businessCard');
+    const { COMPUTER } = await import('./look/computer');
+    const { DESK_MAT } = await import('./look/deskMat');
     const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
     /** 소품 제 좌표 → 책상 판 좌표 */
     const toDesk = (id: string, x: number, y: number) => {
@@ -305,7 +303,7 @@ describe('책상 위 볼 마우스', () => {
   });
 
   it('손때는 손바닥·손가락 끝·쥐는 허리에만 있고, 그 자리는 누렇고 반들거린다', async () => {
-    const { MOUSE, grimeAt, grimePixels, halfWidthAt } = await import('./graphics/deskMouse');
+    const { MOUSE, grimeAt, grimePixels, halfWidthAt } = await import('./look/mouse');
     const { palm, fingers, grip } = MOUSE.grime;
     expect(grimeAt(0, palm.y)).toBeCloseTo(palm.amount, 2);
     expect(grimeAt(fingers.x, fingers.y)).toBeCloseTo(fingers.amount, 2);
@@ -334,7 +332,7 @@ describe('책상 위 볼 마우스', () => {
 
 describe('책상 위 커피 머그잔', () => {
   it('바깥 벽은 바깥, 안 벽은 안을 보고 손잡이는 벽 밖으로 나오며 커피 면은 입술 아래다', async () => {
-    const { MUG, mugBodyGeometry } = await import('./graphics/deskMug');
+    const { MUG, mugBodyGeometry } = await import('./look/mug');
     const geometry = mugBodyGeometry();
     const position = geometry.attribute('position');
     const normal = geometry.attribute('normal');
@@ -360,7 +358,7 @@ describe('책상 위 커피 머그잔', () => {
   });
 
   it('바깥 벽은 높이대로 유약 그림에 깔리고 안쪽은 크림색 띠, 옆면 문구는 손잡이를 비켜 벽 가운데쯤에 있다', async () => {
-    const { GLAZE, MUG, glazeV } = await import('./graphics/deskMug');
+    const { GLAZE, MUG, glazeV } = await import('./look/mug');
     expect(glazeV(0, false)).toBe(0);
     expect(glazeV(MUG.height, false)).toBeCloseTo(GLAZE.outerTop);
     expect(glazeV(MUG.height / 2, false)).toBeLessThan(glazeV(MUG.height * 0.9, false));
@@ -374,7 +372,7 @@ describe('책상 위 커피 머그잔', () => {
   });
 
   it('옆면 문구는 두 줄로 쌓인 굵은 글자 덩어리로, 바깥 벽 안에 들고 손잡이에 닿지 않는다', async () => {
-    const { GLAZE, MUG, glazeV, printLayout } = await import('./graphics/deskMug');
+    const { GLAZE, MUG, glazeV, printLayout } = await import('./look/mug');
     const { glyphs, width, height } = printLayout();
     expect(glyphs.map((g) => g.char).join('')).toBe(MUG.print.lines.join(''));
     // 줄마다 바탕선이 하나, 아랫줄이 아래에 있고 글자끼리 겹치지 않는다
@@ -401,7 +399,7 @@ describe('책상 위 커피 머그잔', () => {
 
 describe('책상 위 물컵의 얼음', () => {
   it('얼음 조각은 물낯을 뚫고 떠 있고, 컵 안 벽 안에 들며 바닥에 닿지 않는다', async () => {
-    const { GLASS, ICE, iceGeometry, waterLevel } = await import('./graphics/deskGlass');
+    const { GLASS, ICE, iceGeometry, waterLevel } = await import('./look/glass');
     const level = waterLevel();
     const inner = (z: number) => GLASS.bottomRadius + ((GLASS.topRadius - GLASS.bottomRadius) * z) / GLASS.height - GLASS.wall;
     const geometry = iceGeometry();
@@ -428,7 +426,7 @@ describe('책상 위 물컵의 얼음', () => {
   });
 
   it('조각끼리 겹치지 않는다 (가로로 가장 먼 꼭짓점까지의 원이 서로 떨어져 있다)', async () => {
-    const { ICE, iceGeometry } = await import('./graphics/deskGlass');
+    const { ICE, iceGeometry } = await import('./look/glass');
     const position = iceGeometry().attribute('position');
     const count = position.count / ICE.cubes.length;
     const reach = ICE.cubes.map(([cx, cy], c) => {
@@ -444,7 +442,7 @@ describe('책상 위 물컵의 얼음', () => {
   });
 
   it('출렁임은 0초에 멈춘 자세에서 시작하고 정한 높이·각 안에 있다', async () => {
-    const { ICE, iceBob } = await import('./graphics/deskGlass');
+    const { ICE, iceBob } = await import('./look/glass');
     expect(iceBob(0)).toEqual({ lift: 0, turn: 0 });
     for (let t = 0; t < 30; t += 0.37) {
       const { lift, turn } = iceBob(t);
@@ -456,7 +454,7 @@ describe('책상 위 물컵의 얼음', () => {
 
 describe('책상 위 멀티탭·충전기', () => {
   it('멀티탭은 바닥이 책상에 닿고 크기대로이며, 충전 케이블은 책상 위로 감겨 멀티탭 앞에 놓인다', async () => {
-    const { POWER_STRIP, chargerCablePoints, cordPoints, powerStripGeometry } = await import('./graphics/deskPowerStrip');
+    const { POWER_STRIP, chargerCablePoints, cordPoints, powerStripGeometry } = await import('./look/powerStrip');
     const { Vector3 } = await import('../../../lib/math');
     const { strip, cable, cord } = POWER_STRIP;
     const geometry = powerStripGeometry();
@@ -488,7 +486,7 @@ describe('책상 위 멀티탭·충전기', () => {
 
 describe('책상 위 레트로 게임 컨트롤러', () => {
   it('패드는 바닥이 책상에 닿고 크기대로이며, 버튼은 윗면 판 위에, 팔레트 칸은 서로 다른 uv다', async () => {
-    const { GAMEPAD, gamepadGeometry, gamepadSwatchUv, gamepadTop } = await import('./graphics/deskGamepad');
+    const { GAMEPAD, gamepadGeometry, gamepadSwatchUv, gamepadTop } = await import('./look/gamepad');
     const { width, depth } = GAMEPAD.body;
     const geometry = gamepadGeometry();
     const box = geometry.boundingBox;
@@ -517,7 +515,7 @@ describe('책상 위 레트로 게임 컨트롤러', () => {
   });
 
   it('줄은 위쪽 끝에서 나와 책상에 눕고, 몸체를 뚫지 않고 둘레를 돈다', async () => {
-    const { GAMEPAD, cableExit, gamepadCablePoints, gamepadTop } = await import('./graphics/deskGamepad');
+    const { GAMEPAD, cableExit, gamepadCablePoints, gamepadTop } = await import('./look/gamepad');
     const { CatmullRomCurve3 } = await import('../../../lib/geometry');
     const { width, depth, corner } = GAMEPAD.body;
     const r = GAMEPAD.cable.radius;
@@ -541,8 +539,8 @@ describe('책상 위 레트로 게임 컨트롤러', () => {
   });
 
   it('배치 파일 자리에서 책상 앞 끝 안에 있고, 디스크 무더기·이어폰과 겹치지 않는다', async () => {
-    const { gamepadGeometry } = await import('./graphics/deskGamepad');
-    const { discPileItems } = await import('./graphics/deskDiscs');
+    const { gamepadGeometry } = await import('./look/gamepad');
+    const { discPileItems } = await import('./look/discs');
     const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
     const [gx, gy, gturn, gscale] = spotOf('gamepad');
     const toDesk = (x: number, y: number): [number, number] => [
@@ -579,7 +577,7 @@ describe('책상 위 레트로 게임 컨트롤러', () => {
 
 describe('책상 위 필기도구', () => {
   it('연필꽂이 안 막대는 입술 아래에서 컵 벽 안에 있고, 연필은 입술 위로 나온다', async () => {
-    const { STATIONERY, CUP_ITEMS, cupItemAxis, cupOuter, pencilCupGeometry, stickLength } = await import('./graphics/deskStationery');
+    const { STATIONERY, CUP_ITEMS, cupItemAxis, cupOuter, pencilCupGeometry, stickLength } = await import('./look/stationery');
     const { height, wall, base } = STATIONERY.cup;
     // 막대 축은 바닥에서 입술 높이까지 안 벽 안쪽을 지난다 (막대 반지름만큼 띄움)
     for (const item of CUP_ITEMS) {
@@ -606,7 +604,7 @@ describe('책상 위 필기도구', () => {
   });
 
   it('막대 길이는 연필·볼펜 치수와 같고 팔레트 칸은 서로 다른 uv다', async () => {
-    const { STATIONERY, stickLength, swatchUv } = await import('./graphics/deskStationery');
+    const { STATIONERY, stickLength, swatchUv } = await import('./look/stationery');
     expect(stickLength('pencil')).toBeCloseTo(STATIONERY.pencil.length, 6);
     expect(stickLength('redBlue')).toBeCloseTo(STATIONERY.pencil.length, 6);
     expect(stickLength('pen')).toBeCloseTo(STATIONERY.pen.length, 6);
@@ -616,7 +614,7 @@ describe('책상 위 필기도구', () => {
   });
 
   it('눕힌 연필과 지우개는 책상(z 0)에 닿고, 연필은 육각 면 하나로 눕는다', async () => {
-    const { STATIONERY, loosePencilGeometry, eraserGeometry } = await import('./graphics/deskStationery');
+    const { STATIONERY, loosePencilGeometry, eraserGeometry } = await import('./look/stationery');
     const pencil = loosePencilGeometry();
     const box = pencil.boundingBox;
     expect(box.min.z).toBeCloseTo(0, 6);
@@ -631,9 +629,9 @@ describe('책상 위 필기도구', () => {
 
 describe('책상 위 나무 라디오', () => {
   it('배치 파일 자리에서 책상 판 위(들어 올림 0), 책상 왼쪽·앞 끝 안에 있고 연필꽂이·디스크 무더기·연필·지우개와 겹치지 않는다', async () => {
-    const { RADIO } = await import('./graphics/deskRadio');
-    const { STATIONERY } = await import('./graphics/deskStationery');
-    const { discPileItems } = await import('./graphics/deskDiscs');
+    const { RADIO } = await import('./look/radio');
+    const { STATIONERY } = await import('./look/stationery');
+    const { discPileItems } = await import('./look/discs');
     const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
     const [rx, ry, turn, scale, lift] = spotOf('radio');
     expect(lift ?? 0).toBe(0);
@@ -675,7 +673,7 @@ describe('책상 위 나무 라디오', () => {
 
 describe('라디오 위 작은 화분', () => {
   it('화분 바닥은 z 0에 닿고, 잎과 줄기는 흙보다 위·화분 테두리 바깥 또는 위에 있으며 작다', async () => {
-    const { PLANT, plantGeometry, potOuter, potHeight } = await import('./graphics/deskPlant');
+    const { PLANT, plantGeometry, potOuter, potHeight } = await import('./look/plant');
     const geometry = plantGeometry();
     const box = geometry.boundingBox;
     expect(box.min.z).toBeCloseTo(0, 6);
@@ -696,8 +694,8 @@ describe('라디오 위 작은 화분', () => {
   });
 
   it('배치 파일 자리에서 라디오 윗면 높이로 들려 있고, 화분 바닥이 라디오 윗면 평평한 곳 안에 있다', async () => {
-    const { RADIO } = await import('./graphics/deskRadio');
-    const { PLANT } = await import('./graphics/deskPlant');
+    const { RADIO } = await import('./look/radio');
+    const { PLANT } = await import('./look/plant');
     const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
     const [rx, ry, rturn, rscale, rlift = 0] = spotOf('radio');
     const [px, py, , pscale, plift] = spotOf('plant');
@@ -716,7 +714,7 @@ describe('라디오 위 작은 화분', () => {
 
 describe('라디오 위 카세트테이프 더미', () => {
   it('셋이 겹치지 않고 차례로 쌓이며, 바닥은 z 0에 닿고 작다', async () => {
-    const { CASSETTES, CASSETTE_STACKS, cassettesGeometry, stackBases, stackHeight } = await import('./graphics/deskCassettes');
+    const { CASSETTES, CASSETTE_STACKS, cassettesGeometry, stackBases, stackHeight } = await import('./look/cassettes');
     const geometry = cassettesGeometry();
     const box = geometry.boundingBox;
     expect(box.min.z).toBeCloseTo(0, 6);
@@ -737,9 +735,9 @@ describe('라디오 위 카세트테이프 더미', () => {
   });
 
   it('배치 파일 자리에서 라디오 윗면 평평한 곳 안에 있고, 화분 잎·줄기와 닿지 않는다', async () => {
-    const { RADIO } = await import('./graphics/deskRadio');
-    const { plantGeometry } = await import('./graphics/deskPlant');
-    const { CASSETTES, CASSETTE_STACKS, stackBases, stackCorners } = await import('./graphics/deskCassettes');
+    const { RADIO } = await import('./look/radio');
+    const { plantGeometry } = await import('./look/plant');
+    const { CASSETTES, CASSETTE_STACKS, stackBases, stackCorners } = await import('./look/cassettes');
     const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
     const [rx, ry, rturn, rscale, rlift = 0] = spotOf('radio');
     const [cx, cy, cturn, cscale, clift = 0] = spotOf('cassettes');
@@ -805,9 +803,9 @@ describe('본체 위 카세트테이프 더미', () => {
   };
 
   it('본체 윗면에 놓여, 큰 모니터 받침·목에 닿지 않고 본체 가장자리 안에 있으며 모니터 앞판 밑보다 낮다', async () => {
-    const { MONITOR } = await import('./graphics/deskMonitor');
-    const { COMPUTER } = await import('./graphics/deskComputer');
-    const { stackCorners, stackHeight } = await import('./graphics/deskCassettes');
+    const { MONITOR } = await import('./look/monitor');
+    const { COMPUTER } = await import('./look/computer');
+    const { stackCorners, stackHeight } = await import('./look/cassettes');
     const [cx, cy, cturn, cscale, clift = 0] = DESK_LAYOUT.objects.find((o) => o.id === 'cassettesCase')!.spot;
     const [, , , mscale, mlift = 0] = DESK_LAYOUT.objects.find((o) => o.id === 'monitor')!.spot;
     expect(cscale).toBe(1);
@@ -843,7 +841,7 @@ describe('본체 위 카세트테이프 더미', () => {
   });
 
   it('두 더미는 같은 재질을 쓰고 그림이 다르다', async () => {
-    const { CASSETTE_STACKS } = await import('./graphics/deskCassettes');
+    const { CASSETTE_STACKS } = await import('./look/cassettes');
     const arts = (stack: keyof typeof CASSETTE_STACKS) => CASSETTE_STACKS[stack].map((item) => item.art);
     for (const art of arts('case')) expect(arts('radio')).not.toContain(art);
   });
@@ -860,7 +858,7 @@ describe('명함꽂이와 내 명함', () => {
   };
   /** 명함꽂이 바닥 네 귀퉁이와 변 가운데 (책상 판) */
   const footprint = async () => {
-    const { businessCardFootprint } = await import('./graphics/deskBusinessCard');
+    const { businessCardFootprint } = await import('./look/businessCard');
     const [cx, cy, turn, scale] = spotOf('businessCard');
     const corners = businessCardFootprint();
     const points = corners.flatMap((p, i) => {
@@ -874,7 +872,7 @@ describe('명함꽂이와 내 명함', () => {
   };
 
   it('명함은 9 × 5.5cm이고, 명함꽂이와 한 메시(삼각형 48개)이며 바닥이 z 0에 닿는다', async () => {
-    const { BUSINESS_CARD, businessCardGeometry } = await import('./graphics/deskBusinessCard');
+    const { BUSINESS_CARD, businessCardGeometry } = await import('./look/businessCard');
     expect(BUSINESS_CARD.card.width * 9).toBeCloseTo(9, 1);
     expect(BUSINESS_CARD.card.height * 9).toBeCloseTo(5.5, 1);
     const geometry = businessCardGeometry();
@@ -883,13 +881,13 @@ describe('명함꽂이와 내 명함', () => {
     expect(box.min.z).toBeCloseTo(0, 6);
     // 명함 윗끝이 등받이 위로 나와 글이 가리지 않는다
     expect(box.max.z).toBeGreaterThan(BUSINESS_CARD.base.height + BUSINESS_CARD.rest.height * Math.cos(BUSINESS_CARD.rest.lean));
-    const corners = (await import('./graphics/deskBusinessCard')).businessCardFootprint();
+    const corners = (await import('./look/businessCard')).businessCardFootprint();
     expect(box.max.y).toBeLessThanOrEqual(Math.max(...corners.map((c) => c.y)) + 1e-6);
     expect(box.min.y).toBeGreaterThanOrEqual(Math.min(...corners.map((c) => c.y)) - 1e-6);
   });
 
   it('명함에는 이미 공개된 이름·소개·주소만 영문으로 있고 전화번호·이메일은 없다', async () => {
-    const { CARD_TEXT } = await import('./graphics/deskBusinessCard');
+    const { CARD_TEXT } = await import('./look/businessCard');
     const all = [CARD_TEXT.brand, CARD_TEXT.name, CARD_TEXT.line, ...CARD_TEXT.links.flatMap((l) => [l.label, l.value])].join('\n');
     expect(all).not.toMatch(/@/);
     expect(all).not.toMatch(/\d{3,}/);
@@ -899,10 +897,10 @@ describe('명함꽂이와 내 명함', () => {
   });
 
   it('배치 파일 자리에서 책상 위에 있고, 마우스·마우스 선·물컵·달력·멀티탭에 닿지 않으며 메인 카메라 쪽을 본다', async () => {
-    const { MOUSE, cablePoints } = await import('./graphics/deskMouse');
-    const { GLASS } = await import('./graphics/deskGlass');
-    const { CALENDAR } = await import('./graphics/deskCalendar');
-    const { POWER_STRIP } = await import('./graphics/deskPowerStrip');
+    const { MOUSE, cablePoints } = await import('./look/mouse');
+    const { GLASS } = await import('./look/glass');
+    const { CALENDAR } = await import('./look/calendar');
+    const { POWER_STRIP } = await import('./look/powerStrip');
     const points = await footprint();
     const margin = 0.05;
     for (const { x, y } of points) {
@@ -937,7 +935,7 @@ describe('명함꽂이와 내 명함', () => {
       expect(Math.abs(c.x) < CALENDAR.width / 2 && Math.abs(c.y) < calendarHalfDepth, `glass-calendar ${where}`).toBe(false);
     }
     // 마우스 선 (마우스 제 좌표의 점들): 명함꽂이 바닥 안을 지나지 않는다
-    const { businessCardFootprint } = await import('./graphics/deskBusinessCard');
+    const { businessCardFootprint } = await import('./look/businessCard');
     const [mx, my, mturn] = spotOf('mouse');
     const [cx, cy, cturn, cscale] = spotOf('businessCard');
     const corners = businessCardFootprint();
@@ -968,8 +966,8 @@ describe('명함꽂이와 내 명함', () => {
 
 describe('책상 밑 바닥 선풍기', () => {
   it('날개는 철망 테와 앞뒤 철망 사이에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
-    const { FAN, guardBack, guardFront, rotorGeometry } = await import('./graphics/deskFan');
-    const { DESK } = await import('./graphics/studentDesk');
+    const { FAN, guardBack, guardFront, rotorGeometry } = await import('./look/fan');
+    const { DESK } = await import('./look/studentDesk');
     const rotor = rotorGeometry();
     const position = rotor.attribute('position');
     let reach = 0;
@@ -988,8 +986,8 @@ describe('책상 밑 바닥 선풍기', () => {
   });
 
   it('책상 밑에 놓으면 받침은 옆판 안쪽, 머리는 뒤 가림판 앞에 있다', async () => {
-    const { fanOutline } = await import('./graphics/deskFan');
-    const { DESK } = await import('./graphics/studentDesk');
+    const { fanOutline } = await import('./look/fan');
+    const { DESK } = await import('./look/studentDesk');
     const fan = DESK_LAYOUT.objects.find((o) => o.kind === 'fan');
     expect(fan).toBeDefined();
     const [x, y, turn, scale] = fan!.spot;
@@ -1012,7 +1010,7 @@ describe('책상 밑 바닥 선풍기', () => {
   });
 
   it('켜면 날개가 정한 빠르기로 올라가고, 끄면 더 천천히 멎어 0이 된다', async () => {
-    const { FAN, fanSpeedStep } = await import('./graphics/deskFan');
+    const { FAN, fanSpeedStep } = await import('./look/fan');
     const run = (speed: number, on: boolean, seconds: number) => {
       for (let t = 0; t < seconds; t += 1 / 30) speed = fanSpeedStep(speed, on, 1 / 30);
       return speed;
@@ -1035,7 +1033,7 @@ describe('책상 밑 바닥 선풍기', () => {
 
 describe('책상 위 스마트폰', () => {
   it('케이스는 폭·길이·두께 안에 바닥이 책상에 닿고, 화면 유리는 케이스 윗면 바로 위 테두리 안에 0~1 uv로 깔린다', async () => {
-    const { PHONE, phoneCaseGeometry, phoneGlass, phoneGlassGeometry } = await import('./graphics/deskPhone');
+    const { PHONE, phoneCaseGeometry, phoneGlass, phoneGlassGeometry } = await import('./look/phone');
     const body = phoneCaseGeometry();
     const box = body.boundingBox;
     expect(box.min.z).toBeCloseTo(0, 5);
@@ -1065,7 +1063,7 @@ describe('책상 위 스마트폰', () => {
   });
 
   it('잠금 화면 글자는 24시간 HH:MM과 M월 D일 X요일이다', async () => {
-    const { lockText } = await import('./graphics/deskPhone');
+    const { lockText } = await import('./look/phone');
     expect(lockText(new Date(2026, 11, 13, 7, 5))).toEqual({ time: '07:05', date: '12월 13일 일요일' });
     expect(lockText(new Date(2027, 0, 4, 23, 59))).toEqual({ time: '23:59', date: '1월 4일 월요일' });
   });
@@ -1073,7 +1071,7 @@ describe('책상 위 스마트폰', () => {
 
 describe('모니터 뒤 벽의 영화 포스터', () => {
   it('포스터 판은 벽에서 떠 있고 아래 모서리만 조금 들뜬다', async () => {
-    const { POSTER, posterGeometry } = await import('./graphics/deskPoster');
+    const { POSTER, posterGeometry } = await import('./look/poster');
     const geometry = posterGeometry();
     const box = geometry.boundingBox;
     expect(box.min.z).toBeGreaterThanOrEqual(POSTER.gap - 1e-6);
@@ -1083,26 +1081,27 @@ describe('모니터 뒤 벽의 영화 포스터', () => {
   });
 
   it('벽 자리는 뒤 벽에 세워 붙이고, 판 행렬과 같은 자리·방향이다', async () => {
-    const { Group, Matrix4, Vector3 } = await import('three');
-    const { placeOnWall } = await import('./graphics/deskObjects');
+    const { Matrix4 } = await import('../../../lib/math');
+    const { spotPose } = await import('./look/deskSpaces');
     const floorZ = -0.3;
-    const poster = new Group();
-    placeOnWall(poster, [2, 7, 0.1, 1.2, 0.05], floorZ);
-    poster.updateMatrix();
-    // 판 행렬(deskScene.ts의 벽 frame)로 같은 자리를 구한 것과 같다
+    const pose = spotPose('wall', [2, 7, 0.1, 1.2, 0.05], floorZ);
+    const matrix = new Matrix4().compose(pose.position, pose.quaternion, [pose.scale, pose.scale, pose.scale]);
+    // 판 행렬(편집기 벽 frame)로 같은 자리를 구한 것과 같다
     const frame = new Matrix4().makeTranslation(0, ROOM.back, floorZ).multiply(new Matrix4().makeRotationX(Math.PI / 2));
     const local = new Matrix4().makeRotationZ(0.1).setPosition(2, 7, 0.05).multiply(new Matrix4().makeScale(1.2, 1.2, 1.2));
     const expected = frame.multiply(local);
-    poster.matrix.elements.forEach((v, i) => expect(v).toBeCloseTo(expected.elements[i], 6));
+    Array.from(matrix.elements).forEach((v, i) => expect(v).toBeCloseTo(expected.elements[i], 6));
     // 앞면(제 z)은 방 쪽(−y)을 보고, 제 y는 위를 본다
-    const front = new Vector3(0, 0, 1).transformDirection(poster.matrix);
-    expect(front.y).toBeLessThan(-0.99);
-    expect(new Vector3(0, 1, 0).transformDirection(poster.matrix).z).toBeGreaterThan(0.99);
-    expect(poster.position.y).toBeCloseTo(ROOM.back - 0.05);
+    const length = (v: readonly number[]) => Math.hypot(v[0], v[1], v[2]);
+    const front = matrix.transformDirection([0, 0, 1]);
+    expect(front[1] / length(front)).toBeLessThan(-0.99);
+    const up = matrix.transformDirection([0, 1, 0]);
+    expect(up[2] / length(up)).toBeGreaterThan(0.99);
+    expect(pose.position[1]).toBeCloseTo(ROOM.back - 0.05);
   });
 
   it('두 포스터는 서로 겹치지 않고 책상 윗면 위, 천장 아래, 방 좌우 벽 안에 있다', async () => {
-    const { POSTER } = await import('./graphics/deskPoster');
+    const { POSTER } = await import('./look/poster');
     const rects = DESK_LAYOUT.objects
       .filter((o) => o.kind === 'ringsPoster' || o.kind === 'heroPoster')
       .map(({ id, spot: [x, y, turn, scale] }) => {
@@ -1128,7 +1127,7 @@ describe('모니터 뒤 벽의 영화 포스터', () => {
 
 describe('벽걸이 에어컨', () => {
   it('옆모습은 벽(깊이 0)에서 앞판까지, 몸통 높이 안에 있고 앞면이 가운데로 불룩하다', async () => {
-    const { AIRCON, airconFrontZ, airconProfile } = await import('./graphics/deskAircon');
+    const { AIRCON, airconFrontZ, airconProfile } = await import('./look/aircon');
     const points = airconProfile().getPoints();
     const h = AIRCON.height / 2;
     for (const p of points) {
@@ -1144,8 +1143,8 @@ describe('벽걸이 에어컨', () => {
   });
 
   it('포스터 위, 천장 아래에 있고 몸통·호스가 포스터와 겹치지 않는다', async () => {
-    const { AIRCON, hosePath } = await import('./graphics/deskAircon');
-    const { POSTER } = await import('./graphics/deskPoster');
+    const { AIRCON, hosePath } = await import('./look/aircon');
+    const { POSTER } = await import('./look/poster');
     const ac = DESK_LAYOUT.objects.find((o) => o.kind === 'aircon');
     expect(ac).toBeDefined();
     const [x, y, turn, scale] = ac!.spot;
@@ -1249,7 +1248,7 @@ describe('메인 페이지 튜닝', () => {
 
 describe('창문 아래 세계 지도 포스터', () => {
   it('종이는 네 모서리가 벽에 거의 붙고 가운데만 조금 뜬다', async () => {
-    const { WORLD_MAP_POSTER: POSTER, worldMapGeometry, worldMapLift } = await import('./graphics/deskWorldMap');
+    const { WORLD_MAP_POSTER: POSTER, worldMapGeometry, worldMapLift } = await import('./look/worldMapPoster');
     expect(worldMapLift(0, 0)).toBeCloseTo(POSTER.gap, 6);
     expect(worldMapLift(1, 1)).toBeCloseTo(POSTER.gap, 6);
     expect(worldMapLift(0.5, 0.5)).toBeCloseTo(POSTER.gap + POSTER.bulge, 6);
@@ -1261,7 +1260,7 @@ describe('창문 아래 세계 지도 포스터', () => {
   });
 
   it('창문 아래 벽, 커튼 끝단 아래·바닥 위에 있고 책상 앞쪽이라 책상에 묻히지 않는다', async () => {
-    const { WORLD_MAP_POSTER: POSTER } = await import('./graphics/deskWorldMap');
+    const { WORLD_MAP_POSTER: POSTER } = await import('./look/worldMapPoster');
     const poster = DESK_LAYOUT.objects.find((o) => o.kind === 'worldMap');
     expect(poster).toBeDefined();
     const [x, y, turn, scale] = poster!.spot;
@@ -1322,7 +1321,7 @@ describe('창문 아래 세계 지도 포스터', () => {
   });
 
   it('찢긴 가장자리는 정해진 깊이 안이고 지도 틀까지 찢기지 않는다', async () => {
-    const { WORLD_MAP_POSTER: POSTER, tearDepth, worldMapRect } = await import('./graphics/deskWorldMap');
+    const { WORLD_MAP_POSTER: POSTER, tearDepth, worldMapRect } = await import('./look/worldMapPoster');
     const [W, H] = POSTER.canvas;
     let least = Infinity;
     let most = 0;
@@ -1343,8 +1342,8 @@ describe('창문 아래 세계 지도 포스터', () => {
   });
 
   it('둘레 소품: 꼬마전구 줄은 커튼 끝단 아래, 사진은 방문자 꼬리표 자리 위, 종이 속으로 파묻히지 않는다', async () => {
-    const { WORLD_MAP_POSTER: POSTER, worldMapLift } = await import('./graphics/deskWorldMap');
-    const { DECOR, bulbSpots, photoCorners, wireAt } = await import('./graphics/deskWorldMapDecor');
+    const { WORLD_MAP_POSTER: POSTER, worldMapLift } = await import('./look/worldMapPoster');
+    const { DECOR, bulbSpots, photoCorners, wireAt } = await import('./look/worldMapDecor');
     const [, y, turn, scale] = DESK_LAYOUT.objects.find((o) => o.kind === 'worldMap')!.spot;
     const wallHeight = ([px, py]: readonly [number, number]) => y + (px * Math.sin(turn) + py * Math.cos(turn)) * scale;
     // 가장 높은 곳: 압정과 집게 윗끝
@@ -1380,7 +1379,7 @@ describe('창문 아래 세계 지도 포스터', () => {
   });
 
   it('둘레 소품은 그림 한 장의 제 칸 안 uv만 쓴다', async () => {
-    const { decorGeometry, DECOR, DECOR_CELLS } = await import('./graphics/deskWorldMapDecor');
+    const { decorGeometry, DECOR, DECOR_CELLS } = await import('./look/worldMapDecor');
     const geometry = decorGeometry();
     const uv = geometry.attribute('uv');
     for (let i = 0; i < uv.count; i++) {
@@ -1405,8 +1404,8 @@ describe('창문 아래 세계 지도 포스터', () => {
 describe('모니터 위 태엽 양철 로봇', () => {
   /** 로봇 제 좌표 점 (미터) → 주인공 모니터 그룹 좌표 (미터) */
   const toMonitor = async (p: readonly number[]) => {
-    const { MONITOR } = await import('./graphics/deskMonitor');
-    const { ROBOT } = await import('./graphics/deskRobot');
+    const { MONITOR } = await import('./look/monitor');
+    const { ROBOT } = await import('./look/robot');
     const [sx, sy, sturn, sscale, slift] = DESK_LAYOUT.objects.find((o) => o.kind === 'robot')!.spot;
     const k = ROBOT.scale * sscale;
     const x = sx + (p[0] * Math.cos(sturn) - p[1] * Math.sin(sturn)) * k;
@@ -1420,8 +1419,8 @@ describe('모니터 위 태엽 양철 로봇', () => {
   };
 
   it('두 발의 네 귀가 모니터 뒤 몸통 윗면 안에 있고 바닥이 윗면 높이에 닿는다', async () => {
-    const { MONITOR_TOP } = await import('./graphics/deskMonitor');
-    const { robotFootprint } = await import('./graphics/deskRobot');
+    const { MONITOR_TOP } = await import('./look/monitor');
+    const { robotFootprint } = await import('./look/robot');
     const { front, back } = MONITOR_TOP;
     const foot = robotFootprint();
     for (const q of [-1, 1].flatMap((ax) => [foot.front, foot.back].map((y) => [ax * foot.halfWidth, y, 0]))) {
@@ -1436,7 +1435,7 @@ describe('모니터 위 태엽 양철 로봇', () => {
   });
 
   it('몸통·팔·열쇠가 바닥 위, 두 발 너비 안팎에 들고 키는 장난감 크기로 10cm 안이다 (모델 미터, 키우기 전)', async () => {
-    const { robotBodyGeometry, robotArmsGeometry, robotKeyGeometry, robotLevels, shoulderPivot, keyPivot } = await import('./graphics/deskRobot');
+    const { robotBodyGeometry, robotArmsGeometry, robotKeyGeometry, robotLevels, shoulderPivot, keyPivot } = await import('./look/robot');
     expect(robotLevels().top).toBeLessThanOrEqual(0.1);
     const parts = [
       [robotBodyGeometry(), [0, 0, 0]],
@@ -1453,7 +1452,7 @@ describe('모니터 위 태엽 양철 로봇', () => {
   });
 
   it('빛나는 눈동자 둘이 은색 눈 테 안, 얼굴판 앞에 있다 (2026-12-13 사용자 요청)', async () => {
-    const { ROBOT, robotEyesGeometry, robotLevels } = await import('./graphics/deskRobot');
+    const { ROBOT, robotEyesGeometry, robotLevels } = await import('./look/robot');
     const geometry = robotEyesGeometry();
     const box = geometry.boundingBox;
     const { head, eyes } = ROBOT;
@@ -1469,7 +1468,7 @@ describe('모니터 위 태엽 양철 로봇', () => {
 
   it('메인 카메라에서 머리와 안테나가 제목 그림 가운데(글자 덩이)보다 위, 제목 그림과 화면 안에 들어 글자를 가린다 (2026-12-13 사용자 요청)', async () => {
     const { PerspectiveCamera, Vector3, Matrix4 } = await import('three');
-    const { ROBOT, robotLevels } = await import('./graphics/deskRobot');
+    const { ROBOT, robotLevels } = await import('./look/robot');
     const { titleCardRect } = await import('../../../lib/shading/post/passes/titleCard/params');
     const { TITLE_CARD_LOOK } = await import('../../../lib/titleCard/drawTitleCard');
     const { BODY, MODEL_SCALE, POSE } = await import('./layout');
@@ -1503,7 +1502,7 @@ describe('모니터 위 태엽 양철 로봇', () => {
   });
 
   it('걷기는 시각만으로 정해지고, 쉬는 동안은 똑바로 서며 열쇠가 멈춘다', async () => {
-    const { robotPose, ROBOT } = await import('./graphics/deskRobot');
+    const { robotPose, ROBOT } = await import('./look/robot');
     const { period, active, roll, arms } = ROBOT.walk;
     expect(robotPose(1.3)).toEqual(robotPose(1.3));
     const rest = robotPose(period - 1);
@@ -1532,8 +1531,8 @@ describe('모니터 위 태엽 양철 로봇', () => {
 describe('왼쪽 모니터 위 공 모양 웹캠', () => {
   /** 웹캠 제 좌표 점 (미터) → 왼쪽 모니터 그룹 좌표 (미터) */
   const toMonitor = async (p: readonly number[]) => {
-    const { MONITOR } = await import('./graphics/deskMonitor');
-    const { WEBCAM } = await import('./graphics/deskWebcam');
+    const { MONITOR } = await import('./look/monitor');
+    const { WEBCAM } = await import('./look/webcam');
     const [sx, sy, sturn, sscale, slift] = DESK_LAYOUT.objects.find((o) => o.id === 'webcam')!.spot;
     const k = WEBCAM.scale * sscale;
     const x = sx + (p[0] * Math.cos(sturn) - p[1] * Math.sin(sturn)) * k;
@@ -1547,7 +1546,7 @@ describe('왼쪽 모니터 위 공 모양 웹캠', () => {
   };
 
   it('몸통은 받침 바닥(z 0)에서 서고 키 약 8cm, 렌즈 쪽(−y)이 앞이며 삼각형이 적다', async () => {
-    const { WEBCAM, webcamGeometry, webcamHeight, ledPosition } = await import('./graphics/deskWebcam');
+    const { WEBCAM, webcamGeometry, webcamHeight, ledPosition } = await import('./look/webcam');
     const geometry = webcamGeometry();
     const box = geometry.boundingBox;
     // 바닥 아래로 내려간 것은 모니터 몸통 뒤 끝을 넘어 처진 줄뿐이다
@@ -1570,8 +1569,8 @@ describe('왼쪽 모니터 위 공 모양 웹캠', () => {
   });
 
   it('받침과 줄이 왼쪽 모니터 뒤 몸통 윗면 안에 있고 바닥이 윗면 높이에 닿는다', async () => {
-    const { MONITOR_TOP } = await import('./graphics/deskMonitor');
-    const { WEBCAM } = await import('./graphics/deskWebcam');
+    const { MONITOR_TOP } = await import('./look/monitor');
+    const { WEBCAM } = await import('./look/webcam');
     const { front, back } = MONITOR_TOP;
     const r = WEBCAM.base.bottom;
     const rim = Array.from({ length: 16 }, (_, i) => [Math.cos((i / 16) * Math.PI * 2) * r, Math.sin((i / 16) * Math.PI * 2) * r, 0]);
@@ -1591,7 +1590,7 @@ describe('왼쪽 모니터 위 공 모양 웹캠', () => {
   });
 
   it('표시등은 늘 켜 있다가 주기마다 두 번 짧게 어두워진다', async () => {
-    const { WEBCAM, ledLevel } = await import('./graphics/deskWebcam');
+    const { WEBCAM, ledLevel } = await import('./look/webcam');
     const { period, off, gap, dim } = WEBCAM.blink;
     const steps = 2000;
     let dark = 0;
@@ -1644,7 +1643,7 @@ describe('왼쪽 모니터 로파이 반복 그림', () => {
   });
 
   it('포인터: 책상 마우스를 끈 범위 테두리가 화면 가장자리에 닿고, 놓인 자리는 가운데다', async () => {
-    const { MOUSE, slideToScreen } = await import('./graphics/deskMouse');
+    const { MOUSE, slideToScreen } = await import('./look/mouse');
     const { left, right, front, back } = MOUSE.slide;
     expect(slideToScreen(0, 0)).toEqual([0, 0]);
     expect(slideToScreen(-left, 0)[0]).toBeCloseTo(-1, 6);
@@ -1663,7 +1662,7 @@ describe('왼쪽 모니터 로파이 반복 그림', () => {
   });
 
   it('포인터: 실제 포인터를 화면에 올린 자리에서 책상 마우스 자리로 되돌려도 같은 화면 자리다', async () => {
-    const { MOUSE, clampSlide, screenToSlide, slideToScreen } = await import('./graphics/deskMouse');
+    const { MOUSE, clampSlide, screenToSlide, slideToScreen } = await import('./look/mouse');
     expect(screenToSlide(0, 0)).toEqual([0, 0]);
     expect(screenToSlide(-1, 0)[0]).toBeCloseTo(-MOUSE.slide.left, 6);
     expect(screenToSlide(0, 1)[1]).toBeCloseTo(MOUSE.slide.back, 6);
@@ -1749,7 +1748,7 @@ describe('포스트잇 더미', () => {
   };
   /** 묶음마다 네 귀퉁이와 변 가운데 (책상 판) */
   const outline = async () => {
-    const { stickyPadLayers } = await import('./graphics/deskStickyPads');
+    const { stickyPadLayers } = await import('./look/stickyPads');
     return stickyPadLayers().flatMap(({ corners }) =>
       corners.flatMap((p, i) => {
         const q = corners[(i + 1) % corners.length];
@@ -1759,7 +1758,7 @@ describe('포스트잇 더미', () => {
   };
 
   it('묶음 셋을 아래부터 쌓은 한 메시(삼각형 36개)이고 바닥이 z 0에 닿으며, 위 묶음은 아래 묶음 윗면 안에 놓인다', async () => {
-    const { STICKY_PADS, stickyPadsGeometry, stickyPadLayers } = await import('./graphics/deskStickyPads');
+    const { STICKY_PADS, stickyPadsGeometry, stickyPadLayers } = await import('./look/stickyPads');
     const geometry = stickyPadsGeometry();
     expect(geometry.attribute('position').count / 3).toBe(36);
     expect(geometry.boundingBox.min.z).toBeCloseTo(0, 6);
@@ -1779,19 +1778,19 @@ describe('포스트잇 더미', () => {
   });
 
   it('낙서는 지어낸 것이고 메일·전화번호가 없다', async () => {
-    const { PAD_DOODLE } = await import('./graphics/deskStickyPads');
+    const { PAD_DOODLE } = await import('./look/stickyPads');
     const all = [PAD_DOODLE.title, ...PAD_DOODLE.lines].join('\n');
     expect(all).not.toMatch(/@/);
     expect(all).not.toMatch(/\d{3,}/);
   });
 
   it('배치 파일 자리에서 책상 앞 끝 안·장패드 위에 있고, 게임기·물컵·마우스·스마트폰·명함꽂이·멀티탭에 닿지 않는다', async () => {
-    const { GLASS } = await import('./graphics/deskGlass');
-    const { MOUSE } = await import('./graphics/deskMouse');
-    const { PHONE } = await import('./graphics/deskPhone');
-    const { POWER_STRIP } = await import('./graphics/deskPowerStrip');
-    const { businessCardFootprint } = await import('./graphics/deskBusinessCard');
-    const { onMat } = await import('./graphics/deskObjects');
+    const { GLASS } = await import('./look/glass');
+    const { MOUSE } = await import('./look/mouse');
+    const { PHONE } = await import('./look/phone');
+    const { POWER_STRIP } = await import('./look/powerStrip');
+    const { businessCardFootprint } = await import('./look/businessCard');
+    const { onMat } = await import('./look/deskSpaces');
     const [sx, sy] = spotOf('stickyPads');
     expect(onMat(sx, sy, spotOf('deskMat'))).toBe(true);
     const card = businessCardFootprint();
@@ -1821,7 +1820,7 @@ describe('포스트잇 더미', () => {
   it('메인 카메라 화면 안에 보인다', async () => {
     const { PerspectiveCamera, Vector3: V } = await import('three');
     const { POSE } = await import('./layout');
-    const { stickyPadLayers } = await import('./graphics/deskStickyPads');
+    const { stickyPadLayers } = await import('./look/stickyPads');
     const { camera: c } = LAYOUT_DATA as { camera: { fovY: number; position: number[]; target: number[] } };
     const camera = new PerspectiveCamera(c.fovY, 16 / 9, 0.1, 200);
     camera.position.set(c.position[0], c.position[1], c.position[2]);
@@ -1860,15 +1859,8 @@ describe('레트로 후처리', () => {
 });
 
 describe('톤 매핑', () => {
-  it('메인 페이지는 AgX를 쓰고, 끊으면 ACES로 되돌린다', () => {
+  it('메인 페이지는 AgX를 쓴다 (gpu 길이 프레임 uniform으로 잇는 것은 tools/gpu/homeGpu.gpucheck.ts가 본다)', () => {
     expect(HOME_TUNING.values.toneMapping.mapping).toBe('agx');
-    const stop = watchToneMapping();
-    expect(PBR_TONE.value.x).toBe(TONE_MAPPINGS.agx);
-    expect(PBR_TONE.value.y).toBe(HOME_TUNING.values.toneMapping.exposure);
-    expect(PBR_TONE_CONTRAST.value).toBe(HOME_TUNING.values.toneMapping.contrast);
-    stop();
-    expect(PBR_TONE.value.toArray()).toEqual([TONE_MAPPINGS.aces, 1, 1]);
-    expect(PBR_TONE_CONTRAST.value).toBe(1);
   });
 
   it('어두운 쪽 대비를 올려 그늘이 더 가라앉는다 (2026-12-17)', () => {

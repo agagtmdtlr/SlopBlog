@@ -5,7 +5,7 @@ import { debugLightColor, type DebugLight } from '../debugLight';
 import type { RenderMode } from '..';
 
 /**
- * 편집기 렌더 모드의 gpu 길 (docs/tools/editor/renderModes.md, WebGPU 포팅 단계 7). three 길 `graphics/debugView.ts`와 같은 그림을
+ * 편집기 렌더 모드의 gpu 길 (docs/tools/editor/renderModes.md, WebGPU 포팅 단계 7). 단계 8d에 지운 three 길과 같은 그림을
  * render 층의 바꿔 그리기(`RenderContext.override`, `DrawOverride`)로 그린다. 장면·재질은 건드리지 않는다.
  *
  * - `lighting`: 공용 PBR이 회색 흙(`DrawOverride.clay`)이 되고, 광원 표시(`DebugLight`: 빛 색 공과 방향 선)를 장면 하나로 더한다

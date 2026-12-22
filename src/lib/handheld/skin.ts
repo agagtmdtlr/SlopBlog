@@ -1,4 +1,4 @@
-/** 게임기 재질 약속의 three 없는 값 (마감·색). three 길 `graphics/skin.ts`와 gpu 길 `model.ts`가 함께 쓴다 */
+/** 게임기 재질 약속의 three 없는 값 (마감·색). gpu 길 `model.ts`가 쓴다 */
 
 /**
  * 플라스틱 마감 (공용 PBR의 표면 무늬):

@@ -42,11 +42,11 @@
 | `src/layout/frames.ts` | 비율 틀 놓기, 안내선, 클립 → 틀 픽셀, 평면도 카메라 (three.js 없음) |
 | `src/layout/layout.css` | 화면 배치 (`<html>`의 `is-abstract`일 때만 보인다) |
 | `src/content/home/handheld/graphics/objects.ts` | 메인 페이지 등록부: 가벼운 장면(scene 노드 `look/deskNodes.ts`, 모델은 `gpu/homeModels.ts`), 구도, 튜닝 따라가기 (`look/deskEditing.ts`) |
-| `src/content/home/handheld/graphics/deskScene.ts` | 책상 장면 (게임기 보기와 추상화 보기가 함께 쓴다) |
+| `src/content/home/handheld/look/deskNodes.ts` | 책상 장면 트리 (게임기 보기와 추상화 보기가 함께 쓴다) |
 
 **잇는 법:** `main.ts`가 개발 서버에서만 편집기와 이 폴더를 함께 불러 `installEditor(id, { abstract })`로 넘긴다. 편집기는 이 폴더를 모르고 `AbstractScreen`(`show`·`hide`)만 안다.
 
-**덮는 장면:** 켜져 있는 동안 편집 장면을 `cover: true`로 올린다. `findEditScene`은 덮은 장면을 먼저 돌려주고, 내리면 콘텐츠 장면이 돌아온다. 콘텐츠는 `isContentCovered(id)`인 동안 그리지 않는다 (`handheldView.ts`의 `hidden`).
+**덮는 장면:** 켜져 있는 동안 편집 장면을 `cover: true`로 올린다. `findEditScene`은 덮은 장면을 먼저 돌려주고, 내리면 콘텐츠 장면이 돌아온다. 콘텐츠는 `isContentCovered(id)`인 동안 그리지 않는다 (메인 페이지 three 길 `handheldView.ts`의 `hidden`이 쓰던 것이고, 단계 8d에 지웠다).
 
 **등록부 (`objects.ts`):** 콘텐츠마다 하나, 추상화 보기는 콘텐츠 중 이 파일만 가져온다 (L7). `LAYOUT_CONTENT`(튜닝·편집 장면 id), `LAYOUT_LABEL`(이름), `ready()`, `createLayoutScene()`(장면 `LayoutSceneView`: 뿌리, 편집 대상, 콘텐츠 카메라 `frame()`, 값 넣기 `setFrame`·`setCamera`, 숫자 페이지 `cameraPage`, 안내선 ✕ 자리 `focus()`, 평면도 `plan()`, `follow`, `dispose`)을 낸다. 뿌리와 고르기 대상은 scene 노드다 (WebGPU 포팅 단계 7부터, three.js 없음).
 
@@ -59,7 +59,7 @@
 ## 새 콘텐츠를 붙이는 절차
 
 1. 그 콘텐츠를 배치 파일 구조로 옮긴다 ([sceneObjects.md](../lib/sceneObjects.md) "새 콘텐츠를 붙이는 절차").
-2. 장면 만들기를 보기 코드에서 떼어 보기와 등록부가 함께 쓰게 한다 (메인 페이지 `deskScene.ts`).
+2. 장면 만들기를 보기 코드에서 떼어 보기와 등록부가 함께 쓰게 한다 (메인 페이지 `look/deskNodes.ts`).
 3. 콘텐츠의 `graphics/objects.ts`에 등록부를 둔다. `layers.test.ts`가 그 파일을 받는지 본다.
 4. `src/layout/contents.ts`의 `LAYOUT_CONTENTS`에 id를 더한다. 그때부터 전환 단추가 보인다.
 5. 콘텐츠의 그리기가 `isContentCovered(id)`인 동안 쉬고, `onEditScenesChanged`로 다시 그리게 한다.
