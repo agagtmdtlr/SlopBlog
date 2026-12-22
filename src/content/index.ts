@@ -39,6 +39,7 @@ const BUILT_IN_LOADERS: Readonly<Record<string, ContentLoader>> = {
   overgrown: () => import('./overgrown').then((m) => m.overgrownContent),
   planet: () => import('./planet').then((m) => m.planetContent),
   'flow-field': () => import('./flow-field').then((m) => m.flowFieldContent),
+  keyboard: () => import('./keyboard').then((m) => m.keyboardContent),
 };
 
 /** 코드로 만든 콘텐츠의 id (편집기는 새 씬에 이 id를 쓰지 않는다) */
