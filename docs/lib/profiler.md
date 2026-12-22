@@ -51,7 +51,7 @@
 | `meter.ts` | `FrameMeter`: 프레임 시각으로 0.25초마다 FPS·평균·최대를 낸다. 1초보다 긴 틈(탭을 가렸다 돌아옴)은 버린다. `formatFrameStats` |
 | `profiler.ts` | `Profiler`: 실행 틀이 넣는 시간과 렌더러 세기를 모아 `collect(frame)`로 `ProfileStats`를 낸다. 시계·CPU 부담·힙 읽기를 생성자로 받는다(테스트가 가짜를 넣음). `ProfiledRenderer`는 `WebGLRenderer`·`WebGPURenderer`·gpu 층(`GpuLayerProfiledRenderer`, 순수 WebGPU 길 [gpu.md](gpu.md) "재기")에서 쓰는 것만 적은 모습이다 (three.js도 gpu 층도 가져오지 않는다). |
 | `deviceMeter.ts` | `DeviceMeter`: WebGPU 장치 함수를 감싸 올린 바이트와 파이프라인 만들기를 센다 |
-| `panelModel.ts`, `panelView.ts` | `ProfileStats`를 패널 묶음(`PanelGroup`)으로 바꾸는 순수 함수 `panelGroups`와 그것을 그리는 DOM |
+| `panelModel.ts`, `panelView.ts`, `panelHelp.ts`, `panelTip.ts` | `ProfileStats`를 패널 묶음(`PanelGroup`)으로 바꾸는 순수 함수 `panelGroups`와 그것을 그리는 DOM, 설명 글과 풍선 |
 | `gpuSampler.ts` | `GpuSampler`: 확장이 없을 때 1초(`SAMPLE_INTERVAL_MS`)에 한 프레임 GPU를 비워 아래·위 어림(`GpuSample`)을 낸다. 마지막 표본 넷의 평균. 기다린 시간은 `takeStall()`로 꺼내 CPU 시간에서 뺀다 |
 | `gpuTimer.ts` | `GpuTimer`: 시간 쿼리를 프레임마다 열고 닫는다. 기다리는 쿼리는 넷까지. 상태 `measuring`·`unsupported`·`lost`(되찾으면 확장을 다시 켬) |
 | `drawCounter.ts` | `DrawCounter`: 컨텍스트의 그리기 함수와 `WEBGL_multi_draw`를 감싸 프레임마다 호출·인스턴스·정점·도형을 센다 (`DrawTotals`). `primitivesOf` |

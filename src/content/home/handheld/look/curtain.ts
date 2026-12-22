@@ -149,6 +149,8 @@ export function curtainNodes(): CurtainNodes {
     });
     return most > CURTAIN_SHADOW.moved;
   };
+  profiler.describe('cloth', '커튼 천의 움직임을 계산한 시간입니다.');
+  profiler.describe('drape', '계산한 커튼 천으로 화면에 그릴 고운 모양을 만든 시간입니다.');
   let last = Number.NaN;
   let shadowAt = Number.NEGATIVE_INFINITY;
   return {

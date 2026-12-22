@@ -32,6 +32,7 @@ export class SpheresDebug {
     private readonly read: () => DebugSource,
     private readonly setCulling: (on: boolean) => void,
   ) {
+    profiler.describe(NOTE, '화면 밖 물체를 빼고 그리는 컬링의 결과입니다. 줄마다 그린 수 / 전체 수와 비율이고, cells는 격자 칸이 화면 안(in), 걸침(partial), 밖(out)인 수입니다.');
     this.button = debugControls.toggle('culling', () => this.read().culling, (on) => this.setCulling(on));
     window.addEventListener('keydown', this.onKey);
   }

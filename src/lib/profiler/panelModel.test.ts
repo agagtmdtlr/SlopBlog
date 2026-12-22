@@ -45,7 +45,7 @@ describe('panelGroups', () => {
       cpuSplit: { wait: work(0, 0), update: work(1, 2), send: work(3, 4), gl: work(0, 0), metered: false },
       sections: [{ name: 'scene', total: work(2, 3), gl: work(0, 0), wait: work(0, 0), on: false }],
     }, 'cpu');
-    expect(group.rows).toEqual([
+    expect(group.rows).toMatchObject([
       { name: 'upd', average: '1.0', worst: '2.0', share: 0.25 },
       { name: 'send', average: '3.0', worst: '4.0', share: 0.75 },
       { name: 'scene', average: '2.0', worst: '3.0', share: 0.5, section: false },
@@ -74,7 +74,7 @@ describe('panelGroups', () => {
     const group = find(stats, 'gpu');
     expect(cells(group)).toEqual({ canvas: '2560x1600', pixels: '4.1M', upload: '2.0 KB', 'upload max': '4.0 MB', 'late shaders': '2', last: 'toon' });
     expect(group.cells!.find((c) => c.name === 'late shaders')!.level).toBe('warn');
-    expect(group.rows).toEqual([{ name: 'scene', average: '3.0', worst: '4.0', share: 0.75 }]);
+    expect(group.rows).toMatchObject([{ name: 'scene', average: '3.0', worst: '4.0', share: 0.75 }]);
   });
 
   it('어림한 GPU는 est와 아래-위 범위로 적는다', () => {
@@ -105,6 +105,38 @@ describe('panelGroups', () => {
 
   it('여러 줄 글은 첫 줄이 요약, 나머지가 본문이다', () => {
     expect(find({ ...base, notes: [['CULL', 'culling ON\nall 1 / 2\n  x']] }, 'note:CULL')).toMatchObject({ summary: 'culling ON', text: 'all 1 / 2\n  x' });
+  });
+});
+
+describe('설명', () => {
+  it('공용 묶음·칸·줄에 모두 설명이 있다', () => {
+    const groups = panelGroups({
+      ...base,
+      cpuSplit: { wait: work(1, 5), update: work(1, 2), send: work(2, 4), gl: work(4.2, 6) },
+      sections: [{ name: 'prep', total: work(2, 3), gl: work(0, 0), wait: work(0, 0), on: true }],
+      renderer: { ...base.renderer!, lines: 4, points: 4, gpuBytes: 1 },
+      resolution: { width: 1, height: 1 },
+      device: { uploadAverageBytes: 1, uploadWorstBytes: 1, latePipelines: 1, lastLatePipeline: 'x' },
+      gpuPasses: [{ name: 'scene', total: work(3, 4) }],
+      hitches: { frames: 1, spanMs: 1, p50Ms: 1, p95Ms: 1, p99Ms: 1, maxMs: 1, low1Fps: 1, overBudget: 0, hitches: [], groups: [] },
+    }, ['LOAD x', '  y']);
+    const missing = groups.flatMap((g) => [g, ...(g.cells ?? []).map((c) => ({ ...c, title: `${g.id}.${c.name}` })), ...(g.rows ?? []).map((r) => ({ ...r, title: `${g.id}.${r.name}` }))])
+      .filter((item) => !item.help)
+      .map((item) => item.title);
+    expect(missing).toEqual([]);
+  });
+
+  it('콘텐츠가 적은 설명을 구간·패스·묶음에 쓴다', () => {
+    const stats: ProfileStats = {
+      ...base,
+      sections: [{ name: 'cloth', total: work(2, 3), gl: work(0, 0), wait: work(0, 0), on: true }],
+      gpuPasses: [{ name: 'retro', total: work(3, 4) }],
+      notes: [['CULL', 'on']],
+      descriptions: new Map([['cloth', '천 계산.'], ['retro', '레트로 효과.'], ['CULL', '컬링.']]),
+    };
+    expect(find(stats, 'cpu').rows![0].help).toMatch(/^천 계산\. 누르면/);
+    expect(find(stats, 'gpu').rows![0].help).toMatch(/^레트로 효과\./);
+    expect(find(stats, 'note:CULL').help).toBe('컬링.');
   });
 });
 

@@ -59,6 +59,20 @@ function setBar(node: HTMLElement, value: number): void {
   if (node.style.getPropertyValue('--bar') !== text) node.style.setProperty('--bar', text);
 }
 
+/** 풍선 설명 (`panelTip.ts`가 읽는다) */
+function setHelp(node: HTMLElement, help: string | undefined): void {
+  if (node.dataset.help === help) return;
+  if (help) node.dataset.help = help;
+  else delete node.dataset.help;
+}
+
+/** 할 일이 없는 단추. `disabled`는 마우스 이벤트를 막아 풍선이 뜨지 않으므로 쓰지 않는다 */
+function setInert(button: HTMLButtonElement, inert: boolean): void {
+  if (button.getAttribute('aria-disabled') === String(inert)) return;
+  button.setAttribute('aria-disabled', String(inert));
+  button.tabIndex = inert ? -1 : 0;
+}
+
 class GroupView {
   readonly element = element('section', 'profile-group');
   private readonly head = element('button', 'profile-group-head', this.element);
@@ -83,6 +97,7 @@ class GroupView {
     this.head.after(this.budget);
     this.open = options.isOpen(group.id) ?? group.open;
     this.head.addEventListener('click', () => {
+      if (this.head.getAttribute('aria-disabled') === 'true') return;
       this.open = !this.open;
       options.onToggle(group.id, this.open);
       this.applyOpen();
@@ -92,13 +107,15 @@ class GroupView {
 
   render(group: PanelGroup): void {
     setText(this.summary, group.summary);
+    setHelp(this.head, group.help);
+    setHelp(this.text, group.textHelp);
     setLevel(this.element, group.level);
     this.budget.hidden = group.budget === undefined;
     if (group.budget !== undefined) setBar(this.budget, group.budget);
     const cells = group.cells ?? [];
     const rows = group.rows ?? [];
     // 펼칠 것이 없으면 누를 수 없는 제목만 둔다
-    this.head.disabled = cells.length === 0 && rows.length === 0 && !group.text;
+    setInert(this.head, cells.length === 0 && rows.length === 0 && !group.text);
     if (!this.open) return;
     fit(this.cellViews, cells.length, () => new CellView(this.cells));
     cells.forEach((cell, i) => this.cellViews[i].render(cell));
@@ -136,6 +153,7 @@ class CellView {
   render(cell: PanelCell): void {
     setText(this.name, cell.name);
     setText(this.value, cell.value);
+    setHelp(this.element, cell.help);
     setLevel(this.element, cell.level);
   }
 }
@@ -163,7 +181,8 @@ class RowView {
   render(row: PanelRow): void {
     const isSection = row.section !== undefined;
     this.section = isSection ? row.name : '';
-    this.element.disabled = !isSection;
+    setInert(this.element, !isSection);
+    setHelp(this.element, row.help);
     if (isSection) this.element.setAttribute('aria-pressed', String(row.section));
     else this.element.removeAttribute('aria-pressed');
     setText(this.name, row.name);

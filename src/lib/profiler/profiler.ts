@@ -181,6 +181,8 @@ export interface ProfileStats {
   readonly renderer: RendererStats | null;
   /** 콘텐츠가 `note`로 적은 줄 (이름, 내용). 자세히 재기를 켰을 때만 든다 */
   readonly notes?: readonly (readonly [string, string])[];
+  /** 콘텐츠가 `describe`로 적은 설명 (구간·패스·묶음 이름마다) */
+  readonly descriptions?: ReadonlyMap<string, string>;
   /** 최근 10초 프레임 간격 분포와 튄 프레임·원인 (자세히 재기를 켰을 때만, docs/lib/profiler.md "튄 프레임") */
   readonly hitches?: HitchReport | null;
 }
@@ -232,6 +234,7 @@ export class Profiler {
   private renderedFrames = 0;
   private pressure: CpuPressure | null = null;
   private readonly notes = new Map<string, string>();
+  private readonly descriptions = new Map<string, string>();
   private stopPressure: (() => void) | null = null;
   private readonly trace = new FrameTrace();
   /** 마지막 튄 프레임 보고와 그 시각. 보고는 최근 10초를 정렬하므로 `HITCH_REPORT_MS`마다만 새로 낸다 */
@@ -351,6 +354,11 @@ export class Profiler {
   note(label: string, text: string | null): void {
     if (text === null) this.notes.delete(label);
     else this.notes.set(label, text);
+  }
+
+  /** 콘텐츠가 만든 구간(`time`)·GPU 패스·묶음(`note`) 이름의 설명을 적는다. 디버그 패널이 풍선으로 보인다. 같은 이름은 마지막 것이 남는다 */
+  describe(name: string, help: string): void {
+    this.descriptions.set(name, help);
   }
 
   /**
@@ -580,6 +588,7 @@ export class Profiler {
       jsHeap: this.detailed ? this.readHeap() : null,
       renderer: rendererStats,
       notes: this.detailed ? [...this.notes] : [],
+      descriptions: this.descriptions,
       hitches: this.detailed ? this.hitches(now) : null,
     };
   }

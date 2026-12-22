@@ -642,12 +642,11 @@ kbd {
   content: '▾';
 }
 
-.profile-group-head:disabled {
-  color: inherit;
-  pointer-events: none;
+.profile-group-head[aria-disabled='true'] {
+  cursor: help;
 }
 
-.profile-group-head:disabled::before {
+.profile-group-head[aria-disabled='true']::before {
   visibility: hidden;
 }
 
@@ -763,6 +762,45 @@ kbd {
   overflow-wrap: anywhere;
   color: #9a9ab0;
   white-space: pre-wrap;
+}
+
+/* 설명 풍선이 있는 칸·줄·글 (lib/profiler/panelTip.ts) */
+.profile-cell[data-help],
+.profile-row[data-help],
+.profile-text[data-help] {
+  pointer-events: auto;
+}
+
+.profile-cell[data-help],
+.profile-row[aria-disabled='true'],
+.profile-text[data-help] {
+  cursor: help;
+}
+
+.profile-group-head:hover,
+.profile-cell[data-help]:hover,
+.profile-row:hover,
+.profile-text[data-help]:hover {
+  background-color: rgba(154, 154, 176, 0.18);
+}
+
+.profile-tip {
+  position: fixed;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid #6a6a80;
+  border-radius: 4px;
+  background: #1c1c28;
+  color: #e6e6f0;
+  font: 12px/1.5 system-ui, sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.profile-tip[hidden] {
+  display: none;
 }
 
 /* 손가락으로 누르는 기기: 누르는 줄을 키운다 */

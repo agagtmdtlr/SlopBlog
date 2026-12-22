@@ -4,6 +4,7 @@ import { FrameGraph } from './frameGraph';
 import { FrameMeter, formatFrameStats, type FrameStats } from './meter';
 import { loadTrace } from './loadTrace';
 import { panelGroups } from './panelModel';
+import { attachTips } from './panelTip';
 import { PanelView } from './panelView';
 import { Profiler, type ProfileStats } from './profiler';
 import { compareVersion, currentVersion, describeVersion, fetchDeployedVersion, formatVersionLine, formatVersionTag, versionName, type BuildVersion, type VersionCheck } from './version';
@@ -231,6 +232,7 @@ function createPanel(label: HTMLElement, version: BuildVersion | null): Panel {
     // 구간을 끄고 켠다 (주소를 바꾸지 않고 비교, 2026-12-14 사용자 요청). 줄 모습은 다음 모음에서 바뀐다
     onSection: (name) => profiler.setSection(name, !profiler.sectionOn(name)),
   });
+  attachTips(label, label.parentElement ?? document.body);
   const controls = createControlRows(label);
   const versionLine = document.createElement('div');
   versionLine.className = 'frame-counter-version';

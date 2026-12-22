@@ -1,4 +1,5 @@
 import type { HitchReport } from './frameTrace';
+import { GROUP_HELP, HITCH_CAUSES_HELP, ITEM_HELP, passHelp, sectionHelp } from './panelHelp';
 import type { ProfileStats } from './profiler';
 import type { WorkStats } from './workWindow';
 
@@ -15,6 +16,8 @@ export interface PanelCell {
   readonly name: string;
   readonly value: string;
   readonly level?: Level;
+  /** 풍선에 띄울 설명 */
+  readonly help?: string;
 }
 
 /** 시간 표의 한 줄: 이름, 평균, 최대, CPU 프레임에서 차지한 몫 */
@@ -28,6 +31,7 @@ export interface PanelRow {
   readonly extra?: string;
   /** `profiler.time` 구간이면 켜짐 여부. 이 줄을 누르면 그 구간을 끄고 켠다 */
   readonly section?: boolean;
+  readonly help?: string;
 }
 
 /** 접을 수 있는 묶음 하나. 접어도 `summary`는 보인다 */
@@ -42,6 +46,9 @@ export interface PanelGroup {
   readonly rows?: readonly PanelRow[];
   /** 줄을 그대로 보일 글 */
   readonly text?: string;
+  /** 제목과 본문 글에 띄울 설명 */
+  readonly help?: string;
+  readonly textHelp?: string;
   /** 처음 볼 때 펼칠지 */
   readonly open: boolean;
 }
@@ -78,7 +85,23 @@ export function panelGroups(stats: ProfileStats, loadLines: readonly string[] = 
   groups.push(drawGroup(stats), memoryGroup(stats));
   for (const [label, text] of stats.notes ?? []) groups.push(noteGroup(label, text));
   if (loadLines.length > 0) groups.push(loadGroup(loadLines));
-  return groups;
+  return groups.map((group) => withHelp(group, stats.descriptions));
+}
+
+/** 묶음·칸·시간 줄에 설명을 붙인다. 콘텐츠가 `profiler.describe`로 적은 것이 앞선다 */
+function withHelp(group: PanelGroup, described?: ReadonlyMap<string, string>): PanelGroup {
+  const itemHelp = (name: string) => ITEM_HELP[`${group.id}.${name}`];
+  const rowHelp = (row: PanelRow) =>
+    row.section !== undefined ? sectionHelp(row.name, described?.get(row.name))
+    : group.id === 'gpu' ? passHelp(row.name, described?.get(row.name))
+    : itemHelp(row.name);
+  return {
+    ...group,
+    help: group.id.startsWith('note:') ? (described?.get(group.title) ?? '이 콘텐츠가 따로 적은 값입니다.') : GROUP_HELP[group.id],
+    ...(group.id === 'hitch' ? { textHelp: HITCH_CAUSES_HELP } : {}),
+    ...(group.cells ? { cells: group.cells.map((cell) => ({ ...cell, help: itemHelp(cell.name) })) } : {}),
+    ...(group.rows ? { rows: group.rows.map((row) => ({ ...row, help: rowHelp(row) })) } : {}),
+  };
 }
 
 function cpuGroup(stats: ProfileStats): PanelGroup {
