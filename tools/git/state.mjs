@@ -208,6 +208,21 @@ export function updateTasks(dir, change) {
   });
 }
 
+// ---------- 반영됐지만 아직 못 지운 워크트리 ----------
+
+/** { <브랜치>: { path, head } }. 정리(cleanupTask)가 적고, 지우면 뺀다. 치우기(sweepWorktrees)가 본다 */
+export const readLanded = (dir) => readJson(join(dir, 'landed.json'), {});
+
+export function updateLanded(dir, change) {
+  return withLock(join(dir, 'landed.lock'), () => {
+    const path = join(dir, 'landed.json');
+    const landed = readJson(path, {});
+    change(landed);
+    writeJson(path, landed);
+    return landed;
+  });
+}
+
 // ---------- check 통과 기록 ----------
 
 const checkPath = (dir, branch) => join(dir, 'checks', `${branchSlug(branch)}.json`);
