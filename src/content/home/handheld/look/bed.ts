@@ -2,7 +2,8 @@ import { roundedBoxGeometry } from '../../../../lib/geometry';
 import { Mesh, type Node } from '../../../../lib/scene';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { SPECKLES } from '../deskPaint';
-import { duvetGeometry, foldGeometry, pillowGeometry, type DuvetSpec } from './bedding';
+import { duvetGeometry, duvetSurface, foldGeometry, pillowGeometry, type DuvetSpec } from './bedding';
+import { BED_ITEMS, backpackNode, handheldConsoleNode, restOn, tabletNode } from './bedItems';
 import { mergeByMaterial } from './chair';
 import { DESK, DESK_COLORS, SceneParts, drawLaminate, drawSpeckle, finishMaterial, planarUv, textureOf } from './studentDesk';
 import { LAMINATE_SIZES } from '../paintJobs';
@@ -11,7 +12,7 @@ import { LAMINATE_SIZES } from '../paintJobs';
  * 책상과 한 벌인 90년대 싱글 침대 (2026-12-23 사용자 요청: 메인 씬 방 책상 오른쪽에 테마에 어울리는 침대).
  * 책상(`studentDesk.ts`)처럼 아이보리 플라스틱 몸통에 둥근 갈색 PVC 테두리를 두르고, 머리판 안쪽에는 상판과 같은 참나무 라미네이트를 끼웠다.
  * 크림색 시트를 씌운 매트리스, 자고 일어난 듯 구겨진 빛바랜 푸른 줄무늬 이불(머리 쪽을 비스듬히 접어 안감이 보인다), 비스듬히 놓인 푹신한 베개 하나,
- * 발치에 조금 틀어 개어 둔 겨자색 담요(의자 가디건 고무단 색). 이불·베개 모양은 `bedding.ts` (2026-12-23 사용자 요청: 자연스럽게 구겨지고 비뚤게).
+ * 발치에 조금 틀어 개어 둔 겨자색 담요(의자 가디건 고무단 색), 이불 위에 던져 둔 가방·태블릿·휴대용 게임기(`bedItems.ts`, 상표 없음). 이불·베개 모양은 `bedding.ts` (2026-12-23 사용자 요청: 자연스럽게 구겨지고 비뚤게).
  * 코드로만 짓고 리소스는 없다. 상표 없음. 바닥에 놓이므로 배치 파일의 놓이는 곳은 방 바닥(`room`)이다 (`deskLayout.ts`).
  *
  * 단위: 월드 1 = 9cm. 자리: 그룹 원점은 침대 가운데 바닥, x 오른쪽, y 머리 쪽(돌림 0이면 머리판이 뒤 벽에 붙는다), z 위.
@@ -37,6 +38,12 @@ export const BED = {
   pillowShape: { half: [3.3, 1.2, 0.6] as const, back: 2.7, x: 0.45, turn: 0.23, tilt: -0.1 },
   /** 발치 담요를 비튼 각 (rad) */
   throwTurn: -0.06,
+  /** 이불 위 물건 자리 (침대 좌표 x·y, z축 돌림 rad, `bedItems.ts`): 가방은 길게 눕히고, 태블릿·게임기는 비스듬히 */
+  items: {
+    backpack: { x: -1.9, y: -2.6, turn: 1.4 },
+    tablet: { x: 1.9, y: 1.6, turn: -0.3 },
+    console: { x: 2.2, y: -3.4, turn: 0.5 },
+  },
   /** 이불 줄무늬 그림 한 장이 덮는 길이 */
   quiltTile: 8,
   /** 시트·베개 크림, 이불 안감, 담요 겨자 (sRGB) */
@@ -116,6 +123,15 @@ export function bedNode(): Node {
   // 이불: 구겨진 한 장이 매트리스를 덮고 옆으로 늘어지며, 머리 쪽은 비스듬히 접어 넘겨 안감이 보인다
   const spec = bedDuvetSpec();
   parts.group.add(new Mesh(duvetGeometry(spec), quiltCloth), new Mesh(foldGeometry(spec), lining));
+
+  // 이불 위에 올려 둔 가방·태블릿·휴대용 게임기 (2026-12-23 사용자 요청, 상표 없음)
+  const surface = duvetSurface(spec);
+  const { backpack, tablet, console: handheld } = BED_ITEMS;
+  parts.group.add(
+    restOn(backpackNode(), BED.items.backpack, [backpack.length / 2, backpack.width / 2], surface, true),
+    restOn(tabletNode(), BED.items.tablet, [tablet.length / 2, tablet.width / 2], surface),
+    restOn(handheldConsoleNode(), BED.items.console, [handheld.panel / 2 + handheld.grip, handheld.width / 2], surface),
+  );
 
   // 발치에 개어 둔 담요 (조금 틀어 놓았다)
   const throwGeometry = planarUv(roundedBoxGeometry({ width: w - 0.7, height: 3, depth: 0.8, segments: 4, radius: 0.32 }), DESK.tile);

@@ -6,7 +6,8 @@ import { lookCamera } from './graphics/gpu/homeCamera';
 import { POSE } from './layout';
 import { Node } from '../../../lib/scene';
 import { BED, bedDuvetSpec, bedPillowPose } from './look/bed';
-import { duvetGeometry, foldGeometry, pillowGeometry } from './look/bedding';
+import { duvetGeometry, duvetSurface, foldGeometry, foldLine, pillowGeometry } from './look/bedding';
+import { BED_ITEMS } from './look/bedItems';
 import { DESK_FLOOR_Z } from './look/deskNodes';
 import { ROOM } from './look/room';
 import { DESK_EDGES } from './look/studentDesk';
@@ -97,6 +98,33 @@ describe('책상 오른쪽 침대 (look/bed.ts)', () => {
       expect(Math.abs(vx)).toBeLessThan(BED.width / 2 - 0.3);
       expect(vy).toBeLessThan(BED.length / 2 - BED.board);
       expect(vz).toBeGreaterThan(BED.mattress[1] - 0.25);
+    }
+  });
+
+  it('이불 위 가방·태블릿·게임기는 매트리스 윗면 안, 접은 자락 앞에 놓인다', () => {
+    const spec = bedDuvetSpec();
+    const surface = duvetSurface(spec);
+    const { backpack, tablet, console: handheld } = BED_ITEMS;
+    const halves: Record<string, [number, number]> = {
+      backpack: [backpack.length / 2, backpack.width / 2],
+      tablet: [tablet.length / 2, tablet.width / 2],
+      console: [handheld.panel / 2 + handheld.grip, handheld.width / 2],
+    };
+    for (const [name, rest] of Object.entries(BED.items)) {
+      const [hx, hy] = halves[name];
+      for (const [u, v] of [
+        [-hx, -hy],
+        [hx, -hy],
+        [-hx, hy],
+        [hx, hy],
+      ]) {
+        const x = rest.x + u * Math.cos(rest.turn) - v * Math.sin(rest.turn);
+        const y = rest.y + u * Math.sin(rest.turn) + v * Math.cos(rest.turn);
+        expect(Math.abs(x), name).toBeLessThan(BED.width / 2 - 0.3);
+        expect(y, name).toBeGreaterThan(spec.foot + 0.5);
+        expect(y, name).toBeLessThan(foldLine(spec, x) - Math.max(...spec.foldDepth));
+        expect(surface(x, y), name).toBeGreaterThan(BED.mattress[1]);
+      }
     }
   });
 });

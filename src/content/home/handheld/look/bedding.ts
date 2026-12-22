@@ -267,3 +267,16 @@ export function pillowGeometry(spec: PillowSpec): Geometry {
     return { p: [x, y, z], uv: [i / nu, j / nv] };
   });
 }
+
+/**
+ * 이불 윗면 높이 (침대 좌표 x·y → z): 윗면 위에 물건을 얹을 때 쓴다 (`bedItems.ts`). 접힌 줄 앞 낮춤까지 `duvetGeometry`와 같은 셈이다.
+ * 윗면 바깥(옆자락)은 다루지 않으므로 매트리스 위 자리에서만 부른다.
+ */
+export function duvetSurface(spec: DuvetSpec): (x: number, y: number) => number {
+  const shape = rumple(spec);
+  return (x, y) => {
+    const cx = Math.max(-spec.halfWidth, Math.min(spec.halfWidth, x));
+    const t = (y - spec.foot) / (foldLine(spec, cx) - spec.foot);
+    return spec.top + shape.top(cx, y) - smooth(0.85, 1, t) * 0.12;
+  };
+}
