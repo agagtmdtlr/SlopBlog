@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
  * - 여러 곳이 함께 쓰는 기능과 모듈(`lib/`)은 실행 틀, 콘텐츠, 메인 페이지를 가져오지 않는다. 실행 틀에서는 실행 틀과의 약속 타입
  *   (`runtime/frame.ts`, `runtime/content.ts`)만 `import type`으로 가져올 수 있다. 누구나 `lib/`을 가져올 수 있다.
  * - 셰이더 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고, `main.ts` 말고는 아무도 편집기를 가져오지 않는다.
- *   three.js 패키지에서는 패널 UI `lil-gui`만 가져온다.
+ *   패널 UI `lil-gui`(npm 패키지, 결정 N9)는 편집기만 가져오고, 편집기는 three.js를 가져오지 않는다 (WebGPU 포팅 단계 7).
  * - 순수 WebGPU 길(포팅 계획 docs/plans/webgpuPort.md): `navigator.gpu`는 gpu 층(`lib/gpu/`)만 만지고, gpu 층은 three.js를 가져오지 않는다.
  *   scene 데이터(`lib/math`·`lib/geometry`·`lib/texture`·`lib/scene`)와 gpu 층은 서로 가져오지 않고, render 층(`lib/render`)만 둘을 잇는다.
  *   scene 데이터는 render 층도 가져오지 않는다. `lib/geometry`·`lib/scene`(graphics/ 밖)은 DOM과 three.js를 쓰지 않고, render 층은 three.js를 쓰지 않는다.
@@ -35,9 +35,7 @@ function resolve(file: string, spec: string): string {
   return parts.join('/');
 }
 
-const LIL_GUI = 'three/addons/libs/lil-gui.module.min.js';
-const THREE_ALLOWED = (file: string, spec: string) =>
-  (file.startsWith('./editor/') && spec === LIL_GUI) ||
+const THREE_ALLOWED = (file: string) =>
   file.startsWith('./runtime/render/') || file === './runtime/app.ts' || file.startsWith('./lib/shading/') || /\/(graphics|shaders)\//.test(file) || /Graphics\.ts$/.test(file);
 
 /** `lib/`이 타입만 가져올 수 있는 실행 틀의 약속 파일 */
@@ -87,7 +85,7 @@ describe('계층 규칙', () => {
   it('three.js는 정해진 그래픽 파일에서만 가져온다', () => {
     for (const [file, source] of files) {
       for (const spec of imports(source).filter((s) => s === 'three' || s.startsWith('three/'))) {
-        expect(THREE_ALLOWED(file, spec), `${file} → ${spec}`).toBe(true);
+        expect(THREE_ALLOWED(file), `${file} → ${spec}`).toBe(true);
       }
     }
   });
@@ -128,6 +126,15 @@ describe('계층 규칙', () => {
       expect(imports(source).some((s) => s === 'three' || s.startsWith('three/')), `${file}: three.js`).toBe(false);
       for (const target of imports(source).filter((s) => s.startsWith('.')).map((s) => resolve(file, s)))
         expect(target, `${file} → ${target}`).not.toMatch(/^\.\/lib\/shading\/(node|post\/node)(\/|$)/);
+    }
+  });
+
+  it('편집기와 추상화 보기는 three.js를 가져오지 않고, 패널 UI lil-gui는 편집기만 가져온다', () => {
+    for (const [file, source] of files) {
+      const specs = imports(source);
+      if (file.startsWith('./editor/') || file.startsWith('./layout/'))
+        expect(specs.some((s) => s === 'three' || s.startsWith('three/')), `${file}: three.js`).toBe(false);
+      if (specs.includes('lil-gui')) expect(file.startsWith('./editor/'), `${file} → lil-gui`).toBe(true);
     }
   });
 
