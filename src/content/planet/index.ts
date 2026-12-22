@@ -25,7 +25,7 @@ import { normalize } from '../../lib/math/math';
 import { debugControls } from '../../lib/profiler';
 import { ScreenPassList } from '../../lib/shading/post';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
-import { PointerControls } from '../../runtime/controls/pointerControls';
+import { PointerControls, type Tap } from '../../runtime/controls/pointerControls';
 import type { FrameView } from '../../runtime/frame';
 import type { Graphics } from '../../runtime/render/graphics';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
@@ -34,6 +34,7 @@ import type { PlanetGpuScene } from './graphics/gpu/planetGpuScene';
 import { PLANET_RADIUS, TERRAIN_FILE, savedTerrain } from './objects/terrain';
 import { PLANET_PASS_OPTIONS, PLANET_TUNING, TUNED } from './tuning';
 import { SPACES } from './placement';
+import { landUnder } from './village';
 import { editableObjects, followTuning, type Kinds, type SpawnedObject } from '../../lib/sceneObjects';
 import type { GpuRenderModes } from '../../lib/editable/gpu/renderModes';
 
@@ -44,6 +45,7 @@ const SCREEN_TEXT: PlayScreenText = {
 };
 const CONTROLS: readonly ControlHint[] = [
   [['끌기', '바퀴'], '돌려 보기, 다가가기'],
+  [['클릭'], '땅에 집 짓기'],
   [['Esc'], '일시 정지'],
 ];
 
@@ -108,6 +110,8 @@ class PlanetContent implements ContentInstance {
   /** 후처리를 쓰는지 (`?post=off`면 끈다). 렌더 모드가 실제가 아니면 땅 모양을 보도록 끈다 */
   private readonly post = new URLSearchParams(location.search).get('post') !== 'off';
   private renderMode: RenderMode = 'lit';
+  /** 화면 한 점에서 나가는 광선에 쓸 투영 × 뷰 행렬 */
+  private readonly viewProjection: () => readonly number[] | null;
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(ctx: RuntimeContext) {
@@ -115,6 +119,7 @@ class PlanetContent implements ContentInstance {
     this.pointer = ctx.own(new PointerControls(ctx));
     ctx.graphics.setSkybox(null);
     this.field = savedTerrain();
+    this.viewProjection = () => ctx.graphics.viewProjection();
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('planet: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const post = gpuGraphics.post;
     const scene = (this.scene = new gpuGraphics.scene.PlanetGpuScene(ctx.graphics.renderContext, this.field));
@@ -256,10 +261,19 @@ class PlanetContent implements ContentInstance {
   }
 
   beforeStep(): void {
-    const { dragX, dragY, wheel } = this.pointer.read();
+    const { dragX, dragY, wheel, tap } = this.pointer.read();
     this.camera.drag(dragX, dragY);
     this.camera.zoom(wheel);
-    if (dragX !== 0 || dragY !== 0 || wheel !== 0) this.idle = 0;
+    if (dragX !== 0 || dragY !== 0 || wheel !== 0 || tap) this.idle = 0;
+    if (tap && !isEditorOpen()) this.buildHouse(tap);
+  }
+
+  /** 누른 자리가 집이 설 만한 땅이면 집을 세운다 (docs/content/planet.md "누르면 서는 집") */
+  private buildHouse({ x, y }: Tap): void {
+    const viewProjection = this.viewProjection();
+    const ray = viewProjection && rayFromScreen(viewProjection, x, y);
+    const land = ray && landUnder(this.field, PLANET_RADIUS, TUNED.sea.level, ray.origin, ray.direction);
+    if (land) this.scene.addHouse(land);
   }
 
   update(seconds: number): void {

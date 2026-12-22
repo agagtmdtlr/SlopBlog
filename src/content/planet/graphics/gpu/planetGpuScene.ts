@@ -17,11 +17,15 @@ import { MAX_TREES, scatterForest, type Tree, type TreeKind } from '../../forest
 import { PLANET_RADIUS } from '../../objects/terrain';
 import { KIND_SPECS, LAYOUT, type SizeShape } from '../../placement';
 import { TUNED } from '../../tuning';
+import { MAX_HOUSES, houseAt, popScale, type House } from '../../village';
 import { PLANET_TYPES } from './planetTypes';
 
 /** 소품 한 칸의 월드 크기와 묻는 깊이 */
 const UNIT = 0.012;
 const SINK = 0.25;
+/** 집 바닥의 반폭 (칸, 옆·앞)과 가장 낮은 귀에서 더 묻는 깊이 (칸) */
+const HOUSE_HALF = [1.2, 0.9] as const;
+const HOUSE_SINK = 0.08;
 /** 해 그림자: 그림 크기, 상자 반폭, 빛 카메라 거리 */
 const SHADOW_SIZE = 4096;
 const SHADOW_HALF = 1.32;
@@ -52,6 +56,24 @@ export function propMatrix(field: SphereHeightField, [latitude, longitude, headi
     [-front[0] * s, -front[1] * s, -front[2] * s],
     [up[0] * r, up[1] * r, up[2] * r],
   );
+}
+
+/**
+ * 누르면 선 집의 자리: 바닥 네 귀 가운데 가장 낮은 땅에 앉혀 비탈에서도 뜨지 않는다. `grown`은 솟아오르는 몫 (1이 다 선 크기).
+ * 모양의 위(y)가 표면 바깥, -z가 문 쪽이다
+ */
+export function houseMatrix(field: SphereHeightField, { direction: up, front, size }: House, grown = 1): number[] {
+  const side: Vec3 = [front[1] * up[2] - front[2] * up[1], front[2] * up[0] - front[0] * up[2], front[0] * up[1] - front[1] * up[0]];
+  const full = UNIT * size;
+  let ground = field.heightAt(up);
+  for (const x of [-HOUSE_HALF[0], HOUSE_HALF[0]])
+    for (const z of [-HOUSE_HALF[1], HOUSE_HALF[1]]) {
+      const at = (i: 0 | 1 | 2) => up[i] + (side[i] * x + front[i] * z) * full;
+      ground = Math.min(ground, field.heightAt([at(0), at(1), at(2)]));
+    }
+  const r = PLANET_RADIUS + ground - HOUSE_SINK * full;
+  const s = full * grown;
+  return basis([side[0] * s, side[1] * s, side[2] * s], [up[0] * s, up[1] * s, up[2] * s], [-front[0] * s, -front[1] * s, -front[2] * s], [up[0] * r, up[1] * r, up[2] * r]);
 }
 
 /** 바꿀 수 있는 한 색 */
@@ -90,6 +112,9 @@ export class PlanetGpuScene {
   private readonly materials = new Map<string, Material>();
   private readonly forest: Record<TreeKind, { trunk: InstanceSet; crown: InstanceSet }>;
   private trees: readonly Tree[] = [];
+  /** 누르면 선 집: 집 모양 조각마다 인스턴스 묶음 하나, 세운 차례대로 */
+  private readonly houseSets: readonly InstanceSet[];
+  private readonly houses: { house: House; born: number; grown: boolean }[] = [];
   private readonly cloudNode = new Node('clouds');
   private clouds: { node: Mesh; cloud: Cloud; base: number[] }[] = [];
   private cloudShadowAt = 0;
@@ -125,8 +150,11 @@ export class PlanetGpuScene {
     this.forest = { pine: this.treeSets('pine'), roundTree: this.treeSets('roundTree') };
     const forestRoot = new Node('planet-forest');
     for (const { trunk, crown } of Object.values(this.forest)) forestRoot.add(trunk, crown);
+    this.houseSets = this.makeHouseSets();
+    const villageRoot = new Node('planet-village');
+    villageRoot.add(...this.houseSets);
     this.rebuildClouds();
-    this.scene.add(groundMesh, this.seaMesh, propRoot, forestRoot, this.cloudNode);
+    this.scene.add(groundMesh, this.seaMesh, propRoot, forestRoot, villageRoot, this.cloudNode);
     this.growForest();
     render.addScene(this.scene);
   }
@@ -135,6 +163,30 @@ export class PlanetGpuScene {
   propsMoved(): void {
     this.forestDirty = true;
     this.shadow.invalidate();
+  }
+
+  /**
+   * 표면 방향에 집을 세운다. 바다·비탈이거나 다른 집·소품에 너무 가까우면 세우지 않고 `false`를 준다.
+   * 숲은 자리마다 운이 따로라 다시 뿌리지 않고 둘레 나무만 솎아도 같은 숲이다
+   */
+  addHouse(direction: Vec3): boolean {
+    if (this.houses.length >= MAX_HOUSES) return false;
+    const rules = TUNED.village;
+    const occupied = [...this.props.map((p) => surfaceDirection(p.spot[0], p.spot[1])), ...this.houses.map((h) => h.house.direction)];
+    const house = houseAt(this.field, rules, TUNED.sea.level, direction, occupied, this.houses.length + 1, PLANET_RADIUS);
+    if (!house) return false;
+    const index = this.houses.push({ house, born: performance.now(), grown: false }) - 1;
+    const roofs = PROP_LINEAR_COLORS.roofs;
+    for (const set of this.houseSets) {
+      set.setCount(this.houses.length);
+      if (set.attributes.some((a) => a.semantic === 'instanceColor')) set.setColor(index, roofs[Math.floor(house.roof * roofs.length)]);
+    }
+    this.placeHouse(index, 0);
+    this.clearTrees();
+    this.refitForest();
+    this.paintForest();
+    this.shadow.invalidate();
+    return true;
   }
 
   /** 화면 한 점(NDC)에 보이는 소품 id를 앞에서 뒤로 (편집기 오브젝트 모드). 땅이 앞을 가리면 거기서 멈춘다 */
@@ -148,6 +200,7 @@ export class PlanetGpuScene {
     this.terrain.update();
     for (const prop of this.props) this.propKinds[prop.kind].place(prop.instance, prop.spot);
     this.refitForest();
+    this.houses.forEach((_, i) => this.placeHouse(i, 1));
     this.forestDirty = true;
     this.heightsDirty = true;
     this.shadow.invalidate();
@@ -241,6 +294,7 @@ export class PlanetGpuScene {
       this.heightsBaked = now;
     }
     if (this.forestDirty && now - this.forestGrown >= FOREST_GROW_MS) this.growForest();
+    this.growHouses(now);
     // 구름은 돌고, 해 그림자는 정한 횟수로만 다시 그린다
     const clouds = TUNED.clouds;
     const seconds = now / 1000;
@@ -257,11 +311,51 @@ export class PlanetGpuScene {
     const keepOut = this.props.map((p) => surfaceDirection(p.spot[0], p.spot[1]));
     const rules = TUNED.forest;
     this.trees = scatterForest(this.field, rules, TUNED.sea.level, keepOut, PLANET_RADIUS);
+    this.clearTrees();
     this.refitForest();
     this.paintForest();
     this.forestDirty = false;
     this.forestGrown = performance.now();
     this.shadow.invalidate();
+  }
+
+  /** 누르면 선 집 둘레의 나무를 치운다 */
+  private clearTrees(): void {
+    if (this.houses.length === 0) return;
+    const near = Math.cos(TUNED.village.clear);
+    this.trees = this.trees.filter(({ direction: t }) => !this.houses.some(({ house: { direction: h } }) => h[0] * t[0] + h[1] * t[1] + h[2] * t[2] > near));
+  }
+
+  /** 막 세운 집을 솟아오르게 한다. 그림자는 다 섰을 때 한 번 더 그린다 (4096²라 매 프레임 그리지 않는다) */
+  private growHouses(now: number): void {
+    const span = TUNED.village.popSeconds * 1000;
+    this.houses.forEach((entry, i) => {
+      if (entry.grown) return;
+      const t = span > 0 ? (now - entry.born) / span : 1;
+      this.placeHouse(i, popScale(t));
+      if (t < 1) return;
+      entry.grown = true;
+      this.shadow.invalidate();
+    });
+  }
+
+  private placeHouse(index: number, grown: number): void {
+    const matrix = houseMatrix(this.field, this.houses[index].house, grown);
+    for (const set of this.houseSets) {
+      set.data.set(matrix, index * set.stride + set.offsetOf('instanceMatrix'));
+      set.markChanged();
+    }
+  }
+
+  /** 집 모양 조각(벽·지붕·문·굴뚝)의 인스턴스 묶음. 지붕만 집마다 색이 다르다 */
+  private makeHouseSets(): InstanceSet[] {
+    return propParts('house').map((part, i) => {
+      const accent = part.material === 'accent';
+      const material = part.material === 'accent' ? this.fixed([1, 1, 1], ACCENT_ROUGHNESS.house) : this.fixed(part.material.color, part.material.roughness);
+      const set = new InstanceSet(part.geometry.translate(...part.position), material, accent ? ['instanceMatrix', 'instanceColor'] : ['instanceMatrix'], 16, `village-house-${i}`);
+      set.castShadow = set.receiveShadow = true;
+      return set;
+    });
   }
 
   private treeSets(kind: TreeKind): { trunk: InstanceSet; crown: InstanceSet } {
