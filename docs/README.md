@@ -87,7 +87,7 @@
 | 이끼 낀 게임기 | `content/overgrown/`, `?content=overgrown`, 풀밭 섬, 돌·통나무·덩굴·버섯, 이끼·바람, 액정 화분 놀이 | [content/overgrown.md](content/overgrown.md) |
 | 작은 행성 | `content/planet/`, `?content=planet`, 구 행성 디오라마, 지형 도구 붓, 높이 띠 색, 바다, 배, 도는 해, 누르면 서는 집, 단계 계획 | [content/planet.md](content/planet.md) |
 | 벡터 필드 파티클 씬 | `content/flow-field/`, `?content=flow-field`, 흐름 모양 넷 바꾸기, 필드 화살표 | [content/flowField.md](content/flowField.md) |
-| 버섯 초원 건반 | `content/keyboard/`, `?content=keyboard`, 숲속 버섯 건반, 날아와 맞는 공, 여러 손가락·컴퓨터 키, Web Audio FM | [content/keyboard.md](content/keyboard.md) |
+| 전자 키보드 | `content/keyboard/`, `?content=keyboard`, 계단 건반, 날아와 맞는 공, 여러 손가락·컴퓨터 키, Web Audio FM | [content/keyboard.md](content/keyboard.md) |
 | 편집기에서 만든 씬 | `content/scenes/`, `lib/sceneFile/`, `scene.json`, ＋ 새 씬, 오브젝트 추가·지우기, 3D 자세 `pose`, 속성·재질, 공용 소품, 모델 파일, 지금 시점을 카메라로 | [content/scenes.md](content/scenes.md) |
 | 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 구도 연습 씬(기차·거인의 손), 되살리기 | [content/removed.md](content/removed.md) |
 
