@@ -13,19 +13,23 @@ const RENDER_HELP: Readonly<Record<RenderMode, string>> = {
   normals: '면 법선(월드)을 색으로: x 빨강, y 초록, z 파랑 (후처리 없이)',
 };
 
+const GRID_HELP = '원점을 지나는 평면의 안내선. 빨강은 X축, 파랑은 Z축이고 칸은 확대에 따라 0.1·1·10처럼 열 배씩 바뀐다';
+
 /**
- * 씬 화면 위쪽 가운데의 보기 막대 (docs/tools/editor/panel.md "보기 막대"): 그래픽스·추상화 전환과 렌더 모드.
+ * 씬 화면 위쪽 가운데의 보기 막대 (docs/tools/editor/panel.md "보기 막대"): 그래픽스·추상화 전환, 렌더 모드, 원점 그리드.
  * 모든 탭에서 보이고 패널을 접어도 남는다. 편집 중에는 설정 단추(⚙)도 여기 끝에 붙는다 (`index.ts`).
  */
 export class ViewBar {
   readonly root = document.createElement('nav');
   private readonly views = document.createElement('div');
   private readonly renders = document.createElement('div');
+  private readonly guides = document.createElement('div');
+  private readonly gridButton: HTMLButtonElement;
   private readonly viewButtons = new Map<EditorView, HTMLButtonElement>();
   private readonly renderButtons = new Map<RenderMode, HTMLButtonElement>();
 
   /** `onView`가 없으면(추상화 보기가 없는 콘텐츠) 그래픽스·추상화 전환을 숨긴다 */
-  constructor(onView: ((view: EditorView) => void) | null, onRender: (mode: RenderMode) => void) {
+  constructor(onView: ((view: EditorView) => void) | null, onRender: (mode: RenderMode) => void, onGrid: () => void) {
     this.root.className = 'te-viewbar';
     this.root.setAttribute('aria-label', '보기');
     this.views.className = 'te-seg';
@@ -34,7 +38,10 @@ export class ViewBar {
     for (const mode of RENDER_MODES) this.renderButtons.set(mode, segment(this.renders, RENDER_MODE_LABELS[mode], RENDER_HELP[mode], () => onRender(mode)));
     this.views.hidden = !onView;
     this.renders.hidden = true;
-    this.root.append(this.views, this.renders);
+    this.guides.className = 'te-seg';
+    this.guides.hidden = true;
+    this.gridButton = segment(this.guides, '그리드', GRID_HELP, onGrid);
+    this.root.append(this.views, this.renders, this.guides);
   }
 
   /** 지금 그리는 방식. 여는 중(`busy`)이면 단추를 막는다 */
@@ -43,6 +50,12 @@ export class ViewBar {
       press(item, name === view);
       item.disabled = busy;
     }
+  }
+
+  /** 원점 그리드가 켜졌는지. 그릴 수 없는 화면이면 `null` (단추를 숨긴다) */
+  setGrid(on: boolean | null): void {
+    this.guides.hidden = on === null;
+    press(this.gridButton, on === true);
   }
 
   /** 지금 렌더 모드와 고를 수 있는 모드. 고를 것이 없으면 숨긴다 */

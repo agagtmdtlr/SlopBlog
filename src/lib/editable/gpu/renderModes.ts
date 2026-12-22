@@ -22,9 +22,10 @@ export type SceneDebugDraw = 'keep' | 'hide' | 'swap';
  * 그리는 방식을 고른다. 추상화에서 숨는 것(`userData.layoutHidden`)은 와이어·노멀에서도 숨기되 모양을 볼 것(창밖)은 `userData.debugDrawn`으로 그린다.
  * 노멀은 면을 불투명하게 칠하므로 뒤를 봐야 하는 유리(`userData.debugClear`)는 숨긴다. 더하는 빛판, 외곽선 껍데기(`outline`),
  * 정점 단계가 모양을 통째로 짓는 것(인스턴스 버퍼 없이 여럿 그리는 메시, 재질 `userData.debugHide`)도 숨긴다.
+ * 편집기의 안내 그림(`userData.editorGuide`, 원점 그리드)은 어느 모드에서나 그대로 그린다.
  */
 export function planSceneDebugDraw(node: Node, geometry: Geometry, material: Material, state: MaterialState, mode: RenderMode): SceneDebugDraw {
-  if (mode === 'lit') return 'keep';
+  if (mode === 'lit' || node.userData.editorGuide) return 'keep';
   const triangles = geometry.topology === 'triangle-list' || geometry.topology === 'triangle-strip';
   if (mode === 'lighting') return geometry.topology === 'point-list' ? 'hide' : 'keep';
   if (!triangles) return 'hide';
