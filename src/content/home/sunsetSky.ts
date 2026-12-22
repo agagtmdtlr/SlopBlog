@@ -1,8 +1,8 @@
 import { newCanvas } from './canvasArt';
 /**
  * 창밖 노을 하늘 그림 (sRGB 캔버스): 위는 보랏빛 남색, 지평선으로 갈수록 분홍·주황으로 밝아지고, 해 둘레(`sunU`, 가로 0~1)가 가장 밝다.
- * 아래 `ground` 몫은 해를 등진 낮은 지붕 실루엣이다. 환경 맵 창(`duskRoom.ts`)과 로딩 화면(`bootCover.ts`)이 쓴다.
- * 실제 창밖 판(`handheld/graphics/deskRoom.ts`)은 3D 집(`outsideView.ts`)이 그 앞에 서므로 `rooftops`를 끄고 아래를 실루엣 없는 노을 안개로만 채운다
+ * 아래 `ground` 몫은 해를 등진 낮은 지붕 실루엣이다. 환경 맵 창(`handheld/look/duskEnvironment.ts`)과 로딩 화면(`bootCover.ts`)이 쓴다.
+ * 실제 창밖 판(`handheld/look/deskRoom.ts`)은 3D 집(`handheld/look/outside.ts`)이 그 앞에 서므로 `rooftops`를 끄고 아래를 실루엣 없는 노을 안개로만 채운다
  * (2026-12-13 사용자 보고: 그림 지붕이 3D 집과 겹쳐 덮여 보였다).
  * 로딩 화면이 three.js보다 먼저 뜨므로 이 파일은 three.js를 가져오지 않는다.
  */

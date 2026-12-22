@@ -15,7 +15,7 @@ import { ROOM_BOOST } from './roomBoost';
  * 손바닥·손가락 끝·쥐는 허리는 손때로 조금 누렇고 반들거린다. 선은 버튼 쪽 끝의 고무 꼭지에서 나와 책상 뒤로 꼬불꼬불 간다.
  *
  * 단위: 월드 1 = 9cm (게임기 몸체 너비). 원점은 마우스 바닥 가운데, x는 오른쪽, y는 버튼 쪽(사용자에게서 멀어지는 쪽), z는 위다.
- * 자리는 배치 파일 `layout.json`의 `mouse` (`deskObjects.ts`가 놓는다).
+ * 자리는 배치 파일 `layout.json`의 `mouse` (`deskNodes.ts`가 놓는다).
  */
 export const MOUSE = {
   /** 반너비·반길이 (가로 약 6.4cm, 세로 11cm). 반너비는 가운데 줄 값이고 `grip`이 길이를 따라 바꾼다 */
@@ -631,7 +631,7 @@ export function mouseNodes(): MouseNodes {
   };
 }
 
-/** 잡아 끄는 셈: 잡은 자리 높이의 판(마우스 놓인 자리 좌표 z)과 광선이 만나는 곳까지 옮긴다 (three 길 `graphics/deskMouse.ts`의 끌기와 같다) */
+/** 잡아 끄는 셈: 잡은 자리 높이의 판(마우스 놓인 자리 좌표 z)과 광선이 만나는 곳까지 옮긴다 */
 export interface MouseGrab {
   /** 잡은 곳 (월드) */
   grab(point: readonly [number, number, number]): void;

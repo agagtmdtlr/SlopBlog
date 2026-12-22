@@ -1,6 +1,6 @@
 /**
  * 편집 대상 고르기 계산 (docs/tools/editor/objects.md, 결정 C5): 픽셀 고르기의 번호 색·창 행렬, 화면의 한 점에서 나가는 광선(끌기),
- * 표시할 경계 상자. three.js·DOM 없이 수만 다룬다. 실제 ID 그림은 `graphics/pixelPicker.ts`가 그린다. 행렬은 three.js `Matrix4.elements`와 같은 열 우선 16개다.
+ * 표시할 경계 상자. three.js·DOM 없이 수만 다룬다. 실제 고르기는 `gpu/scenePicker.ts`가 한다. 행렬은 three.js `Matrix4.elements`와 같은 열 우선 16개다.
  */
 
 export type Vec3 = readonly [number, number, number];

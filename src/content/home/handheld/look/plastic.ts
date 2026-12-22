@@ -3,7 +3,7 @@ import { linearHex } from '../../../../lib/math/color';
 import { SURFACE_KINDS } from '../../../../lib/shading/surfaceKinds';
 import { homeMaterialSpec, type HomeMaterialSpec } from './homeMaterial';
 
-/** 책상 위 휴대용 게임기 플라스틱 재질 값 (두 길이 같이 쓴다: three 길 `graphics/materials.ts`의 `plastic`, gpu 길 게임기 모델 피부) */
+/** 책상 위 휴대용 게임기 플라스틱 재질 값 (게임기 모델 피부, `graphics/gpu/homeModels.ts`) */
 
 /** 월드 단위 1(몸체 너비)이 실제 몇 미터인지. 표면 결의 크기를 실제 기기(너비 9cm)에 맞춘다. */
 const METERS_PER_UNIT = 0.09;

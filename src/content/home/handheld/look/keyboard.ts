@@ -22,7 +22,7 @@ import { ROOM_BOOST } from './roomBoost';
 export const KEYBOARD = {
   /** 키 한 칸 (19.05mm) */
   unit: 0.01905 / 0.09,
-  // 책상(바닥) 위 자리는 배치 파일 `layout.json`의 `keyboard` (`deskObjects.ts`가 놓는다)
+  // 책상(바닥) 위 자리는 배치 파일 `layout.json`의 `keyboard` (`deskNodes.ts`가 놓는다)
   /** 케이스 둘레 여백 (키 칸 단위): 왼쪽·오른쪽, 앞, 뒤 */
   margin: { side: 0.55, front: 0.6, back: 1.25 },
   /** 아래 케이스 높이: 앞, 뒤 (뒤가 높은 쐐기꼴). 그 위에 윗 케이스 테두리(`topCase`)가 얹힌다 */

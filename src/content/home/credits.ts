@@ -32,7 +32,7 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'CRYENGINE Limited License Agreement', url: 'https://www.cryengine.com/ce-terms' },
     usedAs: 'sponza/model',
   },
-  // 제목 카드 글꼴 (2026-12-13 사용자 요청, `handheld/graphics/titleCardImage.ts`): 굵기를 굳히고 영문만 남겨 woff2로 바꿨다 (OFL이 허락하는 수정)
+  // 제목 카드 글꼴 (2026-12-13 사용자 요청, `titleCardStyle.ts`): 굵기를 굳히고 영문만 남겨 woff2로 바꿨다 (OFL이 허락하는 수정)
   {
     title: 'Fraunces',
     url: 'https://github.com/undercasetype/Fraunces',
@@ -47,7 +47,7 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'SIL Open Font License 1.1', url: 'https://openfontlicense.org' },
     usedAs: 'fonts/caveat-semibold',
   },
-  // 책상 디스크 라벨 사진 (2026-12-10 사용자 요청, `handheld/graphics/deskDiscs.ts`)
+  // 책상 디스크 라벨 사진 (2026-12-10 사용자 요청, `handheld/look/discs.ts`)
   {
     title: 'Super Mario Galaxy 2 (Wii) disc label',
     url: 'https://i.pinimg.com/originals/b0/7e/6d/b07e6dabb90173e514ac5da070a9cca8.png',
@@ -62,7 +62,7 @@ export const CREDITS: readonly Credit[] = [
     rights: '© 2007 Nintendo / Intelligent Systems',
     usedAs: 'handheld/disc-paper',
   },
-  // 책상 디스크 케이스 표지 (2026-12-10 사용자 요청, `handheld/graphics/deskDiscs.ts`). 그림은 Super Mario Wiki의 표지 모음에서 가져왔다
+  // 책상 디스크 케이스 표지 (2026-12-10 사용자 요청, `handheld/look/discs.ts`). 그림은 Super Mario Wiki의 표지 모음에서 가져왔다
   {
     title: 'Super Mario Galaxy 2 (Wii) North American box art',
     url: 'https://www.mariowiki.com/File:Smg2boxart.png',
@@ -91,7 +91,7 @@ export const CREDITS: readonly Credit[] = [
     rights: '© 2009 Nintendo',
     usedAs: 'handheld/case-nsmbw',
   },
-  // 책상 잡지 표지 사진 (2026-12-10 사용자 요청, `handheld/graphics/deskMagazine.ts`)
+  // 책상 잡지 표지 사진 (2026-12-10 사용자 요청, `handheld/look/magazine.ts`)
   {
     title: 'RETRO Videogame Magazine, Issue #3 cover (Hyper Light Drifter)',
     url: 'https://i.pinimg.com/736x/62/07/b4/6207b432f97f6c432e0498b281388d04.jpg',

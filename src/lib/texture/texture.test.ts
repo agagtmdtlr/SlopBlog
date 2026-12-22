@@ -2,8 +2,6 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GpuImageTexture, type GpuImageSource } from '../gpu';
 import { ImageTexture, type TextureImage } from '.';
-import { linkThreeDataTexture, linkThreeTexture, syncThreeTexture, toThreeTexture } from './graphics/three';
-import { DataTexture } from './dataTexture';
 
 /** 크기만 있는 가짜 그림 (시험에는 캔버스가 없다) */
 const fakeImage = (width: number, height: number) => ({ width, height }) as unknown as TextureImage;
@@ -65,24 +63,6 @@ describe('GpuImageTexture', () => {
   });
 });
 
-describe('three 짝 맞추기', () => {
-  it('설정을 three 텍스처 값으로 옮기고, 다시 그린 것만 알린다', () => {
-    const source = new ImageTexture(fakeImage(4, 4), { colorSpace: 'linear', repeat: true, pixelated: true });
-    const texture = toThreeTexture(source);
-    expect(texture.colorSpace).toBe(THREE.NoColorSpace);
-    expect(texture.wrapS).toBe(THREE.RepeatWrapping);
-    expect(texture.magFilter).toBe(THREE.NearestFilter);
-    expect(texture.generateMipmaps).toBe(false);
-    expect(texture.flipY).toBe(true);
-    expect(syncThreeTexture(texture, source)).toBe(false);
-    source.needsUpdate();
-    expect(syncThreeTexture(texture, source)).toBe(true);
-    const color = toThreeTexture(new ImageTexture(fakeImage(4, 4)));
-    expect(color.colorSpace).toBe(THREE.SRGBColorSpace);
-    expect(color.minFilter).toBe(THREE.LinearMipmapLinearFilter);
-  });
-});
-
 describe('값 그림 (DataTexture)', () => {
   it('반정밀도 비트는 three DataUtils.toHalfFloat과 같다 (정규·비정규·넘침·부호)', async () => {
     const { toHalf } = await import('.');
@@ -112,38 +92,5 @@ describe('값 그림 (DataTexture)', () => {
     // 3 × 2 → 1 × 1: 앞 2 × 2만
     expect([...halveRgba8(source, 3, 2)]).toEqual([6, 11, 16, 21]);
     expect([...halveRgba8(new Uint8Array([9, 9, 9, 9]), 1, 1)]).toEqual([9, 9, 9, 9]);
-  });
-});
-
-describe('한 짝 three 텍스처 (공존 기간)', () => {
-  it('같은 그림은 같은 three 텍스처이고, 다시 그리면 바로 따라간다', () => {
-    const image = new ImageTexture({ width: 2, height: 2 } as TextureImage);
-    const three = linkThreeTexture(image);
-    expect(linkThreeTexture(image)).toBe(three);
-    const calls: number[] = [];
-    const off = image.onUpdate(() => calls.push(image.version));
-    const before = three.version;
-    image.needsUpdate();
-    expect(three.version).toBeGreaterThan(before);
-    off();
-    image.needsUpdate();
-    expect(calls).toEqual([1]);
-  });
-
-  it('값 그림은 되풀이·밉·이방성·색 공간을 three에 옮긴다', () => {
-    const data = new DataTexture(new Uint8Array(16), 2, 2, 'rgba8unorm', { mipmaps: true, repeat: true, anisotropy: 8, colorSpace: 'srgb', label: 'knit' });
-    const three = linkThreeDataTexture(data);
-    expect(linkThreeDataTexture(data)).toBe(three);
-    expect([three.wrapS, three.minFilter, three.magFilter, three.generateMipmaps, three.anisotropy, three.colorSpace, three.flipY, three.name]).toEqual([
-      THREE.RepeatWrapping,
-      THREE.LinearMipmapLinearFilter,
-      THREE.LinearFilter,
-      true,
-      8,
-      THREE.SRGBColorSpace,
-      false,
-      'knit',
-    ]);
-    expect(new DataTexture(new Uint16Array(4), 2, 2, 'r16float', { colorSpace: 'srgb' }).colorSpace).toBe('linear');
   });
 });

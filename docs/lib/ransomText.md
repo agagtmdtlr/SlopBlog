@@ -8,7 +8,7 @@
 ## 한눈에
 
 - 그림 파일도 글꼴 파일도 없이 캔버스로 그린다. 같은 글과 같은 `seed`는 늘 같은 모양이다 (기본 `seed`는 글 자체).
-- **쓰는 곳:** 메인 페이지(`content/home/handheldPage.ts`)가 페이지 제목을 `createRansomCanvas(제목, { letterSize: 72 })`로 그리고, 그 캔버스를 게임기 제목 판의 텍스처로 쓴다 (`lib/handheld/graphics/parts/titlePlate.ts`, [content/home.md](../content/home.md)).
+- **쓰는 곳:** 메인 페이지(`content/home/handheldPage.ts`)가 페이지 제목을 `createRansomCanvas(제목, { letterSize: 72 })`로 그리고, 그 캔버스를 게임기 제목 판의 텍스처로 쓴다 (`lib/handheld/model.ts`의 제목 판, [content/home.md](../content/home.md)).
 
 ## 파일
 

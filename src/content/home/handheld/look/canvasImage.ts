@@ -3,7 +3,7 @@ import { newCanvas } from '../../canvasArt';
 
 /**
  * 캔버스 그림을 three 없는 그림 텍스처로 (`lib/texture` `ImageTexture`, 소품 재질 값 묶음 `look/homeMaterial.ts`의 `map`).
- * 설정 낱말은 `graphics/canvasTexture.ts`의 `canvasTexture`와 같다 (색 공간만 `'srgb'`·`'linear'`). three 길은 재질을 만들 때 `linkThreeTexture`로 짝을 짓는다.
+ * 색 공간은 `'srgb'`·`'linear'`이다.
  */
 export function canvasImage(canvas: HTMLCanvasElement, options: TextureOptions = {}): ImageTexture {
   return new ImageTexture(canvas, options);

@@ -31,7 +31,7 @@ export class Node {
   readonly worldMatrix = new Matrix4();
   /** 월드 행렬이 바뀔 때마다 오른다 */
   worldVersion = 0;
-  /** 자리·회전·크기·지역 행렬을 고칠 때마다 오른다 (공존 기간의 three 짝 `graphics/three.ts`가 바뀐 노드만 옮긴다) */
+  /** 자리·회전·크기·지역 행렬을 고칠 때마다 오른다 */
   localVersion = 0;
   private parentNode: Node | null = null;
   private readonly pos: [number, number, number] = [0, 0, 0];

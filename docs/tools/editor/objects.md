@@ -7,7 +7,7 @@
 
 ## 한눈에
 
-- 오브젝트 탭은 콘텐츠가 편집 장면(`defineEditScene`)을 올렸을 때 쓸모가 있다. 지금 올리는 곳은 메인 페이지 게임기 보기(`handheldView.ts`)와 그것을 덮는 추상화 보기(`src/layout/graphics/layoutView.ts`, `cover: true`)다.
+- 오브젝트 탭은 콘텐츠가 편집 장면(`defineEditScene`)을 올렸을 때 쓸모가 있다. 지금 올리는 곳은 메인 페이지 게임기 보기(`content/home/handheld/graphics/gpu/homeGpuView.ts`)와 그것을 덮는 추상화 보기(`src/layout/graphics/layoutView.ts`, `cover: true`)다.
 - 그래픽스와 추상화([abstractView.md](../abstractView.md)) 두 모드에서 똑같이 고르고 자리·돌림·크기를 바꾼다 (L9, 2026-12-15. 전에는 실제 화면에서 재질만 됐다). 카메라 개체는 추상화에만 있다.
 - 편집기는 콘텐츠의 오브젝트를 직접 건드리지 않는다. 튜닝 값(`transform`·`material`)만 바꾸고, 콘텐츠가 `onChange`로 받아 옮기거나 재질을 바꾼다.
 
@@ -33,12 +33,12 @@
 
 ## 화면에서 고르기
 
-`lib/editable/graphics/rayPicker.ts`의 `RayPicker`가 누른 점에서 광선을 쏴 고른다 (WebGPU는 한 픽셀을 동기로 읽을 수 없어 번호 그림 대신 광선이다. 예전 ID 그림 `PixelPicker`는 지웠다). 메인 페이지는 책상 장면 뿌리(`deskScene.root`)를, 추상화 보기는 등록부 장면 뿌리를 훑는다. 대상은 `deskScene.pickTargets`(소품마다 그 무리, 책상)다.
+`lib/editable/gpu/scenePicker.ts`의 `ScenePicker`가 누른 점에서 광선을 쏴 scene 노드를 고른다 (`planScenePick`, 포팅 단계 7. WebGPU는 한 픽셀을 동기로 읽을 수 없어 번호 그림 대신 광선이다. three 길 `RayPicker`·`PixelPicker`는 단계 8d에 지웠다). 메인 페이지는 책상 장면 뿌리(`look/deskNodes.ts`)를, 추상화 보기는 등록부 장면 뿌리를 훑는다. 대상은 소품마다 그 무리와 책상이다 (`look/deskEditing.ts`).
 
-- **번호:** `graphics/pixelPicker.ts`의 `planPickPass`가 대상 차례 + 1을 메시에 매긴다. 메시는 가장 가까운 대상 뿌리 조상의 번호를 받는다 (소품의 외곽선 껍데기도 그 소품). 번호 0은 대상이 아닌 불투명 메시로, 뒤를 가리기만 한다.
+- **번호:** `planScenePick`이 대상 차례 + 1을 메시에 매긴다. 메시는 가장 가까운 대상 뿌리 조상의 번호를 받는다 (소품의 외곽선 껍데기도 그 소품). 번호 0은 대상이 아닌 불투명 메시로, 뒤를 가리기만 한다.
 - **훑기:** 대상이 아닌 반투명 메시와 선·점·스프라이트(먼지)는 건너뛴다. `userData.pickable = false`인 것(머그 김·모니터 빛 번짐 같은 효과 판)은 대상 안에 있어도 건너뛰어 뒤의 것을 고른다. 광선에 닿는 메시를 가까운 순서로 훑어 `limit`개까지 모으고 번호 0이 나오면 멈춘다. 가리킨 것은 1번, 누르기는 8번까지 모은다.
 - **프로파일러:** 그리지 않으므로 `DRAW`·`GEOM`·GPU 시간·`MEM`에 아무것도 더하지 않는다.
-- **gpu 길:** `lib/editable/gpu/scenePicker.ts`의 `ScenePicker`가 같은 계획(`planScenePick`)을 scene 노드로 한다 (포팅 단계 7). 대상이 아닌 반투명 메시는 콘텐츠가 재질로 알려 준다 (행성 바다). 메인 페이지·행성·장면·수풀이 쓴다. 인스턴스 묶음은 고르지 않는다.
+- **콘텐츠:** 대상이 아닌 반투명 메시는 콘텐츠가 재질로 알려 준다 (행성 바다). 메인 페이지·행성·장면·수풀이 쓴다. 인스턴스 묶음은 고르지 않는다.
 - **한계:** 정점 셰이더가 모양을 바꾸는 재질과 알파 테스트로 구멍 낸 판은 원래 지오메트리 모양으로 골라진다. 삼각형을 하나씩 검사하므로 아주 큰 장면에서는 느릴 수 있다. 화면을 휘는 후처리가 있으면 보이는 자리와 조금 어긋난다.
 
 ## 카메라 바꾸기
@@ -88,7 +88,7 @@
 
 - 목록 맨 앞은 "처음 재질"(`original`, 콘텐츠가 만든 그대로), 그 뒤는 슬롯 스타일(PBR)의 프리셋이다 ([shading.md](../../lib/shading.md) "재질 프리셋"). 고르면 바로 들어가고, 저장된 값과 다르면 칸 테두리가 강조색이다 (C6).
 - 표지 그림·키캡 글자는 남고 그 위에 프리셋의 바탕색·거칠기·금속성·결이 들어간다.
-- 콘텐츠 쪽: 튜닝 `onChange`에서 그 키의 슬롯에 `presetLook(값)`을 넣는다 (`deskMaterials.ts`의 `applyDeskSlot`). PBR 재질은 `pbrLookSlot(...materials)`로 만든 슬롯이 uniform 넷(바탕색·거칠기·금속성·무늬)을 바꿔 끼우고, `original`이면 처음 uniform으로 되돌린다. 셰이더를 다시 짓지 않는다.
+- 콘텐츠 쪽: 튜닝 `onChange`에서 그 키의 슬롯에 `presetLook(값)`을 넣는다 (메인 페이지 three 길의 `deskMaterials.ts` `applyDeskSlot`은 WebGPU 포팅 단계 8d에 지웠다). PBR 재질은 `pbrLookSlot(...materials)`로 만든 슬롯이 uniform 넷(바탕색·거칠기·금속성·무늬)을 바꿔 끼우고, `original`이면 처음 uniform으로 되돌린다. 셰이더를 다시 짓지 않는다.
 
 ## 편집 대상 등록부 (`lib/editable/`)
 

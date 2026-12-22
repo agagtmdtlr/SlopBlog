@@ -10,7 +10,7 @@ import { ROOM, WINDOW } from './room';
 
 /**
  * 메인 방의 공간 표 (docs/content/home/desk.md "놓이는 곳"): 놓이는 곳마다 자리 좌표(x, y, 높이)에서 눕힌 책상 판 좌표로 가는 바탕 하나.
- * 소품을 놓는 셈(`deskPose`)과 편집기 판 행렬(`graphics/deskScene.ts`)이 이 표 하나를 쓴다. three 없음.
+ * 소품을 놓는 셈(`deskPose`)과 편집기 판 행렬(`deskEditing.ts`)이 이 표 하나를 쓴다. three 없음.
  * 판 좌표: x 오른쪽, y 안쪽(벽 쪽), z 위, 책상 윗면 z = `floorZ`. 바탕은 모두 단단한 이동·회전이다 (크기 없음).
  */
 export type DeskSpaceName = 'desk' | 'room' | 'wall' | 'windowWall';

@@ -5,7 +5,7 @@
 - **기준:** main `82d23b0` (2026-12-14)
 - **규칙:** [rules.md](../../rules.md)의 "컨셉"(실제 회사 이름·로고를 쓰지 않음), 셰이더 보이는 값은 튜닝으로
 
-경로는 `src/content/home/` 기준이다. 코드는 three 없는 모양·흔들림·잎 그늘 셈 `handheld/look/outside.ts`와 three 길 `handheld/graphics/outsideView.ts`(2026-12-13 사용자 요청: 창밖 풍경의 디테일을 3D 오브제로. 다섯 층 계획 중 사용자가 이웃 지붕·전깃줄과 나뭇가지를 골랐다), gpu 길 `handheld/graphics/gpu/homeOutside.ts`(재질 `home.outside`, 같은 식의 WGSL), 셰이더는 `shaders/outside.ts`(TSL), 튜닝은 `outside`(편집기 "창밖"), 테스트는 `handheld/outside.test.ts`다. 리소스는 없다 (모두 코드로 만든다).
+경로는 `src/content/home/` 기준이다. 코드는 three 없는 모양·흔들림·잎 그늘 셈 `handheld/look/outside.ts`(2026-12-13 사용자 요청: 창밖 풍경의 디테일을 3D 오브제로. 다섯 층 계획 중 사용자가 이웃 지붕·전깃줄과 나뭇가지를 골랐다)와 재질·메시 `handheld/graphics/gpu/homeOutside.ts`(재질 `home.outside`, 같은 식의 WGSL), 셰이더는 `shaders/outside.ts`(TSL), 튜닝은 `outside`(편집기 "창밖"), 테스트는 `handheld/outside.test.ts`다. 리소스는 없다 (모두 코드로 만든다).
 
 ## 보이는 자리
 
@@ -17,7 +17,7 @@
 - **전봇대·전깃줄:** 전봇대는 화면 오른쪽 끝 밖에 서 있고, 팔걸이에서 앞쪽 먼 전봇대로 가는 가는 줄 셋과 조금 낮은 굵은 줄 하나가 하늘을 가로지르며 가운데가 처진다 (`sagLine`).
 - **나뭇가지:** 창 앞 왼쪽 위에서 큰 가지가 창 뒤쪽으로 뻗는다. 큰 가지는 마디를 캣멀롬 곡선으로 매끈하게 잇고 끝으로 갈수록 가늘다 (`radius`, `tipRadius`). 잔가지 11개는 가운데가 조금 솟은 곡선으로 가늘어지고, 잔가지마다 곁가지 둘(`sprigs`)이 갈라진다. 잎은 잔가지에 12장, 곁가지에 6장씩(모두 264장), 마지막 잎은 가지 끝에서 앞으로 난다. 뒤쪽 잔가지의 잎은 창 위쪽에 늘어져 보이고, 앞쪽 잔가지는 길게 늘어져 커튼·벽 뒤(카메라에 안 보임)에 있다.
 - **잎 (2026-12-13 사용자 요청: 가지와 잎 품질을 더 올린다):** 짧은 잎자루 끝에 잎 날이 달린다. 잎 날은 잎자루→끝 7칸(`LEAF_STEPS`)으로 나눈 삼각형 20개이고, 폭은 잎자루 쪽이 둥글고 끝이 뾰족하다 (`leafWidth`). 가운데 맥을 따라 가장자리가 접혀 내려가고(`fold`) 끝이 처지며(`curl`), 잎 면은 대체로 하늘을 보고 잎마다 조금 돌아 있다. 잎마다 밝기가 다르고, 몇 장은 노랗게 바래거나(`yellow`) 붉게 물들어(`red`) 있다.
-- **하늘 판:** 바깥 벽 6 앞에 있던 판(70 × 46)을 메인 카메라 자리 중심으로 약 8.2배 늘려 200 밖(`DESK_ROOM.sky`)으로 밀었다. 카메라에서 보이는 하늘은 같고 그 앞에 집이 들어선다. 그래서 카메라 먼 면(`handheldView.ts`의 `FAR`)을 60에서 400으로, 편집기 자유 카메라는 200에서 600으로 늘렸다. 판 그림(`drawSunsetSky`의 `rooftops` 끔)은 지평선 아래를 그려 둔 지붕 실루엣 없이 노을 안개로만 채운다. 실루엣이 3D 집에 옅어짐으로 섞여 그림이 집 위에 덮여 보였기 때문이다 (2026-12-13 사용자 보고). 로딩 화면과 환경 맵 창은 실루엣을 그대로 쓴다.
+- **하늘 판:** 바깥 벽 6 앞에 있던 판(70 × 46)을 메인 카메라 자리 중심으로 약 8.2배 늘려 200 밖(`DESK_ROOM.sky`)으로 밀었다. 카메라에서 보이는 하늘은 같고 그 앞에 집이 들어선다. 그래서 카메라 먼 면(`graphics/gpu/homeCamera.ts`의 `FAR`)을 60에서 400으로, 편집기 자유 카메라는 200에서 600으로 늘렸다. 판 그림(`drawSunsetSky`의 `rooftops` 끔)은 지평선 아래를 그려 둔 지붕 실루엣 없이 노을 안개로만 채운다. 실루엣이 3D 집에 옅어짐으로 섞여 그림이 집 위에 덮여 보였기 때문이다 (2026-12-13 사용자 보고). 로딩 화면과 환경 맵 창은 실루엣을 그대로 쓴다.
 
 ## 그리기
 
@@ -30,7 +30,7 @@
 
 ## 잎 그림자
 
-잎 테두리 12점(잎자루, 한쪽 가장자리, 끝, 다른 쪽 가장자리)과 가지 마디를 해 쪽으로 거슬러 창 면에 옮겨, 창빛 가림 그림(`windowLight.ts`)의 커튼 그늘 그림 위에 곱해 칠한다 (`leafShadow`가 가리는 몫). 그림을 함께 쓰는 재질·먼지·빛줄기가 다 따라간다. 앞쪽 잎은 커튼 앞 자락과 뒤 자락 사이 트인 틈으로 드는 빛을 가려 책상에, 뒤쪽 잎은 뒤 벽 빛 무늬에 그늘을 진다. 잎은 초당 12번까지 옮기고(`animateLeafShadow`, `flushWindowMask`가 다시 그릴 일로 적는다), 그림은 커튼 그늘과 함께 `renderWindowMask`가 GPU에서 초당 12번까지 한 번에 다시 그린다.
+잎 테두리 12점(잎자루, 한쪽 가장자리, 끝, 다른 쪽 가장자리)과 가지 마디를 해 쪽으로 거슬러 창 면에 옮겨, 창빛 가림 그림(`graphics/gpu/windowMaskFeature.ts`)의 커튼 그늘 그림 위에 곱해 칠한다 (`leafShadow`가 가리는 몫). 그림을 함께 쓰는 재질·먼지·빛줄기가 다 따라간다. 앞쪽 잎은 커튼 앞 자락과 뒤 자락 사이 트인 틈으로 드는 빛을 가려 책상에, 뒤쪽 잎은 뒤 벽 빛 무늬에 그늘을 진다. 잎은 초당 12번까지 옮기고(`animateLeafShadow`, `flushWindowMask`가 다시 그릴 일로 적는다), 그림은 커튼 그늘과 함께 `renderWindowMask`가 GPU에서 초당 12번까지 한 번에 다시 그린다.
 
 ## 확인할 것
 
@@ -43,21 +43,21 @@
 
 창 구멍 그림(창틀·고정된 앞 창짝 막대)은 캔버스(1024²)에 한 번 그려 한 번 올리고, 커튼·잎 그늘은 GPU에서 그린다 (2026-12-14 사용자 요청: 휴대폰에서 가지·천을 함께 꺼야 프레임이 돌아왔다. 둘 다 이 그림을 다시 그리게 하는데 캔버스 흐림 필터와 4MB 다시 올리기가 무거웠다). `renderWindowMask`(`windowLight.ts`)가 장면을 그리기 전에 바뀐 것이 있으면 초당 12번까지 커튼 띠(덮어 칠하기)·잎(가운데에서 부채꼴)·가지(사각형, 끝을 굵기 절반 늘임)·움직이는 오른쪽 창짝 막대 테(사각형 넷, 검게 곱함)를 1024² 타깃(2026-12-14엔 512², 2026-12-18 사용자 요청으로 되돌림)에 삼각형으로 그리고, 가로·세로 가우스 흐림 뒤 창 구멍 그림을 곱한다 (`windowMaskGpu.ts`). 결과 타깃의 텍스처가 책상 재질·먼지·빛줄기가 읽는 가림 그림이다. 프로파일러 구간 `winlight`가 이 일을 잰다.
 
-그릴 거리(창 구멍 캔버스 `drawWindowHole`, 그늘 층 삼각형 `shadowTriangles`, 해 쪽으로 거슬러 창 면에 옮기기 `toWindowPlane`)는 three 없이 `look/windowMask.ts`에 있고, 그림 자리 행렬·해 방향은 `look/homeLights.ts`다. three 길은 `shaders/windowMask.ts`(`WindowMaskNodeRenderer`), gpu 길은 `graphics/gpu/windowMaskFeature.ts`(`WindowMaskFeature`, render 층 기능)가 같은 차례로 그린다. gpu 길은 three가 렌더 타깃을 위아래 뒤집어 읽는 몫을 마지막 흐림에서 뒤집어 내, 재질이 같은 자리를 읽는다 (`tools/gpu/windowMask.gpucheck.ts`가 두 그림을 견준다).
+그릴 거리(창 구멍 캔버스 `drawWindowHole`, 그늘 층 삼각형 `shadowTriangles`, 해 쪽으로 거슬러 창 면에 옮기기 `toWindowPlane`)는 three 없이 `look/windowMask.ts`에 있고, 그림 자리 행렬·해 방향은 `look/homeLights.ts`다. 그리기는 `graphics/gpu/windowMaskFeature.ts`(`WindowMaskFeature`, render 층 기능)가 같은 차례로 그린다. gpu 길은 three가 렌더 타깃을 위아래 뒤집어 읽는 몫을 마지막 흐림에서 뒤집어 내, 재질이 같은 자리를 읽는다 (`tools/gpu/windowMask.gpucheck.ts`가 두 그림을 견준다).
 
 ## 창 여닫기
 
 2026-12-14 사용자 요청: 마우스로 끌어 창문을 열고 닫는다. 터치도 같다.
 
 - **움직이는 것 (2026-12-14 사용자 요청: 처음엔 닫혀 있고 오른쪽 창을 연다):** 바깥 홈의 오른쪽(뒤, 화면 오른쪽) 짝만 움직여 안쪽 홈의 앞 짝 뒤로 밀려 들어가고, 끝까지 열면 창 뒤 절반이 트인다. `windowSashes`는 [움직이는 짝, 고정 짝] 순서다. 열린 몫(0 닫힘 ~ 1 끝까지, 처음은 `WINDOW.sash.open` = 0)은 `look/sash.ts`의 `windowOpenAmount`·`setWindowOpenAmount`가 들고 (창빛 가림 그림은 `watchWindowOpen`으로 따라간다), 창짝 자리(`windowSashes`)·트인 자리(`windowOpening`)·바람·창빛이 이것을 읽는다.
-- **모양 (`look/window.ts`, three 길 짝 `deskWindow.ts`는 끌기 고르기 판만 더한다):** 움직이는 짝 칠·유리는 닫힌 자리에서 따로 지어(`sashPaint`·`sashGlass`) 판 y로 옮긴다(`sashSlide`). 그리기 호출이 둘 늘고, 멈춰 있으면 칠은 묶음이 창틀과 다시 잇는다 ([batching.md](../../lib/batching.md)).
-- **끌기 (`handheldView.ts`):** 창 구멍 전체를 덮는 보이지 않는 판(`DeskWindow.handle`)을 누르기 레이캐스트에 넣어, 움직이는 짝이 앞 짝 뒤에 숨었거나 커튼 너머여도 창 어디를 눌러도 잡힌다. 누른 순간 움직이는 짝 가운데의 닫힘·끝까지 열림 자리를 화면에 옮겨 그 사이를 미는 방향으로 삼고, 포인터가 그 방향으로 간 몫만큼 목표 열린 몫이 바뀐다. 터치로 끄는 동안은 `touchmove`를 막아 브라우저가 화면을 밀지 않게 한다. 커서는 올리면 `grab`, 끄는 동안 `grabbing`, 말풍선은 "drag to open/close the window"다. 누르기만 해서는 움직이지 않는다.
+- **모양 (`look/window.ts`):** 움직이는 짝 칠·유리는 닫힌 자리에서 따로 지어(`sashPaint`·`sashGlass`) 판 y로 옮긴다(`sashSlide`). 그리기 호출이 둘 는다.
+- **끌기 (`graphics/gpu/homeTouch.ts`):** 창 구멍 전체를 덮는 보이지 않는 판(`windowHandle`)을 누르기 광선 대상에 넣어, 움직이는 짝이 앞 짝 뒤에 숨었거나 커튼 너머여도 창 어디를 눌러도 잡힌다. 누른 순간 움직이는 짝 가운데의 닫힘·끝까지 열림 자리를 화면에 옮겨 그 사이를 미는 방향으로 삼고, 포인터가 그 방향으로 간 몫만큼 목표 열린 몫이 바뀐다. 터치로 끄는 동안은 `touchmove`를 막아 브라우저가 화면을 밀지 않게 한다. 커서는 올리면 `grab`, 끄는 동안 `grabbing`, 말풍선은 "drag to open/close the window"다. 누르기만 해서는 움직이지 않는다.
 - **움직임 (`SASH_MOTION`, `stepSash`):** 끄는 동안 손을 임계 감쇠 용수철로 따라가고, 놓으면 남은 빠르기로 조금 미끄러지다 마찰로 선다. 양 끝에서 멈춘다.
 - **빛:** 움직이는 짝 막대는 창 구멍 그림에 굽지 않고 GPU 그늘 층에 그려(`sashTriangles`) 여닫으면 초당 12번까지 따라간다. 커튼에 비치는 작은 그림(`curtainLightMask`, 256²)은 초당 4번까지 다시 그린다. 움직임 줄이기에서도 그림이 따라올 때까지 그린다 (`windowMaskPending`).
 - **바람 (`look/curtain.ts`의 `windAt`):** 트인 자리가 좁아지면 그 앞 바람도 줄고, 다 닫으면 남는 바람도 `CURTAIN.wind.closed`(0) 몫이 된다 (2026-12-14 사용자 요청: 창이 열려야 커튼이 휘날린다). 닫힌 창에서는 바람이 없어 커튼이 가만히 늘어지고 커튼 그늘도 다시 그리지 않는다. 열면 트인 뒤쪽의 모아 둔 뒤 자락이 가장 세게 날린다.
 - **소리:** 열면 바깥 바람·나뭇잎·먼 동네 소리가 열린 몫만큼 커진다 ([sound.md](sound.md) "창밖 소리").
 - 열린 몫은 페이지를 다시 열면 처음 값으로 돌아간다. 실제 브라우저·휴대폰에서 아직 안 봤다 (2026-12-14, 클라우드 세션).
 
-창밖 풍경·먼지·머그 김의 셰이더는 TSL로 `content/home/shaders/{outside,dust,steam}.ts`에 있다. 같은 uniform 객체를 읽는 TSL 재질로 만든다 (`usePbrBackend()`가 모듈을 미리 받는다). 먼지는 점 대신 화면 크기 네모 실례로 그리고, 나뭇가지 굽힘·떨림·잎 씨앗은 꼭짓점 버퍼 한도(8개) 때문에 `aBranch` 한 속성으로 묶어 읽는다.
+창밖 풍경의 셰이더는 WGSL로 `graphics/gpu/homeOutside.ts`에, 머그 김은 `graphics/gpu/homeTypes.ts`(`home.steam`)에 있다. 꼭짓점 값은 gpu 층의 의미 자리에 묶는다(`outsideGpuGeometry`: 색 rgb + 창 시드, 잎·껍질 자리, 잎인지·전깃줄 출렁임). TSL 셰이더(`content/home/shaders/`)와 먼지(2026-12-18부터 꺼 둠)는 WebGPU 포팅 단계 8d에 지웠다.
 
-창빛 가림 그림과 햇빛 깊이 그림은 GPU 렌더 타깃에 그린다: `windowMask.ts`의 `WindowMaskNodeRenderer`가 그리고(렌더 타깃은 v=0이 위 행이라 그늘 층 y를 뒤집어 그린다), `sunShadow.ts`는 `count: 0` 깊이 타깃에 멈춘 것·움직이는 것을 한꺼번에 다시 그린다.
+창빛 가림 그림과 햇빛 깊이 그림은 GPU 렌더 타깃에 그린다: `graphics/gpu/windowMaskFeature.ts`가 그리고(마지막 세로 흐림에서 위아래를 뒤집어 낸다), 햇빛 깊이 그림은 `graphics/gpu/homeGpuScene.ts`의 `ShadowFeature`가 그린다.

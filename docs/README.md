@@ -40,7 +40,7 @@
 | glTF 읽기 | `lib/gltf/`, three 없이 GLB → scene 노드·지오메트리, 재질 값·그림 바이트, `writeGlb`·`withoutTextures` | [lib/gltf.md](lib/gltf.md) |
 | 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, TSL 조립 모듈(해시·노이즈·안개), 재질 프리셋·`pbrLookSlot`, 해진 느낌 `wear` | [lib/shading.md](lib/shading.md) |
 | 공용 셰이더 WGSL판 | `lib/shading/wgsl/`, `installShading`, 조각 `*.wgsl`, 재질 타입 `toon`·`outline`·`pbr`, GPU 없는 WGSL 검사 | [lib/shading/wgsl.md](lib/shading/wgsl.md) |
-| 장면 광원 묶음 | `SceneLights`, `lights`, `roomBoost`, `HOME_LIGHTS`·`ROOM_BOOST`, 해·방 빛·판 광원 한곳에 | [lib/sceneLights.md](lib/sceneLights.md) |
+| 장면 광원 묶음 | `SceneLights`, `lights`, `roomBoost`, `ROOM_BOOST`, 해·방 빛·판 광원 한곳에 | [lib/sceneLights.md](lib/sceneLights.md) |
 | 스크린 스페이스 후처리 | `lib/shading/post/`, `NodeScreenPassChain`, `post.chain`, SSAO·DOF·빛줄기·블룸·HDR 카메라, gpu판 `post/gpu/`, 결정 P | [lib/screenPass.md](lib/screenPass.md) |
 | 멈춘 메시 묶기 | `lib/shading/batching/`, `StaticBatcher`, `BatchPlanner`, 그리기 호출 줄이기, `PBR_BAKED_LOCAL`, `?batch=off` | [lib/batching.md](lib/batching.md) |
 | 시야 절두체 컬링 | `lib/culling/`, `Frustum`, `ChunkGrid` | [lib/culling.md](lib/culling.md) |
@@ -54,7 +54,7 @@
 | 구 표면 높이 마당 | `lib/heightField/`, 정육면체 구 격자, 붓(올리기·내리기·평탄화·부드럽게), `terrain.json`, 광선 닿기 | [lib/heightField.md](lib/heightField.md) |
 | 플레이어 캐릭터 | `lib/character/`, 구체 몸·다리, Blender 모델, 걷기, IK | [lib/character.md](lib/character.md) |
 | 오림 글자 | `lib/ransomText/`, 종이를 오려 붙인 제목 글자 | [lib/ransomText.md](lib/ransomText.md) |
-| 게임기 모델 | `lib/handheld/`, 치수·버튼 구멍·부품, 재질 약속 `HandheldSkin` | [lib/handheld.md](lib/handheld.md) |
+| 게임기 모델 | `lib/handheld/`, 치수·버튼 구멍·부품, 재질 약속 `HandheldSceneSkin` | [lib/handheld.md](lib/handheld.md) |
 | 제목 카드 | `lib/titleCard/`, 스크린 패스 `titleCard`, 장면 위 큰 제목·손글씨 부제, 글꼴 리소스 | [lib/titleCard.md](lib/titleCard.md) |
 | 플레이 기록과 저장소 | `lib/save/`, `lib/storage/`, IndexedDB, 이름 공간 | [lib/save.md](lib/save.md) |
 

@@ -51,3 +51,16 @@
 - three 구현과 견주던 시험(수풀 모양·잎·붙어 자란 것, 높이장 메시·높이 그림, 소품 모양, 텔레비전 부품)은 지우기 전 three 구현이 낸 값을 지문(길이·합·제곱합 등)으로 시험에 적어 계속 견준다. 지울 때 우리 쪽과 three 쪽 값의 차이는 모든 칸에서 0이었다. three 층의 동작 시험(구름 돌기, 숲 그리기, 소품 행렬)은 gpu 장면으로 옮겼다. 초원 TSL 재질 만들기 시험만 지웠다 (gpu 장면 시험이 모든 층을 짓는다).
 - 지우기 전후 gpu 그림 11장이 바이트까지 같다.
 - 번들(gzip JS·CSS, gpu 길): 행성 243.6KB → 241.9KB, 수풀 174.9 → 173.0KB, 초원 172.7 → 170.7KB.
+
+## 8d 결과
+
+- 메인 페이지는 gpu 길만 있다 (`engines: ['gpu']`, `src/content/home/index.ts`). WebGPU가 없는 브라우저에서는 그래픽 없이 열고(`graphics.optional`, `runtime/app.ts`의 `NoGraphics`) 게임기 액정 그림만 평면으로 보인다. 다른 콘텐츠와 달리 안내는 띄우지 않는다.
+- three 길 91파일을 지웠다: `handheld/graphics/`의 three 파일 63개(소품·방·빛·그림자·보기 `handheldView.ts`, `lofiLoop.ts`·`objects.ts`·`gpu/`는 남김), TSL 셰이더 `shaders/` 6개, 점진 공개 `handheld/progressive.ts`, 공용 three 짝 `lib/handheld/graphics/`(13), `lib/editable/graphics/`(4), `lib/geometry/graphics/three.ts`, `lib/scene/graphics/three.ts`, `lib/texture/graphics/three.ts`, `lib/resourceCache/graphics/geometry.ts`.
+- 페이지 흐름과 3D 보기 사이의 타입(`HandheldControl`·`HandheldView`·`HandheldViewOptions`·`MonitorSource`)은 `handheld/view.ts`로 옮겼다.
+- `main.ts`는 메인 페이지를 열 때 three 렌더러·TSL 대신 `lib/gpu`, `runtime/render/gpuGraphics`, 메인 페이지 gpu 보기를 미리 받는다.
+- 장면 트리 확인(`tools/gpu/homeScene.gpucheck.ts`)은 three 장면과 견주지 않고 지우기 전에 떠 둔 기록값(`homeScene.reference.json`)과 견준다. three 길과 견주던 지문 도구(`homeFingerprintDiff.mjs`)는 지웠다.
+- 문서: 메인 페이지 문서와 lib 문서(`lib/handheld`, `lib/geometry`, `lib/scene`, `lib/texture`, `lib/resourceCache`)에서 three 길 절을 뺐다. 메인 튜닝 페이지의 `files`는 gpu 길 파일(`lib/shading/post/gpu/`, `graphics/gpu/homeOutside.ts`, `wgsl/tone.wgsl`)을 가리킨다.
+- 남는 three: `lib/shading` TSL, `runtime/render/renderer.ts`, `?engine=`, `three` 꾸러미 (8e).
+- three 구현과 견주던 gpu 확인 둘(창빛 가림 `windowMask.gpucheck.ts`, 노을 방 환경 `duskEnvironment.gpucheck.ts`)과 게임기 모델 시험(`lib/handheld/handheld.test.ts`)은 지우기 전 three 구현이 낸 값을 기록값(`*.reference.json`)으로 떠 두고 견준다. 창빛 가림은 지금도 픽셀이 똑같다.
+- three 길에만 있고 gpu 길에 없는 것: 정적 묶음 그리기(`?batch=off`), 점진 공개 2단(`?progressive=`), 편집기 추상 보기가 덮을 때 그리기 멈춤, 편집기 재질 슬롯 프리셋(튜닝 `materials`, 지금 값은 모두 `original`이라 보이는 차이는 없다). 필요하면 gpu 길에 따로 만든다.
+- 번들(gzip JS·CSS): 메인 페이지 560.4KB(three) → 407.4KB (gpu 길은 지우기 전 411.6KB).

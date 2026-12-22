@@ -12,7 +12,7 @@ import { ROOM_BOOST } from './roomBoost';
  * 은색 테를 두른 검은 렌즈가 있다. 렌즈 오른쪽 위 빨간 표시등이 가끔 두 번 깜빡인다. 줄은 받침 뒤에서 모니터 윗면을 따라 뒤로 간다.
  * 리소스 없음, 상표·글자 없음.
  *
- * 몸통은 화분(`deskPlant.ts`)과 같은 꾀로 팔레트 그림 한 장(`PALETTE`)을 색·거칠기·금속성 그림으로 쓰는 메시 하나이고,
+ * 몸통은 화분(`plant.ts`)과 같은 꾀로 팔레트 그림 한 장(`PALETTE`)을 색·거칠기·금속성 그림으로 쓰는 메시 하나이고,
  * 표시등만 따로 빛나는 작은 공이다 (스피커 표시등과 같은 `MeshBasicMaterial`).
  *
  * 단위: 미터로 만들고 그룹이 월드로 줄인다 (월드 1 = 9cm). 그룹 원점은 받침 바닥 가운데, x 오른쪽, y 뒤, z 위. 렌즈는 −y(앞)를 본다.
@@ -191,7 +191,7 @@ export interface WebcamNodes {
   blink(seconds: number): void;
 }
 
-/** 공 모양 웹캠 하나 (scene 노드). 자리는 부르는 쪽이 정한다 (책상 판 위, 왼쪽 모니터 몸통 윗면 높이로 들어 올린다. `deskObjects.ts`) */
+/** 공 모양 웹캠 하나 (scene 노드). 자리는 부르는 쪽이 정한다 (책상 판 위, 왼쪽 모니터 몸통 윗면 높이로 들어 올린다. `deskNodes.ts`) */
 export function webcamNodes(): WebcamNodes {
   const group = new Node('webcam');
   const body = new Node().setScale(WEBCAM.scale);

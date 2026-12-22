@@ -6,7 +6,7 @@ const GEOMETRY_REVISION = 1;
 
 /**
  * 코드로 만드는 scene 지오메트리(`lib/geometry`)의 정점·인덱스를 저장본에서 읽는다 (docs/lib/resourceCache.md "메시").
- * three 판 `graphics/geometry.ts`의 `cachedGeometry`와 같은 꼴이다: `position`·`normal`·`uv`와 인덱스만 저장하고(재질 칸은 버린다),
+ * `position`·`normal`·`uv`와 인덱스만 저장하고(재질 칸은 버린다),
  * 돌려주는 지오메트리는 저장본과 따로 복사된 배열이라 마음대로 변형(translate 등)해도 된다.
  */
 export function cachedSceneGeometry(cache: ResourceCache, spec: ResourceSpec, build: () => Geometry): Geometry {

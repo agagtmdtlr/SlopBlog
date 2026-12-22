@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HIDE_DELAY_MS, SHOW_DELAY_MS, SHOW_FOR_MS, createHintTiming, hintFor, placeHint, sameTarget, type HintTarget } from './hoverHint';
-import type { HandheldControl } from './graphics/handheldModel';
+import type { HandheldControl } from './view';
 
 const CONTROLS: HandheldControl[] = ['left', 'right', 'up', 'down', 'a', 'b', 'select', 'start', 'screen', 'play'];
 

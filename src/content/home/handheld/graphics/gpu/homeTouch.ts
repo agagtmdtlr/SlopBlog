@@ -7,10 +7,10 @@ import { meshesOf } from '../../look/deskNodes';
 import { MONITOR, monitorButtonAt } from '../../look/monitor';
 import { mouseGrab, screenToSlide, slideToScreen, type MouseGrab } from '../../look/mouse';
 import { playButtonAt } from '../../playButton';
-import type { HandheldControl } from '../handheldModel';
+import type { HandheldControl } from '../../view';
 import type { HomeGpuScene } from './homeGpuScene';
 
-/** 누른 곳: 게임기 버튼·화면, 모니터 화면·버튼, 책상 위 키보드 키캡·마우스, 스피커·라디오, 로봇, 선풍기, 의자, 창 (three 길 `handheldView.ts`의 `Target`) */
+/** 누른 곳: 게임기 버튼·화면, 모니터 화면·버튼, 책상 위 키보드 키캡·마우스, 스피커·라디오, 로봇, 선풍기, 의자, 창 */
 export type HomeTarget =
   | { readonly kind: 'handheld'; readonly control: ModelControl }
   | { readonly kind: 'monitor'; readonly control: HandheldControl; readonly side: boolean }
@@ -33,7 +33,7 @@ export interface HomeHit {
 const SIDE_MONITOR = 'monitor2';
 
 /**
- * gpu 길 장면 누르기 (docs/plans/webgpuPort/homePort.md H7b): 화면 자리(NDC)의 광선으로 누를 수 있는 메시만 골라(다른 소품은 가리지 않는다, three 길과 같다)
+ * gpu 길 장면 누르기 (docs/plans/webgpuPort/homePort.md H7b): 화면 자리(NDC)의 광선으로 누를 수 있는 메시만 골라(다른 소품은 가리지 않는다)
  * 무엇을 눌렀는지 가리고, 누른 것의 움직임(키·버튼 누르기, 마우스 끌기, 의자 돌리기, 창 끌기, 선풍기·로봇)을 장면 노드에 적는다. DOM은 모른다 (`homeInput.ts`가 잇는다).
  */
 export class HomeTouch {

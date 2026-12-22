@@ -50,4 +50,4 @@
 
 - 재질: 머리의 `panelShadow(i, world, normal)`이 판 i의 그림 자리에서 1.5칸 간격 네 점을 비교해 평균한다. 그림 밖(가장자리 1.5칸 안쪽 밖, 시야 뒤, 깊이 1 넘음)과 그림자를 쓰지 않는 판은 1이다. 공용 PBR의 `pbrPanels`가 판마다 빛에 곱한다 (요철 없는 면 법선으로 민다, 반투명의 반사도 같이).
 - three 길은 가로 칸 아틀라스 한 장에 그린다. gpu 길은 층 묶음이라 칸 경계를 넘어 읽지 않는다 (1.5칸 안쪽만 읽어 화면은 같다).
-- 견주기는 `tools/gpu/panelShadow.gpucheck.ts`: 판과 바닥 사이 상자가 바닥에 그림자를 드리우고, 그 밖은 기능이 없을 때와 같다. 메인 페이지 카메라 값은 `content/home/handheld/look/screenShadow.ts`에서 두 길이 같이 쓴다 (`screenShadow.test.ts`가 같은 점이 같은 그림 자리에 맺히는지 본다).
+- 견주기는 `tools/gpu/panelShadow.gpucheck.ts`: 판과 바닥 사이 상자가 바닥에 그림자를 드리우고, 그 밖은 기능이 없을 때와 같다. 메인 페이지 카메라 값은 `content/home/handheld/look/screenShadow.ts`에 있다 (`screenShadow.test.ts`가 같은 점이 같은 그림 자리에 맺히는지 본다).

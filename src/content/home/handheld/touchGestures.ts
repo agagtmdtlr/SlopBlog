@@ -1,5 +1,5 @@
 /**
- * 장면 누르기·끌기 손짓의 문턱 값과 셈 (three 길 `graphics/handheldView.ts`와 gpu 길 `graphics/gpu/homeInput.ts`가 함께 쓴다).
+ * 장면 누르기·끌기 손짓의 문턱 값과 셈 (`graphics/gpu/homeInput.ts`가 쓴다).
  * three.js·DOM 없이 수만 다룬다. docs/content/home.md "누르기"
  */
 

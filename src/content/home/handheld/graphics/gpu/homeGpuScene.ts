@@ -43,11 +43,11 @@ export { connectHomePost } from './homePost';
 import type { HomePostSource } from './homePost';
 
 
-/** 튜닝 `toneMapping.mapping` → 프레임 uniform `tone` 종류 (three 길 `TONE_MAPPINGS`와 같은 번호) */
+/** 튜닝 `toneMapping.mapping` → 프레임 uniform `tone` 종류 */
 const TONE_KINDS: Record<string, 0 | 1 | 2> = { aces: 0, agx: 1, none: 2 };
 /**
- * 메인 방의 gpu 길 장면 (`?engine=gpu`, docs/plans/webgpuPort/homePort.md H5): three 없는 장면 트리(`look/deskNodes.ts`) 한 벌을 render 층으로 그린다.
- * 빛은 three 길 광원 묶음(`graphics/materials.ts`의 `HOME_LIGHTS`)과 같은 값이다: 노을 창빛(해)과 그 그림자, 창빛 가림 그림(커튼 그늘 포함),
+ * 메인 방의 gpu 길 장면 (docs/plans/webgpuPort/homePort.md H5): three 없는 장면 트리(`look/deskNodes.ts`) 한 벌을 render 층으로 그린다.
+ * 빛 값은 `look/homeLights.ts`와 튜닝에 있다: 노을 창빛(해)과 그 그림자, 창빛 가림 그림(커튼 그늘 포함),
  * 노을 방 환경 큐브 맵, 모니터 화면 빛 둘과 천장 등(판 광원)과 화면 빛 그림자, 커튼 비침 가림 그림, 해진 느낌 그림.
  * 장면 속 물건 누르기는 `homeTouch.ts`(고르기)와 `homeInput.ts`(포인터 손짓)가 한다. 아직 없는 것: 편집기 연결, 게임기 액정 반사띠.
  */
@@ -128,13 +128,13 @@ export class HomeGpuScene {
     room.root.add(this.outside.root);
     this.collectMaterials(this.nodes.root);
 
-    // 해: 판 좌표의 해 쪽(`SUN_ON_DESK`)을 판 기울기만큼 돌린 월드 방향, 색은 튜닝 `windowSun` (three 길 `DUSK`)
+    // 해: 판 좌표의 해 쪽(`SUN_ON_DESK`)을 판 기울기만큼 돌린 월드 방향, 색은 튜닝 `windowSun`
     this.lights.setAmbient(DUSK_AMBIENT.sky, DUSK_AMBIENT.ground, this.deskUp);
     this.lights.setShadow({ center: [0, 0, 0], radius: SUN_SHADOW.radius, distance: SUN_SHADOW.distance, bias: SUN_SHADOW.bias, normalBias: SUN_SHADOW.normalBias });
     render.lights = this.lights;
     render.enable(this.shadow);
 
-    // 창빛 가림 그림: 창 구멍 캔버스 위에 커튼·창짝 그늘 층을 곱하고 흐린다 (three 길 `windowLightMask`와 같은 크기·흐림)
+    // 창빛 가림 그림: 창 구멍 캔버스 위에 커튼·창짝 그늘 층을 곱하고 흐린다
     const hole = drawWindowHole(WINDOW_MASK_SIZE, WINDOW.blur * Math.SQRT2, false);
     this.windowMask = new WindowMaskFeature(HOME_LIGHT_MASK, render.textures, { size: WINDOW_MASK.size, hole, blurPixels: (WINDOW.blur * WINDOW_MASK.size) / WINDOW_MASK_SIZE });
     this.windowMask.setTriangles(shadowTriangles(null, this.outside.leafShadow));
@@ -142,7 +142,7 @@ export class HomeGpuScene {
     this.titleMask = new TitleMaskFeature(this.nodes.objects.flatMap(({ instance }) => instance.titleMask ?? []));
     render.enable(this.titleMask);
 
-    // 노을 방 환경 큐브 맵과 화면 렌즈의 사선 반사띠: 게임기 액정 가운데에서 시선이 반사되는 방향으로 판을 놓는다 (three 길 `handheldView.ts`와 같은 셈)
+    // 노을 방 환경 큐브 맵과 화면 렌즈의 사선 반사띠: 게임기 액정 가운데에서 시선이 반사되는 방향으로 판을 놓는다
     enableDuskEnvironment(render, drawSunsetSky(DUSK_SKY_SIZE, DUSK_SKY_SIZE), reflectionStripFrame(this.lcdReflection()));
     this.screenShadow = enableScreenShadow(render);
     this.curtainMask = enableCurtainMask(render);
@@ -204,13 +204,13 @@ export class HomeGpuScene {
     this.lights.setSun(SUN_WORLD, [sun.color[0] * sun.intensity, sun.color[1] * sun.intensity, sun.color[2] * sun.intensity]);
     HOME_ROOM.intensity.value = sun.room;
     this.lights.setPanels(this.panelLights(), TUNED.screenLight.size);
-    // 톤 매핑: three 길 `watchToneMapping`처럼 튜닝 `toneMapping`(AgX·노출·채도·대비)을 따른다
+    // 톤 매핑: 튜닝 `toneMapping`(AgX·노출·채도·대비)을 따른다
     const tone = TUNED.toneMapping;
     this.render.tone = { kind: TONE_KINDS[tone.mapping] ?? 0, exposure: tone.exposure, saturation: tone.saturation, contrast: tone.contrast };
   }
 
   /**
-   * 판 광원: 모니터 화면 둘(화면 가운데·앞쪽, 화면 그림 평균색 × 세기)과 천장 등 (three 길 `placeScreenLights`).
+   * 판 광원: 모니터 화면 둘(화면 가운데·앞쪽, 화면 그림 평균색 × 세기)과 천장 등.
    * 화면 빛 그림자 카메라도 같은 자리에 둔다
    */
   private panelLights(): { position: Vec3; normal: Vec3; color: Vec3 }[] {
@@ -243,7 +243,7 @@ export class HomeGpuScene {
     return out;
   }
 
-  /** 소품·게임기 단추·창짝·카메라를 한 프레임 움직인다 (three 길 `handheldView`의 `tick` 중 `anim`). 움직임 줄이기면 시각 숫자·창짝만 따른다 */
+  /** 소품·게임기 단추·창짝·카메라를 한 프레임 움직인다. 움직임 줄이기면 시각 숫자·창짝만 따른다 */
   private animate(seconds: number, dt: number): void {
     const still = this.camera.still;
     const frame = { dt, seconds: still ? 0 : seconds, time: new Date(), blink: !still, camera: this.cameraPosition };
@@ -263,7 +263,7 @@ export class HomeGpuScene {
     const dt = this.lastSeconds === null ? 0 : Math.min(Math.max(seconds - this.lastSeconds, 0), 0.05);
     this.lastSeconds = seconds;
     this.animate(seconds, dt);
-    // 커튼이 바람에 움직였거나 잎 그늘을 다시 셌으면 창빛 가림 그림의 그늘을 다시 그린다 (three 길 `windowLight.ts`처럼 둘을 합친다)
+    // 커튼이 바람에 움직였거나 잎 그늘을 다시 셌으면 창빛 가림 그림의 그늘을 다시 그린다 (둘을 합친다)
     const shadows = this.nodes.room.curtain.update(seconds);
     if (shadows) this.curtainShadow = shadows;
     const leaves = this.outside.update(seconds);
@@ -301,7 +301,7 @@ export class HomeGpuScene {
   }
 
   /**
-   * 편집기 광원 보기의 광원 표시 (three 길 `handheldView.ts`의 `debugLights`): 판 광원(모니터 화면 빛·천장 등, 앞쪽으로 퍼지는 면)과
+   * 편집기 광원 보기의 광원 표시: 판 광원(모니터 화면 빛·천장 등, 앞쪽으로 퍼지는 면)과
    * 창 가운데에서 방으로 드는 노을 창빛. 창빛 공은 커튼에 가리지 않게 창에서 조금 방 안으로 들인다
    */
   debugLights(): DebugLight[] {
@@ -349,11 +349,11 @@ export function homeIdleView(): FrameView {
   return { camera: new HomeCamera(true).view(TUNED.camera as unknown as MainCamera, [0, 0, 1], TUNED.handheldCamera), environment: ENVIRONMENT };
 }
 
-/** 노을 창빛 그림자 (three 길 `sunShadow.ts`): 그림 한 변, 덮는 둘레 반지름(맞춘 범위 한 변 최대 34의 반), 빛 카메라 거리, 비교 여유 */
+/** 노을 창빛 그림자: 그림 한 변, 덮는 둘레 반지름(맞춘 범위 한 변 최대 34의 반), 빛 카메라 거리, 비교 여유 */
 const SUN_SHADOW = { size: 2048, radius: 17, distance: 30, bias: 0.003 / 34, normalBias: 0.006 } as const;
-/** 창빛 가림 그림 크기 (three 길 `windowLight.ts`의 `GPU_SIZE`) */
+/** 창빛 가림 그림 크기 */
 const WINDOW_MASK = { size: 1024 } as const;
-/** 환경 맵을 넣기 전의 하늘·땅 반구 앰비언트 (three 길 `DUSK.skyColor`·`groundColor`) */
+/** 환경 맵을 넣기 전의 하늘·땅 반구 앰비언트 */
 const DUSK_AMBIENT = { sky: [0.12, 0.09, 0.12] as Vec3, ground: [0.05, 0.035, 0.035] as Vec3 } as const;
 /** 화면 그림이 없을 때의 화면 평균색 (선형, 꺼진 CRT의 푸른 바탕빛, `MONITOR.glow.base`) */
 const SCREEN_IDLE: Vec3 = [MONITOR.glow.base[0], MONITOR.glow.base[1], MONITOR.glow.base[2]];
@@ -393,7 +393,7 @@ function syncMaterial(material: Material): void {
 }
 
 
-/** 모든 소품이 함께 쓰는 해진 느낌 그림 (512², three 길 `wear.ts`와 같은 그림·저장본). 밉맵은 상자 거르기로 줄인다 */
+/** 모든 소품이 함께 쓰는 해진 느낌 그림 (512², `paintJobs.ts`의 `wearJob` 그림·저장본). 밉맵은 상자 거르기로 줄인다 */
 function wearTexture(gpu: GpuContext): GpuTexture {
   const job = wearJob();
   const cache = resourceCache();

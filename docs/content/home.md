@@ -13,14 +13,14 @@
 / (?content= 없음)
  └ main.ts: 노을 표지 로딩 화면을 먼저 띄운다 (bootCover.ts)
  └ 실행 틀이 등록부에서 콘텐츠 home만 받아 연다 (씬 코드는 받지 않는다)
-    └ handheldPage.ts: 목록·액정·입력. 3D 장면은 고른 길이 짓는다 (three 길 handheld/graphics/, gpu 길 handheld/graphics/gpu/)
+    └ handheldPage.ts: 목록·액정·입력. 3D 장면은 WebGPU 길이 짓는다 (handheld/graphics/gpu/)
  ├ open.content → ?content=<id>: 콘텐츠 틀(iframe)에 띄운다
  └ open.youtube / open.url → 새 탭
 틀 안 "메인으로" → 부모에 알림 → 틀을 닫고 메모리에 남은 메인 페이지를 다시 보인다
 ```
 
 - 메인 페이지도 콘텐츠 하나다 (결정 R5, [architecture.md](../engine/architecture.md)). 다른 콘텐츠와는 주소로만 이어지고, `src/layers.test.ts`가 서로 가져오지 않는지 본다.
-- `index.ts`: 층 대신 `draw`로 실행 틀의 렌더러(`antialias: false`)에 직접 그리고, 움직인 것이 없으면 그리지 않는다. 놀이 상태는 바로 `playing`, 틀이 덮은 동안 `paused`. WebGL2가 없어도 열고(`graphics.optional`) 액정 그림만 평면으로 보인다.
+- `index.ts`: 층 대신 `draw`로 실행 틀의 렌더러(`antialias: false`)에 직접 그리고, 움직인 것이 없으면 그리지 않는다. 놀이 상태는 바로 `playing`, 틀이 덮은 동안 `paused`. 그리기는 WebGPU 길 하나다 (`engines: ['gpu']`, three 길은 WebGPU 포팅 단계 8d에 지웠다). WebGPU가 없어도 열고(`graphics.optional`) 그래픽 없이 액정 그림만 평면으로 보인다 (알림은 띄우지 않는다).
 - 오른쪽 아래 ©가 외부 저작물 목록(`credits.ts`의 `CREDITS`)을 연다. 외부 리소스를 더하거나 빼면 고친다.
 
 ## 파일
@@ -39,11 +39,11 @@
 | `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세, 놓이는 곳(책상 판 `desk`, 방 바닥 `room`, 뒤 벽 `wall`, 창 벽 `windowWall`) ([sceneObjects.md](../lib/sceneObjects.md)) |
 | `handheld/cameraLayout.ts`, `cameraShake.ts` | 메인 카메라 값, 손에 든 카메라 |
 | `handheld/tuning.ts`, `tuning.json` | 튜닝(id `home`): `objects`, `materials`, `camera`, `handheldCamera`, `screenLight`, `post`와 패스 값 |
-| `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw`. 점진 공개(`progressive.ts`)는 [plans/progressiveLoad.md](../plans/progressiveLoad.md) |
-| `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면 / 추상화 보기 등록부 ([abstractView.md](../tools/abstractView.md)) |
-| `handheld/graphics/deskRoom.ts`, `outsideView.ts`, `deskWindow.ts`, `deskCurtain.ts`(커튼 모양·면 결은 `look/curtain.ts`·`look/curtainWeave.ts`), `duskRoom.ts`, `windowLight.ts`·`windowMaskGpu.ts`, `screenLight.ts`·`screenShadow.ts`, `ceilingLight.ts`, `sunShadow.ts`·`shadowCasters.ts`, `dustMotes.ts`, `screenPasses.ts` | 방(벽), 창밖 풍경([outside.md](home/outside.md)), 미닫이 창, 커튼 자락과 천 시뮬레이션(공용 `lib/cloth`), 커튼 면 결, 노을 빛·환경 맵, 창 모양·방 치수·창빛 가림 그림(그늘은 GPU에서), 모니터 화면 빛·그림자와 그늘 대비([screenShadow.md](home/screenShadow.md)), 천장 등([ceilingLight.md](home/ceilingLight.md)), 그림자 깊이 그림, 먼지, 스크린 패스 |
-| `handheld/look/`, `handheld/graphics/gpu/` | 소품·방의 three 없는 한 벌(값·모양·scene 노드 트리) / 순수 WebGPU 길(`?engine=gpu`): `homeGpuView.ts`가 페이지(`handheldPage.ts`)의 보기 짝, `homeGpuScene.ts`가 방 장면·빛·그림자·모델·움직임, `homeTouch.ts`·`homeInput.ts` 장면 누르기·끌기(문턱 값은 두 길이 함께 쓰는 `touchGestures.ts`), 편집기 창구(편집 대상·놓이는 곳은 three 없는 `look/deskEditing.ts`), `homePost.ts` 후처리, `homeOutside.ts` 창밖, `homeScreens.ts` 모니터 화면, `homeTypes.ts` 재질 WGSL ([plans/webgpuPort/homePort.md](../plans/webgpuPort/homePort.md)) |
-| 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [radio.md](home/radio.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md), [fan.md](home/fan.md)) |
+| `handheld/view.ts` | 페이지 흐름과 3D 보기 사이의 타입 (`HandheldView`·`HandheldControl`·`MonitorSource`) |
+| `handheld/look/deskNodes.ts`, `look/deskEditing.ts`, `graphics/objects.ts` | 책상 장면 트리 / 편집 대상·놓이는 곳 / 추상화 보기 등록부 ([abstractView.md](../tools/abstractView.md)) |
+| `handheld/look/deskRoom.ts`, `look/outside.ts`, `look/window.ts`, `look/curtain.ts`·`look/curtainWeave.ts`, `look/room.ts`, `look/windowMask.ts`, `look/homeLights.ts`, `look/screenShadow.ts`, `look/ceilingLight.ts` | 방(벽), 창밖 풍경([outside.md](home/outside.md)), 미닫이 창, 커튼 자락과 천 시뮬레이션(공용 `lib/cloth`)·면 결, 방 치수, 창빛 가림 그림의 그늘 삼각형, 해 방향·빛 이름표, 모니터 화면 빛 그림자 카메라([screenShadow.md](home/screenShadow.md)), 천장 등([ceilingLight.md](home/ceilingLight.md)) |
+| `handheld/graphics/gpu/` | WebGPU 길 (three 없음): `homeGpuView.ts`가 페이지(`handheldPage.ts`)의 보기, `homeGpuScene.ts`가 방 장면·빛·그림자·모델·움직임, `homeCamera.ts` 카메라, `homeModels.ts` 모델(게임기·CRT·이어폰·가디건), `homeTouch.ts`·`homeInput.ts` 장면 누르기·끌기(문턱 값 `touchGestures.ts`), `homePost.ts` 후처리, `homeOutside.ts` 창밖, `homeScreens.ts` 모니터 화면, `duskEnvironment.ts` 환경 맵, `windowMaskFeature.ts`·`curtainMask.ts` 창빛 가림 그림, `screenShadow.ts` 화면 빛 그림자, `titleMaskFeature.ts` 제목 가림, `homeTypes.ts` 재질 WGSL ([plans/webgpuPort/homePort.md](../plans/webgpuPort/homePort.md)) |
+| 그 밖의 `handheld/look/*`, `graphics/lofiLoop.ts` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [radio.md](home/radio.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md), [fan.md](home/fan.md)) |
 
 ## 콘텐츠 목록 (`contents.json`)
 
@@ -88,13 +88,13 @@
 - **목록:** 오른쪽 모니터에 지금, 게임기 액정에 지금 콘텐츠. 왼쪽 모니터는 로파이 반복 그림을 띄우고, 누르면 다음 콘텐츠로 넘어간다 ([crtMonitor.md](home/crtMonitor.md) "로파이 반복 그림"). 보던 번호는 `sessionStorage`의 `gameblog.handheldIndex`.
 - **입력:** 3D를 레이캐스트로 누른다. 십자 ←↑·B 이전, →↓ 다음, SELECT 처음, A·START·화면 열기(모니터 버튼도 같다). 화면 좌우 밀기, 화살표·Home·End·Enter, 휠. 보이지 않는 링크·버튼(`.handheld-a11y`)이 스크린 리더와 Tab을 받는다. 누를 수 있는 것에 포인터를 올리면 말풍선이 쓰는 법을 알린다 ([hoverHint.md](home/hoverHint.md)). 의자는 끌어서 돌린다 ([chair.md](home/chair.md) "돌리기").
 - **4:3 틀:** PC 화면 전용(2026-12-12)이고 늘 4:3 틀(`.handheld-frame`)에 그린다. 다른 비율은 둘레가 어두운 띠다 (좁고 긴 창이면 위아래). 배치는 1024 × 768 같은 4:3에서 본다.
-- **방 (모양 `look/deskRoom.ts`, three 길 `deskRoom.ts`가 커튼·창밖을 붙인다, 2026-12-13 사용자 요청):** 책상을 뒤·왼쪽·오른쪽·앞 벽, 천장, 바닥이 감싼다. 왼쪽 벽에 미닫이 창(`look/window.ts`: 두 홈이 있는 창틀, 안쪽 모서리를 깎은 창짝 두 개와 유리·잠금쇠, 몰딩, 앞이 둥근 창턱. 단면을 밀어 낸 막대를 재질별 한 메시로 모아 그리기 호출 셋)이 있고 커튼을 반쯤 쳤다(앞 자락이 창 앞쪽을 가리고 뒤 자락은 모아 둠). 창은 닫혀 있고 오른쪽 짝을 끌어 연다 (2026-12-14 사용자 요청, 바람은 트인 자리 `windowOpening`으로 들어 열려야 커튼이 날린다, [outside.md](home/outside.md) "창 여닫기"). 창밖은 이웃 지붕·전깃줄·나뭇가지(잎 그림자가 책상·벽에 진다)와 뒤 노을 하늘 판(`drawSunsetSky`, 로딩 화면과 같은 하늘이고 그려 둔 지붕 실루엣은 뺐다)이다 ([outside.md](home/outside.md)). 커튼의 무늬·면 결·비침·바람은 [home/curtain.md](home/curtain.md). 치수는 `windowLight.ts`의 `ROOM`·`WINDOW`(판 좌표)에 모으고 방·창빛·환경 맵·그림자 범위가 함께 쓴다. 방은 고르지 않고 그림자를 드리우지 않는다.
-- **빛 (2026-12-13 사용자 결정: 해 질 녘, 노을과 모니터 화면 빛이 비슷한 몫):** 해(`SUN_ON_DESK`, 판 좌표 왼쪽 앞에서 약 22°)가 노을빛(`DUSK.sunColor`)으로 창을 지나 책상을 오른쪽 뒤로 가로질러 뒤 벽에 닿는다. 창빛 가림 그림(`windowLightMask`)은 창틀 안쪽 트인 자리에서 창짝마다 막대 테를 가린 그림(창틀·창짝마다 들어간 깊이만큼 해 쪽으로 옮김)과 벽 구멍 안팎 면 그림에 커튼 그늘(빛 `transmit` 몫만 비침, 바람에 따라 다시 그림)을 곱해 창 면에 그린 것이고, 받는 점을 해 쪽으로 거슬러 창 면에 닿은 자리로 읽는다. 커튼·잎 그늘은 GPU에서 그린다 ([outside.md](home/outside.md) "창빛 가림 그림"). 방은 같은 방 상자로 찍은 따뜻한 환경 맵이다. 재질은 공용 PBR([shading.md](../lib/shading.md)). `sunShadow.ts`가 `castShadow` 메시를 깊이 그림(2048²)에 그리고 PBR 재질이 `shadow: SUN_SHADOW`로 읽는다. 매 프레임 다시 그리지 않는다 (2026-12-14): 멈춘 것은 정적 깊이 그림에 한 번 그려 두고, 움직이는 것(선풍기 날개, 태엽 로봇, 눌린 키캡, 옮긴 소품)만 그 그림을 블릿한 위에 매 프레임 더 그린다. 자리(월드 행렬)·모양(정점 버전)으로 움직임을 알아채고 30프레임 멈추면 정적 그림에 다시 넣는다 (`shadowCasters.ts`). 그리기 직전에 자세를 정하는 것은 한 프레임 늦게 알아챈다. 범위는 `fitSunShadow`가 보이는 책상 면과 방 벽에 맞추고, 깊이 범위는 방 전체를 덮는다.
-- **제목 카드 (2026-12-13 사용자 요청):** 로파이 영상 표지처럼 화면 위쪽에 블로그 제목(Fraunces, 겨자색의 평평한 글자, 2026-12-14에 레트로 블록 글자에서 되돌림)을 얹는다. 손글씨 부제 `stay a while`은 2026-12-14 사용자 요청으로 뺐다 (`titleCardImage.ts`, 글·글꼴은 `titleCardStyle.ts`, [titleCard.md](../lib/titleCard.md)). 자리·크기·불투명도는 튜닝 `titleCard`(가로 자리 `offsetX`는 0, 가운데). 주인공 모니터 위 태엽 로봇이 글자 끝을 앞에서 가린다 (2026-12-13 사용자 요청, `titleMask.ts`, [crtMonitor.md](home/crtMonitor.md) "태엽 양철 로봇").
+- **방 (모양 `look/deskRoom.ts`, 2026-12-13 사용자 요청):** 책상을 뒤·왼쪽·오른쪽·앞 벽, 천장, 바닥이 감싼다. 왼쪽 벽에 미닫이 창(`look/window.ts`: 두 홈이 있는 창틀, 안쪽 모서리를 깎은 창짝 두 개와 유리·잠금쇠, 몰딩, 앞이 둥근 창턱. 단면을 밀어 낸 막대를 재질별 한 메시로 모아 그리기 호출 셋)이 있고 커튼을 반쯤 쳤다(앞 자락이 창 앞쪽을 가리고 뒤 자락은 모아 둠). 창은 닫혀 있고 오른쪽 짝을 끌어 연다 (2026-12-14 사용자 요청, 바람은 트인 자리 `windowOpening`으로 들어 열려야 커튼이 날린다, [outside.md](home/outside.md) "창 여닫기"). 창밖은 이웃 지붕·전깃줄·나뭇가지(잎 그림자가 책상·벽에 진다)와 뒤 노을 하늘 판(`drawSunsetSky`, 로딩 화면과 같은 하늘이고 그려 둔 지붕 실루엣은 뺐다)이다 ([outside.md](home/outside.md)). 커튼의 무늬·면 결·비침·바람은 [home/curtain.md](home/curtain.md). 치수는 `look/room.ts`의 `ROOM`·`WINDOW`(판 좌표)에 모으고 방·창빛·환경 맵·그림자 범위가 함께 쓴다. 방은 고르지 않고 그림자를 드리우지 않는다.
+- **빛 (2026-12-13 사용자 결정: 해 질 녘, 노을과 모니터 화면 빛이 비슷한 몫):** 해(`SUN_ON_DESK`, 판 좌표 왼쪽 앞에서 약 22°)가 노을빛(튜닝 `windowSun`)으로 창을 지나 책상을 오른쪽 뒤로 가로질러 뒤 벽에 닿는다. 창빛 가림 그림(`gpu/windowMaskFeature.ts`)은 창틀 안쪽 트인 자리에서 창짝마다 막대 테를 가린 그림(창틀·창짝마다 들어간 깊이만큼 해 쪽으로 옮김)과 벽 구멍 안팎 면 그림에 커튼 그늘(빛 `transmit` 몫만 비침, 바람에 따라 다시 그림)을 곱해 창 면에 그린 것이고, 받는 점을 해 쪽으로 거슬러 창 면에 닿은 자리로 읽는다. 커튼·잎 그늘은 GPU에서 그린다 ([outside.md](home/outside.md) "창빛 가림 그림"). 방은 같은 방 상자로 찍은 따뜻한 환경 맵이다. 재질은 공용 PBR([shading.md](../lib/shading.md)). `gpu/homeGpuScene.ts`가 그림자를 드리우는 메시를 깊이 그림(2048², `ShadowFeature`)에 그리고 공용 PBR이 읽는다. 매 프레임 다시 그리지 않고(`redraw: 'changed'`), 그림자를 드리우는 것이 움직였을 때만 다시 그린다. 범위는 반지름 17의 둘레(`SUN_SHADOW`)로 책상과 방 벽을 덮는다. three 길의 정적·움직이는 그림 나누기(`shadowCasters.ts`)는 단계 8d에 지웠다.
+- **제목 카드 (2026-12-13 사용자 요청):** 로파이 영상 표지처럼 화면 위쪽에 블로그 제목(Fraunces, 겨자색의 평평한 글자, 2026-12-14에 레트로 블록 글자에서 되돌림)을 얹는다. 손글씨 부제 `stay a while`은 2026-12-14 사용자 요청으로 뺐다 (그리기는 `gpu/homePost.ts`, 글·글꼴은 `titleCardStyle.ts`, [titleCard.md](../lib/titleCard.md)). 자리·크기·불투명도는 튜닝 `titleCard`(가로 자리 `offsetX`는 0, 가운데). 주인공 모니터 위 태엽 로봇이 글자 끝을 앞에서 가린다 (2026-12-13 사용자 요청, `gpu/titleMaskFeature.ts`, [crtMonitor.md](home/crtMonitor.md) "태엽 양철 로봇").
 - **톤 매핑:** PBR 재질은 AgX (튜닝 `toneMapping`, 2026-12-13 사용자 선택, [shading.md](../lib/shading.md)). 화면·그림 같은 내장 재질은 하지 않는다.
 - **스크린 패스:** 튜닝 `post.chain`(처음 `[ssao, lightShafts, titleCard, retro, filmLook]`, [screenPass.md](../lib/screenPass.md)). 끝 둘은 레트로 느낌(2026-12-13 사용자 요청)이고 `?retro=off`면 뺀다. `?post=off`면 제목 카드만 남기고 모두 뺀다(2026-12-14 성능 비교). 피사계 심도는 2026-12-12에 사용자 요청으로 뺐다. 내부 해상도 `post.renderScale`(편집기 "후처리 순서 → 내부 해상도")을 1보다 작게 하면 장면·SSAO·빛줄기를 작게 그리고 제목 카드 앞에서 키운다(`post.sharpness`). 2026-12-14 GPU 줄이기로 0.75, SSAO 해상도 0.5였으나 2026-12-18 사용자 요청으로 둘 다 1(기본 품질)로 되돌렸다. 먼지 점 크기도 그 크기에 맞춘다. 편집기에서 순서에 `depthOfField`를 다시 넣으면 초점은 오른쪽 모니터 화면이고 모니터가 걸친 깊이를 `focusSpread`만큼 선명하게 두며, 시계 숫자 창은 늘 선명하다(`keepSharp`).
 - **먼지:** 2026-12-18 사용자 요청으로 꺼 두었다 (`DUST_MOTES.enabled = false`, 나중에 다듬어 다시 넣는다). 끄면 만들지 않아 그리기·갱신 비용이 없다. 켜면 4000알이 창 빛줄기와 모니터 빛(`screenLight.dustGlow`) 안에서 반짝이고, 상자는 `fit`이 메인 카메라 시야의 초점(모니터) 깊이 구간에 맞추며, 움직임 줄이기가 아니면 늘 다시 그린다.
-- **그리기 호출 (2026-12-14):** 30프레임 멈춘 소품 메시를 재질별로 한 메시로 이어 그린다 ([batching.md](../lib/batching.md), `?batch=off`면 끔).
+- **그리기 호출:** gpu 길은 멈춘 소품 메시를 묶지 않는다. 묶음(2026-12-14, [batching.md](../lib/batching.md))은 three 길에만 있었고 단계 8d에 함께 지웠다.
 
 ## 소리
 
@@ -119,11 +119,11 @@
 
 ## 콘텐츠 틀
 
-메인 페이지에서 콘텐츠를 열면 페이지를 옮기지 않고 화면을 덮는 iframe(`.content-frame`)에 띄운다. 메인 페이지의 모델·텍스처·WebGL은 메모리에 두고 그리기·영상·입력만 멈춘다. 코드는 `lib/contentFrame/`(주소, 틀 안 쪽)와 `overlay.ts`(여는 쪽).
+메인 페이지에서 콘텐츠를 열면 페이지를 옮기지 않고 화면을 덮는 iframe(`.content-frame`)에 띄운다. 메인 페이지의 모델·텍스처·GPU 자원은 메모리에 두고 그리기·영상·입력만 멈춘다. 코드는 `lib/contentFrame/`(주소, 틀 안 쪽)와 `overlay.ts`(여는 쪽).
 
 - **열기:** `installContentFrame`이 같은 경로의 콘텐츠 링크 누르기를 받아 `history.pushState` 뒤 틀을 연다. 새 탭·수정 키는 그대로 둔다. 보기 코드는 링크만 두면 된다.
 - **돌아오기:** 틀 안에서 `main.ts`가 `routeHomeLinksToParent()`를 건다. 콘텐츠 아닌 같은 경로 링크(`./`)를 누르면 부모에 `gameblog:home`을 보내고, 부모는 `history.back()` 뒤 `popstate`에서 틀을 지운다. 뒤로·앞으로 가기도 같다. 돌아오면 신호가 잡히는 연출(0.95초)만 다시 보인다.
-- **메모리:** 틀을 지우면 브라우저가 문서를 통째로 비워 콘텐츠에 정리 코드가 없어도 WebGL 컨텍스트가 쌓이지 않는다.
+- **메모리:** 틀을 지우면 브라우저가 문서를 통째로 비워 콘텐츠에 정리 코드가 없어도 GPU 장치가 쌓이지 않는다.
 - **주소:** 옛 `?scene=`은 `?content=`로 바꾸고 `?game=`은 지운다(`modernizeContentUrl`, 결정 R2, [architecture.md](../engine/architecture.md)).
 - **주의:** 주소로 바로 연 콘텐츠(새로 고침 포함)는 틀 없이 열리고 "메인으로"는 `./`로 새로 연다. 콘텐츠 안의 다른 콘텐츠 링크는 틀 안에서 이동한다.
 
@@ -133,11 +133,9 @@
 
 ## 함정·한계
 
-- 렌더 타깃에서 내장 재질이 sRGB를 쓰게 고치는 `writeSrgbToTargets`는 그 순간 장면에 있는 재질에만 걸린다. 새 내장 재질은 `createHandheldNodeScreenPasses`보다 먼저 넣거나 만들 때 `writeSrgbToTarget`을 건다.
-- 새 PBR 재질에는 `shadow: SUN_SHADOW`, 그림자를 드리울 메시는 `castShadow = true`. 빛줄기 밖 소품은 바탕색 배수로 밝힌다 (`roomBoost`를 올리면 그늘이 뜬다).
+- 새 소품 재질은 값 묶음(`look/homeMaterial.ts`)으로 만들고, 그림자를 드리울 메시는 `castShadow = true`. 빛줄기 밖 소품은 바탕색 배수로 밝힌다 (`roomBoost`를 올리면 그늘이 뜬다).
 
 ## 남은 일
 
 - 둘레 반사띠 방향은 아직 게임기 둘레 기준이다. 빛줄기 상자(`LIGHT_SHAFT_BOX`)는 창 벽에서 뒤 벽까지 덮는다.
 - 방 바닥 자리(`space: "room"`)는 의자와, 뒤 벽 자리(`space: "wall"`)는 영화 포스터(에어컨도 쓴다)와, 창 벽 자리(`space: "windowWall"`)는 세계 지도 포스터와 함께 생겼다 (2026-12-13, [home/chair.md](home/chair.md), [home/posters.md](home/posters.md)). 오른쪽 벽·앞 벽에 거는 자리는 아직 없다.
-- `screenPasses.ts`·`handheldView.ts`의 피사계 심도 주석은 아직 "액정·게임기 몸체"라고 적혀 있다 (실제 초점은 모니터).

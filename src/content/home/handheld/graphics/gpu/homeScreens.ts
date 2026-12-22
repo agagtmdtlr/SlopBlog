@@ -12,8 +12,8 @@ import { TUNED } from '../../tuning';
 export const HOME_CRT_MATERIAL = 'home.crt';
 
 /**
- * 모니터 화면 CRT 느낌 (three 길 `shaders/crt.ts`의 TSL판과 같은 식): 주사선·세로 RGB 무늬·가장자리 어둡게·번지는 빛·유리 광택,
- * 바꿀 때 가운데 가로줄로 접혔다 펴지는 번쩍임. three 길은 640×480 렌더 타깃에 그린 뒤 화면 유리에 입히고, gpu 길은 화면 유리에 바로 그린다
+ * 모니터 화면 CRT 느낌: 주사선·세로 RGB 무늬·가장자리 어둡게·번지는 빛·유리 광택,
+ * 바꿀 때 가운데 가로줄로 접혔다 펴지는 번쩍임. 화면 유리에 바로 그린다
  * (세로 RGB 무늬는 화면 그림 픽셀 칸으로 잰다). 유리 메시 uv는 glTF 그대로 v가 아래로 가므로 위로 뒤집어 읽는다. 톤 매핑 없이 낸다.
  */
 export const HOME_CRT_TYPE: MaterialType = {
@@ -81,17 +81,17 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 `,
 };
 
-/** 화면에 띄울 것 (three 길 `MonitorSource`와 같다): 그림·영상·캔버스, 직접 그리는 작은 픽셀 그림(로파이), 없으면 빈 화면 */
+/** 화면에 띄울 것 (`../../view.ts`의 `MonitorSource`): 그림·영상·캔버스, 직접 그리는 작은 픽셀 그림(로파이), 없으면 빈 화면 */
 export type ScreenSource = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | { readonly canvas: HTMLCanvasElement; average(): readonly [number, number, number] } | null;
 
 const isPixels = (source: ScreenSource): source is { readonly canvas: HTMLCanvasElement; average(): readonly [number, number, number] } =>
   source !== null && 'average' in source && 'canvas' in source;
 
-/** 미리 보기를 바꿀 때 번쩍이며 넘어가는 시간 (초, three 길 `deskMonitor.ts`와 같다) */
+/** 미리 보기를 바꿀 때 번쩍이며 넘어가는 시간 (초) */
 const SWITCH_SECONDS = 0.35;
 
 /**
- * 모니터 한 대의 화면 (three 길 `deskMonitor.ts`의 `createScreen`·`createGlow` 짝): 화면 그림(4:3로 가운데를 잘라 그린 캔버스, 픽셀 그림은 그 캔버스 그대로)을
+ * 모니터 한 대의 화면: 화면 그림(4:3로 가운데를 잘라 그린 캔버스, 픽셀 그림은 그 캔버스 그대로)을
  * CRT 재질로 유리에 입히고, 화면 평균색(화면 빛의 색)을 재고, 화면 앞 책상에 번지는 빛 판을 단다.
  */
 export class MonitorScreen {
@@ -132,7 +132,7 @@ export class MonitorScreen {
   }
 
   /** 화면 오른쪽 아래 플레이 버튼을 그린다 (주인공 모니터만, 미리 보기가 없으면 그리지 않는다) */
-  /** 플레이 버튼이 보여 누를 수 있는지 (미리 보기가 있고 픽셀 그림이 아닐 때, three 길 `playButtonShown`) */
+  /** 플레이 버튼이 보여 누를 수 있는지 (미리 보기가 있고 픽셀 그림이 아닐 때) */
   playButtonShown(): boolean {
     return this.playButton && this.current !== null && !isPixels(this.current);
   }
@@ -218,7 +218,7 @@ export class MonitorScreen {
   }
 }
 
-/** 화면 앞 책상에 번지는 빛 자국 (three 길 `createGlow`): 모니터 앞에서 밝고 멀어질수록 사라지는 더하기 판 (모니터 노드 좌표, 책상 면 바로 위) */
+/** 화면 앞 책상에 번지는 빛 자국: 모니터 앞에서 밝고 멀어질수록 사라지는 더하기 판 (모니터 노드 좌표, 책상 면 바로 위) */
 function monitorGlow(): { mesh: Mesh; material: Material; color: { value: number[] } } {
   const { width, depth } = MONITOR.glow;
   const canvas = newCanvas(128);
@@ -245,7 +245,7 @@ function monitorGlow(): { mesh: Mesh; material: Material; color: { value: number
   });
   const mesh = new Mesh(planeGeometry({ width, height: depth }), material, 'monitor-glow');
   mesh.castShadow = false;
-  // 편집기에서 고르지 않는다 (three 길 `deskMonitor.ts`와 같다)
+  // 편집기에서 고르지 않는다
   mesh.userData.pickable = false;
   mesh.setPosition(0, -0.3 - depth / 2, 0.05);
   return { mesh, material, color };

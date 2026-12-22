@@ -3,10 +3,10 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { DESK_LAYOUT } from './deskLayout';
 import LAYOUT_DATA from './layout.json';
 import { BODY, MODEL_SCALE, POSE } from './layout';
-import { DESK_EDGES } from './graphics/studentDesk';
-import { DIARY, diaryCorners, diaryGeometry, diaryTop } from './graphics/deskDiary';
-import { diarySurface, onDiary, onMat } from './graphics/deskObjects';
-import { STATIONERY } from './graphics/deskStationery';
+import { DESK_EDGES } from './look/studentDesk';
+import { DIARY, diaryCorners, diaryGeometry, diaryTop } from './look/diary';
+import { diarySurface, onDiary, onMat } from './look/deskSpaces';
+import { STATIONERY } from './look/stationery';
 
 // 소품의 모양과 서로 닿는지는 떠 둔 자리(`layoutSample.json`)로 본다. 실제 자리는 사용자가 편집기로 옮겨 바로 반영하는 값이라
 // 어떻게 놓아도 배포를 막지 않는다 (`layoutFile.test.ts`가 파일 꼴만 본다, docs/lib/sceneObjects.md "테스트와 실제 자리")
@@ -107,9 +107,9 @@ describe('포켓 다이어리', () => {
   });
 
   it('라디오·디스크 무더기·게임 컨트롤러·이어폰·연필꽂이와 겹치지 않는다', async () => {
-    const { RADIO } = await import('./graphics/deskRadio');
-    const { discPileItems } = await import('./graphics/deskDiscs');
-    const { gamepadGeometry } = await import('./graphics/deskGamepad');
+    const { RADIO } = await import('./look/radio');
+    const { discPileItems } = await import('./look/discs');
+    const { gamepadGeometry } = await import('./look/gamepad');
     const margin = 0.02;
     const pile = discPileItems(spotOf('discs') as [number, number, number, number, number]);
     const [ex, ey, eturn, escale] = spotOf('earphones');
