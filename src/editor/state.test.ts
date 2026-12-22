@@ -24,17 +24,17 @@ import {
 describe('씬 메뉴', () => {
   it('메인 페이지, 목록에 있는 콘텐츠(목록 차례), 목록에 없는 등록 콘텐츠 차례로 한 번씩 보인다', () => {
     const listed = [{ title: '들판', open: { content: 'spheres' } }, { title: '초원', open: { content: 'meadow' } }, { title: '바깥 링크', open: {} }, { title: '지운 것', open: { content: 'gone' } }];
-    expect(sceneChoices(['home', 'meadow', 'spheres', 'train'], listed)).toEqual([
+    expect(sceneChoices(['home', 'meadow', 'spheres', 'materials'], listed)).toEqual([
       { id: 'home', title: '메인 페이지' },
       { id: 'spheres', title: '들판' },
       { id: 'meadow', title: '초원' },
-      { id: 'train', title: 'train', unlisted: true },
+      { id: 'materials', title: 'materials', unlisted: true },
     ]);
   });
 
   it('고른 씬의 편집기 주소를 만든다', () => {
     expect(sceneEditHref('/', 'home')).toBe('/?edit');
-    expect(sceneEditHref('/', 'giant-hand')).toBe('/?content=giant-hand&edit');
+    expect(sceneEditHref('/', 'box-stack')).toBe('/?content=box-stack&edit');
     expect(readEditorState(new URL(sceneEditHref('/', 'meadow'), 'http://x').search).open).toBe(true);
   });
 });

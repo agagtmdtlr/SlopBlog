@@ -61,7 +61,7 @@ describe('편집기 한 줄 실행기', () => {
   it('등록부에서 콘텐츠 id를 읽는다 (작은 행성 포함)', () => {
     const ids = registeredContents(readFileSync(new URL('../../src/content/index.ts', import.meta.url), 'utf8'));
     expect(ids).toContain('planet');
-    expect(ids).toContain('giant-hand');
+    expect(ids).toContain('box-stack');
     expect(ids).toContain('home');
   });
 
