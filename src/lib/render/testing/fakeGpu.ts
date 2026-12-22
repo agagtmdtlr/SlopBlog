@@ -75,6 +75,11 @@ export function fakeGpu(options: { width?: number; height?: number; srgbView?: b
       if (failing.has(d.label ?? '')) throw new Error(`셰이더 오류 (${d.label})`);
       return { label: d.label };
     },
+    createComputePipelineAsync: async (d: GPUComputePipelineDescriptor) => {
+      calls.push(`computePipeline ${d.label ?? ''}`);
+      if (failing.has(d.label ?? '')) throw new Error(`셰이더 오류 (${d.label})`);
+      return { label: d.label };
+    },
     createQuerySet: () => ({ destroy() {} }),
     createCommandEncoder: () => ({
       beginRenderPass: (d: GPURenderPassDescriptor) => {
@@ -83,6 +88,15 @@ export function fakeGpu(options: { width?: number; height?: number; srgbView?: b
         calls.push(`beginRenderPass ${(view as { label?: string } | undefined)?.label ?? ''}${color ? '' : ' [depth]'}`);
         resolves.push((color?.resolveTarget as { label?: string } | undefined)?.label ?? '');
         return passEncoder();
+      },
+      beginComputePass: (d?: GPUComputePassDescriptor) => {
+        calls.push(`beginComputePass ${d?.label ?? ''}`);
+        return {
+          setPipeline: () => {},
+          setBindGroup: () => {},
+          dispatchWorkgroups: (n: number) => calls.push(`dispatch ${n}`),
+          end: () => calls.push('end'),
+        };
       },
       resolveQuerySet: () => {},
       copyBufferToBuffer: () => {},

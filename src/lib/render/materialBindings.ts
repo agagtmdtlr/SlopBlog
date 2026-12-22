@@ -9,7 +9,7 @@ import {
   type GpuContext,
   type GpuTexture,
 } from '../gpu';
-import { TextureRef, type Material, type MaterialDefine } from '../scene';
+import { TextureRef, type BufferRef, type Material, type MaterialDefine } from '../scene';
 import type { DataTexture, ImageTexture } from '../texture';
 
 /** 올릴 그림 (그림 파일·캔버스 또는 값 배열) */
@@ -60,13 +60,17 @@ export class MaterialBindings {
 
   /** 기능이 만든 텍스처 (`TextureRef` → GPU 텍스처, `RenderContext.textures`) */
   private provided: ReadonlyMap<TextureRef, GpuTexture> = new Map();
+  /** 기능이 채우는 저장 버퍼 (`BufferRef` → GPU 버퍼, `RenderContext.buffers`) */
+  private providedBuffers: ReadonlyMap<BufferRef, GpuBuffer> = new Map();
+  private emptyStorage: GpuBuffer | null = null;
   private blackCube: GpuTexture | null = null;
 
   constructor(private readonly gpu: GpuContext) {}
 
-  /** `TextureRef`를 풀 곳 (render 층이 한 번 잇는다) */
-  useProvided(textures: ReadonlyMap<TextureRef, GpuTexture>): void {
+  /** `TextureRef`·`BufferRef`를 풀 곳 (render 층이 한 번 잇는다) */
+  useProvided(textures: ReadonlyMap<TextureRef, GpuTexture>, buffers: ReadonlyMap<BufferRef, GpuBuffer>): void {
     this.provided = textures;
+    this.providedBuffers = buffers;
   }
 
   beginFrame(frame: number): void {
@@ -126,6 +130,8 @@ export class MaterialBindings {
     for (const binding of this.bindings.values()) binding.buffer.destroy();
     for (const texture of this.textures.values()) texture.gpu.destroy();
     this.white?.destroy();
+    this.emptyStorage?.destroy();
+    this.emptyStorage = null;
     this.bindings.clear();
     this.textures.clear();
     this.white = null;
@@ -166,6 +172,12 @@ export class MaterialBindings {
         key += '|-';
       }
     }
+    const buffers = (binding.entry.type.buffers ?? []).map((name) => {
+      const ref = material.buffer(name);
+      const buffer = (ref && this.providedBuffers.get(ref)) ?? this.emptyStorageBuffer();
+      key += `|b${buffer.id}#${buffer.version}`;
+      return buffer;
+    });
     if (binding.group && binding.groupKey === key) return;
     const layout = this.gpu.bindGroupLayouts.get(binding.entry.groupLayout);
     const entries: GPUBindGroupEntry[] = [{ binding: 0, resource: { buffer: binding.buffer.gpu } }];
@@ -173,6 +185,7 @@ export class MaterialBindings {
       entries.push({ binding: 1 + i * 2, resource: views[i] });
       entries.push({ binding: 2 + i * 2, resource: this.gpu.samplers.get(slot.sampler ?? SAMPLERS.linearRepeat) });
     });
+    buffers.forEach((buffer, i) => entries.push({ binding: 1 + slots.length * 2 + i, resource: { buffer: buffer.gpu } }));
     binding.group = this.gpu.device.createBindGroup({ layout, entries, label: `material ${material.label}` });
     binding.groupKey = key;
   }
@@ -201,6 +214,11 @@ export class MaterialBindings {
       for (let face = 0; face < 6; face++) this.blackCube.write(new Uint8Array([0, 0, 0, 255]), 4, face);
     }
     return this.blackCube;
+  }
+
+  /** 저장 버퍼 자리의 기본값: 0으로 찬 `vec4f` 한 칸 */
+  private emptyStorageBuffer(): GpuBuffer {
+    return (this.emptyStorage ??= this.gpu.buffer(BufferUsage.STORAGE, 16, 'empty storage'));
   }
 
   private whiteTexture(): GpuTexture {

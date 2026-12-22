@@ -29,6 +29,10 @@
 
 `TextureRef(label, dimension)`(`textureRef.ts`, `'2d'` 또는 `'cube'`): GPU에서 만들어지는 텍스처(구운 환경 큐브 맵 따위)를 scene 데이터에서 가리키는 이름표. 재질에 `setTexture(자리, ref)`로 걸면 render 층이 `RenderContext.textures`(이름표 → GPU 텍스처)에서 찾아 묶는다. 아직 없으면 검은 텍스처(큐브 자리는 검은 큐브)로 대신하고, 자리와 이름표의 차원이 다르면 알린다. 만드는 쪽은 기능이다 ([render/sceneReads.md](render/sceneReads.md) "환경 큐브 맵").
 
+## 버퍼 이름표
+
+`BufferRef(label)`(`bufferRef.ts`): 기능이 GPU에서 채우는 저장 버퍼(파티클 상태 따위)를 가리키는 이름표. 재질에 `setBuffer(자리, ref)`로 걸면 render 층이 `RenderContext.buffers`에서 찾아 묶는다. 아직 없으면 0으로 찬 `vec4f` 한 칸이다. 자리는 재질 타입의 `buffers`가 정한다 ([render.md](render.md) "재질 타입").
+
 ## 빛 묶음
 
 `SceneLights`(`lights.ts`, 계획 "핵심 객체"의 `SceneLights`): 한 장면의 빛을 한곳에 모은 데이터. 콘텐츠가 `RenderContext.lights`에 두면 render 층이 프레임 uniform에 쓰고 모든 재질이 같이 읽는다 (render.md "빛 묶음").

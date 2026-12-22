@@ -10,5 +10,6 @@ export { SkinnedMesh, Skeleton } from './skinnedMesh';
 export { InstanceSet, INSTANCE_SEMANTICS, MATRIX_AND_COLOR, type InstanceAttribute, type InstanceSemantic } from './instanceSet';
 export { Material, type MaterialValue, type MaterialDefine, type MaterialTexture } from './material';
 export { TextureRef } from './textureRef';
+export { BufferRef } from './bufferRef';
 export { Camera } from './camera';
 export { SceneLights, MAX_PANEL_LIGHTS, type PanelLight, type SunShadow } from './lights';
