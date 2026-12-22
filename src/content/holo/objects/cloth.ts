@@ -11,12 +11,12 @@ export interface CrumpleClothOptions {
 }
 
 /** 이 콘텐츠의 천 (2026-12-22 사용자 요청: 바닥에 놓인 홀로그래피 천) */
-export const CLOTH_OPTIONS: CrumpleClothOptions = { count: 52, size: 3.6, thickness: 0.012 };
+export const CLOTH_OPTIONS: CrumpleClothOptions = { count: 64, size: 2.6, thickness: 0.008 };
 
 /** 풀이 값. 보이는 모양보다 놀이 규칙에 가까워 튜닝에 두지 않는다 */
 export const CLOTH_SOLVER = {
   /** 한 걸음의 거리 제약 반복 수 */
-  iterations: 7,
+  iterations: 6,
   /** 걸음마다 남기는 속도 몫 */
   damping: 0.986,
   /** 바닥에 닿은 점이 미끄러지는 몫을 줄이는 비율 (0 미끄러움 ~ 1 붙음) */
@@ -36,7 +36,7 @@ export const CLOTH_SOLVER = {
 export const HAND = {
   /** 구기기 붓 반지름과 걸음마다 가운데로 모으는 몫 */
   crumpleRadius: 0.38,
-  crumplePull: 0.05,
+  crumplePull: 0.06,
   /** 구길 때 들어 올리는 높이의 끝 (붓 가운데 기준) */
   crumpleLift: 0.3,
   /** 펴기 붓 반지름과 걸음마다 펼친 자리로 되돌리는 몫 */
@@ -153,9 +153,9 @@ export class CrumpleCloth {
         rest[p] = x;
         rest[p + 1] = thickness;
         rest[p + 2] = z;
-        pos[p] = x * 0.97;
-        pos[p + 1] = thickness + 0.04 + 0.025 * (Math.sin(x * 2.1 + z * 1.3) + Math.sin(z * 3.3 - x * 0.9));
-        pos[p + 2] = z * 0.975;
+        pos[p] = x * 0.985;
+        pos[p + 1] = thickness + 0.02 + 0.012 * (Math.sin(x * 3.1 + z * 1.9) + Math.sin(z * 4.7 - x * 1.3));
+        pos[p + 2] = z * 0.988;
       }
     }
     prev.set(pos);
@@ -320,7 +320,7 @@ export class CrumpleCloth {
       pos[p + 2] += uz;
       prev[p] += ux;
       prev[p + 2] += uz;
-      if (pos[p + 1] < thickness + HAND.crumpleLift * w) pos[p + 1] += w * (0.004 + 0.014 * random());
+      if (pos[p + 1] < thickness + HAND.crumpleLift * w) pos[p + 1] += w * (0.006 + 0.02 * random());
     }
   }
 
@@ -370,8 +370,13 @@ export class CrumpleCloth {
     for (let j = 0; j < n - 1; j++) {
       for (let i = 0; i < n - 1; i++) {
         const a = j * n + i;
-        tri(a, a + n, a + 1);
-        tri(a + 1, a + n, a + n + 1);
+        if ((i + j) % 2 === 0) {
+          tri(a, a + n, a + 1);
+          tri(a + 1, a + n, a + n + 1);
+        } else {
+          tri(a, a + n, a + n + 1);
+          tri(a, a + n + 1, a + 1);
+        }
       }
     }
     if (best === Infinity) return null;

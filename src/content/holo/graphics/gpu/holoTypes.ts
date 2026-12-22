@@ -34,10 +34,10 @@ fn holoHue(t: f32) -> vec3f {
 
 // 반사 방향으로 본 스튜디오: 어두운 바탕에 비스듬한 빛 띠와 위쪽 밝음
 fn holoStudio(r: vec3f) -> f32 {
-  let stripes = pow(sin(r.y * material.envStripes + r.x * 1.7 + r.z * 0.6) * 0.5 + 0.5, 3.0);
-  let top = smoothstep(-0.2, 0.9, dot(r, frame.up));
-  let side = pow(max(dot(r, normalize(vec3f(-0.8, 0.1, 0.5))), 0.0), 4.0);
-  return stripes * 0.7 + 0.06 + top * 0.55 + side * 0.8;
+  let stripes = pow(sin(r.y * material.envStripes + r.x * 1.7 + r.z * 0.6) * 0.5 + 0.5, 6.0);
+  let top = smoothstep(0.6, 1.0, dot(r, frame.up));
+  let side = pow(max(dot(r, normalize(vec3f(-0.8, 0.1, 0.5))), 0.0), 6.0);
+  return stripes * 1.1 + 0.03 + top * 0.3 + side * 0.9;
 }
 
 struct VertexOut {

@@ -33,8 +33,10 @@ export class HoloGpuScene {
         uv[(j * n + i) * 2] = i / (n - 1);
         uv[(j * n + i) * 2 + 1] = j / (n - 1);
         if (i < n - 1 && j < n - 1) {
+          // 칸마다 대각을 엇갈려 접힌 줄이 톱니처럼 보이지 않게 한다 (광선 훑기 `CrumpleCloth.raycast`와 같은 짝)
           const a = j * n + i;
-          index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+          if ((i + j) % 2 === 0) index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+          else index.push(a, a + n, a + n + 1, a, a + n + 1, a + 1);
         }
       }
     }
