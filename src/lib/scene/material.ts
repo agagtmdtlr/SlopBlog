@@ -1,4 +1,5 @@
 import type { DataTexture, ImageTexture } from '../texture';
+import type { BufferRef } from './bufferRef';
 import type { TextureRef } from './textureRef';
 
 /** 재질 텍스처 자리에 꽂는 것: 그림, 값 그림(코드로 채운 배열), 또는 render 층 기능이 만드는 텍스처의 이름표 */
@@ -29,6 +30,7 @@ export class Material {
   readonly userData: Record<string, unknown> = {};
   private readonly values = new Map<string, MaterialValue>();
   private readonly textureSlots = new Map<string, MaterialTexture>();
+  private readonly bufferSlots = new Map<string, BufferRef>();
   private readonly defineValues = new Map<string, MaterialDefine>();
 
   constructor(
@@ -72,6 +74,19 @@ export class Material {
 
   texture(name: string): MaterialTexture | null {
     return this.textureSlots.get(name) ?? null;
+  }
+
+  /** 저장 버퍼 자리를 채우거나(`null`이면) 비운다 */
+  setBuffer(name: string, buffer: BufferRef | null): this {
+    if ((this.bufferSlots.get(name) ?? null) === buffer) return this;
+    if (buffer) this.bufferSlots.set(name, buffer);
+    else this.bufferSlots.delete(name);
+    this.layoutVersion++;
+    return this;
+  }
+
+  buffer(name: string): BufferRef | null {
+    return this.bufferSlots.get(name) ?? null;
   }
 
   /** 변형을 정한다. `false`는 끈다(지운다) */

@@ -23,6 +23,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 | `spheres`, `holo` (`content/spheres/`, `spheres/holo/`) | 수십만 개 구를 나는 씬과, 같은 배치를 다른 음영으로 그리는 파생 씬 | [content/spheres.md](../content/spheres.md) |
 | `sponza` | glTF Sponza 아트리움을 PBR로 나는 씬 | [content/sponza.md](../content/sponza.md) |
 | `box-stack` | 쌓인 상자를 공으로 무너뜨리는 Rapier 시험 씬 | [content/boxStack.md](../content/boxStack.md) |
+| `flow-field` | 3D 벡터 필드를 타고 흐르는 빛 파티클 | [content/flowField.md](../content/flowField.md) |
 | `sausage` | 접시 위 소시지 캐릭터를 돌려 보고 찌르고 몸짓을 시키는 씬 | [content/sausage.md](../content/sausage.md) |
 | `overgrown` | 돌·통나무·식물과 한 몸이 된 게임기의 풀밭 섬 | [content/overgrown.md](../content/overgrown.md) |
 | `planet` | 땅 높낮이를 편집기 붓으로 고치는 작은 구 행성 디오라마 | [content/planet.md](../content/planet.md) |

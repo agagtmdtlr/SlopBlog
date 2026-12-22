@@ -224,7 +224,7 @@ fn screenUv(position: vec4f) -> vec2f {
 /**
  * 재질 템플릿 앞에 render 층의 머리를 붙여 WGSL 한 벌을 만든다 (docs/lib/render.md "셰이더 조립", 결정 N3: 글이 그대로 캐시 키).
  * 머리에 드는 것:
- * - `frame`(그룹 0)과 출력 변환 `outputFromLinear`·`outputFromSrgb`, `object`(그룹 3, 동적 오프셋), `material`(그룹 2 자리 0)과 텍스처 자리마다 `<이름>Texture`·`<이름>Sampler`
+ * - `frame`(그룹 0)과 출력 변환 `outputFromLinear`·`outputFromSrgb`, `object`(그룹 3, 동적 오프셋), `material`(그룹 2 자리 0)과 텍스처 자리마다 `<이름>Texture`·`<이름>Sampler`, 저장 버퍼 자리마다 `<이름>Buffer`
  * - 변형 `const`: 타입이 적은 이름마다 하나 (재질이 켜지 않았으면 `false`), 그리고 `INSTANCED`·`INSTANCE_COLOR`(인스턴스 색이 있다)·`DEPTH_PASS`(깊이만 그리는 보기)
  * - 패스 묶음(그룹 1: `passData`·`shadowMap`·`shadowSampler`·`sceneColorTexture`·`sceneColorSampler`)과 해 그림자 읽기 `sunShadow(world, normal)`·`receivedShadow(world, normal)`,
  *   뒷배경 읽기 `sceneColorAt(uv, mip)`와 조각 자리의 화면 uv `screenUv(position)`
@@ -260,6 +260,8 @@ export function assembleShader(variant: ShaderVariant): string {
     out.push(`@group(${BIND_GROUP.material}) @binding(${1 + i * 2}) var ${slot.name}Texture: ${slot.dimension === 'cube' ? 'texture_cube' : 'texture_2d'}<f32>;`);
     out.push(`@group(${BIND_GROUP.material}) @binding(${2 + i * 2}) var ${slot.name}Sampler: sampler;`);
   });
+  const firstBuffer = 1 + (type.textures ?? []).length * 2;
+  (type.buffers ?? []).forEach((name, i) => out.push(`@group(${BIND_GROUP.material}) @binding(${firstBuffer + i}) var<storage, read> ${name}Buffer: array<vec4f>;`));
 
   const on = new Map(defines);
   for (const name of on.keys()) if (!(type.defines ?? []).includes(name)) throw new Error(`${type.name}: 등록하지 않은 변형입니다: ${name}`);

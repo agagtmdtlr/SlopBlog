@@ -1,0 +1,59 @@
+{
+  "environment": {
+    "background": [0.02, 0.025, 0.05],
+    "fovDegrees": 55
+  },
+  "flow": {
+    "count": 160000,
+    "speed": 4.5,
+    "response": 0.18,
+    "life": [3, 9],
+    "spawn": 0.92,
+    "holdSeconds": 14,
+    "blendSeconds": 2.5
+  },
+  "streak": {
+    "slow": [0.03, 0.04, 0.5],
+    "mid": [0.02, 0.38, 0.7],
+    "fast": [1, 0.32, 0.08],
+    "speedRange": [1, 9],
+    "brightness": 0.4,
+    "width": 0.035,
+    "trail": 0.13,
+    "fade": 0.7
+  },
+  "arrows": {
+    "visible": false,
+    "perAxis": 11,
+    "size": 1.1,
+    "color": [0.75, 0.85, 1],
+    "opacity": 0.35
+  },
+  "post": {
+    "chain": ["bloom", "hdrCamera"]
+  },
+  "bloom": {
+    "enabled": true,
+    "intensity": 1.1,
+    "tint": [1, 1, 1],
+    "threshold": 0.55,
+    "knee": 0.3,
+    "levels": 6,
+    "radius": 1
+  },
+  "hdrCamera": {
+    "enabled": true,
+    "auto": false,
+    "compensation": 0,
+    "key": 0.18,
+    "minEv": -5,
+    "maxEv": 3,
+    "centerWeight": 0.6,
+    "brightenSpeed": 1.2,
+    "darkenSpeed": 3,
+    "mapping": "agx",
+    "saturation": 1.1,
+    "contrast": 1,
+    "vignette": 0.35
+  }
+}

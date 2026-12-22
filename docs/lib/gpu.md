@@ -78,6 +78,11 @@ GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 �
 - `frame.beginRenderPass(desc)` → `GpuRenderPass`: 타임스탬프 자리를 서술자에 넣고 패스를 감싼다. 같은 파이프라인·바인드 그룹·꼭짓점 버퍼를 다시 꽂으면 건너뛰고, 그리기마다 호출·인스턴스·정점·삼각형(선·점)을 센다 (기본형은 파이프라인이 안다). 감싸지 않은 일은 `pass.encoder`로 한다.
 - `FrameTarget.begin(frame, 지우기 색)`이 메인 패스를 연다.
 
+## 컴퓨트
+
+- `GpuContext.computePipelines.get(desc)`(`computePipeline.ts`): `{ code, entry?, bindGroups }` → 컴퓨트 파이프라인. 비동기로 만들고 아직 없으면 `null`, 컴파일에 실패했으면 예외. 바인드 그룹 항목은 `visibility: ShaderStage.COMPUTE`로 적는다.
+- `frame.beginComputePass(이름)`: 타임스탬프를 넣은 `GPUComputePassEncoder`. 부른 쪽이 `end()`로 닫는다. 렌더 그래프에서는 `builder.sideEffect()`를 밝힌 패스의 `execute`에서 연다 (예: [particles.md](particles.md)).
+
 ## 색과 깊이
 
 - 캔버스 형식(`bgra8unorm` 등)은 sRGB가 아니다. 장치는 캔버스를 sRGB 짝(`srgbVariant`, `bgra8unorm-srgb`)으로도 볼 수 있게 연다 (`configure`의 `viewFormats`, `GpuContext.canvasSrgbFormat`). render 층 메인 패스는 그 보기로 그려 MSAA 풀기·섞기를 선형 값으로 하고(재질은 `outputLinear`로 선형을 낸다), 쓸 때 sRGB로 바뀐다. 옛 three 길(W2: 선형 버퍼에서 풀고 렌더러가 sRGB로)과 가장자리까지 같은 화면이었다 (단계 6 콘텐츠 픽셀 비교에서 찾음: sRGB 값끼리 풀면 대비가 큰 가장자리가 최대 40/255쯤 달랐다).

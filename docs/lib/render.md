@@ -55,6 +55,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 | `name` | 등록 이름. 콘텐츠만의 타입은 `<콘텐츠>.<이름>` (`box-stack.toon`). render 층 기본 타입은 점이 없다 (`unlit`) |
 | `params` | uniform 스키마 `{ name, type, default }` → 셰이더 `material.<이름>`. gpu 층 `UniformLayout`이 struct 글과 바이트 자리를 만든다 |
 | `textures` | 자리 `{ name, sampler? }` → 셰이더 `<이름>Texture`·`<이름>Sampler` (비면 흰 1×1) |
+| `buffers` | 저장 버퍼 자리의 이름 → 셰이더 `<이름>Buffer` (`array<vec4f>`, 읽기 전용). 꽂는 것은 `BufferRef` ([scene.md](scene.md) "버퍼 이름표") |
 | `vertex`·`optionalVertex` | 늘 읽는 지오메트리 속성과, 있으면 읽는 속성. 이것만 끼운 흐름 하나로 올린다 |
 | `defines` | 쓸 수 있는 변형 이름(대문자). 재질이 `define`으로 켠 값이 `const`가 된다 (끈 것은 `false`) |
 | `state` | `bucket`(opaque·cutout·transparent·overlay)·`blend`·`depthWrite`·`depthCompare`·`cull`·`castShadow`(주지 않으면 불투명·잘라내기 통만 참). 값에 따라 바뀌면 함수로 (`unlit`의 반투명) |

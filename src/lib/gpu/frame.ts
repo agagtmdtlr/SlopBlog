@@ -34,6 +34,15 @@ export class GpuFrame {
     return this.open;
   }
 
+  /** 컴퓨트 패스를 연다 (그리기 전에 GPU에서 값을 계산하는 일). 앞 렌더 패스가 열려 있으면 닫는다. 부른 쪽이 `end()`로 닫는다 */
+  beginComputePass(label: string): GPUComputePassEncoder {
+    this.open?.end();
+    this.open = null;
+    const timestampWrites = this.host.timestamps.passWrites(label);
+    this.host.stats.passes++;
+    return this.encoder.beginComputePass(timestampWrites ? { label, timestampWrites } : { label });
+  }
+
   /** 열린 패스를 닫고, 타임스탬프를 풀고, 보낸다. 한 번만 부른다 */
   submit(): void {
     if (this.submittedOnce) throw new Error('GpuFrame은 한 번만 보냅니다');
