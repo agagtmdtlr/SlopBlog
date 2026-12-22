@@ -1,7 +1,7 @@
 import type { Vec3 } from './pick';
 
 /**
- * 편집기의 지형 탭이 쓰는 창구 (docs/tools/editor/sculpt.md). 콘텐츠가 높낮이를 붓으로 고칠 수 있는 땅을 밝히면,
+ * 편집기의 지형 도구가 쓰는 창구 (docs/tools/editor/sculpt.md). 콘텐츠가 높낮이를 붓으로 고칠 수 있는 땅을 밝히면,
  * 편집기는 콘텐츠를 모른 채 붓 고르기·원 그리기·실행 취소·저장을 한다. 높이 계산은 콘텐츠(`lib/heightField`)가 한다.
  */
 

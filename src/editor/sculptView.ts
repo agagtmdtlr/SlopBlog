@@ -39,7 +39,7 @@ const OPPOSITE: Partial<Record<SculptTool, SculptTool>> = { raise: 'lower', lowe
 const SEED_MAX = 999_999;
 
 /**
- * 편집기의 지형 탭 (docs/tools/editor/sculpt.md): 콘텐츠가 밝힌 땅(`EditScene.sculpt`)을 붓으로 올리고 내리고 고르게 한다.
+ * 편집기의 지형 도구 (docs/tools/editor/sculpt.md): 콘텐츠가 밝힌 땅(`EditScene.sculpt`)을 붓으로 올리고 내리고 고르게 한다.
  * 탭이 켜진 동안 콘텐츠 캔버스 위에 투명한 겹 캔버스를 덮어 누르기를 받는다 (콘텐츠로 가지 않는다).
  * 왼쪽 끌기는 칠하기, 오른쪽 끌기는 콘텐츠 카메라 돌리기, 바퀴는 다가가기다. 획마다 실행 취소 한 단계이고,
  * 지형 파일은 패널의 저장 단추(Ctrl+S)를 누를 때 쓴다. 자동 저장은 없다 (2026-12-21 사용자 요청, docs/tools/editor/decisions.md D16).
@@ -262,7 +262,7 @@ export class SculptView {
     this.changed(`무작위 지형: 씨앗 ${seed}`);
   }
 
-  /** 지형 탭의 키 (1~5 붓, [ ] 반경, Shift 반대). 받았으면 `true` */
+  /** 지형 도구의 키 (1~5 붓, [ ] 반경, Shift 반대). 받았으면 `true` */
   key(event: KeyboardEvent, down: boolean): boolean {
     if (!this.active || !this.sculpt) return false;
     if (event.key === 'Shift') {

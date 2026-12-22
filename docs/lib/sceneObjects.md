@@ -79,7 +79,7 @@
 2. 튜닝을 가져오지 않는 파일에 종류 명세와 `planeSpace`/`sphereSpace`를 이름 붙여 둔다.
 3. `tuning.ts`의 `objects` 페이지를 `layoutPage(...)`로 둔다. 재질 값은 따로 튜닝 페이지에 둔다.
 4. 보기·상태 코드에서 `spawnLayout`·`followTuning`·`editableObjects`를 쓴다 ([editor/objects.md](../tools/editor/objects.md) "오브젝트를 붙이는 절차").
-5. 옮기기 전·뒤 화면이 같은지 보고, 편집기 `&edit&mode=objects`에서 옮기기 → 저장 → 다시 불러오기를 본다.
+5. 옮기기 전·뒤 화면이 같은지 보고, 편집기 `&edit`에서 옮기기 → 저장 → 다시 불러오기를 본다.
 6. 그 콘텐츠 문서와 [editor/tuning.md](../tools/editor/tuning.md) "콘텐츠별 페이지"를 고친다. 추상화 보기에 올리려면 [abstractView.md](../tools/abstractView.md)의 절차를 잇는다.
 
 ## 함정·한계

@@ -80,7 +80,7 @@ interface PlanetPass extends ScreenPass {
 }
 
 /**
- * 손바닥만 한 구 행성 디오라마 (docs/content/planet.md). 편집기 지형 탭으로 땅 높낮이를 고친다.
+ * 손바닥만 한 구 행성 디오라마 (docs/content/planet.md). 편집기 지형 도구로 땅 높낮이를 고친다.
  * 순수 WebGPU 길(`PlanetGpuScene`)로 그린다 (three 길은 WebGPU 포팅 단계 8c에서 지웠다).
  */
 export const planetContent: ContentDefinition = {
@@ -183,7 +183,7 @@ class PlanetContent implements ContentInstance {
     };
   }
 
-  /** 편집기 장면: 손으로 놓은 소품(오브젝트 모드, 구 표면 끌기), 지형 탭의 붓, 렌더 모드를 밝힌다 (개발 서버에서만) */
+  /** 편집기 장면: 손으로 놓은 소품(오브젝트 모드, 구 표면 끌기), 지형 도구의 붓, 렌더 모드를 밝힌다 (개발 서버에서만) */
   private editScene(graphics: Graphics, view: PlanetEditView & { dispose?(): void }): () => void {
     const field = this.field;
     let stroke: BrushStroke | null = null;
