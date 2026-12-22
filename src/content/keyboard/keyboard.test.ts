@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mat4LookAt, mat4Multiply, mat4Perspective, mat4TransformPoint } from '../../lib/math/math';
 import { fitKeyboardCamera, keyboardCamera } from '.';
 import { BALL_COUNT, ballColor, BallField, FADE_SECONDS, flightPosition, FLIGHT_SECONDS, launchVelocity } from './balls';
-import { KEY_CODES, KEY_COUNT, isBlack, keyAtRay, keyLayout, keyboardWidth, noteFrequency, STEP } from './keys';
+import { KEY_CODES, KEY_COUNT, isBlack, keyAtRay, keyLayout, keyboardWidth, noteFrequency } from './keys';
 import { PianoState } from './piano';
 import { KEYBOARD_TUNING, TUNED } from './tuning';
 
@@ -28,39 +28,44 @@ describe('전자 키보드', () => {
     expect(noteFrequency(72) / noteFrequency(60)).toBeCloseTo(2, 9);
   });
 
-  it('위에서 누르면 그 자리의 건반이 잡힌다 (검은 건반이 흰 건반보다 먼저)', () => {
+  it('위에서 누르면 그 자리의 버섯이 잡힌다 (앞줄 흰 건반, 뒷줄 검은 건반)', () => {
     for (const key of keys) {
       const [x, , z] = key.center;
       expect(keyAtRay(keys, [x, 10, z], DOWN), `${key.note}`).toBe(key.index);
     }
-    // 흰 건반 앞쪽(검은 건반이 없는 곳)은 흰 건반이다
-    const c = keys[0];
-    expect(keyAtRay(keys, [c.center[0] + 0.45, 10, 2.5], DOWN)).toBe(0);
-    // 건반 밖은 없다
+    // 버섯 줄 밖은 없다
     expect(keyAtRay(keys, [20, 10, 0], DOWN)).toBeNull();
+    expect(keyAtRay(keys, [0, 10, 4], DOWN)).toBeNull();
   });
 
-  it('화면에서 건반 윗면을 누르면 그 건반이 잡힌다 (가로·세로 화면)', () => {
+  it('화면에서 버섯 갓 꼭대기를 누르면 그 버섯이 잡힌다 (가로·세로 화면)', () => {
     for (const aspect of [16 / 9, 9 / 19.5]) {
       const camera = keyboardCamera();
       fitKeyboardCamera(camera, keys, aspect);
       const view = camera.view(TUNED.environment.fovDegrees, 0.5, 120);
       const project = mat4Multiply(mat4Perspective(view.fovY, aspect, view.near, view.far), mat4LookAt(view.position, view.target, view.up));
       for (const key of keys) {
-        // 윗면 앞쪽 (검은 건반이 없는 흰 건반 앞, 검은 건반은 윗면 가운데)
-        const z = key.black ? key.center[2] : 2.2;
-        const top: [number, number, number] = [key.center[0], key.center[1] + key.size[1] / 2, z];
-        const [x, y] = mat4TransformPoint(project, top);
+        // 갓 꼭대기 조금 아래 (상자 안쪽)
+        const [x, y] = mat4TransformPoint(project, [key.hit[0], key.hit[1] - 0.05, key.hit[2]]);
         expect(Math.abs(x), `${aspect} ${key.note}`).toBeLessThan(1);
         expect(keyAtRay(keys, camera.position, camera.ray(x, y, TUNED.environment.fovDegrees, aspect)), `${aspect} ${key.note}`).toBe(key.index);
       }
     }
   });
 
-  it('흰 건반끼리, 검은 건반끼리 겹치지 않는다', () => {
+  it('앞줄 버섯끼리, 뒷줄 버섯끼리 갓이 겹치지 않고, 두 줄은 앞뒤로 떨어져 있다', () => {
     for (const black of [false, true]) {
-      const row = keys.filter((k) => k.black === black).map((k) => k.center[0]);
-      for (let i = 1; i < row.length; i++) expect(row[i] - row[i - 1]).toBeGreaterThan(black ? 0.56 : 0.94);
+      const row = keys.filter((k) => k.black === black);
+      for (let i = 1; i < row.length; i++) {
+        const [a, b] = [row[i - 1].hit, row[i].hit];
+        expect(Math.hypot(b[0] - a[0], b[2] - a[2]), `${row[i].note}`).toBeGreaterThan(row[i].capRadius + row[i - 1].capRadius);
+      }
+    }
+    // 뒷줄 버섯 갓은 양옆 앞줄 버섯 갓과 앞뒤로 떨어져 있다
+    for (const black of keys.filter((k) => k.black)) {
+      for (const white of keys.filter((k) => !k.black && Math.abs(k.foot[0] - black.foot[0]) < 1)) {
+        expect(white.hit[2] - white.capRadius, `${black.note}`).toBeGreaterThan(black.hit[2] + black.capRadius);
+      }
     }
   });
 
@@ -103,14 +108,21 @@ describe('전자 키보드', () => {
     expect(piano.depth[5]).toBeLessThan(0.02);
   });
 
-  it('계단: 흰 건반은 오른쪽으로 한 칸씩 높아지고, 검은 건반은 양옆보다 솟는다', () => {
+  it('숲속 배치: 차례는 건반 그대로, 키와 자리는 버섯마다 다르고, 뒷줄 버섯은 양옆보다 크다', () => {
+    for (let i = 1; i < keys.length; i++) expect(keys[i].foot[0]).toBeGreaterThan(keys[i - 1].foot[0]);
     const whites = keys.filter((k) => !k.black);
-    for (let i = 1; i < whites.length; i++) expect(whites[i].hit[1] - whites[i - 1].hit[1]).toBeCloseTo(STEP, 9);
+    const steps = whites.slice(1).map((w, i) => w.hit[1] - whites[i].hit[1]);
+    // 계단처럼 고르지 않다: 오르는 칸도 내려가는 칸도 있다
+    expect(steps.some((d) => d > 0.02)).toBe(true);
+    expect(steps.some((d) => d < -0.02)).toBe(true);
+    expect(new Set(whites.map((w) => w.foot[2].toFixed(3))).size).toBeGreaterThan(10);
     for (const key of keys.filter((k) => k.black)) {
-      const neighbors = whites.filter((w) => Math.abs(w.center[0] - key.center[0]) < 1);
+      const neighbors = whites.filter((w) => Math.abs(w.foot[0] - key.foot[0]) < 1);
       expect(neighbors).toHaveLength(2);
       for (const w of neighbors) expect(key.hit[1]).toBeGreaterThan(w.hit[1]);
     }
+    // 열 때마다 같다
+    expect(keyLayout()).toEqual(keys);
   });
 
   it('던진 공은 정해진 시간 뒤 맞힐 자리에 닿고, 그때 한 번만 맞았다고 알린다', () => {

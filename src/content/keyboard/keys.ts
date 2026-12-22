@@ -1,10 +1,13 @@
 import type { Vec3 } from '../../lib/math/math';
 
 /**
- * 건반 배치와 음 (docs/content/keyboard.md). 흰 건반 폭이 길이 1이다. GPU·DOM·오디오에 의존하지 않는다.
- * x는 왼쪽(낮은 음)에서 오른쪽, y는 위, z는 앞(연주자 쪽)이다.
- * 건반은 계단처럼 쌓인다 (2026-12-23 사용자 요청): 흰 건반은 바닥(`FLOOR_Y`)에서 솟은 기둥이고, 오른쪽(높은 음)으로 한 칸마다 `STEP`씩 높아진다.
- * 맨 왼쪽 흰 건반 윗면이 y = 0이다. 검은 건반은 양옆 흰 건반 사이에 걸쳐, 높은 쪽 윗면보다 솟는다.
+ * 버섯 건반의 배치와 음 (docs/content/keyboard.md). 흰 건반 사이 간격이 길이 1이다. GPU·DOM·오디오에 의존하지 않는다.
+ * x는 왼쪽(낮은 음)에서 오른쪽, y는 위(초원 땅이 y = 0), z는 앞(카메라 쪽)이다.
+ * 건반 하나하나가 초원에 선 버섯이다 (2026-12-23 사용자 요청 "건반이 아니라 초원이고 각 건반의 요소를 버섯으로").
+ * 숲속처럼 불규칙하지만 건반처럼 느껴지게 놓는다 (2026-12-23 사용자 요청 "숲속에 불규칙하지만 건반처럼 느껴지는 배치"):
+ * 왼쪽(낮은 음)에서 오른쪽 차례와 앞줄(흰 건반)·뒷줄(검은 건반)은 지키고, 두 줄이 함께 굽이치며, 버섯마다 자리·키·갓 크기·기울기가 조금씩 다르다.
+ * 키는 오른쪽으로 갈수록 아주 조금 커진다 (`STEP`, 처음의 계단을 누그러뜨린 것). 흩뜨림은 건반 번호로 정해진 값이라 열 때마다 같다.
+ * 검은 건반 버섯은 뒷줄의 작은 버섯이고, 양옆 흰 건반 버섯 중 큰 쪽보다 더 커서 갓이 위로 보인다.
  */
 
 /** 가장 낮은 건반 (MIDI 60 = 가운데 도 C4) */
@@ -12,16 +15,19 @@ export const LOWEST_NOTE = 60;
 /** 두 옥타브와 위 도까지: C4~C6 */
 export const KEY_COUNT = 25;
 
-export const WHITE = { width: 0.94, length: 6 } as const;
-export const BLACK = { width: 0.56, length: 3.9, raise: 0.4 } as const;
-/** 계단 한 칸의 높이 (흰 건반 하나마다) */
-export const STEP = 0.32;
-/** 건반 기둥의 바닥 높이 */
-export const FLOOR_Y = -0.9;
-/** 흰 건반에서 공이 맞는 곳 (검은 건반이 덮지 않는 앞쪽) */
-const WHITE_HIT_Z = 1.6;
-/** 건반 뒤끝 (눌릴 때 이 선을 축으로 기운다) */
-export const KEY_BACK_Z = -WHITE.length / 2;
+/** 버섯 모양: 갓 반지름·갓 높이·대 반지름(가운데 값), 줄(z), 흩뜨림 폭 */
+export const WHITE = { capRadius: 0.41, capHeight: 0.38, stemRadius: 0.15, z: 0.6, jitterX: 0.05, jitterZ: 0.16, jitterStem: 0.2 } as const;
+export const BLACK = { capRadius: 0.3, capHeight: 0.26, stemRadius: 0.1, z: -0.75, jitterX: 0.03, jitterZ: 0.12, jitterStem: 0.08, raise: 0.3 } as const;
+/** 갓 반지름이 버섯마다 달라지는 비율 (±) */
+const CAP_VARY = 0.07;
+/** 가장 낮은 흰 건반 버섯의 대 높이 (가운데 값) */
+export const BASE_STEM = 0.62;
+/** 흰 건반 하나마다 커지는 대 높이 (아주 조금) */
+export const STEP = 0.04;
+/** 두 줄이 굽이치는 폭과 촘촘함 */
+const WAVE = { depth: 0.45, frequency: 0.55 } as const;
+/** 대가 기우는 가장 큰 각 (라디안) */
+const MAX_LEAN = 0.09;
 
 /** 옥타브 안 반음 자리 → 검은 건반이면 흰 건반 사이 경계에서 벗어난 양 (실제 건반처럼 조금씩 어긋난다), 흰 건반이면 `null` */
 const BLACK_OFFSET: readonly (number | null)[] = [null, -0.1, null, 0.1, null, null, -0.12, null, 0, null, 0.12, null];
@@ -30,12 +36,20 @@ export interface KeyInfo {
   readonly index: number;
   readonly note: number;
   readonly black: boolean;
-  /** 건반 상자의 가운데 (눌리지 않은 때) */
+  /** 버섯을 감싸는 상자의 가운데 (건반 고르기) */
   readonly center: Vec3;
   /** 상자 크기 (x 폭, y 높이, z 길이) */
   readonly size: Vec3;
-  /** 공이 와서 맞는 윗면의 자리 */
+  /** 공이 와서 맞는 갓 꼭대기 */
   readonly hit: Vec3;
+  /** 버섯 밑동 (땅 위) */
+  readonly foot: Vec3;
+  /** 대가 기운 각 (x 축으로 앞뒤, z 축으로 옆, 라디안) */
+  readonly lean: readonly [number, number];
+  readonly stemHeight: number;
+  readonly stemRadius: number;
+  readonly capRadius: number;
+  readonly capHeight: number;
 }
 
 /** 음 번호 → 진동수 (A4 = 440Hz, 평균율) */
@@ -49,30 +63,41 @@ export function keyLayout(lowest = LOWEST_NOTE, count = KEY_COUNT): KeyInfo[] {
   const left = -(whites - 1) / 2;
   const keys: KeyInfo[] = [];
   let white = 0;
+  const stemOf = (w: number) => Math.max(0.35, BASE_STEM + w * STEP + (noise(w, 1) - 0.5) * 2 * WHITE.jitterStem);
   for (let i = 0; i < count; i++) {
     const note = lowest + i;
     const offset = BLACK_OFFSET[note % 12];
-    if (offset === null) {
-      const top = white * STEP;
-      const x = left + white;
-      keys.push({
-        index: i, note, black: false,
-        center: [x, (top + FLOOR_Y) / 2, 0], size: [WHITE.width, top - FLOOR_Y, WHITE.length], hit: [x, top, WHITE_HIT_Z],
-      });
-      white++;
-    } else {
-      // 바로 앞 흰 건반과 다음 흰 건반의 경계 (white - 0.5). 낮은 쪽 윗면 조금 아래에서 높은 쪽 윗면 위로 솟는다
-      const x = left + white - 0.5 + offset;
-      const top = white * STEP + BLACK.raise;
-      const bottom = (white - 1) * STEP - 0.05;
-      const z = KEY_BACK_Z + BLACK.length / 2;
-      keys.push({
-        index: i, note, black: true,
-        center: [x, (top + bottom) / 2, z], size: [BLACK.width, top - bottom, BLACK.length], hit: [x, top, z],
-      });
-    }
+    const black = offset !== null;
+    const shape = black ? BLACK : WHITE;
+    // 검은 건반은 바로 앞 흰 건반과 다음 흰 건반의 경계 (white - 0.5)에서 조금 어긋난다
+    const x = (black ? left + white - 0.5 + offset : left + white) + (noise(i, 2) - 0.5) * 2 * shape.jitterX;
+    const z = shape.z + Math.sin(x * WAVE.frequency) * WAVE.depth + (noise(i, 3) - 0.5) * 2 * shape.jitterZ;
+    const stemHeight = black
+      ? Math.max(stemOf(white - 1), stemOf(white)) + BLACK.raise + (noise(i, 4) - 0.5) * 2 * BLACK.jitterStem
+      : stemOf(white);
+    const r = shape.capRadius * (1 + (noise(i, 5) - 0.5) * 2 * CAP_VARY);
+    const lean: [number, number] = [(noise(i, 6) - 0.5) * 2 * MAX_LEAN, (noise(i, 7) - 0.5) * 2 * MAX_LEAN];
+    // 기운 대의 꼭대기 (작은 각이라 대 높이에 사인을 곱한 만큼 옆으로 간다)
+    const tipX = x - Math.sin(lean[1]) * stemHeight;
+    const tipZ = z + Math.sin(lean[0]) * stemHeight;
+    const top = stemHeight * Math.cos(lean[0]) * Math.cos(lean[1]) + shape.capHeight;
+    const cx = (x + tipX) / 2;
+    const cz = (z + tipZ) / 2;
+    keys.push({
+      index: i, note, black,
+      center: [cx, top / 2, cz], size: [r * 2 + Math.abs(tipX - x), top, r * 2 + Math.abs(tipZ - z)],
+      hit: [tipX, top, tipZ], foot: [x, 0, z], lean,
+      stemHeight, stemRadius: shape.stemRadius, capRadius: r, capHeight: shape.capHeight,
+    });
+    if (!black) white++;
   }
   return keys;
+}
+
+/** 건반 번호와 쓰임마다 정해진 0~1 값 (흩뜨림이 열 때마다 같다) */
+function noise(index: number, salt: number): number {
+  const v = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
+  return v - Math.floor(v);
 }
 
 /** 건반 줄의 폭 (흰 건반 수) */

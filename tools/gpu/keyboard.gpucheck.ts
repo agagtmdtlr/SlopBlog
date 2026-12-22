@@ -10,11 +10,11 @@ const WIDTH = 192;
 const HEIGHT = 128;
 
 /**
- * 전자 키보드 (docs/content/keyboard.md): 공에 맞은 건반과 날아오는 공이 있는 장면을 gpu 길로 그려 WGSL·검증 오류가 없고, 건반이 화면 가운데에 그려지는지 본다.
- * 기록값과 견주지 않는다. `GPU_DUMP=<폴더>`면 그림을 남긴다.
+ * 버섯 초원 건반 (docs/content/keyboard.md): 공에 맞은 버섯과 날아오는 공이 있는 장면을 gpu 길로 그려 WGSL·검증 오류가 없고, 건반이 화면 가운데에 그려지는지 본다.
+ * 버섯 갓이 화면에 보이는지만 본다. 기록값과 견주지 않는다. `GPU_DUMP=<폴더>`면 그림을 남긴다.
  */
-describe('전자 키보드 (실제 WebGPU)', () => {
-  it('누른 건반이 있는 장면을 오류 없이 그린다', async () => {
+describe('버섯 초원 건반 (실제 WebGPU)', () => {
+  it('맞은 버섯과 날아오는 공이 있는 장면을 오류 없이 그린다', async () => {
     if (!(await loadDawn())) return;
     const keys = keyLayout();
     const camera = keyboardCamera();
@@ -41,13 +41,9 @@ describe('전자 키보드 (실제 WebGPU)', () => {
     const { pixels, errors, draws } = await renderContent(test, WIDTH, HEIGHT);
     expect(errors).toEqual([]);
     expect(draws).toBeGreaterThan(0);
-    // 가운데 줄 어딘가는 배경이 아니라 밝은 흰 건반이다
-    const row = Math.round(HEIGHT * 0.55);
-    let bright = 0;
-    for (let x = 0; x < WIDTH; x++) {
-      const at = (row * WIDTH + x) * 4;
-      if (pixels[at] + pixels[at + 1] + pixels[at + 2] > 500) bright++;
-    }
-    expect(bright).toBeGreaterThan(WIDTH / 10);
+    // 초원 위에 붉은 버섯 갓이 보인다
+    let red = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > pixels[i + 1] + 60) red++;
+    expect(red).toBeGreaterThan(20);
   });
 });

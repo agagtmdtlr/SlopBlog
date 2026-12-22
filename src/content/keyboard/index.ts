@@ -6,7 +6,7 @@ import type { ControlHint } from '../../runtime/ui/screenCard';
 import { OrbitCamera } from '../../lib/camera/orbitCamera';
 import { normalize, type Vec3 } from '../../lib/math/math';
 import { ballColor, BallField } from './balls';
-import { KEY_CODES, KEY_COUNT, keyAtRay, keyboardWidth, keyLayout, LOWEST_NOTE, STEP, WHITE, type KeyInfo } from './keys';
+import { BASE_STEM, KEY_CODES, KEY_COUNT, keyAtRay, keyboardWidth, keyLayout, LOWEST_NOTE, STEP, type KeyInfo } from './keys';
 import { KeyPointers } from './keyPointers';
 import { PianoState } from './piano';
 import { PianoSynth } from './synth';
@@ -17,19 +17,19 @@ import type { KeyboardGpuScene } from './graphics/gpu/keyboardGpuScene';
 let gpuGraphics: typeof import('./graphics/gpu/keyboardGpuScene') | null = null;
 
 const SCREEN_TEXT: PlayScreenText = {
-  ready: ['건반', '건반을 누르면 공이 날아와 소리를 냅니다.', '시작하기'],
+  ready: ['버섯 초원', '버섯을 누르면 공이 날아와 소리를 냅니다.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 칩니다.', '계속하기'],
   over: ['끝났습니다', '버튼을 누르면 처음부터 다시 합니다.', '다시 하기'],
 };
 const CONTROLS: readonly ControlHint[] = [
-  [['누르기', '끌기'], '건반 치기, 미끄러지기'],
+  [['누르기', '끌기'], '버섯 치기, 미끄러지기'],
   [['Z', 'X', 'C', 'V', 'B', 'N', 'M'], '낮은 옥타브 (S D G H J 검은 건반)'],
   [['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I'], '높은 옥타브 (2 3 5 6 7 검은 건반)'],
   [['Esc'], '일시 정지'],
 ];
 
-/** 카메라가 보는 곳: 계단 가운데 높이 */
-const TARGET: Vec3 = [0, (7 * STEP) / 2, -0.4];
+/** 카메라가 보는 곳: 버섯 줄 가운데 높이 */
+const TARGET: Vec3 = [0, BASE_STEM + 7 * STEP, 0];
 /** 공이 출발하는 곳: 건반 줄 끝에서 화면 밖으로 이만큼, 맞을 자리보다 이만큼 위·앞 */
 const LAUNCH = { out: 7, up: 2.5, forward: 2.5 } as const;
 /** 화면 가장자리와 건반 줄 사이 여유 (흰 건반 폭 단위) */
@@ -38,9 +38,10 @@ const NEAR = 0.5;
 const FAR = 120;
 
 /**
- * 계단처럼 쌓인 두 옥타브 건반을 눌러 소리를 내는 콘텐츠 (docs/content/keyboard.md, 계단·공은 2026-12-23 사용자 요청).
- * 마우스·손가락(여러 개)·컴퓨터 키로 건반을 누르면 화면 옆에서 공이 날아와, 그 건반에 맞는 순간 건반이 내려가고 Web Audio 전자 피아노 소리가 난다.
- * 카메라는 계단을 비스듬히 내려다보며, 화면 비율에 맞춰 건반 줄 전체가 들어오게 거리를 정한다.
+ * 초원에 선 버섯 25개가 두 옥타브 건반인 콘텐츠 (docs/content/keyboard.md, 계단·공·버섯 초원은 2026-12-23 사용자 요청).
+ * 마우스·손가락(여러 개)·컴퓨터 키로 버섯을 누르면 화면 옆에서 공이 날아와, 그 버섯에 맞는 순간 버섯이 눌렸다 펴지고 Web Audio 전자 피아노 소리가 난다.
+ * 숲속처럼 불규칙하게 서 있지만 왼쪽에서 오른쪽 차례와 앞줄(흰 건반)·뒷줄(검은 건반)은 건반 그대로다.
+ * 카메라는 버섯 줄을 비스듬히 내려다보며, 화면 비율에 맞춰 줄 전체가 들어오게 거리를 정한다.
  */
 export const keyboardContent: ContentDefinition = {
   id: 'keyboard',
@@ -61,7 +62,8 @@ export function fitKeyboardCamera(camera: OrbitCamera, keys: readonly KeyInfo[],
   const e = TUNED.environment;
   const half = Math.tan((e.fovDegrees * Math.PI) / 360);
   const halfWidth = keyboardWidth(keys) / 2 + FIT_MARGIN;
-  const halfDepth = Math.max(WHITE.length / 2, (keyboardWidth(keys) * STEP) / 2 + 1) + FIT_MARGIN * 2;
+  const tallest = Math.max(...keys.map((k) => k.hit[1]));
+  const halfDepth = tallest / 2 + FIT_MARGIN * 2;
   camera.pitch = (e.pitchDegrees * Math.PI) / 180;
   camera.distance = Math.max(halfWidth / (half * aspect), halfDepth / half) * 1.08;
 }
@@ -75,7 +77,7 @@ export function keyboardView(camera: OrbitCamera): FrameView {
       lightDirection: normalize(e.lightDirection),
       lightColor: [1, 1, 1],
       skyColor: e.background,
-      groundColor: TUNED.look.body,
+      groundColor: TUNED.look.ground,
       background: e.background,
     },
   };
@@ -162,7 +164,7 @@ class KeyboardContent implements ContentInstance {
     return this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
   }
 
-  /** 새로 누른 건반마다 공을 던진다. 낮은 쪽 반은 왼쪽 화면 밖에서, 높은 쪽 반은 오른쪽에서 날아온다 */
+  /** 새로 누른 버섯마다 공을 던진다. 낮은 쪽 반은 왼쪽 화면 밖에서, 높은 쪽 반은 오른쪽에서 날아온다 */
   private playChanges(): void {
     for (const { key, down } of this.piano.takeChanges()) if (down) this.launch(key);
   }
