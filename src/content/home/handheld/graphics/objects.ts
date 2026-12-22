@@ -37,6 +37,7 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   eraser: 0x7fa0e0,
   powerStrip: 0xe0d8c8,
   fan: 0x6ab0d0,
+  bed: 0x8fb36a,
   ringsPoster: 0xc9a040,
   heroPoster: 0xd84a4a,
   worldMap: 0x7cc4a0,

@@ -9,7 +9,7 @@ WebGPU로 3D를 그리는 TypeScript 정적 웹 앱입니다. 메인 페이지�
 **배포 주소:** <https://agagtmdtlr.github.io/SlopBlog/>
 
 - 메인 페이지의 콘텐츠 목록은 `src/content/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
-- 조작은 PC 브라우저의 키보드와 마우스 전용이며 터치 조작은 없습니다. 메인 페이지는 휴대폰에서도 열리고 모바일 30fps를 목표로 잽니다.
+- 콘텐츠 조작은 PC 브라우저의 키보드와 마우스 전용입니다. 메인 페이지는 휴대폰에서 터치로도 쓸 수 있고 모바일 30fps를 목표로 잽니다.
 - 놀이 기록(점수와 진행 상태)은 브라우저 IndexedDB에 저장합니다 (`src/lib/save/`). 서버 저장은 없습니다.
 - WebGPU를 지원하는 브라우저(Chrome·Edge 최신판, Safari 26 이상 등)가 필요합니다. WebGPU가 없으면 안내만 띄우고, 메인 페이지만 그래픽 없이 열립니다.
 
@@ -23,7 +23,7 @@ WebGPU로 3D를 그리는 TypeScript 정적 웹 앱입니다. 메인 페이지�
 | 리소스 | Cloudflare R2 (아래 "리소스: Cloudflare R2" 참고) |
 | 배포 | `main`에 반영되면 GitHub Actions가 리소스 검사(`assets:check`), 테스트, 빌드를 거쳐 GitHub Pages에 올립니다 |
 
-런타임 의존성은 `@dimforge/rapier3d` 하나입니다 (three.js는 2026-12 WebGPU 포팅에서 지웠습니다). Rapier는 `src/lib/rapier/`에서만 가져옵니다.
+런타임 의존성은 `@dimforge/rapier3d` 하나입니다.
 
 ### 그래픽스
 
@@ -50,8 +50,10 @@ flowchart LR
 |---|---|
 | `?content=<id>` | 콘텐츠 바로 열기 |
 | `?profile=0` / `?profile` | 디버그 패널(기본 켬) 끄기 / 다시 켜기 |
+| `?look` | 배포본에서 룩 값 패널 열기 |
 | `?retro=off` | 메인 페이지 레트로 후처리 빼기 |
-| `?post=off` | 메인 페이지 후처리 빼기 (제목 카드만) |
+| `?post=off` | 메인 페이지(제목 카드는 남김)와 일부 콘텐츠의 후처리 빼기 |
+| `?batch=off` | 메인 페이지 정적 묶음 그리기 끄기 |
 | `?cache=off` / `clear` / `on` | 리소스 캐시 끄기 / 비우기 / 개발 서버에서 켜기 |
 
 ## 콘텐츠 구조
@@ -80,6 +82,7 @@ flowchart LR
 | `src/content/<씬>/` | 씬 하나: 월드, 장면 짓기·WGSL 재질 타입(`graphics/gpu/`) |
 | `src/lib/` | 공용 모듈: 카메라, 물리, 셰이더 엔진·후처리(`shading/`), 프로파일러 등 |
 | `src/editor/`, `src/layout/` | 개발 전용 편집기 (배포본에 없음) |
+| `tools/` | 명령 도구: 편집기 실행, 작업 흐름, 리소스, 테스트 |
 | `docs/` | 기능별 규칙과 구조 |
 
 새 씬은 [docs/engine/architecture.md](docs/engine/architecture.md) "새 콘텐츠 추가 절차", 셰이더는 [docs/lib/shading.md](docs/lib/shading.md)를 따릅니다.
@@ -112,15 +115,22 @@ flowchart LR
 | 고치는 것 | 여는 법 | 저장 |
 |---|---|---|
 | 셰이더·후처리·재질 값 | `npm run edit [콘텐츠]` | 저장 단추 → `tuning.json` |
-| 오브젝트 자리·메인 카메라 | 같은 편집기의 오브젝트 탭 | 저절로 → `layout.json` |
-| 열린 PR 미리 보기 | `npm run demo -- <PR 번호>` | 없음 (편집기 없이 배포본과 같은 빌드) |
+| 오브젝트 자리·메인 카메라 | 같은 편집기의 오브젝트 창 | 저장 단추 → `layout.json` |
+| 지형 | `npm run sculpt` | 저장 단추 → `terrain.json` |
+
+편집기 없이 배포본과 같은 빌드로 볼 때는 다음을 씁니다.
+
+| 보는 것 | 여는 법 |
+|---|---|
+| 지금 폴더 (반영 전 편집기 값 포함) | `npm run view` |
+| 열린 PR | `npm run demo -- <PR 번호>` |
 
 | 바꾸는 범위 | 서버 | main에 넣는 법 |
 |---|---|---|
 | 값 파일만 | 원래 폴더(`main`) | 편집기 바닥의 **main에 반영** 단추 |
 | 코드도 함께 | 작업 워크트리 (`--topic <주제>`) | PR (`npm run task:pr`) |
 
-자세히: [docs/dev/environments.md](docs/dev/environments.md) (포트, 바로가기 `npm run launch:shortcut`, PR 보기) · [docs/tools/editor.md](docs/tools/editor.md) (쓰는 법, main에 반영) · [docs/tools/abstractView.md](docs/tools/abstractView.md) (그래픽스·추상화 보기)
+자세히: [docs/dev/environments.md](docs/dev/environments.md) (포트, 바로가기 `npm run launch:shortcut`, 빌드 보기, PR 보기) · [docs/tools/editor.md](docs/tools/editor.md) (쓰는 법, main에 반영) · [docs/tools/abstractView.md](docs/tools/abstractView.md) (그래픽스·추상화 보기)
 
 ## 에이전트 병렬 작업과 병합
 
@@ -128,7 +138,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    local["로컬 세션<br/>task:start → 워크트리"] -- "task:pr" --> pr
+    local["로컬 세션<br/>워크트리"] -- "task:pr" --> pr
     cloud["클라우드 세션<br/>claude/ 브랜치"] -- "push, PR" --> pr
     pr["PR 워크플로 pr.yml<br/>최신 main과 합치기 → 검사 → push"] -- "충돌·실패" --> back["세션이 task:sync로 풀고 다시"]
     pr -- "통과" --> main["main"]
@@ -138,7 +148,7 @@ flowchart LR
 
 | 세션 | 브랜치와 자리 | 반영 | 절차 |
 |---|---|---|---|
-| 로컬 (저장소 주인 PC) | `feature/…`·`fix/…`·`docs/…`, 워크트리 `../GameBlog-wt/<주제>` | `npm run task:pr` | [workflow.md](docs/dev/workflow.md) · [workflow/pr.md](docs/dev/workflow/pr.md) |
+| 로컬 (저장소 주인 PC) | `worktree-…`·`feature/…`·`fix/…`·`docs/…`, 워크트리 `.claude/worktrees/<이름>` | `npm run task:pr` | [workflow.md](docs/dev/workflow.md) · [workflow/pr.md](docs/dev/workflow/pr.md) |
 | 클라우드 (Claude Code 웹) | `claude/<주제>` | push 뒤 PR. 초안이 아니면 통과 뒤 저절로 병합 | [cloud.md](docs/dev/cloud.md) |
 
 여러 세션이 함께 고치는 핫스팟은 [docs/rules.md](docs/rules.md) "병렬 작업", 충돌을 푸는 병합 드라이버는 [docs/dev/workflow/internals.md](docs/dev/workflow/internals.md) "핫스팟과 병합 드라이버"에 있습니다. 전체 흐름은 [CLAUDE.md](CLAUDE.md)를 봅니다.

@@ -5,7 +5,7 @@ import { installFakeDom } from './fakeDom';
 
 /**
  * 메인 방 정적 묶음 후보 세기 (docs/plans/staticBatch.md "지금 숫자"). 가짜 GPU로 장면을 짓고 몇 초어치 프레임을 돌려
- * 움직이는 메시를 가려낸 뒤, 묶을 수 있는 메시를 묶음 열쇠별로 센다. 화면은 바꾸지 않는 측정이다.
+ * 움직이는 메시를 가려낸 뒤, 묶을 수 있는 메시를 묶음 열쇠별로 세고, 실제 묶음을 켠 뒤의 그리기 수를 적는다.
  * 모델(R2)은 불러오지 않는다 (Node에서 받지 않음): 숫자는 코드로 짓는 방·책상·소품 몫이다.
  */
 vi.useFakeTimers({ now: new Date('2026-12-21T19:30:00+09:00'), toFake: ['Date', 'performance'] });
@@ -98,7 +98,17 @@ describe('메인 방 정적 묶음 후보', () => {
     const types: Record<string, number> = {};
     for (const r of rows.filter((r) => r.why?.startsWith('type'))) types[r.type] = (types[r.type] ?? 0) + 1;
     out('묶지 않는 타입', types);
+    // 실제 묶음 (`addScene`의 `batch`, docs/lib/render/batching.md): 판단이 다 묶을 때까지 돌린 뒤의 장면 그리기
+    let after = render.render(scene.view());
+    for (let i = 0; i < 120; i++) {
+      await flush();
+      scene.update(5 + i / 30);
+      after = render.render(scene.view());
+    }
+    out('묶은 뒤 장면 그리기', after);
+    out('묶음', render.batching.stats);
     expect(rows.length).toBeGreaterThan(100);
+    expect(after.draws).toBeLessThan(stats.draws);
     scene.dispose();
     render.dispose();
   });

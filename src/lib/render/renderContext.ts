@@ -2,6 +2,7 @@ import type { GpuBuffer, GpuContext, GpuTexture } from '../gpu';
 import type { BufferRef, Scene, SceneLights, TextureRef } from '../scene';
 import type { FrameView } from '../../runtime/frame';
 import { MaterialRegistry } from './materialType';
+import { StaticBatches } from './batching/staticBatches';
 import type { DrawOverride } from './drawOverride';
 import type { RenderFeature } from './renderFeature';
 import { DEFAULT_TONE, NO_TIMER, SceneRenderer, type RenderStats, type RenderTimer, type ToneMapping } from './sceneRenderer';
@@ -42,6 +43,13 @@ export class RenderContext {
   readonly post: ScreenPassChain;
   private screenPasses: ScreenPass[] = [];
   private readonly sceneList: Scene[] = [];
+  /** 정적 묶음으로 그릴 장면 (`addScene`의 `batch`) */
+  private readonly batchScenes = new Set<Scene>();
+  /**
+   * 정적 묶음 (docs/lib/render/batching.md). 장치와 상관없는 scene 데이터라 장치를 바꿔도 남는다.
+   * `enabled`로 끄고 켠다 (`?batch=off`, 디버그 단추), `stats`는 프로파일러 `BATCH` 묶음이 읽는다.
+   */
+  readonly batching = new StaticBatches(this.materials);
   private readonly featureList: RenderFeature[] = [];
   private renderer: SceneRenderer;
   private context: GpuContext;
@@ -70,15 +78,23 @@ export class RenderContext {
     return this.sceneList;
   }
 
-  /** 장면을 더한다 (더한 차례로 그린다) */
-  addScene(scene: Scene): Scene {
+  /** 장면을 더한다 (더한 차례로 그린다). `batch`면 멈춘 메시를 정적 묶음으로 그린다 */
+  addScene(scene: Scene, options: { readonly batch?: boolean } = {}): Scene {
     if (!this.sceneList.includes(scene)) this.sceneList.push(scene);
+    if (options.batch) this.batchScenes.add(scene);
+    else this.batchScenes.delete(scene);
     return scene;
   }
 
   removeScene(scene: Scene): void {
     const at = this.sceneList.indexOf(scene);
     if (at >= 0) this.sceneList.splice(at, 1);
+    if (this.batchScenes.delete(scene)) this.batching.clear();
+  }
+
+  /** 정적 묶음으로 그리는 장면이 있나 (프로파일러 `BATCH` 묶음을 띄울지) */
+  get batchingUsed(): boolean {
+    return this.batchScenes.size > 0;
   }
 
   /** 기능을 켠다. 같은 이름이 켜져 있으면 바꾼다 */
@@ -114,7 +130,10 @@ export class RenderContext {
 
   /** 한 프레임을 그린다 */
   render(view: FrameView): RenderStats {
-    const stats = this.renderer.render(this.sceneList, view, this.featureList, (now() - this.startedAt) / 1000, this.lights, this.tone, this.override);
+    // 바꿔 그리기(편집기 렌더 모드)는 노드마다 재질을 바꾸므로 그동안은 묶지 않고 구성원을 그린다
+    const batching =
+      this.batchScenes.size > 0 && this.batching.enabled && !this.override ? { batches: this.batching, scenes: this.sceneList.filter((s) => this.batchScenes.has(s)) } : null;
+    const stats = this.renderer.render(this.sceneList, view, this.featureList, (now() - this.startedAt) / 1000, this.lights, this.tone, this.override, batching);
     const elements = this.renderer.camera.viewProjection.elements;
     for (let i = 0; i < 16; i++) this.lastViewProjection[i] = elements[i];
     this.drawnOnce = true;
@@ -159,6 +178,9 @@ export class RenderContext {
     for (const feature of this.featureList) feature.detach?.();
     this.featureList.length = 0;
     this.sceneList.length = 0;
+    this.batchScenes.clear();
+    this.batching.clear();
+    this.batching.enabled = true;
     this.materials.resetContent();
     this.shaders.resetContent();
     this.lights = null;

@@ -250,6 +250,7 @@ export class App {
       try {
         const stats = gpu.renderContext.render(view);
         profiler.recordScene(stats);
+        noteBatching(gpu.renderContext);
         if (stats.draws > 0 && stats.pending === 0) this.markFirstFrame(() => gpu.gpu.idle());
       } finally {
         profiler.endGpu();
@@ -258,4 +259,20 @@ export class App {
       profiler.endFrame();
     }
   }
+}
+
+/** 프로파일러 `BATCH` 묶음: 정적 묶음 수, 묶인 메시, 줄인 그리기, 묶음 꼭짓점·삼각형·바이트 (docs/lib/render/batching.md "지표") */
+function noteBatching(render: RenderContext): void {
+  if (!render.batchingUsed) {
+    profiler.note('BATCH', null);
+    return;
+  }
+  if (!render.batching.enabled) {
+    profiler.note('BATCH', 'off');
+    return;
+  }
+  profiler.describe('BATCH', '멈춘 같은 재질 물체를 하나로 이어 그린 정적 묶음입니다. 묶음 수, 묶인 물체 수, 줄인 그리기 명령 수, 묶음의 정점·삼각형·크기입니다. 디버그 단추 batch로 끄고 켭니다.');
+  const s = render.batching.stats;
+  const kb = Math.round(s.bytes / 1024);
+  profiler.note('BATCH', `${s.batches}  mesh ${s.members}  saved ${s.members - s.batches}\nverts ${s.vertices}  tri ${s.triangles}  ${kb} KB`);
 }
