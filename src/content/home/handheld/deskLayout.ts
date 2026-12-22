@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads' | 'diary' | 'bed';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads' | 'diary' | 'bed' | 'posterWall';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -121,6 +121,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
     label: '침대',
     help: '책상 오른쪽, 머리판을 뒤 벽에 붙인 90년대 싱글 침대 (폭 약 85cm, 길이 약 194cm). 책상과 같은 아이보리 몸통·갈색 PVC 테두리, 푸른 줄무늬 이불, 베개, 발치의 겨자색 담요. 방 바닥(놓이는 곳 room)에 놓이고 자리는 침대 가운데, 돌림 0이면 머리판이 뒤 벽 쪽이다. 책상 오른쪽 끝과 오른쪽 벽 사이에 맞춰 두었다',
   }),
+  posterWall: deskKind({
+    label: '포스터 무더기',
+    help: '침대 쪽 벽에 덕지덕지 붙인 지어낸 포스터·전단 수십 장 (크기·기울기가 제각각이고 서로 겹친다). 자리는 무더기 가운데이고, 넓이와 그림 씨앗은 배치 이름으로 정한다 (look/posterWall.ts의 POSTER_WALLS). 오른쪽 벽(놓이는 곳 rightWall)에서는 x가 벽을 따라 앞쪽, y가 책상 윗면에서 잰 높이, 높이는 벽에서 띄운 거리다. 뒤 벽(wall)에도 놓을 수 있다',
+  }),
   fan: deskKind({
     label: '선풍기',
     help: '책상 밑 바닥의 낮은 바닥형 선풍기 (짙은 회색 쇠 받침, 크롬 철망, 은색 날개). 머리는 위로 살짝 젖혔고 날개가 돈다. 방 바닥(놓이는 곳 room)에 놓이고 돌림 0이면 방 쪽(책상 앞)으로 분다',
@@ -209,8 +213,14 @@ export const WALL_KINDS: readonly DeskKind[] = ['ringsPoster', 'heroPoster', 'ai
  */
 export const windowWallSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 20, scale: [0.5, 2] });
 
-/** 책상 소품이 놓이는 곳: 책상 판, 방 바닥, 뒤 벽, 창 벽 */
-export const DESK_SPACES = { desk: deskSpace(), room: roomSpace(), wall: wallSpace(), windowWall: windowWallSpace() };
+/**
+ * 오른쪽 벽 (2026-12-23, 침대 쪽 포스터 무더기부터): 오른쪽 벽(`look/room.ts`의 `ROOM.right`)의 안쪽 면. 자리 x는 벽을 볼 때 오른쪽(판 −y, 앞 벽 쪽),
+ * y는 책상 윗면에서 잰 높이(판 z), 높이는 벽에서 방 쪽으로 띄운 거리, 돌림은 벽 면 안에서 기울인 각이다. 범위 ±30은 오른쪽 벽 전체를 덮는다.
+ */
+export const rightWallSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 30, scale: [0.5, 2] });
+
+/** 책상 소품이 놓이는 곳: 책상 판, 방 바닥, 뒤 벽, 창 벽, 오른쪽 벽 */
+export const DESK_SPACES = { desk: deskSpace(), room: roomSpace(), wall: wallSpace(), windowWall: windowWallSpace(), rightWall: rightWallSpace() };
 
 /** 종류 명세·놓이는 곳 묶음 (`readLayout`·`writeLayout`·`layoutPage`에 넘긴다) */
 export const DESK_REGISTRY = { kinds: DESK_KIND_SPECS, spaces: DESK_SPACES };

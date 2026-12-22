@@ -28,6 +28,7 @@ import { mugNodes, type MugNodes } from './mug';
 import { phoneNodes } from './phone';
 import { plantNode } from './plant';
 import { posterNode } from './poster';
+import { posterWallNode } from './posterWall';
 import { powerStripNode } from './powerStrip';
 import { radioNodes } from './radio';
 import { robotNodes, type RobotNodes } from './robot';
@@ -164,6 +165,8 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
     }
     case 'bed':
       return of(bedNode());
+    case 'posterWall':
+      return of(posterWallNode(id));
     case 'mug': {
       const made = mugNodes();
       return of(made.group, { animate: (frame) => steamFacing(made, frame) });

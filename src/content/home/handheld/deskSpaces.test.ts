@@ -3,7 +3,7 @@ import { Matrix4 } from '../../../lib/math';
 import { ROOM, WINDOW } from './look/room';
 import { spaceMatrix, spotPose, type DeskSpaceName } from './look/deskSpaces';
 
-const SPACES: readonly DeskSpaceName[] = ['desk', 'room', 'wall', 'windowWall'];
+const SPACES: readonly DeskSpaceName[] = ['desk', 'room', 'wall', 'windowWall', 'rightWall'];
 const floorZ = -0.5;
 
 describe('공간 표', () => {
@@ -30,5 +30,12 @@ describe('공간 표', () => {
     expect(side[0]).toBeCloseTo(WINDOW.wallX + 0.1, 12);
     expect(side[1]).toBeCloseTo(-3, 12);
     expect(side[2]).toBeCloseTo(floorZ + 4, 12);
+  });
+
+  it('오른쪽 벽 바탕: 자리 x가 판 −y(앞쪽)이고 높이가 방 쪽(−x)이다', () => {
+    const side = spotPose('rightWall', [3, 5, 0, 1, 0.1], floorZ).position;
+    expect(side[0]).toBeCloseTo(ROOM.right - 0.1, 12);
+    expect(side[1]).toBeCloseTo(-3, 12);
+    expect(side[2]).toBeCloseTo(floorZ + 5, 12);
   });
 });
