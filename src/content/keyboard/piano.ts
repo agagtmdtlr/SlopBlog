@@ -1,11 +1,14 @@
 /**
  * 누르고 있는 건반과 건반이 내려간 정도 (docs/content/keyboard.md). GPU·DOM·오디오에 의존하지 않는다.
- * 누르는 손(마우스·손가락 하나하나·컴퓨터 키)마다 지금 누른 건반을 하나씩 둔다. 같은 건반을 여럿이 눌러도 소리는 한 번 나고,
- * 마지막 손이 뗄 때 멈춘다. 손이 다른 건반으로 미끄러지면 앞 건반을 떼고 새 건반을 누른 것으로 친다 (글리산도).
+ * 누르는 손(마우스·손가락 하나하나·컴퓨터 키)마다 지금 누른 건반을 하나씩 둔다. 같은 건반을 여럿이 눌러도 새로 누른 것은 한 번이고,
+ * 손이 다른 건반으로 미끄러지면 앞 건반을 떼고 새 건반을 누른 것으로 친다 (글리산도). 새로 누른 건반마다 공이 날아간다.
+ * 건반이 내려가는 것은 누를 때가 아니라 공이 맞을 때다 (`strike`): 잠깐 내려갔다가 올라온다.
  */
 
 /** 건반이 내려가고 올라오는 빠르기 (1/초). 클수록 바로 따라간다 */
-export const PRESS_SPEED = 40;
+export const PRESS_SPEED = 45;
+/** 공에 맞은 건반이 내려가 있는 시간 (초) */
+export const STRIKE_SECONDS = 0.12;
 
 export interface NoteChange {
   readonly key: number;
@@ -19,11 +22,19 @@ export class PianoState {
   private readonly count: Uint8Array;
   /** 건반마다 내려간 정도 (0 = 쉼, 1 = 끝까지) */
   readonly depth: Float32Array;
+  /** 건반마다 공에 맞아 내려가 있을 남은 시간 (초) */
+  private readonly struck: Float32Array;
   private changes: NoteChange[] = [];
 
   constructor(readonly keyCount: number) {
     this.count = new Uint8Array(keyCount);
     this.depth = new Float32Array(keyCount);
+    this.struck = new Float32Array(keyCount);
+  }
+
+  /** 공이 `key`에 맞았다: 잠깐 내려간다 */
+  strike(key: number): void {
+    if (key >= 0 && key < this.keyCount) this.struck[key] = STRIKE_SECONDS;
   }
 
   /** `hand`가 지금 `key`를 누른다 (`null`이면 뗐다) */
@@ -61,16 +72,20 @@ export class PianoState {
     return n;
   }
 
-  /** 지난번 이후 소리가 나거나 멈춘 건반. 읽으면 비운다 */
+  /** 지난번 이후 새로 누르거나 뗀 건반. 읽으면 비운다 */
   takeChanges(): NoteChange[] {
     const changes = this.changes;
     this.changes = [];
     return changes;
   }
 
-  /** 건반 높이를 누름 상태 쪽으로 옮긴다 */
+  /** 공에 맞은 건반은 내려가고, 시간이 지나면 올라온다 */
   step(dt: number): void {
     const t = 1 - Math.exp(-PRESS_SPEED * dt);
-    for (let i = 0; i < this.keyCount; i++) this.depth[i] += ((this.count[i] > 0 ? 1 : 0) - this.depth[i]) * t;
+    for (let i = 0; i < this.keyCount; i++) {
+      const target = this.struck[i] > 0 ? 1 : 0;
+      this.struck[i] = Math.max(0, this.struck[i] - dt);
+      this.depth[i] += (target - this.depth[i]) * t;
+    }
   }
 }

@@ -1,105 +1,87 @@
-import { cylinderGeometry, roundedBoxGeometry, type Geometry } from '../../../../lib/geometry';
-import { quatFromAxisAngle, quatRotateVec3, add, sub, type Vec3 } from '../../../../lib/math/math';
+import { roundedBoxGeometry, sphereGeometry, type Geometry } from '../../../../lib/geometry';
+import { QUAT_IDENTITY, type Vec3 } from '../../../../lib/math/math';
 import type { RenderContext } from '../../../../lib/render';
 import { InstanceSet, Material, Mesh, Scene } from '../../../../lib/scene';
 import { installShading, TOON_MATERIAL } from '../../../../lib/shading/wgsl';
-import { BLACK, KEY_BACK_Z, WHITE, keyboardWidth, type KeyInfo } from '../../keys';
+import { ballColor, BALL_COUNT, type BallField } from '../../balls';
+import { FLOOR_Y, WHITE, keyboardWidth, type KeyInfo } from '../../keys';
 import type { PianoState } from '../../piano';
 import { TUNED } from '../../tuning';
 
-/** 건반·몸체 툰 값 (공용 툰 재질 타입 `toon`) */
+/** 건반·받침·공 툰 값 (공용 툰 재질 타입 `toon`) */
 const KEY_TOON = { shadeEdges: [0.5, 0.05], shadeLevels: [1, 0.84, 0.66], rim: 0.25 } as const;
 const BODY_TOON = { shadeEdges: [0.45, 0], shadeLevels: [1, 0.8, 0.6], rim: 0.15 } as const;
+const BALL_TOON = { shadeEdges: [0.45, -0.1], shadeLevels: [1, 0.8, 0.62], rim: 0.45 } as const;
 
-/** 몸체 치수 (흰 건반 폭 1 기준) */
-const CASE = { margin: 0.75, height: 1.1, front: 0.45, top: -0.3 } as const;
-const PANEL = { depth: 2.2, height: 1.5 } as const;
+/** 받침 치수 (흰 건반 폭 1 기준) */
+const BASE = { margin: 0.6, height: 0.6, front: 0.5, back: 0.5 } as const;
 
 type Rgb = readonly [number, number, number];
 
 /**
- * 전자 키보드를 순수 WebGPU 길의 scene 데이터로 둔다 (docs/content/keyboard.md):
- * 흰 건반·검은 건반 인스턴스 묶음 둘(둥근 상자), 몸체·뒤 판·작은 화면·손잡이 메시, 공용 툰 재질 타입 `toon`.
- * 프레임마다 건반이 내려간 정도로 뒤끝을 축 삼아 기울이고, 누른 건반은 빛 색 쪽으로 물들인다.
+ * 계단 건반과 날아오는 공을 순수 WebGPU 길의 scene 데이터로 둔다 (docs/content/keyboard.md):
+ * 흰 건반·검은 건반 기둥 인스턴스 묶음 둘(단위 둥근 상자를 건반 크기로 늘린다), 받침 메시, 공 인스턴스 묶음, 공용 툰 재질 타입 `toon`.
+ * 프레임마다 공에 맞은 건반을 내려 그 건반의 공 색으로 물들이고, 날고 있는 공을 그린다.
  */
 export class KeyboardGpuScene {
   readonly scene = new Scene('keyboard');
   private readonly whites: InstanceSet;
   private readonly blacks: InstanceSet;
-  private readonly materials: { readonly body: Material; readonly panel: Material; readonly screen: Material; readonly knob: Material };
+  private readonly balls: InstanceSet;
+  private readonly body: Material;
   private readonly whiteKeys: readonly KeyInfo[];
   private readonly blackKeys: readonly KeyInfo[];
+  private readonly keyCount: number;
 
   constructor(render: RenderContext, keys: readonly KeyInfo[]) {
     installShading(render);
+    this.keyCount = keys.length;
     this.whiteKeys = keys.filter((k) => !k.black);
     this.blackKeys = keys.filter((k) => k.black);
+    const keyShape = labeled(roundedBoxGeometry({ width: 1, height: 1, depth: 1, radius: 0.04, segments: 2 }), 'keyboard key');
     const keyMaterial = new Material(TOON_MATERIAL.name, KEY_TOON, 'keyboard keys');
-    this.whites = new InstanceSet(
-      labeled(roundedBoxGeometry({ width: WHITE.width, height: WHITE.height, depth: WHITE.length, radius: 0.08, segments: 2 }), 'keyboard white key'),
-      keyMaterial, ['instanceMatrix', 'instanceColor'], this.whiteKeys.length, 'white keys',
-    );
-    this.blacks = new InstanceSet(
-      labeled(roundedBoxGeometry({ width: BLACK.width, height: BLACK.height, depth: BLACK.length, radius: 0.07, segments: 2 }), 'keyboard black key'),
-      keyMaterial, ['instanceMatrix', 'instanceColor'], this.blackKeys.length, 'black keys',
-    );
+    this.whites = new InstanceSet(keyShape, keyMaterial, ['instanceMatrix', 'instanceColor'], this.whiteKeys.length, 'white keys');
+    this.blacks = new InstanceSet(keyShape, keyMaterial, ['instanceMatrix', 'instanceColor'], this.blackKeys.length, 'black keys');
+    const ballShape = labeled(sphereGeometry({ widthSegments: 20, heightSegments: 14 }), 'keyboard ball');
+    this.balls = new InstanceSet(ballShape, new Material(TOON_MATERIAL.name, BALL_TOON, 'keyboard balls'), ['instanceMatrix', 'instanceColor'], BALL_COUNT, 'balls');
 
-    const width = keyboardWidth(keys) + CASE.margin * 2;
-    const front = WHITE.length / 2 + CASE.front;
-    const back = KEY_BACK_Z - PANEL.depth;
-    const body = new Material(TOON_MATERIAL.name, BODY_TOON, 'keyboard body');
-    const panel = new Material(TOON_MATERIAL.name, BODY_TOON, 'keyboard panel');
-    const screen = new Material(TOON_MATERIAL.name, { ...BODY_TOON, rim: 0 }, 'keyboard screen');
-    const knob = new Material(TOON_MATERIAL.name, BODY_TOON, 'keyboard knob');
-    this.materials = { body, panel, screen, knob };
-
-    // 몸체: 건반 밑에 깔린 판. 윗면이 흰 건반 윗면보다 조금 낮다
-    const caseShape = roundedBoxGeometry({ width, height: CASE.height, depth: front - back, radius: 0.25, segments: 3 })
-      .translate(0, CASE.top - CASE.height / 2, (front + back) / 2);
-    // 뒤 판: 건반 뒤에 솟은 조작부
-    const panelShape = roundedBoxGeometry({ width, height: PANEL.height, depth: PANEL.depth, radius: 0.2, segments: 3 })
-      .translate(0, CASE.top + PANEL.height / 2 - 0.2, KEY_BACK_Z - PANEL.depth / 2);
-    const panelTop = CASE.top + PANEL.height - 0.2;
-    const screenShape = roundedBoxGeometry({ width: 3.6, height: 0.08, depth: 1.1, radius: 0.03, segments: 1 })
-      .translate(0, panelTop + 0.02, KEY_BACK_Z - PANEL.depth / 2);
-    const knobs = [-width / 2 + 1.4, -width / 2 + 2.8, width / 2 - 2.8, width / 2 - 1.4].map((x, i) =>
-      labeled(
-        cylinderGeometry({ radiusTop: 0.38, radiusBottom: 0.42, height: 0.36, radialSegments: 24 }).translate(x, panelTop + 0.16, KEY_BACK_Z - PANEL.depth / 2),
-        `keyboard knob ${i}`,
-      ),
-    );
-    this.scene.add(
-      new Mesh(labeled(caseShape, 'keyboard case'), body, 'case'),
-      new Mesh(labeled(panelShape, 'keyboard panel'), panel, 'panel'),
-      new Mesh(labeled(screenShape, 'keyboard screen'), screen, 'screen'),
-      ...knobs.map((shape, i) => new Mesh(shape, knob, `knob ${i}`)),
-      this.whites,
-      this.blacks,
-    );
+    // 받침: 계단 밑에 깔린 판
+    const width = keyboardWidth(keys) + BASE.margin * 2;
+    const front = WHITE.length / 2 + BASE.front;
+    const back = -WHITE.length / 2 - BASE.back;
+    this.body = new Material(TOON_MATERIAL.name, BODY_TOON, 'keyboard base');
+    const baseShape = roundedBoxGeometry({ width, height: BASE.height, depth: front - back, radius: 0.2, segments: 3 })
+      .translate(0, FLOOR_Y - BASE.height / 2 + 0.05, (front + back) / 2);
+    this.scene.add(new Mesh(labeled(baseShape, 'keyboard base'), this.body, 'base'), this.whites, this.blacks, this.balls);
     render.addScene(this.scene);
   }
 
-  /** 이번 프레임의 건반 자세와 색을 쓴다 */
-  sync(piano: PianoState): void {
+  /** 이번 프레임의 건반 자세·색과 공을 쓴다 */
+  sync(piano: PianoState, field: BallField): void {
     const look = TUNED.look;
-    this.materials.body.set('color', look.body);
-    this.materials.panel.set('color', look.panel);
-    this.materials.screen.set('color', look.screen);
-    this.materials.knob.set('color', look.knob);
-    const angle = (look.pressAngle * Math.PI) / 180;
+    const ball = TUNED.ball;
+    this.body.set('color', look.body);
     const place = (set: InstanceSet, keys: readonly KeyInfo[], base: Rgb) => {
       set.setCount(keys.length);
       keys.forEach((key, i) => {
         const depth = piano.depth[key.index];
-        // 뒤끝 아랫선을 축으로 앞이 내려가게 기울인다
-        const rotation = quatFromAxisAngle([1, 0, 0], angle * depth);
-        const pivot: Vec3 = [key.center[0], key.center[1] - key.size[1] / 2, KEY_BACK_Z];
-        const position = add(pivot, quatRotateVec3(rotation, sub(key.center, pivot)));
-        set.setMatrix(i, position, rotation, 1).setColor(i, mix(base, look.pressed, depth * look.pressedMix));
+        const position: Vec3 = [key.center[0], key.center[1] - depth * look.pressDepth, key.center[2]];
+        const tint = ballColor(key.index, this.keyCount, ball.color, ball.rainbow);
+        set.setMatrix(i, position, QUAT_IDENTITY, key.size).setColor(i, mix(base, tint, depth * look.pressedMix));
       });
     };
     place(this.whites, this.whiteKeys, look.white as Rgb);
     place(this.blacks, this.blackKeys, look.black as Rgb);
+    let count = 0;
+    for (const b of field.balls) if (b.active) count++;
+    const balls = this.balls.setCount(count);
+    let at = 0;
+    for (const b of field.balls) {
+      if (!b.active) continue;
+      const { position, size } = field.pose(b);
+      balls.setMatrix(at, position, QUAT_IDENTITY, ball.radius * size).setColor(at, b.color);
+      at++;
+    }
   }
 }
 

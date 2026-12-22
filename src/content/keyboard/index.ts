@@ -5,7 +5,8 @@ import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import { OrbitCamera } from '../../lib/camera/orbitCamera';
 import { normalize, type Vec3 } from '../../lib/math/math';
-import { KEY_CODES, KEY_COUNT, keyAtRay, keyboardWidth, keyLayout, LOWEST_NOTE, WHITE, type KeyInfo } from './keys';
+import { ballColor, BallField } from './balls';
+import { KEY_CODES, KEY_COUNT, keyAtRay, keyboardWidth, keyLayout, LOWEST_NOTE, STEP, WHITE, type KeyInfo } from './keys';
 import { KeyPointers } from './keyPointers';
 import { PianoState } from './piano';
 import { PianoSynth } from './synth';
@@ -16,7 +17,7 @@ import type { KeyboardGpuScene } from './graphics/gpu/keyboardGpuScene';
 let gpuGraphics: typeof import('./graphics/gpu/keyboardGpuScene') | null = null;
 
 const SCREEN_TEXT: PlayScreenText = {
-  ready: ['건반', '눌러서 소리를 내 보세요.', '시작하기'],
+  ready: ['건반', '건반을 누르면 공이 날아와 소리를 냅니다.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 칩니다.', '계속하기'],
   over: ['끝났습니다', '버튼을 누르면 처음부터 다시 합니다.', '다시 하기'],
 };
@@ -27,17 +28,19 @@ const CONTROLS: readonly ControlHint[] = [
   [['Esc'], '일시 정지'],
 ];
 
-/** 카메라가 보는 곳: 건반 가운데에서 조금 뒤 */
-const TARGET: Vec3 = [0, -0.2, -0.4];
+/** 카메라가 보는 곳: 계단 가운데 높이 */
+const TARGET: Vec3 = [0, (7 * STEP) / 2, -0.4];
+/** 공이 출발하는 곳: 건반 줄 끝에서 화면 밖으로 이만큼, 맞을 자리보다 이만큼 위·앞 */
+const LAUNCH = { out: 7, up: 2.5, forward: 2.5 } as const;
 /** 화면 가장자리와 건반 줄 사이 여유 (흰 건반 폭 단위) */
 const FIT_MARGIN = 1.4;
 const NEAR = 0.5;
 const FAR = 120;
 
 /**
- * 두 옥타브 전자 키보드를 눌러 소리를 내는 콘텐츠 (docs/content/keyboard.md).
- * 마우스·손가락(여러 개)·컴퓨터 키로 건반을 누르면 건반이 눌려 내려가고 Web Audio 전자 피아노 소리가 난다.
- * 카메라는 건반을 비스듬히 내려다보며, 화면 비율에 맞춰 건반 줄 전체가 들어오게 거리를 정한다.
+ * 계단처럼 쌓인 두 옥타브 건반을 눌러 소리를 내는 콘텐츠 (docs/content/keyboard.md, 계단·공은 2026-12-23 사용자 요청).
+ * 마우스·손가락(여러 개)·컴퓨터 키로 건반을 누르면 화면 옆에서 공이 날아와, 그 건반에 맞는 순간 건반이 내려가고 Web Audio 전자 피아노 소리가 난다.
+ * 카메라는 계단을 비스듬히 내려다보며, 화면 비율에 맞춰 건반 줄 전체가 들어오게 거리를 정한다.
  */
 export const keyboardContent: ContentDefinition = {
   id: 'keyboard',
@@ -58,7 +61,7 @@ export function fitKeyboardCamera(camera: OrbitCamera, keys: readonly KeyInfo[],
   const e = TUNED.environment;
   const half = Math.tan((e.fovDegrees * Math.PI) / 360);
   const halfWidth = keyboardWidth(keys) / 2 + FIT_MARGIN;
-  const halfDepth = WHITE.length / 2 + FIT_MARGIN * 2;
+  const halfDepth = Math.max(WHITE.length / 2, (keyboardWidth(keys) * STEP) / 2 + 1) + FIT_MARGIN * 2;
   camera.pitch = (e.pitchDegrees * Math.PI) / 180;
   camera.distance = Math.max(halfWidth / (half * aspect), halfDepth / half) * 1.08;
 }
@@ -81,6 +84,7 @@ export function keyboardView(camera: OrbitCamera): FrameView {
 class KeyboardContent implements ContentInstance {
   private readonly keys = keyLayout();
   private readonly piano = new PianoState(KEY_COUNT);
+  private readonly field = new BallField();
   private readonly synth = new PianoSynth(() => TUNED.sound);
   private readonly pointers: KeyPointers;
   private readonly input: Input;
@@ -109,6 +113,7 @@ class KeyboardContent implements ContentInstance {
     this.debug = {
       camera: this.camera,
       piano: this.piano,
+      balls: this.field,
       synth: this.synth,
       keys: this.keys,
       lowestNote: LOWEST_NOTE,
@@ -132,6 +137,10 @@ class KeyboardContent implements ContentInstance {
   }
 
   fixedStep(dt: number): void {
+    for (const key of this.field.step(dt)) {
+      this.piano.strike(key);
+      this.synth.noteOn(this.keys[key].note);
+    }
     this.piano.step(dt);
   }
 
@@ -140,7 +149,7 @@ class KeyboardContent implements ContentInstance {
   }
 
   render(): FrameView {
-    this.scene.sync(this.piano);
+    this.scene.sync(this.piano, this.field);
     return keyboardView(this.camera);
   }
 
@@ -153,12 +162,18 @@ class KeyboardContent implements ContentInstance {
     return this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
   }
 
+  /** 새로 누른 건반마다 공을 던진다. 낮은 쪽 반은 왼쪽 화면 밖에서, 높은 쪽 반은 오른쪽에서 날아온다 */
   private playChanges(): void {
-    for (const { key, down } of this.piano.takeChanges()) {
-      const note = this.keys[key].note;
-      if (down) this.synth.noteOn(note);
-      else this.synth.noteOff(note);
-    }
+    for (const { key, down } of this.piano.takeChanges()) if (down) this.launch(key);
+  }
+
+  private launch(index: number): void {
+    const key = this.keys[index];
+    const [x, y, z] = key.hit;
+    const side = index < KEY_COUNT / 2 ? -1 : 1;
+    const edge = keyboardWidth(this.keys) / 2 + LAUNCH.out;
+    const ball = TUNED.ball;
+    this.field.launch(index, [side * edge, y + LAUNCH.up, z + LAUNCH.forward], [x, y + ball.radius, z], ballColor(index, KEY_COUNT, ball.color, ball.rainbow));
   }
 
   private releaseAll(): void {

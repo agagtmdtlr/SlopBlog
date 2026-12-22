@@ -2,7 +2,9 @@ import type { Vec3 } from '../../lib/math/math';
 
 /**
  * 건반 배치와 음 (docs/content/keyboard.md). 흰 건반 폭이 길이 1이다. GPU·DOM·오디오에 의존하지 않는다.
- * x는 왼쪽(낮은 음)에서 오른쪽, y는 위, z는 앞(연주자 쪽)이다. 흰 건반 윗면이 y = 0이다.
+ * x는 왼쪽(낮은 음)에서 오른쪽, y는 위, z는 앞(연주자 쪽)이다.
+ * 건반은 계단처럼 쌓인다 (2026-12-23 사용자 요청): 흰 건반은 바닥(`FLOOR_Y`)에서 솟은 기둥이고, 오른쪽(높은 음)으로 한 칸마다 `STEP`씩 높아진다.
+ * 맨 왼쪽 흰 건반 윗면이 y = 0이다. 검은 건반은 양옆 흰 건반 사이에 걸쳐, 높은 쪽 윗면보다 솟는다.
  */
 
 /** 가장 낮은 건반 (MIDI 60 = 가운데 도 C4) */
@@ -10,8 +12,14 @@ export const LOWEST_NOTE = 60;
 /** 두 옥타브와 위 도까지: C4~C6 */
 export const KEY_COUNT = 25;
 
-export const WHITE = { width: 0.94, height: 0.7, length: 6 } as const;
-export const BLACK = { width: 0.56, height: 0.7, length: 3.9, raise: 0.45 } as const;
+export const WHITE = { width: 0.94, length: 6 } as const;
+export const BLACK = { width: 0.56, length: 3.9, raise: 0.4 } as const;
+/** 계단 한 칸의 높이 (흰 건반 하나마다) */
+export const STEP = 0.32;
+/** 건반 기둥의 바닥 높이 */
+export const FLOOR_Y = -0.9;
+/** 흰 건반에서 공이 맞는 곳 (검은 건반이 덮지 않는 앞쪽) */
+const WHITE_HIT_Z = 1.6;
 /** 건반 뒤끝 (눌릴 때 이 선을 축으로 기운다) */
 export const KEY_BACK_Z = -WHITE.length / 2;
 
@@ -26,6 +34,8 @@ export interface KeyInfo {
   readonly center: Vec3;
   /** 상자 크기 (x 폭, y 높이, z 길이) */
   readonly size: Vec3;
+  /** 공이 와서 맞는 윗면의 자리 */
+  readonly hit: Vec3;
 }
 
 /** 음 번호 → 진동수 (A4 = 440Hz, 평균율) */
@@ -43,13 +53,23 @@ export function keyLayout(lowest = LOWEST_NOTE, count = KEY_COUNT): KeyInfo[] {
     const note = lowest + i;
     const offset = BLACK_OFFSET[note % 12];
     if (offset === null) {
-      keys.push({ index: i, note, black: false, center: [left + white, -WHITE.height / 2, 0], size: [WHITE.width, WHITE.height, WHITE.length] });
+      const top = white * STEP;
+      const x = left + white;
+      keys.push({
+        index: i, note, black: false,
+        center: [x, (top + FLOOR_Y) / 2, 0], size: [WHITE.width, top - FLOOR_Y, WHITE.length], hit: [x, top, WHITE_HIT_Z],
+      });
       white++;
     } else {
-      // 바로 앞 흰 건반과 다음 흰 건반의 경계 (white - 0.5)
+      // 바로 앞 흰 건반과 다음 흰 건반의 경계 (white - 0.5). 낮은 쪽 윗면 조금 아래에서 높은 쪽 윗면 위로 솟는다
       const x = left + white - 0.5 + offset;
-      const y = BLACK.raise - BLACK.height / 2;
-      keys.push({ index: i, note, black: true, center: [x, y, KEY_BACK_Z + BLACK.length / 2], size: [BLACK.width, BLACK.height, BLACK.length] });
+      const top = white * STEP + BLACK.raise;
+      const bottom = (white - 1) * STEP - 0.05;
+      const z = KEY_BACK_Z + BLACK.length / 2;
+      keys.push({
+        index: i, note, black: true,
+        center: [x, (top + bottom) / 2, z], size: [BLACK.width, top - bottom, BLACK.length], hit: [x, top, z],
+      });
     }
   }
   return keys;

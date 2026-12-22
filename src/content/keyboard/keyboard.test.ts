@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mat4LookAt, mat4Multiply, mat4Perspective, mat4TransformPoint } from '../../lib/math/math';
 import { fitKeyboardCamera, keyboardCamera } from '.';
-import { KEY_CODES, KEY_COUNT, isBlack, keyAtRay, keyLayout, keyboardWidth, noteFrequency } from './keys';
+import { BALL_COUNT, ballColor, BallField, FADE_SECONDS, flightPosition, FLIGHT_SECONDS, launchVelocity } from './balls';
+import { KEY_CODES, KEY_COUNT, isBlack, keyAtRay, keyLayout, keyboardWidth, noteFrequency, STEP } from './keys';
 import { PianoState } from './piano';
 import { KEYBOARD_TUNING, TUNED } from './tuning';
 
@@ -89,15 +90,55 @@ describe('전자 키보드', () => {
     expect(piano.takeChanges()).toEqual([{ key: 2, down: false }]);
   });
 
-  it('누른 건반은 내려가고 떼면 올라온다', () => {
+  it('누르기만 해서는 건반이 내려가지 않고, 공에 맞으면 잠깐 내려갔다 올라온다', () => {
     const piano = new PianoState(KEY_COUNT);
     piano.set('a', 5);
-    for (let i = 0; i < 30; i++) piano.step(1 / 120);
-    expect(piano.depth[5]).toBeGreaterThan(0.99);
+    for (let i = 0; i < 12; i++) piano.step(1 / 120);
+    expect(piano.depth[5]).toBe(0);
+    piano.strike(5);
+    for (let i = 0; i < 12; i++) piano.step(1 / 120);
+    expect(piano.depth[5]).toBeGreaterThan(0.95);
     expect(piano.depth[4]).toBe(0);
-    piano.releaseAll();
-    for (let i = 0; i < 30; i++) piano.step(1 / 120);
-    expect(piano.depth[5]).toBeLessThan(0.01);
-    expect(piano.downCount).toBe(0);
+    for (let i = 0; i < 60; i++) piano.step(1 / 120);
+    expect(piano.depth[5]).toBeLessThan(0.02);
+  });
+
+  it('계단: 흰 건반은 오른쪽으로 한 칸씩 높아지고, 검은 건반은 양옆보다 솟는다', () => {
+    const whites = keys.filter((k) => !k.black);
+    for (let i = 1; i < whites.length; i++) expect(whites[i].hit[1] - whites[i - 1].hit[1]).toBeCloseTo(STEP, 9);
+    for (const key of keys.filter((k) => k.black)) {
+      const neighbors = whites.filter((w) => Math.abs(w.center[0] - key.center[0]) < 1);
+      expect(neighbors).toHaveLength(2);
+      for (const w of neighbors) expect(key.hit[1]).toBeGreaterThan(w.hit[1]);
+    }
+  });
+
+  it('던진 공은 정해진 시간 뒤 맞힐 자리에 닿고, 그때 한 번만 맞았다고 알린다', () => {
+    const field = new BallField();
+    const from: [number, number, number] = [-15, 4, 4];
+    const to: [number, number, number] = [-3, 1, 1.6];
+    expect(flightPosition(from, launchVelocity(from, to), FLIGHT_SECONDS).every((v, i) => Math.abs(v - to[i]) < 1e-9)).toBe(true);
+    field.launch(7, from, to, [1, 1, 1]);
+    const hits: number[] = [];
+    let steps = 0;
+    while (field.activeCount > 0 && steps < 1000) {
+      hits.push(...field.step(1 / 120));
+      steps++;
+    }
+    expect(hits).toEqual([7]);
+    // 날기 + 사라지기 시간 안에 끝난다
+    expect(steps / 120).toBeLessThan(FLIGHT_SECONDS + FADE_SECONDS + 0.02);
+  });
+
+  it('공이 모자라면 가장 오래된 공을 다시 쓴다', () => {
+    const field = new BallField();
+    for (let i = 0; i < BALL_COUNT; i++) field.launch(i % KEY_COUNT, [0, 5, 5], [0, 0, 0], [1, 1, 1]);
+    expect(field.activeCount).toBe(BALL_COUNT);
+    expect(field.launch(3, [0, 5, 5], [0, 0, 0], [1, 1, 1])).toBe(0);
+  });
+
+  it('공 색은 무지개 세기 0이면 바탕색, 음마다 다르다', () => {
+    expect(ballColor(4, KEY_COUNT, [0.2, 0.3, 0.4], 0)).toEqual([0.2, 0.3, 0.4]);
+    expect(ballColor(0, KEY_COUNT, [1, 1, 1], 1)).not.toEqual(ballColor(24, KEY_COUNT, [1, 1, 1], 1));
   });
 });
