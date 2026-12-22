@@ -47,12 +47,24 @@ export class GpuDevice implements GpuBackend {
     return new GpuDevice(canvas, device, context, navigator.gpu.getPreferredCanvasFormat(), options);
   }
 
+  /**
+   * 같은 장치로 다른 캔버스에 그린다 (편집기 추상화 보기의 작업 화면과 비율 띠 칸들, docs/tools/abstractView.md). 장치를 잃으면 함께 잃는다.
+   * 돌려받은 것의 `destroy`는 그 캔버스 설정만 풀고 장치는 놓지 않는다
+   */
+  alongside(canvas: HTMLCanvasElement): GpuDevice {
+    const context = canvas.getContext('webgpu') as unknown as GPUCanvasContext | null;
+    if (!context) throw new Error('캔버스에서 WebGPU 컨텍스트를 얻지 못했습니다');
+    return new GpuDevice(canvas, this.device, context, this.format, {}, false);
+  }
+
   private constructor(
     readonly canvas: HTMLCanvasElement,
     readonly device: GPUDevice,
     private readonly context: GPUCanvasContext,
     format: GPUTextureFormat,
     options: GpuDeviceOptions,
+    /** 장치를 이것이 얻었나 (`alongside`로 빌린 것은 `destroy`가 장치를 놓지 않는다) */
+    private readonly ownsDevice = true,
   ) {
     this.format = format;
     const srgb = srgbVariant(format);
@@ -67,7 +79,7 @@ export class GpuDevice implements GpuBackend {
       const message = info.message || '이유를 알 수 없음';
       for (const listener of [...this.lostListeners]) listener(message);
     });
-    device.onuncapturederror = (event) => console.error(`WebGPU 오류: ${event.error.message}`);
+    if (ownsDevice) device.onuncapturederror = (event) => console.error(`WebGPU 오류: ${event.error.message}`);
   }
 
   /** 장치를 잃으면 부른다 (드라이버 재시작 따위, `destroy`로 놓은 것은 빼고). 돌려받은 함수로 그만 듣는다 */
@@ -112,6 +124,6 @@ export class GpuDevice implements GpuBackend {
 
   destroy(): void {
     this.context.unconfigure();
-    this.device.destroy();
+    if (this.ownsDevice) this.device.destroy();
   }
 }

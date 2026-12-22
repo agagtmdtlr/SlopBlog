@@ -37,22 +37,22 @@
 |---|---|
 | `src/layout/index.ts` | 편집기에 넘기는 화면 (`abstractScreenOf`): 처음 켤 때 장면과 단추 줄을 만들고 `show`·`hide`로 켜고 끈다 |
 | `src/layout/contents.ts` | 이름 → 등록부 `objects.ts` 불러오기 (`LAYOUT_CONTENTS`) |
-| `src/layout/graphics/layoutView.ts` | 작업 화면·비율 띠 렌더러(`WebGPURenderer`, 광선 고르기 `RayPicker`), 안내선 겹판, 평면도, 편집 장면 올리기(`setActive`), 카메라 개체의 편집 대상(`RIG_IDS`) |
+| `src/layout/graphics/layoutView.ts` | 작업 화면·비율 띠 그리기(gpu 길 render 층 `RenderContext`, 캔버스마다 하나이고 GPU 장치는 함께 쓴다 `GpuDevice.alongside`, 광선 고르기 `ScenePicker`), 안내선 겹판, 평면도, 편집 장면 올리기(`setActive`), 카메라 개체의 편집 대상(`RIG_IDS`) |
 | `src/layout/graphics/cameraRig.ts` | 카메라 개체 모양 (몸체·절두체·겨누는 곳)과 경계 상자 |
 | `src/layout/frames.ts` | 비율 틀 놓기, 안내선, 클립 → 틀 픽셀, 평면도 카메라 (three.js 없음) |
 | `src/layout/layout.css` | 화면 배치 (`<html>`의 `is-abstract`일 때만 보인다) |
-| `src/content/home/handheld/graphics/objects.ts` | 메인 페이지 등록부: 가벼운 장면, 구도, 튜닝 따라가기. `ready()`가 재질을 TSL판으로 정한다 |
+| `src/content/home/handheld/graphics/objects.ts` | 메인 페이지 등록부: 가벼운 장면(scene 노드 `look/deskNodes.ts`, 모델은 `gpu/homeModels.ts`), 구도, 튜닝 따라가기 (`look/deskEditing.ts`) |
 | `src/content/home/handheld/graphics/deskScene.ts` | 책상 장면 (게임기 보기와 추상화 보기가 함께 쓴다) |
 
 **잇는 법:** `main.ts`가 개발 서버에서만 편집기와 이 폴더를 함께 불러 `installEditor(id, { abstract })`로 넘긴다. 편집기는 이 폴더를 모르고 `AbstractScreen`(`show`·`hide`)만 안다.
 
 **덮는 장면:** 켜져 있는 동안 편집 장면을 `cover: true`로 올린다. `findEditScene`은 덮은 장면을 먼저 돌려주고, 내리면 콘텐츠 장면이 돌아온다. 콘텐츠는 `isContentCovered(id)`인 동안 그리지 않는다 (`handheldView.ts`의 `hidden`).
 
-**등록부 (`objects.ts`):** 콘텐츠마다 하나, 추상화 보기는 콘텐츠 중 이 파일만 가져온다 (L7). `LAYOUT_CONTENT`(튜닝·편집 장면 id), `LAYOUT_LABEL`(이름), `ready()`, `createLayoutScene()`(장면 `LayoutSceneView`: 뿌리, 편집 대상, 콘텐츠 카메라 `frame()`, 값 넣기 `setFrame`·`setCamera`, 숫자 페이지 `cameraPage`, 안내선 ✕ 자리 `focus()`, 평면도 `plan()`, `resize`, `follow`, `dispose`)을 낸다.
+**등록부 (`objects.ts`):** 콘텐츠마다 하나, 추상화 보기는 콘텐츠 중 이 파일만 가져온다 (L7). `LAYOUT_CONTENT`(튜닝·편집 장면 id), `LAYOUT_LABEL`(이름), `ready()`, `createLayoutScene()`(장면 `LayoutSceneView`: 뿌리, 편집 대상, 콘텐츠 카메라 `frame()`, 값 넣기 `setFrame`·`setCamera`, 숫자 페이지 `cameraPage`, 안내선 ✕ 자리 `focus()`, 평면도 `plan()`, `follow`, `dispose`)을 낸다. 뿌리와 고르기 대상은 scene 노드다 (WebGPU 포팅 단계 7부터, three.js 없음).
 
-**가벼운 그리기:** 빛·그림자·후처리·텍스처 없이 `MeshToonMaterial` 단색과 공용 외곽선으로 그린다. 소품은 색을 서로 달리하고, 게임기·시계 같은 기준 모양은 회색, 책상은 옅은 베이지, 방은 옅은 회색이다. 재질 슬롯을 바꿔도 이 그림에는 보이지 않는다. 장면은 게임기 보기와 같은 함수(`createDeskScene`)라 자리·모양이 같다.
+**가벼운 그리기:** 빛·그림자·후처리·텍스처 없이 공용 툰(`toon`) 단색과 공용 외곽선(`outline`, 1.5픽셀)으로 그린다. 소품은 색을 서로 달리하고, 게임기·시계 같은 기준 모양은 회색, 책상은 옅은 베이지, 방은 옅은 회색이다. 재질 슬롯을 바꿔도 이 그림에는 보이지 않는다. 장면은 게임기 보기의 gpu 길과 같은 함수(`deskSceneNodes`)라 자리·모양이 같다. 고르기·편집 대상·배치 따라가기도 gpu 길 게임기 보기와 같은 `deskEditing`이다.
 
-**숨기는 것:** `userData.layoutHidden`인 메시(머그 김, 얼음, 물컵 그늘, 모니터 빛 번짐, 평면도를 가리는 앞·오른쪽 벽과 천장, 창밖)와 빛을 더하기만 하는 판(`AdditiveBlending`). 칠하면 얇은 효과 판이 단색 판이 되어 책상을 덮는다. 새 효과 판을 더하면 이 표시를 단다.
+**숨기는 것:** `userData.layoutHidden`인 메시(머그 김, 얼음, 물컵 그늘, 모니터 빛 번짐, 평면도를 가리는 앞·오른쪽 벽과 천장, 창밖)와 빛을 더하기만 하는 판(`homeUnlit`의 `blending: 'additive'`). 칠하면 얇은 효과 판이 단색 판이 되어 책상을 덮는다. 새 효과 판을 더하면 이 표시를 단다.
 
 테스트: `src/layout/frames.test.ts`, `src/lib/editable/editable.test.ts`(덮는 장면), `src/lib/editable/rig.test.ts`(카메라 개체 끌기 계산), `src/editor/state.test.ts`(주소), `src/lib/tuning/tuning.test.ts`(따로 두는 파일 몫), `src/layers.test.ts`.
 
@@ -66,7 +66,7 @@
 
 ## 함정·한계
 
-- 추상화 보기(`src/layout/`)는 `lib/`와 콘텐츠 등록부(`…/objects.ts`)만 가져오고, `main.ts`만 이 폴더를 가져온다. three.js는 `src/layout/graphics/`에서만.
+- 추상화 보기(`src/layout/`)는 `lib/`와 콘텐츠 등록부(`…/objects.ts`)만 가져오고, `main.ts`만 이 폴더를 가져온다. 단계 7부터 three.js를 가져오지 않는다.
 - 한 번 만든 장면은 버리지 않고 숨긴다. 책상 그림·재질 일부를 모듈에서 실제 화면과 나눠 쓰므로 `dispose`하면 실제 화면이 깨진다. 처음 켤 때만 장면을 짓느라 잠깐 걸리고, 편집하는 동안 메모리를 더 쓴다 (개발 서버에서만).
 - 꺼져 있는 동안에도 등록부의 `follow`는 값을 따라간다. 그래픽스에서 옮긴 자리가 켜는 순간 맞아 있게 하려는 것이다.
 - 끄는 동안 `pointermove`마다 튜닝 값이 바뀌고 `follow`가 그 자리에서(동기로) 돈다. 메인 페이지는 잡지·게임기·디스크를 옮기면 디스크 무더기를 다시 쌓으므로(`look/discPile.ts`의 `dropPile`) 그 계산이 한 번에 몇 ms를 넘으면 소품이 손보다 늦게 따라온다. 추상화를 한 번 켠 뒤에는 두 장면이 함께 따라가는데, 가장 무거운 잡지 끌기가 이벤트당 추상화 3.0ms·그래픽스 2.5ms(가운데값)다 (2026-12-15). 무거운 계산을 `follow`에 더하면 같은 끌기로 다시 잰다 ([editor.md](editor.md) "함정·한계").
