@@ -1,9 +1,9 @@
-// PR 보기 원클릭 실행기: npm run demo -- [PR 번호] [--edit] [--no-open] (바로가기 `GameBlog PR 보기`가 이것을 부른다)
+// PR 보기 원클릭 실행기: npm run demo -- [PR 번호] [--edit] [--tab] [--no-open] (바로가기 `GameBlog PR 보기`가 이것을 부른다)
 // (docs/dev/environments.md "PR 보기")
 // 묻지 않고 가장 최근에 바뀐 열린 PR을 배포본과 같은 빌드로 띄워 브라우저로 연다. 빌드라서 편집기가 없다.
 // 원래 폴더도 작업 워크트리도 건드리지 않는다: PR 커밋을 전용 폴더(`<원래 폴더>-demo`, 브랜치 없는 워크트리)에 꺼내 거기서 빌드한다.
 // 떠 있는 동안 창에서 번호로 다른 PR로 바꾸고, Enter로 최신 커밋을 다시 받는다. 창을 닫으면 서버가 꺼진다.
-// 편집기 보기(`--edit`, 창에서 E): 빌드 대신 같은 폴더에서 개발 서버를 띄워 편집기로 연다 (2026-12-21 사용자 요청).
+// 편집기 보기(`--edit`, 창에서 E): 빌드 대신 같은 폴더에서 개발 서버를 띄워 편집기를 전용 창으로 연다 (2026-12-21 사용자 요청. `--tab`이면 평소 브라우저로).
 // 원래 폴더를 PR 브랜치로 바꾸지 않고 PR을 편집기로 본다. 그 폴더에서 저장한 값은 다음 PR을 열 때 덮이고, main에 반영도 없다.
 // 포크에서 온 PR은 열지 않는다: 빌드가 그 PR의 코드를 이 PC에서 돌린다.
 import { spawn, spawnSync } from 'node:child_process';
@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ghJson, runGh } from '../git/pr.mjs';
 import { git, isAlive, readJson, tryGit, writeJson } from '../git/state.mjs';
 import { TaskError, context, portInUse, syncModules } from '../git/task.mjs';
-import { openBrowser, waitForPort } from './edit.mjs';
+import { openBrowser, openEditor, waitForPort } from './edit.mjs';
 import { waitEnter } from './menu.mjs';
 
 /** 바로가기 이름 (파일 이름은 `<이름>.lnk`) */
@@ -30,14 +30,15 @@ const fail = (message) => {
   throw new DemoError(message);
 };
 
-/** 명령 인자: { number, open, edit }. 번호를 안 주면 null (가장 최근 PR). `edit`이면 빌드 대신 편집기로 연다 */
+/** 명령 인자: { number, open, edit, tab }. 번호를 안 주면 null (가장 최근 PR). `edit`이면 빌드 대신 편집기로 연다 */
 export function parseDemoArgs(argv) {
-  const options = { number: null, open: true, edit: false };
+  const options = { number: null, open: true, edit: false, tab: false };
   for (const arg of argv) {
     if (arg === '--no-open') options.open = false;
     else if (arg === '--edit') options.edit = true;
+    else if (arg === '--tab') options.tab = true;
     else if (/^#?\d+$/.test(arg)) options.number = Number(arg.replace('#', ''));
-    else fail(`모르는 인자: ${arg}. 사용법: npm run demo -- [PR 번호] [--edit] [--no-open]`);
+    else fail(`모르는 인자: ${arg}. 사용법: npm run demo -- [PR 번호] [--edit] [--tab] [--no-open]`);
   }
   return options;
 }
@@ -152,11 +153,13 @@ export async function demo({ argv = [], log = console.log } = {}) {
   const options = parseDemoArgs(argv);
   const { mainRoot, dir } = context(resolve(dirname(fileURLToPath(import.meta.url))));
   const recordPath = join(dir, 'demo.json');
+  // 편집기 보기는 전용 창, 빌드 보기는 평소 브라우저
+  const openPage = (url, editing) => (editing ? openEditor(url, { tab: options.tab, log }) : openBrowser(url));
 
   const open = readJson(recordPath, null);
   if (open?.kind === 'pr' && isAlive(open.pid)) {
     log(`이미 열린 PR 보기 창이 있어 그 화면을 엽니다: #${open.number}. 다른 PR·최신 커밋·편집기 보기(E)는 그 창에서 바꿉니다`);
-    if (options.open) openBrowser(open.url);
+    if (options.open) openPage(open.url, open.edit);
     return;
   }
   // 빌드 보기 창(kind 'local')은 4173만 쓴다. 편집기 보기는 다른 포트라 함께 떠도 되지만 기록 파일은 하나라 그 창을 먼저 닫게 한다
@@ -204,7 +207,7 @@ export async function demo({ argv = [], log = console.log } = {}) {
     writeJson(recordPath, { kind: 'pr', pid: process.pid, number: pr.number, url, edit });
     const others = choices.filter((other) => other.number !== pr.number);
     if (others.length > 0) log(`\n다른 PR:\n${others.map((other) => `  ${prLine(other)}`).join('\n')}`);
-    if (options.open) openBrowser(url);
+    if (options.open) openPage(url, edit);
   };
   const help = () =>
     log(`\nEnter: 최신 커밋 다시 받기 · PR 번호 + Enter: 그 PR로 바꾸기 · E + Enter: ${edit ? '빌드 보기로' : '편집기 보기로'} · 창 닫기: 끝`);

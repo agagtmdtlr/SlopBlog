@@ -15,9 +15,9 @@ describe('PR 보기 원클릭 실행기', () => {
   });
 
   it('인자는 PR 번호, --edit, --no-open만 받는다', () => {
-    expect(parseDemoArgs([])).toEqual({ number: null, open: true, edit: false });
-    expect(parseDemoArgs(['#188', '--no-open'])).toEqual({ number: 188, open: false, edit: false });
-    expect(parseDemoArgs(['238', '--edit'])).toEqual({ number: 238, open: true, edit: true });
+    expect(parseDemoArgs([])).toEqual({ number: null, open: true, edit: false, tab: false });
+    expect(parseDemoArgs(['#188', '--no-open'])).toEqual({ number: 188, open: false, edit: false, tab: false });
+    expect(parseDemoArgs(['238', '--edit'])).toEqual({ number: 238, open: true, edit: true, tab: false });
     expect(() => parseDemoArgs(['meadow'])).toThrow(DemoError);
   });
 

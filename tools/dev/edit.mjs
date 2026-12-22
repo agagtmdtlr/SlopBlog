@@ -1,7 +1,7 @@
-// 편집 환경 한 줄 실행기: npm run edit -- [콘텐츠] [--mode objects|sculpt] [--topic <주제>] [--no-open]
+// 편집 환경 한 줄 실행기: npm run edit -- [콘텐츠] [--mode objects|sculpt] [--topic <주제>] [--tab] [--no-open]
 // (docs/tools/editor.md "실행하기", docs/dev/environments.md)
 // 콘텐츠를 주지 않고 터미널에서 돌리면 번호 메뉴(`menu.mjs`)로 콘텐츠를 고른다.
-// 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 콘텐츠 편집기 주소(`?content=<id>&edit`)를 브라우저로 연다.
+// 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 콘텐츠 편집기 주소(`?content=<id>&edit`)를 전용 창으로 연다 (`appWindow.mjs`, `--tab`이면 평소 브라우저의 탭으로).
 // 셰이더·재질과 자리·카메라를 그 편집기 하나에서 고친다 (2026-12-15 배치 앱을 합침, docs/tools/abstractView.md).
 //   - 원래 폴더에서(기본): 원래 폴더 서버(포트 25173). 값 파일을 저장하고 편집기의 "main에 반영"으로 바로 반영한다 (M22).
 //   - 작업 워크트리에서: 미리 보기 자리(포트 25180)를 받아 그 워크트리의 서버를 띄운다. 저장은 그 워크트리 파일에, 반영은 커밋 뒤 task:pr.
@@ -16,6 +16,7 @@ import { pathToFileURL } from 'node:url';
 import { findPr, runGh } from '../git/pr.mjs';
 import { TaskError, context, mainServerPort, portInUse, startTask } from '../git/task.mjs';
 import { BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, claimPreview, releasePreview, touchPreview, worktreesHome } from '../git/state.mjs';
+import { openAppWindow } from './appWindow.mjs';
 import { askChoice, contentChoices } from './menu.mjs';
 import { ensureModules } from './modules.mjs';
 import { catchUpView, followBranch, resumeSync } from './resume.mjs';
@@ -34,12 +35,13 @@ const fail = (message) => {
 /** 편집기를 열 때 고를 수 있는 탭 (`&mode=`, src/editor/state.ts) */
 export const EDIT_MODES = ['objects', 'sculpt'];
 
-/** 명령 인자: { id, topic, open, mode }. 콘텐츠를 안 주면 id는 null (메뉴로 고르거나 메인 페이지). `mode`는 처음 열 편집기 탭 */
+/** 명령 인자: { id, topic, open, mode, tab }. 콘텐츠를 안 주면 id는 null (메뉴로 고르거나 메인 페이지). `mode`는 처음 열 편집기 탭, `tab`이면 전용 창 대신 평소 브라우저 */
 export function parseArgs(argv) {
-  const options = { id: null, topic: null, open: true, mode: null };
+  const options = { id: null, topic: null, open: true, mode: null, tab: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--no-open') options.open = false;
+    else if (arg === '--tab') options.tab = true;
     else if (arg === '--mode') {
       options.mode = argv[++i] ?? fail(`--mode 뒤에 탭을 씁니다 (${EDIT_MODES.join(', ')})`);
       if (!EDIT_MODES.includes(options.mode)) fail(`모르는 탭: ${options.mode}. 고를 수 있는 탭: ${EDIT_MODES.join(', ')}`);
@@ -103,6 +105,9 @@ export function openBrowser(url) {
         : ['xdg-open', [url]];
   spawn(command, args, { stdio: 'ignore', detached: true }).unref();
 }
+
+/** 편집기 주소를 전용 창으로 연다. `tab`이면 평소 브라우저로 */
+export const openEditor = (url, { tab = false, log } = {}) => (tab ? openBrowser(url) : openAppWindow(url, openBrowser, { log }));
 
 export async function waitForPort(port, child, { timeoutMs = 60_000 } = {}) {
   const until = Date.now() + timeoutMs;
@@ -203,7 +208,7 @@ async function chooseMissing(options, interactive) {
   options.id = picked.id;
 }
 
-/** 편집기를 브라우저로 연다 */
+/** 편집기를 연다 */
 export async function editTask({ argv = [], log = console.log, interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY) } = {}) {
   const options = parseArgs(argv);
   // 원래 폴더가 PR 브랜치에 있으면 그 PR을 PR 보기 전용 폴더에서 편집기로 연다: main을 합치지 않고 원래 폴더도 건드리지 않는다
@@ -211,7 +216,7 @@ export async function editTask({ argv = [], log = console.log, interactive = Boo
   if (prNumber !== null) {
     log(`원래 폴더가 PR #${prNumber}의 브랜치에 있어 PR 편집기 보기로 엽니다 (npm run demo -- ${prNumber} --edit). 원래 폴더는 그대로 두니, 다 보면 git switch main`);
     const { demo } = await import('./demo.mjs');
-    await demo({ argv: [String(prNumber), '--edit', ...(options.open ? [] : ['--no-open'])], log });
+    await demo({ argv: [String(prNumber), '--edit', ...(options.tab ? ['--tab'] : []), ...(options.open ? [] : ['--no-open'])], log });
     return;
   }
   await chooseMissing(options, interactive);
@@ -219,7 +224,7 @@ export async function editTask({ argv = [], log = console.log, interactive = Boo
   const url = editUrl(server.port, editQuery(readContents(server.root), options.id, { registered: readRegistered(server.root), mode: options.mode }));
   const open = () => {
     log(`편집기 → ${url}`);
-    if (options.open) openBrowser(url);
+    if (options.open) openEditor(url, { tab: options.tab, log });
   };
 
   if (await portInUse(server.port)) {
