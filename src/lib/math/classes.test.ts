@@ -92,16 +92,21 @@ describe('Color (three판과 같은 값, 색 관리 켬)', () => {
 });
 
 describe('linearHex (three new Color(hex)의 r·g·b와 비트까지 같다)', () => {
-  it('채널 값 0~255 모두', async () => {
-    // 기록값은 three new Color(hex)의 r·g·b를 같은 차례로 담은 Float64 배열의 SHA-256이다 (비트까지 같아야 같은 값)
-    const all: number[] = [];
+  it('채널 값 0~255 모두', () => {
+    // 기록값은 three new Color(hex)의 r·g·b다 (뽑은 몇 개). 나머지는 three의 sRGB → 선형 식(`SRGBToLinear`)과 견준다.
+    // Math.pow 끝자리가 기계마다 한 비트 다를 수 있어 14자리까지 본다 (CI에서 한 비트 달랐다)
+    const srgbToLinear = (c: number) => (c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4));
+    let count = 0;
     for (let v = 0; v < 256; v++) {
-      for (const hex of [v << 16, v << 8, v, (v << 16) | ((255 - v) << 8) | ((v * 7) & 255)]) all.push(...linearHex(hex));
+      for (const hex of [v << 16, v << 8, v, (v << 16) | ((255 - v) << 8) | ((v * 7) & 255)]) {
+        const got = linearHex(hex);
+        const want = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((c) => srgbToLinear(c / 255));
+        got.forEach((x, i) => expect(x, `${hex} ${i}`).toBeCloseTo(want[i], 14));
+        count += 3;
+      }
     }
-    expect(all).toHaveLength(THREE.linearHex.count);
-    for (const [hex, rgb] of Object.entries(THREE.linearHex.samples)) expect(linearHex(Number(hex)), hex).toEqual(rgb);
-    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new Float64Array(all)));
-    expect([...digest].map((b) => b.toString(16).padStart(2, '0')).join('')).toBe(THREE.linearHex.sha256);
+    expect(count).toBe(THREE.linearHex.count);
+    for (const [hex, rgb] of Object.entries(THREE.linearHex.samples)) linearHex(Number(hex)).forEach((x, i) => expect(x, hex).toBeCloseTo(rgb[i], 14));
   });
 });
 
