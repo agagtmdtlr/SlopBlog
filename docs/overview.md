@@ -11,7 +11,7 @@
 그래픽스 작업을 글이 아니라 직접 플레이하는 공간으로 보여 주는 개인 사이트다 ([rules.md](rules.md)의 "컨셉").
 
 - **메인 페이지:** 해 질 녘 방의 책상 3D 장면. CRT 모니터와 휴대용 게임기에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([content/home.md](content/home.md)).
-- **콘텐츠 (`?content=<id>`):** 잔디가 바람에 눕는 초원([content/meadow.md](content/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판과 그 홀로그램판([content/spheres.md](content/spheres.md)), Crytek Sponza를 PBR로 둘러보는 씬([content/sponza.md](content/sponza.md)), 초원에 멈춘 기차를 내려다보는 배치 단계 씬([content/train.md](content/train.md)), 원화 구도를 큐브로 잡는 거인의 손([content/giantHand.md](content/giantHand.md)), 소시지 캐릭터를 돌려 보고 노는 공간([content/sausage.md](content/sausage.md)), Rapier로 상자를 쌓고 공을 던지는 시험([content/boxStack.md](content/boxStack.md)), 스타일 재질 아홉 가지를 늘어놓은 재질 격자([content/materials.md](content/materials.md)), 돌·풀·버섯과 한 몸이 된 게임기([content/overgrown.md](content/overgrown.md)), 붓으로 땅을 빚는 작은 구 행성([content/planet.md](content/planet.md)), 편집기에서 만드는 데이터 씬([content/scenes.md](content/scenes.md)). 지운 콘텐츠는 [content/removed.md](content/removed.md).
+- **콘텐츠 (`?content=<id>`):** 잔디가 바람에 눕는 초원([content/meadow.md](content/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판과 그 홀로그램판([content/spheres.md](content/spheres.md)), Crytek Sponza를 PBR로 둘러보는 씬([content/sponza.md](content/sponza.md)), 소시지 캐릭터를 돌려 보고 노는 공간([content/sausage.md](content/sausage.md)), Rapier로 상자를 쌓고 공을 던지는 시험([content/boxStack.md](content/boxStack.md)), 스타일 재질 아홉 가지를 늘어놓은 재질 격자([content/materials.md](content/materials.md)), 돌·풀·버섯과 한 몸이 된 게임기([content/overgrown.md](content/overgrown.md)), 붓으로 땅을 빚는 작은 구 행성([content/planet.md](content/planet.md)), 편집기에서 만드는 데이터 씬([content/scenes.md](content/scenes.md)). 지운 콘텐츠는 [content/removed.md](content/removed.md).
 - **새 콘텐츠:** 씬이든 게임이든 실행 틀 위의 콘텐츠 하나로 더한다 ([engine/architecture.md](engine/architecture.md)).
 - **지원 환경:** 조작은 PC 브라우저의 키보드·마우스 전용이고 터치 조작은 없다 (2026-12-12 사용자 결정, [engine/input.md](engine/input.md)). 메인 페이지는 휴대폰에서도 열고 성능을 잰다 (아래 "공용 한계"의 성능). WebGPU도 WebGL2도 없으면 안내 화면.
 
@@ -53,7 +53,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 |---|---|
 | `src/main.ts` | 진입점: 실행 틀에 `?content=`의 콘텐츠를 올린다(없으면 메인 페이지). 개발 서버에서는 편집기를 붙인다 |
 | `src/runtime/` | 실행 틀: 프레임 고리, 놀이 상태, 원시 입력, 고정 간격, 렌더러, 조작·화면 모듈. 어떤 콘텐츠가 있는지 모른다 ([engine/architecture.md](engine/architecture.md)) |
-| `src/content/` | 콘텐츠: `home/`(메인 페이지), `meadow/`, `spheres/`(`holo/` 포함), `sponza/`, `train/`, `giant-hand/`, `box-stack/`, `sausage/`, `materials/`, `overgrown/`, `planet/`, `scenes/`(편집기에서 만든 씬 파일과 씬 실행기). 등록부 `index.ts` |
+| `src/content/` | 콘텐츠: `home/`(메인 페이지), `meadow/`, `spheres/`(`holo/` 포함), `sponza/`, `box-stack/`, `sausage/`, `materials/`, `overgrown/`, `planet/`, `scenes/`(편집기에서 만든 씬 파일과 씬 실행기). 등록부 `index.ts` |
 | `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `heightField/`, `profiler/`, `culling/`, `cloth/`, `assets/`, `save/`, `storage/`, `resourceCache/`, `ransomText/`, `titleCard/`, `character/`, `camera/`, `physics/`, `rapier/`, `math/`, `tv/`, `linkMap/`, `contentFrame/`, `handheld/`, `gpu/`(순수 WebGPU 길, 포팅 중), `geometry/`·`texture/`(포팅의 scene 층 데이터) |
 | `src/editor/` | 셰이더·오브젝트 편집기, 개발 전용 ([tools/editor.md](tools/editor.md)) |
 | `src/layout/` | 편집기의 추상화 보기, 개발 전용 ([tools/abstractView.md](tools/abstractView.md)) |
@@ -70,7 +70,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 
 | 프로젝트 | 테스트 파일 | 돌리기 |
 |---|---|---|
-| 콘텐츠 폴더 이름 (`home`, `meadow`, `spheres`, `sponza`, `train`, `giant-hand`, `box-stack`, `sausage`, `materials`, `overgrown`, `planet`, `scenes`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
+| 콘텐츠 폴더 이름 (`home`, `meadow`, `spheres`, `sponza`, `box-stack`, `sausage`, `materials`, `overgrown`, `planet`, `scenes`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
 | `shared` | 콘텐츠·`layers`·`repo`·`gitflow`를 뺀 나머지: `runtime/`, `lib/`, `editor/`, `layout/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `gitflow` | `tools/git/**/*.test.mjs` (임시 저장소에서 git을 많이 돌려 느리다) | `npm run test:only gitflow` |
 | `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |

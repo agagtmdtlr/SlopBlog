@@ -12,9 +12,10 @@ import type { RenderContext } from '../../../../lib/render';
 import { InstanceSet, Material, Scene } from '../../../../lib/scene';
 import { installShading } from '../../../../lib/shading/wgsl';
 import type { CameraView } from '../../../../runtime/frame';
+import type { BurstPool } from '../../objects/burst';
 import { MESH_SHAPE_KINDS, type ShapeKind, type SphereField } from '../../objects/sphereField';
 import { TUNED } from '../../tuning';
-import { cullMatrix, emptyStats, sameMatrix, type CullStats } from '../cullView';
+import { BurstCull, cullMatrix, emptyStats, sameMatrix, type CullStats } from '../cullView';
 import { FIELD_TYPES, packSrgb, SHAPE_MATERIAL, SPHERE_MATERIAL } from './fieldTypes';
 
 /** 모양마다의 기본 지오메트리 (three 길 `BASE_GEOMETRY`와 같은 값). 감싸는 구가 원점 가운데 반지름 1이 되게 맞춘다 */
@@ -32,6 +33,32 @@ const SPHERE_STRIDE = 6;
 /** 도형 인스턴스 한 칸: 자리 xyz·크기, 쿼터니언, 묶은 색·(재질 번호 × 256 + 도는 빠르기) */
 const SHAPE_STRIDE = 10;
 
+/** 그릴 것: 배치를 나눈 구와 도형, 클릭 폭발로 생기는 개체 */
+interface FieldParts {
+  spheres: SphereField;
+  shapes: SphereField;
+  burst?: BurstPool;
+}
+
+/** 배치의 `i`번 구를 인스턴스 칸으로 쓴다 */
+function writeSphere(out: Float32Array, at: number, field: SphereField, i: number): void {
+  const c = i * 4;
+  for (let k = 0; k < 4; k++) out[at + k] = field.bounds[c + k];
+  out[at + 4] = packSrgb(field.colors[c], field.colors[c + 1], field.colors[c + 2]);
+  out[at + 5] = field.materials[i];
+}
+
+/** 배치의 `i`번 도형을 인스턴스 칸으로 쓴다 */
+function writeShape(out: Float32Array, at: number, field: SphereField, i: number): void {
+  const c = i * 4;
+  for (let k = 0; k < 4; k++) {
+    out[at + k] = field.bounds[c + k];
+    out[at + 4 + k] = field.rotations[c + k];
+  }
+  out[at + 8] = packSrgb(field.colors[c], field.colors[c + 1], field.colors[c + 2]);
+  out[at + 9] = field.materials[i] * 256 + field.colors[c + 3];
+}
+
 /** 컬링 한 번의 틀: 칸 격자, 절두체, 보이는 범위, 지난 행렬 (구·도형이 같은 꼴로 쓴다) */
 class FieldCull {
   readonly stats: CullStats = emptyStats();
@@ -43,13 +70,15 @@ class FieldCull {
   private readonly lastMatrix = new Float32Array(16);
   private lastCulling = true;
   dirty = true;
+  /** 클릭 폭발로 생긴 개체 (없으면 배치만 그린다) */
+  burst: BurstCull | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {}
 
   /** 행렬이 지난번과 같으면 `false` (아무것도 안 바뀜). 아니면 `ranges`를 채우고 `true` */
   run(camera: CameraView): boolean {
     const matrix = cullMatrix(camera, this.canvas);
-    if (!this.dirty && this.culling === this.lastCulling && sameMatrix(matrix, this.lastMatrix)) return false;
+    if (!this.dirty && !this.burst?.changed && this.culling === this.lastCulling && sameMatrix(matrix, this.lastMatrix)) return false;
     this.lastMatrix.set(matrix);
     this.lastCulling = this.culling;
     this.dirty = false;
@@ -58,12 +87,14 @@ class FieldCull {
       this.ranges.reset(this.grid.count);
       this.ranges.push(0, this.grid.count);
     }
+    this.burst?.collect(this.culling ? this.frustum : null);
     return true;
   }
 
   record(started: number): void {
-    const { stats, ranges } = this;
-    stats.visible = ranges.total;
+    const { stats, ranges, burst } = this;
+    stats.total = this.grid.count + (burst?.total ?? 0);
+    stats.visible = ranges.total + (burst?.length ?? 0);
     stats.cellsInside = ranges.cellsInside;
     stats.cellsPartial = ranges.cellsPartial;
     stats.cellsOutside = ranges.cellsOutside;
@@ -80,23 +111,21 @@ class SphereInstances extends FieldCull {
   readonly set: InstanceSet;
   private sorted = new Float32Array(0);
 
-  constructor(field: SphereField, canvas: HTMLCanvasElement, material: Material) {
+  constructor(field: SphereField, canvas: HTMLCanvasElement, material: Material, burst?: BurstPool) {
     super(canvas);
     const quad = new Geometry('spheres quad').setAttribute('position', new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), 3);
     this.set = new InstanceSet(quad, material, ['instanceData', 'instanceTag'], 1, 'spheres');
-    this.setField(field);
+    this.setField(field, burst);
   }
 
-  setField(field: SphereField): void {
+  setField(field: SphereField, burst?: BurstPool): void {
+    this.burst = burst ? new BurstCull(burst, true) : null;
     this.grid = new ChunkGrid(field.bounds, TUNED.field.cellSize);
     const count = this.grid.count;
     const sorted = new Float32Array(count * SPHERE_STRIDE);
     for (let slot = 0; slot < count; slot++) {
       const i = this.grid.order[slot];
-      const at = slot * SPHERE_STRIDE;
-      sorted.set(this.grid.spheres.subarray(slot * 4, slot * 4 + 4), at);
-      sorted[at + 4] = packSrgb(field.colors[i * 4], field.colors[i * 4 + 1], field.colors[i * 4 + 2]);
-      sorted[at + 5] = field.materials[i];
+      writeSphere(sorted, slot * SPHERE_STRIDE, field, i);
     }
     this.sorted = sorted;
     this.set.setCount(0);
@@ -108,7 +137,8 @@ class SphereInstances extends FieldCull {
     const started = performance.now();
     if (!this.run(camera)) return;
     const { ranges } = this;
-    this.set.setCount(ranges.total);
+    const { burst } = this;
+    this.set.setCount(ranges.total + (burst?.length ?? 0));
     const data = this.set.data;
     let offset = 0;
     for (let r = 0; r < ranges.length; r++) {
@@ -116,6 +146,10 @@ class SphereInstances extends FieldCull {
       const end = start + ranges.counts[r] * SPHERE_STRIDE;
       data.set(this.sorted.subarray(start, end), offset);
       offset += end - start;
+    }
+    if (burst) {
+      const from = burst.pool.field;
+      for (let n = 0; n < burst.length; n++, offset += SPHERE_STRIDE) writeSphere(data, offset, from, burst.slots[n]);
     }
     this.set.markChanged();
     this.record(started);
@@ -129,13 +163,14 @@ class ShapeInstances extends FieldCull {
   private kinds = new Uint8Array(0);
   private sorted = new Float32Array(0);
 
-  constructor(field: SphereField, canvas: HTMLCanvasElement, material: Material) {
+  constructor(field: SphereField, canvas: HTMLCanvasElement, material: Material, burst?: BurstPool) {
     super(canvas);
     this.sets = MESH_SHAPE_KINDS.map((kind) => new InstanceSet(unitGeometry(BASE_GEOMETRY[kind](), kind), material, ['instanceData', 'instanceData1', 'instanceTag'], 1, kind));
-    this.setField(field);
+    this.setField(field, burst);
   }
 
-  setField(field: SphereField): void {
+  setField(field: SphereField, burst?: BurstPool): void {
+    this.burst = burst ? new BurstCull(burst, false) : null;
     this.grid = new ChunkGrid(field.bounds, TUNED.field.cellSize);
     const count = this.grid.count;
     this.kinds = new Uint8Array(count);
@@ -146,28 +181,24 @@ class ShapeInstances extends FieldCull {
       const kind = field.kinds[i] - 1;
       this.kinds[slot] = kind;
       totals[kind]++;
-      const at = slot * SHAPE_STRIDE;
-      sorted.set(this.grid.spheres.subarray(slot * 4, slot * 4 + 4), at);
-      sorted.set(field.rotations.subarray(i * 4, i * 4 + 4), at + 4);
-      const c = i * 4;
-      sorted[at + 8] = packSrgb(field.colors[c], field.colors[c + 1], field.colors[c + 2]);
-      sorted[at + 9] = field.materials[i] * 256 + field.colors[c + 3];
+      writeShape(sorted, slot * SHAPE_STRIDE, field, i);
     }
     this.sorted = sorted;
     this.totals = totals;
-    for (const [kind, set] of this.sets.entries()) set.setCount(totals[kind]).setCount(0);
+    // 폭발로 생길 도형의 자리까지 잡아 둔다.
+    for (const [kind, set] of this.sets.entries()) set.setCount(totals[kind] + (burst?.kindCapacity[kind + 1] ?? 0)).setCount(0);
     this.stats.total = count;
     this.dirty = true;
   }
 
   perShape(): { name: string; drawn: number; total: number }[] {
-    return MESH_SHAPE_KINDS.map((name, kind) => ({ name, drawn: this.sets[kind]?.count ?? 0, total: this.totals[kind] ?? 0 }));
+    return MESH_SHAPE_KINDS.map((name, kind) => ({ name, drawn: this.sets[kind]?.count ?? 0, total: (this.totals[kind] ?? 0) + (this.burst?.pool.kindCount[kind + 1] ?? 0) }));
   }
 
   update(camera: CameraView): void {
     const started = performance.now();
     if (!this.run(camera)) return;
-    const { ranges, sorted, kinds, sets } = this;
+    const { ranges, sorted, kinds, sets, burst } = this;
     const filled = new Array<number>(sets.length).fill(0);
     for (let r = 0; r < ranges.length; r++) {
       const end = ranges.starts[r] + ranges.counts[r];
@@ -175,6 +206,14 @@ class ShapeInstances extends FieldCull {
         const kind = kinds[slot];
         const data = sets[kind].data;
         data.set(sorted.subarray(slot * SHAPE_STRIDE, slot * SHAPE_STRIDE + SHAPE_STRIDE), filled[kind]++ * SHAPE_STRIDE);
+      }
+    }
+    if (burst) {
+      const from = burst.pool.field;
+      for (let n = 0; n < burst.length; n++) {
+        const slot = burst.slots[n];
+        const kind = from.kinds[slot] - 1;
+        writeShape(sets[kind].data, filled[kind]++ * SHAPE_STRIDE, from, slot);
       }
     }
     for (const [kind, set] of sets.entries()) set.setCount(filled[kind]).markChanged();
@@ -193,19 +232,19 @@ export class SpheresGpuScene {
   private readonly material = new Material(SPHERE_MATERIAL.name, {}, 'spheres');
   private readonly shapeMaterial = new Material(SHAPE_MATERIAL.name, {}, 'shapes');
 
-  constructor(render: RenderContext, canvas: HTMLCanvasElement, field: { spheres: SphereField; shapes: SphereField }) {
+  constructor(render: RenderContext, canvas: HTMLCanvasElement, field: FieldParts) {
     installShading(render);
     for (const type of FIELD_TYPES) render.materials.register(type);
-    this.spheres = new SphereInstances(field.spheres, canvas, this.material);
-    this.shapes = new ShapeInstances(field.shapes, canvas, this.shapeMaterial);
+    this.spheres = new SphereInstances(field.spheres, canvas, this.material, field.burst);
+    this.shapes = new ShapeInstances(field.shapes, canvas, this.shapeMaterial, field.burst);
     this.scene.add(this.spheres.set, ...this.shapes.sets);
     render.addScene(this.scene);
   }
 
   /** 배치를 바꾼다 (튜닝 `field`·`materials`) */
-  setField(field: { spheres: SphereField; shapes: SphereField }): void {
-    this.spheres.setField(field.spheres);
-    this.shapes.setField(field.shapes);
+  setField(field: FieldParts): void {
+    this.spheres.setField(field.spheres, field.burst);
+    this.shapes.setField(field.shapes, field.burst);
   }
 
   get culling(): boolean {

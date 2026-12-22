@@ -49,7 +49,18 @@
 - **쓰기:** 더블클릭 → 묻지 않고 메인 페이지의 편집기가 열린다 (2026-12-12 사용자 요청 "질문 없이 바로"). 자리만 볼 때는 패널 맨 위에서 **추상화**로 바꾼다. 다른 콘텐츠는 패널 맨 위 **씬** 메뉴에서 바꾼다 ([../tools/editor.md](../tools/editor.md) "씬 바꾸기"). `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠로 연다. 원래 폴더 서버로 열리니 저장한 뒤 편집기의 **main에 반영**을 누른다. 터미널에서는 `npm run launch`. 번호 메뉴가 필요하면 `npm run edit`.
 - **지형 편집:** `GameBlog 지형 편집`을 더블클릭하면 작은 행성(`planet`)의 편집기가 **지형** 탭으로 바로 열린다 (`launch.mjs planet --mode sculpt`, 터미널에서는 `npm run sculpt`, 2026-12-21 사용자 요청 "원클릭으로 하나 만들어줘"). 붓 쓰는 법은 [../tools/editor/sculpt.md](../tools/editor/sculpt.md). `npm run edit`·`launch`는 메인 페이지 목록에 아직 없는 등록 콘텐츠도 id로 열고, `--mode objects|sculpt`로 처음 탭을 고른다.
 - **끄기:** 창을 닫으면 서버가 꺼지고 미리 보기 자리도 돌려준다 (`edit.mjs`·`slot.mjs`가 SIGHUP을 받아 정리). Ctrl+C도 같다.
+- **의존성:** 없거나 바뀌었으면 저절로 설치한 뒤 연다 (아래 "의존성 자동 설치"). 새로 받은 폴더에서도 `npm ci`를 먼저 칠 필요가 없다.
 - 멈출 일(자리 대기 등)이 생기면 까닭을 보인 채 Enter를 기다려 창이 바로 닫히지 않는다.
+
+## 의존성 자동 설치
+
+`npm run edit`·`launch`·`sculpt`와 편집 바로가기 둘은 최신 main을 받은 뒤 서버를 띄우기 직전에 의존성을 맞춘다 (`tools/dev/modules.mjs`의 `ensureModules`, 2026-12-22 사용자 요청).
+
+- `package-lock.json`과 깔린 것(`node_modules/.package-lock.json`)의 버전을 견줘, 없거나 다를 때만 `npm install --no-save`를 돌린다. 맞으면 바로 연다. `npm ci`와 달리 다른 것만 바꾸고, 실패하면 있던 것이 남는다.
+- 설치하지 못하면(인터넷 없음, 다른 서버가 파일을 쥠) 있던 것으로 열고 알린다. 아예 없으면 까닭을 보이고 멈춘다.
+- 서버가 이미 떠 있으면 설치하지 않고 그 화면을 연다. 창을 닫고 다시 열면 맞춘다.
+- `node_modules`가 원래 폴더로 이어진 워크트리에서는 설치하지 않고 알린다 (M14). 원래 폴더에서 한 번 열면 맞는다.
+- 실행기는 설치 전에 돌므로 `tools/dev/launch.mjs`가 거쳐 가는 파일은 패키지를 맨 위에서 import하지 않는다 (`modules.test.mjs`가 본다). PR 보기는 자기 폴더에 따로 설치한다 (아래).
 
 ## PR 보기 (바로가기 `GameBlog PR 보기`)
 
@@ -104,7 +115,7 @@
 | 바뀐 것 없음 | 최신 main(뒤처졌으면 `origin/main`)을 병합한다 |
 | main과 부딪힘 | `merge --abort`로 되돌린다. 저장 파일 커밋은 남는다 → 서버를 끄고 `task:sync` |
 
-- 받은 main에서 `package-lock.json`이 달라져 정션이 떼어지면 서버를 띄우지 않고 그 워크트리에서 `npm ci`를 하라고 알린다.
+- 받은 main에서 `package-lock.json`이 달라져 정션이 떼어지면 그 워크트리에 따로 설치하고 연다 (위 "의존성 자동 설치").
 - 원래 폴더에서 열 때는 `catchUpView`가 main을 `origin/main`으로 빨리 감고 반영 안 한 값은 값 단위로 합쳐 남긴다 ([../tools/editor/publish.md](../tools/editor/publish.md)). 잠금이 잡혀 있거나 같은 값이 갈렸으면 알리고 그대로 연다. 편집기의 **최신 받기**나 반영에서 다시 맞춘다.
 
 ## 원래 폴더가 main이 아닐 때

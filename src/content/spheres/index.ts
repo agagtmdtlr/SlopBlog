@@ -2,13 +2,36 @@ import type { CameraView, Environment } from '../../runtime/frame';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
 import type { Engine } from '../../runtime/engine';
 import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
-import { PlayScreen } from '../../runtime/ui/playScreen';
+import { PointerControls, type Tap } from '../../runtime/controls/pointerControls';
+import { PlayScreen, WALK_SCREEN_TEXT, type PlayScreenText } from '../../runtime/ui/playScreen';
 import { FlyCamera } from '../../lib/camera/flyCamera';
+import { add, scale } from '../../lib/math/math';
+import { AimDot } from './aimDot';
 import type { CullStats } from './graphics/cullView';
 import { SpheresDebug } from './graphics/debugPanel';
 import { fieldSpec, splitField } from './field';
+import { aimDirection, nearestHit } from './objects/aim';
+import { BurstPool } from './objects/burst';
 import { buildSphereField, type SphereField } from './objects/sphereField';
 import { SPHERES_TUNING, TUNED } from './tuning';
+
+const SCREEN_TEXT: PlayScreenText = {
+  ...WALK_SCREEN_TEXT,
+  ready: ['날아 보세요', '클릭하면 그 자리에서 폭발이 퍼지며 새 개체가 생깁니다.', '시작하기'],
+};
+
+/** 그릴 것: 배치를 나눈 구와 도형, 클릭 폭발로 생기는 개체 */
+interface FieldParts {
+  spheres: SphereField;
+  shapes: SphereField;
+  burst: BurstPool;
+}
+
+/** 튜닝 값으로 들판을 뿌리고 빈 폭발 자리를 잡는다 */
+function buildField(): FieldParts {
+  const spec = fieldSpec();
+  return { ...splitField(buildSphereField(spec)), burst: new BurstPool(TUNED.burst.capacity, spec) };
+}
 
 /** 고른 길의 그림 코드 (`preload`가 받는다). 다른 길의 코드는 받지 않는다 */
 let threeGraphics: { spheres: typeof import('./graphics/sphereLayer'); shapes: typeof import('./graphics/shapeLayer') } | null = null;
@@ -16,7 +39,7 @@ let gpuGraphics: typeof import('./graphics/gpu/spheresGpuScene') | null = null;
 
 /** 그리는 쪽 (두 길이 같은 꼴): 배치 바꾸기, 컬링 켜고 끄기, 프레임마다 카메라·씬 시간, 디버그 패널이 읽는 수 */
 interface FieldView {
-  setField(field: { spheres: SphereField; shapes: SphereField }): void;
+  setField(field: FieldParts): void;
   culling: boolean;
   sync(camera: CameraView, time: number): void;
   readonly sphereStats: CullStats;
@@ -28,6 +51,7 @@ interface FieldView {
 /**
  * 수십만 개의 구와 여러 모양이 떠 있는 공간을 자유롭게 날아다니는 씬 (docs/content/spheres.md).
  * 구·정육면체·토러스·원뿔·원기둥·팔면체·토러스 매듭이 성운처럼 뭉친 무리와 흩어진 것으로 놓이고, 도형은 제 축으로 천천히 돈다.
+ * 클릭하면 포인터가 가리키는 자리에서 새 개체들이 사방으로 터져 나와 들판에 남는다.
  * 카메라 시야 절두체 밖의 개체는 격자 칸 단위로 걸러 그리지 않는다.
  */
 export const spheresContent: ContentDefinition = {
@@ -62,6 +86,9 @@ class SpheresContent implements ContentInstance {
   private readonly controls: WalkFlyControls;
   // 공간 한쪽 바깥에서 가운데를 보고 시작한다.
   private readonly camera = new FlyCamera([0, 0, TUNED.field.halfSize + 40]);
+  private readonly pointer: PointerControls;
+  private readonly canvas: HTMLCanvasElement;
+  private field: FieldParts;
   private readonly view: FieldView;
   /** 플레이한 시간 (초). 도형이 도는 각을 정한다. */
   private time = 0;
@@ -72,14 +99,21 @@ class SpheresContent implements ContentInstance {
   constructor(ctx: RuntimeContext) {
     const graphics = ctx.graphics;
     // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
-    ctx.own(new PlayScreen(ctx.session));
+    ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT));
     this.controls = ctx.own(new WalkFlyControls(ctx));
+    this.pointer = ctx.own(new PointerControls(ctx));
+    ctx.own(new AimDot(ctx));
+    this.canvas = ctx.canvas;
     graphics.setSkybox(null);
-    const field = splitField(buildSphereField(fieldSpec()));
-    this.view = ctx.engine === 'gpu' ? gpuView(ctx, field) : threeView(ctx, field);
+    this.field = buildField();
+    this.view = ctx.engine === 'gpu' ? gpuView(ctx, this.field) : threeView(ctx, this.field);
     // 배치 값을 편집기에서 바꾸면 새로 뿌린다. 도는 빠르기(spinMax)는 다시 뿌리지 않고 다음 프레임에 보인다.
-    const scatter = () => this.view.setField(splitField(buildSphereField(fieldSpec())));
+    const scatter = () => {
+      this.field = buildField();
+      this.view.setField(this.field);
+    };
     ctx.own(SPHERES_TUNING.onChange(({ key }) => key !== 'spinMax' && scatter(), 'field'));
+    ctx.own(SPHERES_TUNING.onChange(({ key }) => key === 'capacity' && scatter(), 'burst'));
     // 재질 비중을 바꾸면 재질만 다시 고른다 (자리·모양은 같은 난수라 그대로).
     ctx.own(SPHERES_TUNING.onChange(scatter, 'materials'));
     this.debug = { camera: this.camera, ...this.view.debug };
@@ -95,11 +129,31 @@ class SpheresContent implements ContentInstance {
     const { forward, strafe, rise, fast, lookX, lookY } = this.controls.read();
     this.camera.applyLook(lookX, lookY);
     this.camera.steer(forward, strafe, rise, fast);
+    const { tap } = this.pointer.read();
+    if (tap) this.explodeAt(tap);
   }
 
   fixedStep(dt: number): void {
     this.camera.fixedStep(dt);
     this.time += dt;
+    this.field.burst.step(dt);
+  }
+
+  /** 누른 자리의 개체에서 터뜨린다. 개체가 없으면 그 방향의 허공에서 터뜨린다 */
+  private explodeAt(tap: Tap): void {
+    const { spheres, shapes, burst } = this.field;
+    const { fovDegrees, far } = TUNED.environment;
+    const { aimDistance, aimReach } = TUNED.burst;
+    const view = this.camera.view(1, fovDegrees, far);
+    const aspect = Math.max(1, this.canvas.clientWidth) / Math.max(1, this.canvas.clientHeight);
+    const direction = aimDirection(view, tap.x, tap.y, aspect);
+    const hits = [
+      nearestHit(spheres.bounds, spheres.kinds.length, view.position, direction, aimReach),
+      nearestHit(shapes.bounds, shapes.kinds.length, view.position, direction, aimReach),
+      nearestHit(burst.field.bounds, burst.count, view.position, direction, aimReach),
+    ].filter((hit) => hit !== null);
+    const distance = hits.length > 0 ? Math.min(...hits) : aimDistance;
+    burst.explode(add(view.position, scale(direction, distance)), TUNED.burst);
   }
 
   update(): void {
@@ -109,6 +163,7 @@ class SpheresContent implements ContentInstance {
   render(alpha: number) {
     const e = TUNED.environment;
     const view = this.camera.view(alpha, e.fovDegrees, e.far);
+    this.field.burst.update();
     this.view.sync(view, this.time);
     return {
       camera: view,
@@ -118,16 +173,16 @@ class SpheresContent implements ContentInstance {
 }
 
 /** three 길: 임포스터 구 층과 인스턴싱 도형 층 (층은 실행 틀이 콘텐츠를 닫을 때 지운다) */
-function threeView(ctx: RuntimeContext, field: { spheres: SphereField; shapes: SphereField }): FieldView {
+function threeView(ctx: RuntimeContext, field: FieldParts): FieldView {
   if (!threeGraphics) throw new Error('spheres: three 길의 그림 코드를 먼저 받아야 한다 (preload)');
-  const spheres = new threeGraphics.spheres.SphereLayer(field.spheres, ctx.graphics.canvas);
-  const shapes = new threeGraphics.shapes.ShapeLayer(field.shapes, ctx.graphics.canvas);
+  const spheres = new threeGraphics.spheres.SphereLayer(field.spheres, ctx.graphics.canvas, undefined, field.burst);
+  const shapes = new threeGraphics.shapes.ShapeLayer(field.shapes, ctx.graphics.canvas, undefined, field.burst);
   ctx.graphics.addLayer(spheres);
   ctx.graphics.addLayer(shapes);
   return {
     setField(next) {
-      spheres.setField(next.spheres);
-      shapes.setField(next.shapes);
+      spheres.setField(next.spheres, next.burst);
+      shapes.setField(next.shapes, next.burst);
     },
     get culling() {
       return spheres.culling;
@@ -145,7 +200,7 @@ function threeView(ctx: RuntimeContext, field: { spheres: SphereField; shapes: S
 }
 
 /** gpu 길: scene 데이터 (`SpheresGpuScene`) */
-function gpuView(ctx: RuntimeContext, field: { spheres: SphereField; shapes: SphereField }): FieldView {
+function gpuView(ctx: RuntimeContext, field: FieldParts): FieldView {
   if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('spheres: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
   const scene = new gpuGraphics.SpheresGpuScene(ctx.graphics.renderContext, ctx.graphics.canvas, field);
   return {

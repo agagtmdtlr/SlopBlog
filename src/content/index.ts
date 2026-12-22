@@ -33,8 +33,6 @@ const BUILT_IN_LOADERS: Readonly<Record<string, ContentLoader>> = {
   spheres: () => import('./spheres').then((m) => m.spheresContent),
   sponza: () => import('./sponza').then((m) => m.sponzaContent),
   holo: () => import('./spheres/holo').then((m) => m.holoContent),
-  train: () => import('./train').then((m) => m.trainContent),
-  'giant-hand': () => import('./giant-hand').then((m) => m.giantHandContent),
   'box-stack': () => import('./box-stack').then((m) => m.boxStackContent),
   sausage: () => import('./sausage').then((m) => m.sausageContent),
   materials: () => import('./materials').then((m) => m.materialsContent),

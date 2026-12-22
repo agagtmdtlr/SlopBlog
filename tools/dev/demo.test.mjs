@@ -38,15 +38,15 @@ describe('PR 보기 원클릭 실행기', () => {
   });
 
   it('PR이 바꾼 콘텐츠만 주소로 알린다 (메인 페이지와 등록부에 없는 것은 뺀다)', () => {
-    const registry = "  home: () => import('./home').then((m) => m.a),\n  meadow: () => import('./meadow').then((m) => m.b),\n  'giant-hand': () => import('./giant-hand').then((m) => m.c),\n";
-    const files = ['src/content/giant-hand/index.ts', 'src/content/giant-hand/a.ts', 'src/content/home/contents.json', 'src/content/secret/index.ts', 'docs/README.md'];
-    expect(changedContents(files, registry)).toEqual(['giant-hand']);
+    const registry = "  home: () => import('./home').then((m) => m.a),\n  meadow: () => import('./meadow').then((m) => m.b),\n  'box-stack': () => import('./box-stack').then((m) => m.c),\n";
+    const files = ['src/content/box-stack/index.ts', 'src/content/box-stack/a.ts', 'src/content/home/contents.json', 'src/content/secret/index.ts', 'docs/README.md'];
+    expect(changedContents(files, registry)).toEqual(['box-stack']);
   });
 
   it('바꾼 콘텐츠가 하나면 그 콘텐츠를, 없거나 여럿이면 메인 페이지를 연다', () => {
     expect(firstQuery(['materials'])).toBe('?content=materials');
     expect(firstQuery([])).toBe('');
-    expect(firstQuery(['meadow', 'train'])).toBe('');
+    expect(firstQuery(['meadow', 'spheres'])).toBe('');
     expect(firstQuery(['materials'], true)).toBe('?content=materials&edit');
     expect(firstQuery([], true)).toBe('?edit');
   });

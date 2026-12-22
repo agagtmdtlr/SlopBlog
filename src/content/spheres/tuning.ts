@@ -56,6 +56,17 @@ export const SPHERES_TUNING = defineTuning(
         cellSize: { type: 'number', default: 64, min: 4, max: 400, step: 1, label: '컬링 칸 크기', help: '작을수록 컬링이 촘촘하고 칸 검사가 늘어난다', group: '컬링', apply: 'rebuild' },
       },
     },
+    burst: {
+      label: '클릭 폭발',
+      params: {
+        count: { type: 'int', default: 3000, min: 1, max: 20000, label: '한 번에 생기는 수' },
+        reach: { type: 'number', default: 45, min: 5, max: 300, step: 1, label: '퍼지는 거리', help: '가장 멀리 가는 개체가 멈추는 거리' },
+        seconds: { type: 'number', default: 2.4, min: 0.2, max: 10, step: 0.1, label: '퍼지는 시간(초)', help: '터져서 멈출 때까지' },
+        aimDistance: { type: 'number', default: 80, min: 5, max: 400, step: 1, label: '빈 곳을 눌렀을 때 거리', help: '포인터 아래에 개체가 없으면 이만큼 앞에서 터진다', group: '터지는 자리' },
+        aimReach: { type: 'number', default: 160, min: 5, max: 1000, step: 1, label: '개체를 맞히는 거리', help: '이보다 먼 개체는 안개에 묻혀 폭발이 잘 안 보이므로 빈 곳으로 친다', group: '터지는 자리' },
+        capacity: { type: 'int', default: 90000, min: 1000, max: 500000, label: '남겨 두는 수', help: '폭발로 생긴 개체가 이 수를 넘으면 오래된 것부터 새것으로 바뀐다. 바꾸면 폭발로 생긴 것을 비운다', group: '한계', apply: 'rebuild' },
+      },
+    },
     materials: {
       label: '재질 비중',
       params: {

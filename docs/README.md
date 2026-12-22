@@ -76,15 +76,13 @@
 | 바람 부는 초원 | `content/meadow/`, 잔디·바람, 비·번개, 하늘 텔레비전(`lib/tv`), 거인, 캠코더 화면 | [content/meadow.md](content/meadow.md) |
 | 구체 들판 | `content/spheres/`, `?content=holo`, 인스턴싱, 임포스터 구, 디버그 패널 | [content/spheres.md](content/spheres.md) |
 | Sponza | `content/sponza/`, 빌더 `tools/sponza/`, PBR, 자유 카메라, HDR 카메라(자동 노출·AgX), `?post=off` | [content/sponza.md](content/sponza.md) |
-| 초원의 기차 | `content/train/`, `?content=train`, 고정 카메라, 상자 기차, 언덕 지형 | [content/train.md](content/train.md) |
 | 상자 쌓기 | `content/box-stack/`, `?content=box-stack`, Rapier 시험, 공 던지기·다시 쌓기, 인스턴싱 | [content/boxStack.md](content/boxStack.md) |
 | 소시지 | `content/sausage/`, `?content=sausage`, 캐릭터 돌려 보기·찌르기·몸짓·표정, Blender 원본 | [content/sausage.md](content/sausage.md) |
 | 재질 격자 | `content/materials/`, `?content=materials`, 반투명·네온·CRT·툰 재질 아홉 가지 3×3, 뒷배경 흐림, 프레넬 림, 둘레 빛 | [content/materials.md](content/materials.md) |
 | 이끼 낀 게임기 | `content/overgrown/`, `?content=overgrown`, 풀밭 섬, 돌·통나무·덩굴·버섯, 이끼·바람, 액정 화분 놀이 | [content/overgrown.md](content/overgrown.md) |
 | 작은 행성 | `content/planet/`, `?content=planet`, 구 행성 디오라마, 지형 탭 붓, 높이 띠 색, 바다, 단계 계획 | [content/planet.md](content/planet.md) |
 | 편집기에서 만든 씬 | `content/scenes/`, `lib/sceneFile/`, `scene.json`, ＋ 새 씬, 오브젝트 추가·지우기, 3D 자세 `pose`, 속성·재질, 공용 소품, 모델 파일, 지금 시점을 카메라로 | [content/scenes.md](content/scenes.md) |
-| 거인의 손 | `content/giant-hand/`, 큐브 배치, 원화 구도, 고정 카메라, 원화 픽셀 좌표 | [content/giantHand.md](content/giantHand.md) |
-| 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 되살리기 | [content/removed.md](content/removed.md) |
+| 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 구도 연습 씬(기차·거인의 손), 되살리기 | [content/removed.md](content/removed.md) |
 
 ## 결정 번호
 

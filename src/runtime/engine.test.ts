@@ -21,7 +21,7 @@ describe('그리는 길 고르기', () => {
   });
 
   it('gpu가 앞이면 기본은 gpu 길이고 ?engine=three로 옛 길을 연다 (포팅 단계 8a)', () => {
-    expect(chooseEngine('?content=train', ['gpu', 'three'], true)).toBe('gpu');
-    expect(chooseEngine('?content=train&engine=three', ['gpu', 'three'], true)).toBe('three');
+    expect(chooseEngine('?content=sponza', ['gpu', 'three'], true)).toBe('gpu');
+    expect(chooseEngine('?content=sponza&engine=three', ['gpu', 'three'], true)).toBe('three');
   });
 });

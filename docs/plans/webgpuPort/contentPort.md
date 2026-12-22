@@ -4,6 +4,8 @@
 
 계획의 차례대로 콘텐츠를 하나씩 gpu 길로 옮긴다 (콘텐츠당 PR 하나). 옮긴 콘텐츠도 기본은 three 길이고 `?engine=gpu`로 새 길을 연다 (단계 8 전까지 두 길을 같은 배포 버전에서 견준다. 단계 8a부터는 기본이 gpu 길이고 `?engine=three`로 옛 길을 연다, [finishPort.md](finishPort.md)). 두 길의 화면은 `tools/gpu/content.gpucheck.ts`가 견준다: 실행 틀의 three `Renderer`와 콘텐츠 층, `RenderContext`와 콘텐츠 scene 데이터를 같은 카메라·빛, MSAA 4로 그려 캔버스 픽셀을 비교한다 (192 × 128, Dawn + lavapipe).
 
+`train`·`giant-hand`는 2026-12-22에 콘텐츠를 지웠다 ([../../content/removed.md](../../content/removed.md)). 아래 결과는 옮길 때의 기록이다.
+
 | 차례 | 콘텐츠 | 픽셀 평균 차이 (/255) | 최대 | 8 넘는 픽셀 | 번들 gzip three → gpu | 콘텐츠 그리기 코드 three / gpu |
 |---|---|---|---|---|---|---|
 | 2 | train | 0.006 | 1 | 0% | 367.4KB → 102.7KB | 65줄 / 63줄 (+ 두 길 공용 11줄) |

@@ -8,8 +8,9 @@
 
 | PR | 하는 일 |
 |---|---|
-| 8a | 메인 페이지를 뺀 콘텐츠 11개의 기본 길을 gpu로 (`engines: ['gpu', 'three']`). `?engine=three`와 WebGPU 없는 브라우저의 three 대체(N2 (c))는 그대로 |
-| 8b | 작은 콘텐츠 8개(box-stack·train·giant-hand·materials·spheres·sponza·sausage·scenes)의 three 길: `graphics/*Layer.ts`, `index.ts`의 three 갈래, 그 테스트 |
+| 8a | 메인 페이지를 뺀 콘텐츠의 기본 길을 gpu로 (`engines: ['gpu', 'three']`). `?engine=three`와 WebGPU 없는 브라우저의 three 대체(N2 (c))는 그대로 |
+| 8b | 작은 콘텐츠 다섯(box-stack·materials·sponza·sausage·scenes)의 three 길: `graphics/*Layer.ts`, `index.ts`의 three 갈래, 그 테스트. gpu 길 확인 도구를 지우기 전 기록값과 견주게 바꾼다 |
+| 8b2 | 단계 6에서 빠진 holo(구체 들판의 무지개빛 크롬 파생 씬)를 gpu 길로 옮기고, spheres·holo의 three 길을 지운다 |
 | 8c | planet·overgrown·meadow의 three 길과 그 콘텐츠만 쓰던 공용 three 짝(`lib/heightField/graphics`, `lib/props/graphics`, `lib/tv`) |
 | 8d | 메인 페이지 기본 길을 gpu로 하고 three 길(`handheld/graphics/`의 three 쪽, `lib/handheld/graphics`, `lib/editable/graphics`)을 지운다. 사용자가 메인 gpu 화면을 괜찮다고 한 뒤에만 연다 |
 | 8e | `lib/shading` TSL, 실행 틀의 three 갈래(`renderer.ts`, `Graphics`의 three 부분, `?engine`, `chooseEngine`), `main.ts` 미리 받기, `three`·`@types/three`. WebGPU 없는 브라우저 안내(N2), 규칙·문서, 번들 크기 전후 |
@@ -26,6 +27,6 @@
 
 ## 8a 결과
 
-- 메인 페이지를 뺀 콘텐츠 11개를 그냥 열면 gpu 길로 그린다. `?engine=three`면 three 길, WebGPU가 없으면 three 길로 간다 (`chooseEngine`, 시험 `runtime/engine.test.ts`).
+- 메인 페이지와 holo를 뺀 콘텐츠를 그냥 열면 gpu 길로 그린다 (기차·거인의 손은 같은 날 다른 작업에서 콘텐츠째 지웠다). `?engine=three`면 three 길, WebGPU가 없으면 three 길로 간다 (`chooseEngine`, 시험 `runtime/engine.test.ts`).
 - `main.ts`는 메인 페이지 밖에서 `?engine=three`일 때만 three 렌더러 모듈을 미리 받는다. WebGPU가 없어 three로 가는 브라우저는 길을 고른 뒤에 받는다.
 - 기본 길만 바뀌어 콘텐츠의 첫 번들이 줄어든다 (단계 6에서 잰 표, [contentPort.md](contentPort.md)). gpu 길 그림 코드는 그대로다.

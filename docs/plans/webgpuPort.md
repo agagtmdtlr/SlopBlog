@@ -128,8 +128,8 @@ gpu         GpuDevice · GpuBuffer · GpuTexture · PipelineCache   (navigator.g
 | 순서 | 콘텐츠 | three를 쓰는 줄 | 새로 시험되는 것 |
 |---|---|---|---|
 | 1 | box-stack | 108 | 틀 전체, PBR 한 벌, 인스턴싱 (단계 3에서) |
-| 2 | train | 70 | 툰·외곽선, 고정 카메라 |
-| 3 | giant-hand | 148 | 큐브 배치, 원화 구도 |
+| 2 | train | 70 | 툰·외곽선, 고정 카메라 (2026-12-22 콘텐츠를 지움) |
+| 3 | giant-hand | 148 | 큐브 배치, 원화 구도 (2026-12-22 콘텐츠를 지움) |
 | 4 | materials | 774 | 스타일 재질 아홉 가지, 반투명·네온·CRT, 뒷배경 흐림 |
 | 5 | spheres | 842 | 인스턴싱·임포스터, 그리기 목록 성능 |
 | 6 | planet | 969 | `heightField` 정육면체 구, 바다, 수채·종이 후처리, 지형 붓 |

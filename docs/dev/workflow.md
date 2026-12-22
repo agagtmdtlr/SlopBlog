@@ -35,6 +35,17 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 - 마무리(커밋 확인 → 시각 변경 확인 → `task:pr` → 보고)는 프로젝트 스킬 [`/land`](../../.claude/skills/land/SKILL.md)가 묶는다. 스킬은 이 도구만 부르고 `git merge`·`push`를 손으로 하지 않는다.
 - `updated`·미리 보기 그림·리소스 확정 규칙은 CLAUDE.md "콘텐츠·리소스"다. 확정 안 한 리소스는 `check`가 막고, `updated`를 빠뜨린 콘텐츠는 알린다.
 
+## 기본 워크트리
+
+워크트리 만들기·지우기는 클로드 코드 기본 기능으로 옮기는 중이다 (1단계, 2026-12-22 사용자 요청). `task:check`·`task:pr`·`task:preview`·가드는 그대로 쓴다.
+
+- 만들기: 앱 세션 또는 `claude -w <이름>`. 위치 `<원래 폴더>/.claude/worktrees/<이름>`(`.gitignore`), 기준은 `origin/main`(`worktree.baseRef`의 기본 "fresh"). 브랜치 이름은 아무거나 되고(`BRANCH_PATTERN`은 `task:start`만 본다), 앱은 설정 > Code의 "Branch prefix"를 붙인다.
+- `node_modules`: `.claude/settings.json`의 `worktree.symlinkDirectories`가 CLI·하위 에이전트 워크트리에 링크를 건다. 앱 Code 탭은 이 키를 쓰지 않아 링크가 없다. 그 워크트리는 `node_modules`가 없으니 그 안에서 `npm ci`를 한다. 링크가 걸린 워크트리의 설치는 가드가 막는다.
+- 가드: `.claude/worktrees/` 아래는 원래 폴더가 아니라 작업 자리로 본다 (`guardTool.mjs`의 `inMain`). 그 밖 규칙(`git add -A`, main push, `launch.json`)은 같다.
+- 정리: `task:pr`이 병합을 본 뒤 `git worktree remove`로 지운다. 안 지운 것은 앱의 보관 처리(30일)나 `task:drop`.
+- 2단계 (2026-12-22): `status`·겹침 알림·핫스팟 알림은 작업 목록(`tasks.json`)과 git에 등록된 모든 브랜치 워크트리를 함께 본다 (`activeTasks`). 치우기는 계속 `task:start` 작업 목록과 `-wt` 아래만 본다 (새로 만든 빈 워크트리를 반영된 것으로 오해해 지우지 않으려고). 가드는 손으로 하는 `git worktree add/move/remove`를 계속 막고 안내만 고쳤다. `task:start`는 옛 길로 남기고 안내를 덧붙였다.
+- 걷어 내지 않은 것: `task:start`·`task:drop`·치우기·`-wt` 정션. 기본 방식만 쓰는 게 굳으면 지운다 (사용자가 지우기를 요청하면).
+
 ## 명령
 
 `check`는 아래 절, `pr`은 [workflow/pr.md](workflow/pr.md), `preview`는 [workflow/preview.md](workflow/preview.md), `overlay`는 [workflow/internals.md](workflow/internals.md) "세션별 로컬 기록".

@@ -3,9 +3,10 @@ import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { ChunkGrid, Frustum, VisibleRanges } from '../../../lib/culling';
+import type { BurstPool } from '../objects/burst';
 import type { SphereField } from '../objects/sphereField';
 import { TUNED } from '../tuning';
-import { cullMatrix, emptyStats, sameMatrix, type CullStats } from './cullView';
+import { BurstCull, cullMatrix, emptyStats, sameMatrix, type CullStats } from './cullView';
 import type { FieldLook } from './fieldMaterial';
 import { FieldFrame } from '../shaders/fieldFrame';
 import { FieldMaterialLook } from '../shaders/material';
@@ -37,23 +38,27 @@ export class SphereLayer implements RenderLayer {
   private readonly lastMatrix = new Float32Array(16);
   private lastCulling = true;
   private dirty = true;
+  /** 클릭 폭발로 생긴 개체 (없으면 배치만 그린다) */
+  private burst: BurstCull | null = null;
 
   constructor(
     field: SphereField,
     private readonly canvas: HTMLCanvasElement,
     /** 음영 갈래. 기본은 개체별 재질 */
     private readonly look: FieldLook = new FieldMaterialLook(),
+    burst: BurstPool | null = null,
   ) {
     this.object = new Mesh(
       createQuadGeometry(),
       createSphereMaterial(look, this.frame),
     );
     this.object.frustumCulled = false;
-    this.setField(field);
+    this.setField(field, burst);
   }
 
   /** 구 배치를 바꾼다 (튜닝 `field`를 바꿨을 때). 격자와 버퍼를 새로 만든다. */
-  setField(field: SphereField): void {
+  setField(field: SphereField, burst: BurstPool | null = null): void {
+    this.burst = burst && new BurstCull(burst, true);
     this.grid = new ChunkGrid(field.bounds, TUNED.field.cellSize);
     const count = this.grid.count;
     this.sortedColors = new Uint8Array(count * 4);
@@ -64,10 +69,11 @@ export class SphereLayer implements RenderLayer {
       this.sortedColors.set(field.colors.subarray(i * 4, i * 4 + 4), slot * 4);
       this.sortedColors[slot * 4 + 3] = 255;
     }
-    // 보이는 구를 앞쪽에 모아 다시 쓰는 버퍼다. 그 범위만 올린다.
-    this.sphereAttribute = new InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(DynamicDrawUsage);
-    this.colorAttribute = new InstancedBufferAttribute(new Uint8Array(count * 4), 4, true).setUsage(DynamicDrawUsage);
-    this.materialAttribute = new InstancedBufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage);
+    // 보이는 구를 앞쪽에 모아 다시 쓰는 버퍼다. 그 범위만 올린다. 폭발로 생길 구의 자리까지 잡아 둔다.
+    const capacity = count + (burst?.kindCapacity[0] ?? 0);
+    this.sphereAttribute = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
+    this.colorAttribute = new InstancedBufferAttribute(new Uint8Array(capacity * 4), 4, true).setUsage(DynamicDrawUsage);
+    this.materialAttribute = new InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(DynamicDrawUsage);
     // 크기가 바뀌므로 지오메트리째 새로 만들고 옛 GPU 버퍼는 지운다.
     const previous = this.object.geometry;
     const geometry = createQuadGeometry();
@@ -91,7 +97,7 @@ export class SphereLayer implements RenderLayer {
   /** 카메라 절두체 안의 구만 인스턴스 버퍼 앞쪽에 모은다. 행렬이 지난번과 같으면 그대로 둔다. */
   private cull(camera: CameraView): void {
     const matrix = cullMatrix(camera, this.canvas);
-    if (!this.dirty && this.culling === this.lastCulling && sameMatrix(matrix, this.lastMatrix)) return;
+    if (!this.dirty && !this.burst?.changed && this.culling === this.lastCulling && sameMatrix(matrix, this.lastMatrix)) return;
     this.lastMatrix.set(matrix);
     this.lastCulling = this.culling;
     this.dirty = false;
@@ -104,6 +110,7 @@ export class SphereLayer implements RenderLayer {
       ranges.reset(this.grid.count);
       ranges.push(0, this.grid.count);
     }
+    this.burst?.collect(this.culling ? this.frustum : null);
 
     const spheres = this.sphereAttribute.array as Float32Array;
     const colors = this.colorAttribute.array as Uint8Array;
@@ -118,15 +125,27 @@ export class SphereLayer implements RenderLayer {
       materials.set(this.sortedMaterials.subarray(start / 4, end / 4), offset / 4);
       offset = offset + end - start;
     }
+    const { burst } = this;
+    if (burst) {
+      const from = burst.pool.field;
+      for (let n = 0; n < burst.length; n++, offset += 4) {
+        const s = burst.slots[n] * 4;
+        for (let k = 0; k < 4; k++) spheres[offset + k] = from.bounds[s + k];
+        for (let k = 0; k < 3; k++) colors[offset + k] = from.colors[s + k];
+        colors[offset + 3] = 255;
+        materials[offset / 4] = from.materials[s / 4];
+      }
+    }
     for (const attribute of [this.sphereAttribute, this.colorAttribute, this.materialAttribute]) {
       attribute.clearUpdateRanges();
       if (offset > 0) attribute.addUpdateRange(0, (offset / 4) * attribute.itemSize);
       attribute.needsUpdate = true;
     }
-    this.object.geometry.instanceCount = ranges.total;
+    this.object.geometry.instanceCount = offset / 4;
 
     const stats = this.stats;
-    stats.visible = ranges.total;
+    stats.total = this.grid.count + (burst?.total ?? 0);
+    stats.visible = offset / 4;
     stats.cellsInside = ranges.cellsInside;
     stats.cellsPartial = ranges.cellsPartial;
     stats.cellsOutside = ranges.cellsOutside;

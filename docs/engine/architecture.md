@@ -22,8 +22,6 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 | `meadow` | 바람 부는 초원, 1인칭 걷기. 모르는 id의 대신(`FALLBACK_CONTENT`) | [content/meadow.md](../content/meadow.md) |
 | `spheres`, `holo` (`content/spheres/`, `spheres/holo/`) | 수십만 개 구를 나는 씬과, 같은 배치를 다른 음영으로 그리는 파생 씬 | [content/spheres.md](../content/spheres.md) |
 | `sponza` | glTF Sponza 아트리움을 PBR로 나는 씬 | [content/sponza.md](../content/sponza.md) |
-| `train` | 초원에 멈춘 기차를 고정 카메라로 내려다보는 씬 (조작 없음) | [content/train.md](../content/train.md) |
-| `giant-hand` | 원화 구도를 큐브와 지형으로 잡는 고정 카메라 씬 | [content/giantHand.md](../content/giantHand.md) |
 | `box-stack` | 쌓인 상자를 공으로 무너뜨리는 Rapier 시험 씬 | [content/boxStack.md](../content/boxStack.md) |
 | `sausage` | 접시 위 소시지 캐릭터를 돌려 보고 찌르고 몸짓을 시키는 씬 | [content/sausage.md](../content/sausage.md) |
 | `overgrown` | 돌·통나무·식물과 한 몸이 된 게임기의 풀밭 섬 | [content/overgrown.md](../content/overgrown.md) |
