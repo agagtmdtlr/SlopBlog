@@ -1,6 +1,6 @@
 # render 층 (`lib/render/`)
 
-scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리는 층과, 콘텐츠에 여는 창구 `RenderContext`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3에 단계 4(조각 조립·빛 묶음·그림자)와 단계 5(후처리 체인, 나눈 문서 [render/post.md](render/post.md))와 단계 6(그리는 순서 값·뒷배경 읽기·환경 큐브 맵, 나눈 문서 [render/sceneReads.md](render/sceneReads.md))을 더한 판이다. 공용 WGSL 조각과 재질 타입은 [shading/wgsl.md](shading/wgsl.md).
+scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리는 층과, 콘텐츠에 여는 창구 `RenderContext`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md) 단계 3~6의 판이다. 나눈 문서: 후처리 [render/post.md](render/post.md), 그리는 순서·뒷배경·환경 [render/sceneReads.md](render/sceneReads.md), 정적 묶음 [render/batching.md](render/batching.md). 공용 WGSL 조각과 재질 타입은 [shading/wgsl.md](shading/wgsl.md).
 
 - **기준:** main `5070a0b` + 단계 5 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "구조", "WebGPU"
@@ -91,7 +91,6 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 - 객체 칸: 그리기마다 월드·법선 행렬을 버퍼 하나의 256바이트 칸에 쓰고(한 번에 올린다), 그리기마다 동적 오프셋으로 고른다. 객체마다 바인드 그룹을 만들지 않는다. 법선 행렬(역전치)은 월드가 바뀐 노드만 다시 계산한다.
 - 화면 밖 고르기: `Mesh`는 지오메트리 경계 구 × 월드(가장 큰 축 크기), `InstanceSet`은 `bounds`가 있을 때만 (없으면 늘 그린다).
-- 정적 묶음: [render/batching.md](render/batching.md).
 
 ## 렌더 그래프
 
