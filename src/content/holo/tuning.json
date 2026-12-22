@@ -9,20 +9,27 @@
     "sway": 0.05
   },
   "holo": {
+    "rippleScale": 12,
+    "rippleDepth": 0.02,
+    "rippleFlow": 0.5,
+    "filmRipple": 0.35,
     "weaveScale": 360,
     "weaveDepth": 0.0004,
     "filmAngle": 1.6,
     "filmFold": 2.5,
     "filmSpread": 0.15,
-    "filmFlow": 0.02,
+    "filmFlow": 0.04,
     "filmSaturation": 1,
     "filmSilver": [0.8, 0.82, 0.86],
     "envIntensity": 0.8,
     "envStripes": 3,
     "shadowReflect": 0.45,
     "diffuse": 0.1,
-    "specPower": 180,
-    "specIntensity": 4
+    "specPower": 280,
+    "specIntensity": 10,
+    "sparkleScale": 180,
+    "sparkleAmount": 0.03,
+    "sparkleIntensity": 12
   },
   "floor": {
     "color": [0.025, 0.025, 0.032],
@@ -33,7 +40,7 @@
     "fadeFar": 4.5
   },
   "post": {
-    "chain": ["bloom"]
+    "chain": ["lensFlare", "bloom"]
   },
   "bloom": {
     "enabled": true,
