@@ -260,6 +260,7 @@ export function startTask({ branch, cwd = process.cwd(), mainServer = null, now 
   const line = deployLine(deploy(mainRoot));
   if (line?.startsWith('알림:')) log(line);
   log('워크트리 경로에서 고치고 경로를 골라 커밋한 뒤 npm run task:pr (백그라운드로, 병합까지 기다린다)');
+  log('참고: 새 작업의 워크트리는 클로드 코드 기본 방식(앱 세션, claude -w)을 권한다. task:start는 옛 길이다 (docs/dev/workflow.md "기본 워크트리")');
   return { path, branch };
 }
 
@@ -301,7 +302,7 @@ export function deployLine(run) {
 /** 다른 진행 중 브랜치와 미리 합쳐 보고 부딪힐 파일: [{ branch, files }] */
 function overlaps(ctx) {
   const found = [];
-  for (const other of Object.keys(readTasks(ctx.dir))) {
+  for (const other of Object.keys(activeTasks(ctx.mainRoot))) {
     if (other === ctx.branch || !revParse(`refs/heads/${other}`, ctx.top)) continue;
     try {
       git(['merge-tree', '--write-tree', '--name-only', '--no-messages', 'HEAD', other], ctx.top);
@@ -438,7 +439,7 @@ function hotspotNotesFor(ctx, base, files) {
     const stat = tryGit(['diff', '--numstat', `${base}...HEAD`, '--', file], ctx.top) ?? '';
     return Number(stat.split('\t')[1]) || 0;
   };
-  const others = Object.keys(readTasks(ctx.dir))
+  const others = Object.keys(activeTasks(ctx.mainRoot))
     .filter((branch) => branch !== ctx.branch && revParse(`refs/heads/${branch}`, ctx.top))
     .map((branch) => ({ branch, files: (tryGit(['diff', '--name-only', `${base}...refs/heads/${branch}`], ctx.top) ?? '').split('\n').filter(Boolean) }));
   return hotspotNotes({ files, removedLines, others });
@@ -534,16 +535,34 @@ export async function cleanupTask(ctx, { checkPort, mode, deleteBranch, force = 
 
 // ---------- 남은 워크트리 치우기 ----------
 
-/** git에 등록된 -wt 아래 워크트리 [{ path, branch }] (branch는 떨어진 HEAD면 null) */
-function listWorktrees(mainRoot) {
-  const home = worktreesHome(mainRoot);
+/** git에 등록된 모든 워크트리 [{ path, branch }] (branch는 떨어진 HEAD면 null) */
+function gitWorktrees(mainRoot) {
   return git(['worktree', 'list', '--porcelain'], mainRoot)
     .split(/\r?\n\r?\n/)
     .map((block) => {
       const path = /^worktree (.+)$/m.exec(block)?.[1];
       return { path: path && resolve(path), branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null };
     })
-    .filter((item) => item.path && isInside(item.path, home) && !samePath(item.path, home));
+    .filter((item) => item.path);
+}
+
+/** git에 등록된 -wt 아래 워크트리 (옛 `task:start` 길) */
+function listWorktrees(mainRoot) {
+  const home = worktreesHome(mainRoot);
+  return gitWorktrees(mainRoot).filter((item) => isInside(item.path, home) && !samePath(item.path, home));
+}
+
+/**
+ * 진행 중인 작업 { <브랜치>: { path } }: 작업 목록(`task:start`)과, 클로드 코드 기본 워크트리(`.claude/worktrees`)를 포함해
+ * git에 등록된 원래 폴더 밖 브랜치 워크트리 전부. 알림(겹침·핫스팟)과 status가 쓴다. 치우기는 작업 목록만 본다.
+ */
+export function activeTasks(mainRoot) {
+  const tasks = { ...readTasks(stateDir(mainRoot)) };
+  for (const { path, branch } of gitWorktrees(mainRoot)) {
+    if (!branch || branch === 'main' || samePath(path, mainRoot)) continue;
+    tasks[branch] ??= { path };
+  }
+  return tasks;
 }
 
 /**
@@ -692,11 +711,8 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
   const mainRoot = mainRootOf(cwd);
   const dir = stateDir(mainRoot);
   const { kept } = sweepWorktrees({ mainRoot, cwd, log });
-  const tasks = readTasks(dir);
-  const registered = git(['worktree', 'list', '--porcelain'], mainRoot)
-    .split('\n')
-    .filter((line) => line.startsWith('worktree '))
-    .map((line) => resolve(line.slice('worktree '.length)));
+  const tasks = activeTasks(mainRoot);
+  const registered = gitWorktrees(mainRoot).map((item) => item.path);
   log('진행 중인 작업:');
   if (Object.keys(tasks).length === 0) log('  없음');
   for (const [branch, task] of Object.entries(tasks)) {

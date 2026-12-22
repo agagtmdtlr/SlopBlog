@@ -43,7 +43,8 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 - `node_modules`: `.claude/settings.json`의 `worktree.symlinkDirectories`가 CLI·하위 에이전트 워크트리에 링크를 건다. 앱 Code 탭은 이 키를 쓰지 않아 링크가 없다. 그 워크트리는 `node_modules`가 없으니 그 안에서 `npm ci`를 한다. 링크가 걸린 워크트리의 설치는 가드가 막는다.
 - 가드: `.claude/worktrees/` 아래는 원래 폴더가 아니라 작업 자리로 본다 (`guardTool.mjs`의 `inMain`). 그 밖 규칙(`git add -A`, main push, `launch.json`)은 같다.
 - 정리: `task:pr`이 병합을 본 뒤 `git worktree remove`로 지운다. 안 지운 것은 앱의 보관 처리(30일)나 `task:drop`.
-- 남은 일(2단계): `task:start`·작업 목록·치우기 걷어 내기, 가드의 `git worktree` 규칙 손질.
+- 2단계 (2026-12-22): `status`·겹침 알림·핫스팟 알림은 작업 목록(`tasks.json`)과 git에 등록된 모든 브랜치 워크트리를 함께 본다 (`activeTasks`). 치우기는 계속 `task:start` 작업 목록과 `-wt` 아래만 본다 (새로 만든 빈 워크트리를 반영된 것으로 오해해 지우지 않으려고). 가드는 손으로 하는 `git worktree add/move/remove`를 계속 막고 안내만 고쳤다. `task:start`는 옛 길로 남기고 안내를 덧붙였다.
+- 걷어 내지 않은 것: `task:start`·`task:drop`·치우기·`-wt` 정션. 기본 방식만 쓰는 게 굳으면 지운다 (사용자가 지우기를 요청하면).
 
 ## 명령
 

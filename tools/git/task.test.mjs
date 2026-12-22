@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addPromote } from './overlay.mjs';
 import { readCheck, readPreview, readPreviewQueue, readTasks, stateDir, updateTasks } from './state.mjs';
-import { TaskError, checkTask, deployLine, dropTask, previewTask, startTask, sweepWorktrees, syncTask } from './task.mjs';
+import { TaskError, activeTasks, checkTask, deployLine, dropTask, previewTask, startTask, sweepWorktrees, syncTask } from './task.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'task-')));
 const remote = join(base, 'remote.git');
@@ -65,6 +65,22 @@ describe('작업 흐름', { timeout: 60_000 }, () => {
     expect(git(['symbolic-ref', '--short', 'HEAD'], path)).toBe('feature/start-only');
     expect(readTasks(stateDir(mainRoot))['feature/start-only'].path).toBe(path);
     expect(() => start('feature/start-only')).toThrow(/이미 있습니다/);
+  });
+
+  it('클로드 코드 기본 워크트리도 진행 중인 작업으로 본다 (작업 목록 없이, 치우기는 건드리지 않는다)', () => {
+    const path = join(mainRoot, '.claude', 'worktrees', 'bright-fox');
+    git(['worktree', 'add', '--quiet', path, '-b', 'worktree-bright-fox', 'origin/main']);
+    try {
+      const tasks = activeTasks(mainRoot);
+      expect(tasks['worktree-bright-fox'].path).toBe(path);
+      expect(tasks.main).toBeUndefined();
+      expect(readTasks(stateDir(mainRoot))['worktree-bright-fox']).toBeUndefined();
+      expect(sweepWorktrees({ mainRoot, cwd: mainRoot, log: quiet }).removed).toEqual([]);
+      expect(existsSync(path)).toBe(true);
+    } finally {
+      git(['worktree', 'remove', '--force', path]);
+      git(['branch', '-D', 'worktree-bright-fox']);
+    }
   });
 
   it('check는 바뀐 곳만 테스트하고 기록을 남긴다. 변경이 없으면 거절', () => {
