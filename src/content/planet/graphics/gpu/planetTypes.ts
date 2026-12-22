@@ -25,12 +25,17 @@ struct PaintCell {
   height: f32,
   random: vec3f,
   grain: f32,
+  /// 물감 두께의 기울기 (붓 방향, 가로지르는 방향)
+  slope: vec2f,
 }
 
 struct PaintCells {
   first: PaintCell,
   second: PaintCell,
   blend: f32,
+  /// 붓 방향과 표면에서 그것을 가로지르는 방향 (월드)
+  along: vec3f,
+  across: vec3f,
 }
 
 fn paintCell(point: vec3f, p: vec3f, along: vec3f, across: vec3f, gx: vec2f, gy: vec2f) -> PaintCell {
@@ -39,7 +44,8 @@ fn paintCell(point: vec3f, p: vec3f, along: vec3f, across: vec3f, gx: vec2f, gy:
   let d = p - point;
   // 칸마다 붓결 그림의 다른 곳을 쓴다
   let uv = vec2f(dot(d, along) / material.stretch, dot(d, across)) / material.grainScale + random.xy * 7.31;
-  return PaintCell(groundHeight(point), random, textureSampleGrad(strokesTexture, strokesSampler, uv, gx, gy).r);
+  let stroke = textureSampleGrad(strokesTexture, strokesSampler, uv, gx, gy).rgb;
+  return PaintCell(groundHeight(point), random, stroke.r, (stroke.gb * 255.0 - 128.0) / 127.0 * vec2f(1.0 / material.stretch, 1.0));
 }
 
 // 표면 자리의 붓 조각: 첫째·둘째 칸과 둘째 칸을 섞는 몫 (경계에서 0.5)
@@ -58,7 +64,15 @@ fn paintCells(worldPos: vec3f, normal: vec3f) -> PaintCells {
   let flowUv = vec2f(dot(p, along) / material.stretch, dot(p, across)) / material.grainScale;
   let gx = dpdx(flowUv);
   let gy = dpdy(flowUv);
-  return PaintCells(paintCell(cells.nearest, p, along, across, gx, gy), paintCell(cells.second, p, along, across, gx, gy), 0.5 * (1.0 - smoothstep(0.0, material.soft, cells.gap)));
+  return PaintCells(paintCell(cells.nearest, p, along, across, gx, gy), paintCell(cells.second, p, along, across, gx, gy), 0.5 * (1.0 - smoothstep(0.0, material.soft, cells.gap)), along, across);
+}
+
+// 붓결 노멀: 물감이 두꺼운 털 줄이 도드라지게 음영 법선을 기울기 반대쪽으로 눕힌다. 칸 경계에서는 색과 같은 몫으로 섞는다
+fn paintNormal(normal: vec3f, cells: PaintCells, amount: f32) -> vec3f {
+  // 칸마다 붓을 누른 쪽이 조금씩 달라 붓칠 하나가 통째로 빛을 달리 받는다
+  let press = mix(cells.first.random.xy, cells.second.random.xy, cells.blend) - 0.5;
+  let slope = mix(cells.first.slope, cells.second.slope, cells.blend) * material.relief + press * material.press;
+  return normalize(normal - (cells.along * slope.x + cells.across * slope.y) * amount);
 }
 
 // 칸 색: 칸 난수로 색조(회색 축 둘레로 돌리기)·밝기·채도를 흔들고, 붓결이 짙은 곳은 진하게, 옅은 곳은 종이가 비치게 한다
@@ -93,6 +107,9 @@ const PAINT_PARAMS = [
   { name: 'saturation', type: 'f32', default: 0.12 },
   { name: 'grain', type: 'f32', default: 0.5 },
   { name: 'grainScale', type: 'f32', default: 2 },
+  /** 붓결 노멀: 털 줄의 도드라짐, 붓칠마다 기우는 정도 */
+  { name: 'relief', type: 'f32', default: 0 },
+  { name: 'press', type: 'f32', default: 0 },
   /** 붓결이 옅은 곳에 비치는 종이 색 (선형) */
   { name: 'paper', type: 'vec3f', default: [0.85, 0.82, 0.76] },
 ] as const;
@@ -153,7 +170,7 @@ fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) 
   let own = bandColor(height, slope);
   let cells = paintCells(world, normal);
   let base = paintMix(own, bandColor(cells.first.height, slope), bandColor(cells.second.height, slope), cells);
-  return CoatSurface(base, material.groundRoughness, surface.metallic);
+  return CoatSurface(base, material.groundRoughness, surface.metallic, paintNormal(surface.normal, cells, 1.0));
 }`,
 });
 
@@ -198,7 +215,7 @@ fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) 
   let reach = (1.0 - smoothstep(width, width * 3.0, depth)) * on;
   let breakup = smoothstep(0.42, 0.62, fbm3(world * (material.waveScale * 4.0) + drift * 3.0));
   let foam = max(shore, lineBand * reach * breakup);
-  return CoatSurface(mix(color, material.foam, foam), mix(material.seaRoughness, 0.9, foam), surface.metallic);
+  return CoatSurface(mix(color, material.foam, foam), mix(material.seaRoughness, 0.9, foam), surface.metallic, paintNormal(surface.normal, cells, 1.0 - foam));
 }`,
 });
 

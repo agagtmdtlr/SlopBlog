@@ -332,6 +332,8 @@ export class PlanetGpuScene {
         .set('saturation', brush.saturation)
         .set('grain', brush.grain)
         .set('grainScale', brush.grainScale)
+        .set('relief', brush.enabled ? brush.relief : 0)
+        .set('press', brush.enabled ? brush.press : 0)
         .set('paper', brush.paper);
     }
     this.sea

@@ -48,7 +48,9 @@
     "saturation": 0.12,
     "grain": 0.5,
     "grainScale": 2,
-    "paper": [0.85, 0.82, 0.76]
+    "paper": [0.85, 0.82, 0.76],
+    "relief": 0.6,
+    "press": 0.45
   },
   "shadow": {
     "enabled": true,

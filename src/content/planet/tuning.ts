@@ -80,6 +80,8 @@ export const PLANET_TUNING = defineTuning(
         grain: { type: 'number', default: 0.5, min: 0, max: 1.5, step: 0.01, label: '붓결 세기', help: '털 결 붓자국 그림이 짙은 곳은 진하게, 옅은 곳은 종이가 비치게 하는 몫', group: '붓결' },
         grainScale: { type: 'number', default: 2, min: 0.3, max: 8, step: 0.05, label: '붓결 크기', help: '붓결 그림 한 장이 덮는 칸 수. 클수록 붓자국이 굵다', group: '붓결' },
         paper: { type: 'color', default: [0.85, 0.82, 0.76], space: 'linear', label: '비치는 종이 색', group: '붓결' },
+        relief: { type: 'number', default: 0.6, min: 0, max: 3, step: 0.05, label: '털 결 도드라짐', help: '물감이 두꺼운 털 줄이 빛을 받게 하는 붓결 노멀. 0이면 매끈하다', group: '붓결 노멀' },
+        press: { type: 'number', default: 0.45, min: 0, max: 1.5, step: 0.01, label: '붓칠마다 기울기', help: '붓칠 하나가 통째로 기울어 이웃과 빛을 달리 받는 정도', group: '붓결 노멀' },
       },
     },
     shadow: {

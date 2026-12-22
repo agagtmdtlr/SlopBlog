@@ -134,7 +134,7 @@ export interface PbrCoatOptions {
   readonly name: string;
   /**
    * 막 함수와 그것이 쓰는 것 (WGSL). `fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface`를 둔다.
-   * `normal`은 요철을 넣지 않은 면 법선, `input`은 PBR 정점 출력(`uv`·`localPosition`·`localNormal`·`color`)이다. `#import`로 공용 조각을 부를 수 있다.
+   * `normal`은 요철을 넣지 않은 면 법선, `surface.normal`은 음영 법선(고치지 않으면 그대로 넘긴다), `input`은 PBR 정점 출력(`uv`·`localPosition`·`localNormal`·`color`)이다. `#import`로 공용 조각을 부를 수 있다.
    */
   readonly coat?: string;
   /**
@@ -150,7 +150,7 @@ export interface PbrCoatOptions {
 
 /**
  * 공용 PBR에 콘텐츠 막을 단 재질 타입을 만든다 (TSL판 `PbrOptions.coat`, docs/lib/shading/wgsl.md "콘텐츠 막"). 빛·그림자·톤 매핑·변형은 공용 PBR 그대로이고,
- * 막 함수가 빛을 받기 전 바탕색·거칠기·금속성을 고친다 (행성 땅 색처럼 높이·기울기로 칠하는 재질).
+ * 막 함수가 빛을 받기 전 바탕색·거칠기·금속성·음영 법선을 고친다 (행성 땅 색처럼 높이·기울기로 칠하는 재질).
  */
 export function pbrCoatMaterial(options: PbrCoatOptions): MaterialType {
   return {
