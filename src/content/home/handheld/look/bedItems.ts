@@ -1,4 +1,5 @@
-import { cylinderGeometry } from '../../../../lib/geometry';
+import { cylinderGeometry, type Geometry } from '../../../../lib/geometry';
+import { seamStrip, softBag } from './bedding';
 import { Mesh, Node, type Material } from '../../../../lib/scene';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { DESK, SceneParts, finishMaterial } from './studentDesk';
@@ -6,13 +7,13 @@ import { DESK, SceneParts, finishMaterial } from './studentDesk';
 /**
  * 침대 이불 위에 올려 둔 물건 셋 (2026-12-23 사용자 요청: 침대 위에 가방, 태블릿, 휴대용 게임기).
  * 모두 지어낸 모양이고 상표·로고·글자를 넣지 않는다 (docs/rules.md "컨셉"). 사용자가 든 상표의 가방·게임기를 따라 하지 않고 흔한 꼴만 빌렸다:
- * - 가방(`backpackNode`): 푹신한 천 데이팩을 등판이 아래로 가게 눕혔다. 버건디 몸통, 짙은 밑판, 앞주머니, 지퍼 줄과 손잡이 고리.
+ * - 가방(`backpackNode`): 천 데이팩을 등판이 아래로 가게 눕혔다. 속이 비어 납작하게 처지고 주름졌다 (2026-12-23 사용자 요청: 너무 빵빵하다). 버건디 몸통, 앞주머니 지퍼, 큰 칸 지퍼, 손잡이 고리.
  * - 태블릿(`tabletNode`): 회색 금속 몸통에 꺼진 검은 화면.
  * - 휴대용 게임기(`handheldConsoleNode`): 가운데 화면 판 양옆에 떼어 낼 수 있는 손잡이 둘(겨자·청록), 아날로그 스틱과 단추.
  * 단위: 월드 1 = 9cm. 각 그룹 원점은 바닥 가운데, x 긴 쪽, y 짧은 쪽, z 위. 이불 위에 놓는 셈은 `bed.ts`(`restOn`).
  */
 export const BED_ITEMS = {
-  /** 가방 (약 44 × 30 × 13cm, 눕힌 두께가 높이) */
+  /** 가방 (약 44 × 30cm, 김이 빠져 가장 두꺼운 곳이 약 9cm) */
   backpack: { length: 4.9, width: 3.3, depth: 1.45, body: 0x8a2f35, trim: 0x2b2a2c },
   /** 태블릿 (약 24.5 × 17 × 0.7cm) */
   tablet: { length: 2.7, width: 1.9, depth: 0.08, body: 0x8d8f93 },
@@ -36,27 +37,45 @@ function knob(group: Node, x: number, y: number, z: number, radius: number, heig
   group.add(mesh);
 }
 
-/** 눕힌 데이팩 */
+/** 눕힌 데이팩: 김이 빠져 납작하게 처지고 주름진 천 몸통 (`bedding.ts`의 `softBag`) 위에 지퍼 줄·손잡이 */
 export function backpackNode(): Node {
   const { length: l, width: w, depth: d, body, trim } = BED_ITEMS.backpack;
-  const fabric = finishMaterial({ color: body, roughness: 0.85, surface: SURFACE_KINDS.fabric, ...lit });
-  const dark = finishMaterial({ color: trim, roughness: 0.7, surface: SURFACE_KINDS.fabric, ...lit });
+  const fabric = finishMaterial({ color: body, roughness: 0.85, surface: SURFACE_KINDS.fabric, doubleSided: true, ...lit });
+  const dark = finishMaterial({ color: trim, roughness: 0.7, surface: SURFACE_KINDS.fabric, doubleSided: true, ...lit });
+  const group = new Node('backpack');
+  const bag = softBag({ halfLength: l / 2, halfWidth: w / 2, rim: d * 0.22, dome: d * 0.5, seed: 61 });
+  const add = (geometry: Geometry, material: Material) => {
+    const mesh = new Mesh(geometry, material);
+    mesh.castShadow = true;
+    group.add(mesh);
+  };
+  add(bag.geometry, fabric);
+  const a = l / 2;
+  const b = w / 2;
+  // 앞주머니 둘레 지퍼 (윗면을 따라 ㄷ자), 큰 칸 지퍼 (위쪽 끝을 가로지른다)
+  const x0 = -a + 0.6;
+  const x1 = 0.45;
+  const y0 = b - 0.45;
+  const pocket: [number, number][] = [];
+  for (let i = 0; i <= 10; i++) pocket.push([x0 + ((x1 - x0) * i) / 10, -y0]);
+  for (let i = 1; i <= 10; i++) pocket.push([x1, -y0 + (2 * y0 * i) / 10]);
+  for (let i = 1; i <= 10; i++) pocket.push([x1 - ((x1 - x0) * i) / 10, y0]);
+  add(seamStrip(pocket, 0.07, bag.surface), dark);
+  const top: [number, number][] = [];
+  for (let t = -1; t <= 1.0001; t += 0.1) top.push([a - 0.95 + 0.25 * t * t, t * (b - 0.35)]);
+  add(seamStrip(top, 0.07, bag.surface), dark);
+  // 지퍼 손잡이와 위쪽 손잡이 고리, 밑에 깔린 어깨끈 끝 (얇은 판)
   const parts = new SceneParts();
-  // 몸통 (푹신하게 둥근 모서리), 밑판(아래쪽 끝을 감싼 짙은 천)
-  slab(parts, l / 2, w / 2, [0, d], fabric, 0.62);
-  slab(parts, 0.26, w / 2 - 0.25, [0.12, d - 0.35], dark, 0.26, -l / 2 + 0.2);
-  // 앞주머니와 그 지퍼, 큰 칸 지퍼
-  slab(parts, 1.25, 1.2, [d - 0.3, d + 0.38], fabric, 0.34, -0.55);
-  slab(parts, 0.035, 1.0, [d + 0.32, d + 0.4], dark, 0, 0.3);
-  slab(parts, 0.04, w / 2 - 0.18, [d - 0.1, d + 0.03], dark, 0, l / 2 - 0.85);
-  // 지퍼 손잡이 두 개와 위쪽 손잡이 고리
-  slab(parts, 0.16, 0.05, [d + 0.36, d + 0.42], dark, 0, 0.45, 0.8);
-  slab(parts, 0.16, 0.05, [d + 0.01, d + 0.07], dark, 0, l / 2 - 0.62, -1.2);
-  slab(parts, 0.28, 0.22, [0.62, 0.76], dark, 0.05, l / 2 + 0.15);
-  // 밑에 깔린 어깨끈 끝이 양옆으로 조금 비어져 나온다
-  for (const side of [-1, 1]) slab(parts, 0.55, 0.22, [0, 0.1], dark, 0.05, -l / 2 + 1.0, side * (w / 2 + 0.1));
-  parts.group.name = 'backpack';
-  return parts.group;
+  const tab = (x: number, y: number, hx: number, hy: number) => {
+    const z = bag.surface(x, y);
+    slab(parts, hx, hy, [z + 0.01, z + 0.06], dark, 0, x, y);
+  };
+  tab(0.6, b - 0.55, 0.14, 0.05);
+  tab(a - 0.75, -b + 0.55, 0.14, 0.05);
+  slab(parts, 0.28, 0.2, [0.12, 0.24], dark, 0.05, a + 0.12);
+  for (const side of [-1, 1]) slab(parts, 0.42, 0.17, [0, 0.07], dark, 0.04, -a + 1.0, side * (b + 0.05));
+  group.add(parts.group);
+  return group;
 }
 
 /** 꺼진 태블릿 */
