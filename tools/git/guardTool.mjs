@@ -117,7 +117,8 @@ function parseGit(words, cwd) {
 export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = process.cwd() }, { mainRoot, isJunction = defaultIsJunction, env = process.env }) {
   const cloud = isCloud(env);
   // 클라우드에서는 받은 저장소가 곧 작업 자리다: 원래 폴더 규칙을 두지 않는다.
-  const inMain = (path) => !cloud && mainRoot && isInside(mainRoot, path);
+  // 클로드 코드 기본 워크트리(<원래 폴더>/.claude/worktrees/<이름>)는 원래 폴더 안에 있어도 작업 자리다.
+  const inMain = (path) => !cloud && mainRoot && isInside(mainRoot, path) && !isInside(join(mainRoot, '.claude', 'worktrees'), path);
   if (cloud && tool !== 'Bash' && tool !== 'PowerShell') return null;
   if (tool === 'Edit' || tool === 'Write' || tool === 'NotebookEdit' || tool === 'MultiEdit') {
     const file = input.file_path ?? input.notebook_path;
