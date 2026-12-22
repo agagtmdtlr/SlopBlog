@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../lib/math/math';
 
 /**
- * 두 그리기 길(three 길 `SponzaLayer`, gpu 길 `SponzaGpuScene`)이 같이 쓰는 그림 설정 (docs/content/sponza.md). three.js를 쓰지 않는다.
+ * `SponzaGpuScene`이 쓰는 그림 설정 (docs/content/sponza.md). three.js를 쓰지 않는다.
  */
 
 /** 햇빛 그림자 깊이 그림의 한 변 (픽셀) */

@@ -1,4 +1,4 @@
-// three 없이 두 그리기 길(three·gpu)이 함께 쓰는 재질 값
+// gpu 길 재질(`graphics/gpu/`)이 읽는 재질 값 (three 없음)
 
 /** Cathode 화소 한 칸의 크기 (CSS 픽셀). 화면 배율을 곱해 실제 픽셀로 쓴다 */
 export const CATHODE_PIXEL = 4;

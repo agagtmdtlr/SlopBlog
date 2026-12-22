@@ -2,7 +2,7 @@ import type { CameraView } from '../../runtime/frame';
 
 /**
  * Jelly Squish 눌러 보기의 GPU 없는 계산 (docs/content/materials.md "젤리 누르기"):
- * 눌림 스프링, 화면 점에서 나가는 광선, 광선과 구의 만남. 그리는 쪽은 `shaders/glass.ts`의 `squashPosition`·`squashNormal`.
+ * 눌림 스프링, 화면 점에서 나가는 광선, 광선과 구의 만남. 그리는 쪽은 `graphics/gpu/materialTypes.ts`의 `squashPosition`·`squashNormal`.
  */
 
 type Vec3 = readonly [number, number, number];

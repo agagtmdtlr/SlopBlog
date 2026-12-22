@@ -15,7 +15,7 @@ import { LABEL_ART_SIZE, paintMaterialLabels } from '../labelArt';
 import { EYES, SHELL_SCALE, SHELLS, type Rgb } from '../look';
 import { MATERIALS_TYPES } from './materialTypes';
 
-/** 진흙(Clay Blank) 빛: three 길은 재질이 빛을 따로 받는다. gpu 길은 프레임 빛으로 넘긴다 (`materialsGpuLights`) */
+/** 진흙(Clay Blank) 빛: 프레임 빛으로 넘긴다 (`materialsView`) */
 export const CLAY_LIGHT: { readonly lightColor: Vec3; readonly skyColor: Vec3; readonly groundColor: Vec3 } = {
   lightColor: [1.7, 1.7, 1.7],
   skyColor: [0.5, 0.52, 0.56],
@@ -23,10 +23,10 @@ export const CLAY_LIGHT: { readonly lightColor: Vec3; readonly skyColor: Vec3; r
 };
 
 /**
- * 재질 격자를 순수 WebGPU 길(`?engine=gpu`, docs/plans/webgpuPort.md 단계 6)의 scene 데이터로 둔다. three 길 `MaterialsLayer`와 같은 장면이다.
+ * 재질 격자를 순수 WebGPU 길(docs/plans/webgpuPort.md 단계 6)의 scene 데이터로 둔다.
  * 칸 노드 아래에 몸·둘레 빛 껍데기·눈·장식을 달고, 칸이 돈다. 재질 식은 `materialTypes.ts`(WGSL), 공용 툰·윤곽·PBR은 `lib/shading/wgsl`.
  * 반투명 몸(Frosted·Jelly)은 뒷배경 읽기(`readsScene`), 티타늄 반사는 방 환경 큐브 맵(`enableRoomEnvironment`)을 쓴다.
- * 그리는 차례는 three 길의 `renderOrder`와 같다: 껍데기 0, 몸 1, 반투명 몸 2, 이름표 3.
+ * 그리는 차례(`renderOrder`): 껍데기 0, 몸 1, 반투명 몸 2, 이름표 3.
  */
 export class MaterialsGpuScene {
   readonly scene = new Scene('materials');
@@ -44,7 +44,7 @@ export class MaterialsGpuScene {
     if (event.pointerType === 'mouse') this.canvas.style.cursor = this.jellyHit(event) ? 'pointer' : '';
   };
 
-  /** `labels: false`면 이름표를 빼고 그린다 (그림 그릴 문서가 없는 두 길 픽셀 견주기) */
+  /** `labels: false`면 이름표를 빼고 그린다 (그림 그릴 문서가 없는 픽셀 견주기) */
   constructor(
     render: RenderContext,
     private readonly canvas: HTMLCanvasElement,
@@ -89,7 +89,7 @@ export class MaterialsGpuScene {
     canvas.addEventListener('pointermove', this.onPointerMove);
   }
 
-  /** 칸을 돌리고 젤리 스프링을 푼다 (`MaterialsLayer.update`와 같다). 그리기 전에 부른다 */
+  /** 칸을 돌리고 젤리 스프링을 푼다. 그리기 전에 부른다 */
   sync(camera: CameraView): void {
     this.camera = camera;
     const t = performance.now() / 1000;
@@ -191,7 +191,7 @@ export class MaterialsGpuScene {
   }
 }
 
-/** 빛 없이 화면 색(sRGB) 하나 (three 길 `createGlowColorMaterial`) */
+/** 빛 없이 화면 색(sRGB) 하나 */
 function glowColor(color: Rgb, label: string): Material {
   return new Material(UNLIT_MATERIAL.name, { color }, label);
 }
@@ -203,7 +203,7 @@ function multiply3(a: readonly number[], b: readonly number[]): number[] {
   return out;
 }
 
-/** 이름표 판 아홉 장을 한 모양으로: 판마다 자기 칸 위 자리, 그림의 자기 줄 uv (three 길 `labels.ts`와 같다) */
+/** 이름표 판 아홉 장을 한 모양으로: 판마다 자기 칸 위 자리, 그림의 자기 줄 uv */
 function labelGeometry(): Geometry {
   const parts = MATERIAL_STYLES.map((_, i) => {
     const plane = planeGeometry({ width: LABEL_SIZE.width, height: LABEL_SIZE.height });

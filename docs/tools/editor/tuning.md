@@ -66,9 +66,9 @@ TUNING.values.grass.saturation; // 0.7
 
 | 방식 | 언제 | 예 |
 |---|---|---|
-| uniform·공용 스타일 옵션이 `TUNING.uniform()`이나 `{ value: 튜닝 배열 }`을 쥔다 | uniform 하나에 값 하나 (배열을 그대로 넘기면 복사되어 따라가지 않는다) | Sponza 노출 (`sponzaLayer.ts`) |
+| uniform·공용 스타일 옵션이 `TUNING.uniform()`이나 `{ value: 튜닝 배열 }`을 쥔다 | uniform 하나에 값 하나 (배열을 그대로 넘기면 복사되어 따라가지 않는다) | 메인 페이지 커튼 결 (`look/curtain.ts`) |
 | 옛 상수 객체를 튜닝 값을 읽는 게터로 바꾼다 | 상수를 여러 곳이 읽을 때 | 초원 `MEADOW_ENVIRONMENT`, `WIND` |
-| `onChange`에서 다시 만들거나 칠한다 (`rebuild`) | 정점·인스턴스 색, 텍스처, 배치 | 구체 들판 `field`, Sponza 하늘 |
+| `onChange`에서 다시 만들거나 칠한다 (`rebuild`) | 정점·인스턴스 색, 텍스처, 배치 | 구체 들판 `field` |
 | `reload` | 한 번 굽는 값 | 초원 너울 세기 |
 
 셰이더 상수였던 값은 uniform으로 바꾼다. 비용은 상수와 같다.

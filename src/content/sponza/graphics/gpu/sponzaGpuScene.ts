@@ -11,9 +11,9 @@ import { TUNED } from '../../tuning';
 import { SPONZA_CLOTH, SponzaCloth, sponzaClothKind } from '../sponzaCloth';
 import { SKY_MATERIAL, SPONZA_TYPES } from './sponzaTypes';
 
-/** 하늘 구 반지름 (미터, three 길 `SponzaSky`와 같다). 카메라 먼 면(120m)보다 안쪽이어야 잘리지 않는다 */
+/** 하늘 구 반지름 (미터). 카메라 먼 면(120m)보다 안쪽이어야 잘리지 않는다 */
 const SKY_RADIUS = 100;
-/** 그림을 올릴 때 비스듬히 읽는 정도 (three 길은 렌더러 최대값, WebGPU는 16까지) */
+/** 그림을 올릴 때 비스듬히 읽는 정도 (WebGPU는 16까지) */
 const ANISOTROPY = 16;
 
 export interface SponzaGpuOptions {
@@ -29,10 +29,10 @@ export interface SponzaGpuOptions {
 export { decodeImage } from '../../../../lib/gltf';
 
 /**
- * Sponza의 gpu 길 장면 (docs/content/sponza.md "두 그리기 길", 포팅 단계 6). three 길 `SponzaLayer`·`SponzaSky`와 같은 모델·재질·빛을 짓는다:
+ * Sponza의 gpu 길 장면 (docs/content/sponza.md "그리기 길", 포팅 단계 6). 모델·재질·빛·하늘을 짓는다:
  * three.js 없는 glTF 읽기(`lib/gltf`)로 모델을 scene 데이터로 짓고 공용 PBR(바탕·노멀·금속성 거칠기 그림, 알파 자르기)을 입힌다.
  * 햇빛 그림자는 `ShadowFeature`(해 방향이 바뀌거나 천이 움직일 때만 다시), 둘레 빛 가림은 `SkyOcclusionFeature`(처음 한 번)가 그린다.
- * 두 깊이 그림 모두 three 길처럼 앞뒤 면을 다 그리고, 알파로 자르는 재질은 깊이에서도 자른다.
+ * 두 깊이 그림 모두 앞뒤 면을 다 그리고, 알파로 자르는 재질은 깊이에서도 자른다.
  */
 export class SponzaGpuScene {
   readonly scene = new Scene('sponza');
@@ -111,7 +111,7 @@ export class SponzaGpuScene {
     return out;
   }
 
-  /** glTF 재질을 같은 그림과 값을 쓰는 공용 PBR 재질로 (three 길 `SponzaLayer.adopt`) */
+  /** glTF 재질을 같은 그림과 값을 쓰는 공용 PBR 재질로 */
   private material(info: GltfMaterialInfo, textures: ReadonlyMap<number, ImageTexture>): Material {
     const m = TUNED.material;
     const material = new Material(
