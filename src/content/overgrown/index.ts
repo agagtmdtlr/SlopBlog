@@ -56,11 +56,11 @@ interface OvergrownPass {
 
 /**
  * 돌·통나무·식물과 한 몸이 된 게임기의 작은 풀밭 섬 (docs/content/overgrown.md).
- * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 three 길(`OvergrownLayer`), `?engine=gpu`면 순수 WebGPU 길(`OvergrownGpuScene`). 편집기 오브젝트 모드는 두 길 모두 연다 (단계 7).
+ * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 순수 WebGPU 길(`OvergrownGpuScene`), `?engine=three`면 three 길(`OvergrownLayer`). 편집기 오브젝트 모드는 두 길 모두 연다 (단계 7).
  */
 export const overgrownContent: ContentDefinition = {
   id: 'overgrown',
-  engines: ['three', 'gpu'],
+  engines: ['gpu', 'three'],
   async preload(engine: Engine) {
     if (engine === 'gpu') {
       if (!gpuGraphics) {

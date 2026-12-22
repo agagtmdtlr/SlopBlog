@@ -49,7 +49,7 @@ Crytek Sponza 아트리움을 공용 PBR(TSL판)로 그리고 자유 카메라�
 
 ## 두 그리기 길
 
-WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 three 길(`SponzaLayer`·`SponzaSky`), `?engine=gpu`면 순수 WebGPU 길(`SponzaGpuScene`)이다. `preload`가 고른 길의 그림 코드만 받는다 (gpu 길은 `GLTFLoader`·three를 받지 않는다).
+WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 순수 WebGPU 길(`SponzaGpuScene`), `?engine=three`면 three 길(`SponzaLayer`·`SponzaSky`)이다. `preload`가 고른 길의 그림 코드만 받는다 (gpu 길은 `GLTFLoader`·three를 받지 않는다).
 
 - **모델:** gpu 길은 같은 리소스를 `fetch`해 three 없는 glTF 읽기([lib/gltf.md](../lib/gltf.md))로 노드·지오메트리를 짓고, 그림은 `createImageBitmap`으로 풀어 `ImageTexture`(선형으로 올리고 셰이더가 sRGB를 푼다, 비스듬히 16)로 올린다. 재질은 공용 PBR(`MAP`·`NORMAL_MAP`·`METAL_ROUGH_MAP`·`ALPHA_TEST`·`DOUBLE_SIDED`)이다.
 - **그림자:** `ShadowFeature`(4096², 치우침 0, 양면 깊이, `redraw: 'changed'`): 둘레 구 가운데에서 지름만큼 물러나 반지름 0.5~3.5배 깊이(three 길 `orthoFrom`과 같다). 천이 움직이면 0.1초에 한 번 `invalidate`.

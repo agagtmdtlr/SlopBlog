@@ -1,7 +1,7 @@
 /**
  * 그리는 길 (WebGPU 포팅 계획 docs/plans/webgpuPort.md 결정 N6). 콘텐츠 단위로 고르고 한 프레임에 섞지 않는다.
- * - `three`: 지금 길. three.js `WebGPURenderer`(WebGPU가 없으면 WebGL2 대체).
- * - `gpu`: 순수 WebGPU 길 (`lib/gpu`). 단계 0에서는 box-stack만 그린다.
+ * - `three`: 옛 길. three.js `WebGPURenderer`(WebGPU가 없으면 WebGL2 대체). 단계 8에서 지운다.
+ * - `gpu`: 순수 WebGPU 길 (`lib/gpu`). 단계 8a(2026-12-22)부터 메인 페이지를 뺀 콘텐츠의 기본 길이다.
  * DOM과 three.js를 쓰지 않는다 (테스트에서 그대로 돈다).
  */
 export type Engine = 'three' | 'gpu';

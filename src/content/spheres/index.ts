@@ -56,7 +56,7 @@ interface FieldView {
  */
 export const spheresContent: ContentDefinition = {
   id: 'spheres',
-  engines: ['three', 'gpu'],
+  engines: ['gpu', 'three'],
   async preload(engine: Engine) {
     if (engine === 'gpu') gpuGraphics ??= await import('./graphics/gpu/spheresGpuScene');
     else if (!threeGraphics) {

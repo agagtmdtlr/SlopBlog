@@ -125,7 +125,7 @@
 
 ## 두 그리기 길
 
-WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 three 길(`SceneLayer`), `?engine=gpu`면 순수 WebGPU 길(`SceneGpuScene`)이다. `preload`가 고른 길의 그림 코드만 받는다.
+WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 순수 WebGPU 길(`SceneGpuScene`), `?engine=three`면 three 길(`SceneLayer`)이다. `preload`가 고른 길의 그림 코드만 받는다.
 
 - 두 길 모두 `SceneObjectView` 꼴이라 `SceneObjects`(튜닝 칸과 그림을 함께 더하고 빼는 일)는 그대로 쓴다. 빛은 두 길이 같은 `sceneEnvironment(light)`(프레임 환경)를 받는다.
 - 기본 도형은 `lib/geometry`, 공용 소품은 three 없는 `propParts`([../lib/props.md](../lib/props.md)), 모델 파일은 three 없는 glTF 읽기([../lib/gltf.md](../lib/gltf.md))로 짓는다. 모델 크기·자리 맞추기(메시 상자 꼭짓점 여덟을 월드로)와 재질 옮기기(바탕·노멀 그림, 색·거칠기·금속성)는 three 길 `ModelLibrary`와 같다.

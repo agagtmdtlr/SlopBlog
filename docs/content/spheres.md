@@ -42,7 +42,7 @@
 
 ## 두 그리기 길
 
-WebGPU 포팅 단계 6 ([plans/webgpuPort.md](../plans/webgpuPort.md))로 구체 들판에 두 길이 있다. 기본은 three 길(`SphereLayer`·`ShapeLayer`, TSL), `?engine=gpu`면 순수 WebGPU 길(`SpheresGpuScene`, WGSL). 콘텐츠는 고른 길의 그림 코드만 `preload`로 받고, 조작·카메라·배치·디버그 패널은 두 길이 같다 (콘텐츠의 `FieldView`). 홀로그램 들판은 아직 three 길뿐이다.
+WebGPU 포팅 단계 6 ([plans/webgpuPort.md](../plans/webgpuPort.md))로 구체 들판에 두 길이 있다. 기본은 순수 WebGPU 길(`SpheresGpuScene`, WGSL), `?engine=three`면 three 길(`SphereLayer`·`ShapeLayer`, TSL). 콘텐츠는 고른 길의 그림 코드만 `preload`로 받고, 조작·카메라·배치·디버그 패널은 두 길이 같다 (콘텐츠의 `FieldView`). 홀로그램 들판은 아직 three 길뿐이다.
 
 - 컬링은 두 길이 같은 격자 코드(`lib/culling`)를 CPU에서 돌린다. gpu 길은 칸 순서로 미리 끼워 둔 인스턴스 칸을 보이는 범위만 `InstanceSet.data` 앞쪽에 옮긴다 (구는 범위째, 도형은 모양별로 나눠). render 층이 앞 `count`칸만 올린다.
 - 인스턴스 속성은 자유 값으로 넘긴다 ([lib/scene.md](../lib/scene.md) "객체"): 구 `instanceData`(가운데·반지름)·`instanceTag`(묶은 sRGB 색, 재질 번호), 도형 `instanceData`(자리·크기)·`instanceData1`(쿼터니언)·`instanceTag`(묶은 색, 재질 번호 × 256 + 도는 빠르기). 한 칸이 구 24B·도형 40B로 three 길과 같다.

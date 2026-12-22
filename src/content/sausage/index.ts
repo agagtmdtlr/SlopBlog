@@ -50,11 +50,11 @@ const FAR = 40;
 /**
  * 접시 위 게이밍 의자에 앉은 소시지 캐릭터를 돌려 보고 누르고 몸짓을 시키는 공간 (docs/content/sausage.md).
  * 모델은 Blender 원본을 굳힌 리소스 `sausage/model`과 의자 `sausage/chair`다.
- * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 three 길(`SausageLayer`), `?engine=gpu`면 순수 WebGPU 길(`SausageGpuScene`, 편집기 없음).
+ * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 순수 WebGPU 길(`SausageGpuScene`, 편집기 없음), `?engine=three`면 three 길(`SausageLayer`).
  */
 export const sausageContent: ContentDefinition = {
   id: 'sausage',
-  engines: ['three', 'gpu'],
+  engines: ['gpu', 'three'],
   async preload(engine: Engine) {
     if (engine === 'gpu') gpuGraphics ??= await import('./graphics/gpu/sausageGpuScene');
     else threeGraphics ??= await import('./graphics/sausageLayer');

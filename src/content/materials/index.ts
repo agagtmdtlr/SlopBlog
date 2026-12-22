@@ -14,11 +14,11 @@ let gpuGraphics: { scene: typeof import('./graphics/gpu/materialsGpuScene'); pos
 /**
  * 재질 격자 (docs/content/materials.md, docs/plans/materialStyles.md): 한 캐릭터 모양에 입힌 스타일 재질 아홉 가지를
  * 3 × 3으로 나란히 보는 고정 카메라 씬. 조작은 없다. 밝은 곳은 블룸으로 번진다.
- * 두 길로 그린다 (WebGPU 포팅 단계 6, docs/plans/webgpuPort.md): 기본은 three 길(TSL), `?engine=gpu`면 순수 WebGPU 길(WGSL).
+ * 두 길로 그린다 (WebGPU 포팅 단계 6, docs/plans/webgpuPort.md): 기본은 순수 WebGPU 길(WGSL), `?engine=three`면 three 길(TSL).
  */
 export const materialsContent: ContentDefinition = {
   id: 'materials',
-  engines: ['three', 'gpu'],
+  engines: ['gpu', 'three'],
   async preload(engine: Engine) {
     if (engine === 'gpu') {
       if (!gpuGraphics) {

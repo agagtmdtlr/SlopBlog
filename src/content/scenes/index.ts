@@ -26,7 +26,7 @@ const srgbToLinear = ([r, g, b]: readonly number[]): Vec3 => [channelToLinear(r)
  * 씬 실행기 (docs/content/scenes.md). 편집기에서 만든 씬 파일(`scenes/<id>/scene.json`, `lib/sceneFile`) 하나를 읽어 그린다.
  * 씬마다 코드가 없다: 등록부(`content/index.ts`)가 폴더의 씬 파일을 찾아 id마다 `sceneContent`로 콘텐츠를 만든다.
  * 값(카메라·하늘과 빛·바닥)은 튜닝 페이지로 고치고 저장 단추로 씬 파일에 쓴다.
- * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 three 길(`SceneLayer`), `?engine=gpu`면 순수 WebGPU 길(`SceneGpuScene`). 편집기는 두 길 모두 연다 (단계 7).
+ * 두 길로 그린다 (WebGPU 포팅 단계 6): 기본은 순수 WebGPU 길(`SceneGpuScene`), `?engine=three`면 three 길(`SceneLayer`). 편집기는 두 길 모두 연다 (단계 7).
  */
 
 const CONTROLS: readonly ControlHint[] = [
@@ -61,7 +61,7 @@ export function sceneContent(id: string, data: unknown): ContentDefinition {
   const tuning: SceneTuning = defineTuning(id, file.replace(/scene\.json$/, 'tuning.json'), scenePages(scene, file, book), {}, { look: SCENE_LOOK });
   return {
     id,
-    engines: ['three', 'gpu'],
+    engines: ['gpu', 'three'],
     async preload(engine: Engine) {
       if (engine === 'gpu') gpuGraphics ??= await import('./graphics/gpu/sceneGpuScene');
       else threeGraphics ??= await import('./graphics/sceneLayer');

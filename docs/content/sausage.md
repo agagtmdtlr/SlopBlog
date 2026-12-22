@@ -26,7 +26,7 @@
 
 ## 두 그리기 길
 
-WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 three 길(`SausageLayer`), `?engine=gpu`면 순수 WebGPU 길(`SausageGpuScene`)이다. `preload`가 고른 길의 그림 코드만 받는다.
+WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 순수 WebGPU 길(`SausageGpuScene`), `?engine=three`면 three 길(`SausageLayer`)이다. `preload`가 고른 길의 그림 코드만 받는다.
 
 - 두 모델을 `fetch`해 three 없는 glTF 읽기([lib/gltf.md](../lib/gltf.md))로 짓는다. 캐릭터는 `SkinnedMesh`와 셰이프 키(`MorphTargets`, [lib/scene.md](../lib/scene.md) "뼈와 셰이프 키"), 외곽선 껍데기는 같은 지오메트리·뼈대의 `SkinnedMesh`다.
 - 뼈 자세는 three 길과 같은 식(뼈 부모 축으로 돌린 뒤 기본 자세)으로 노드 사원수에 넣는다. 셰이프 키는 무게가 바뀐 프레임에 CPU로 쓴다.
