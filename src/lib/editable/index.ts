@@ -7,7 +7,7 @@
  *   content: 'home',
  *   canvas: () => renderer.domElement,
  *   viewProjection: () => camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse).elements,
- *   pick: (x, y, limit) => picker.pick(root, camera, targets, x, y, limit), // graphics/pixelPicker.ts
+ *   pick: (x, y, limit) => picker.pick(root, camera, targets, x, y, limit), // gpu/scenePicker.ts
  *   objects: () => [{ id: 'magazine', label: '잡지', bounds: () => boxOf(magazine) }],
  * });
  * // 보기를 치울 때 stop()
@@ -164,8 +164,7 @@ export interface EditScene {
   viewProjection(): readonly number[] | null;
   /**
    * 화면의 한 점(캔버스 NDC, -1~1, y 위)에 그려진 편집 대상 id를 앞에서 뒤로, `limit`개까지 (픽셀 고르기, 결정 C5).
-   * 콘텐츠가 오브젝트마다 번호를 주고 그 점 한 픽셀만 ID 그림으로 그려 읽는다 (`lib/editable/graphics/pixelPicker.ts`).
-   * 앞의 것을 빼고 다시 그려 뒤에 겹친 것을 찾는다. 고를 수 없는 것이 앞을 가리면 거기서 멈춘다. 아무것도 없으면 빈 배열
+   * gpu 길은 그 점의 광선으로 앞에서 뒤로 고른다 (`gpu/scenePicker.ts`). 고를 수 없는 것이 앞을 가리면 거기서 멈춘다. 아무것도 없으면 빈 배열
    */
   pick(ndcX: number, ndcY: number, limit: number): readonly string[];
   /** 고를 수 있는 오브젝트 (목록 차례) */

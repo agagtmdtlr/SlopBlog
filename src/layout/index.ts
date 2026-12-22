@@ -13,7 +13,7 @@ type ToolButton =
   | { label: string; title: string; toggle(): boolean; pressed: boolean }
   | { label: string; title: string; press(button: HTMLButtonElement): void };
 
-/** 작업 화면 왼쪽 위의 단추 줄 */
+/** 작업 화면 위쪽 가운데의 단추 줄 */
 function toolbar(buttons: readonly ToolButton[]): HTMLElement {
   const bar = document.createElement('div');
   bar.className = 'layout-toolbar';

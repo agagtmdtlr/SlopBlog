@@ -7,7 +7,7 @@ import { finishMaterial } from './studentDesk';
 /**
  * 천장 등 (2026-12-13 사용자 요청: 천장에서 비추는 조명). 방 천장 가운데에 붙은 둥근 우윳빛 유리 등이고, 따뜻한 전구색으로 낮게 켜 둔다.
  * 노을 창빛과 모니터 화면 빛이 주인공이라 천장 등은 그늘을 조금 덮는 정도다. 메인 카메라에서 천장은 보이지 않아 등 모양은 편집기 자유 카메라에서만 보인다.
- * 빛은 공용 PBR 화면 빛의 남는 자리 하나로 넣는다 (아래를 보는 판 광원, `screenLight.ts`의 `SCREEN_LIGHTS`). 그림자는 없다.
+ * 빛은 공용 PBR 화면 빛의 남는 자리 하나로 넣는다 (아래를 보는 판 광원, `graphics/gpu/homeGpuScene.ts`의 판 광원). 그림자는 없다.
  * 세기·색은 튜닝 `ceilingLight`(편집기 "천장 등")이고, `handheldView`가 매 프레임 빛과 갓의 밝기에 넣는다. 판 좌표(x 오른쪽, y 안쪽, z 위), 월드 1 = 9cm.
  */
 export const CEILING_LIGHT = {

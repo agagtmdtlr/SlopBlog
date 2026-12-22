@@ -14,7 +14,7 @@ export const ON_DIARY_KINDS: ReadonlySet<string> = new Set(['pencil', 'eraser'])
 
 /** 메인 방 편집 (gpu 길 편집기 창구, docs/plans/webgpuPort/homePort.md H7c) */
 export interface DeskEditing {
-  /** 편집기에 올릴 소품과 책상 (three 길 `graphics/deskScene.ts`의 `editables`와 같은 id·놓이는 곳) */
+  /** 편집기에 올릴 소품과 책상 (id·놓이는 곳) */
   readonly editables: readonly EditableObject[];
   /** 광선이 닿는 편집 대상 id를 가까운 것부터 `limit`개까지 */
   pick(ray: Ray, limit: number): string[];
@@ -24,7 +24,7 @@ export interface DeskEditing {
 
 /**
  * 메인 방 장면 트리의 편집 창구 (three 없음): 편집 대상 목록, 고르기, 배치 값 따라가기.
- * 놓이는 판은 눕힌 판(`root`) · 공간 표의 바탕이고, 고르기 상자는 소품 제 방향(크기는 뺀) 좌표로 잰다 (three 길과 같은 셈).
+ * 놓이는 판은 눕힌 판(`root`) · 공간 표의 바탕이고, 고르기 상자는 소품 제 방향(크기는 뺀) 좌표로 잰다.
  */
 export function deskEditing(nodes: DeskSceneNodes): DeskEditing {
   const frame = (space: DeskSpaceName) => {
@@ -80,7 +80,7 @@ function visibleMeshes(root: Node): Mesh[] {
   return out;
 }
 
-/** 편집기 고르기 상자: 무리 제 방향(크기는 뺀 자리·회전) 좌표의 상자 (three 길 `deskScene.ts`의 `createBounds`와 같은 셈) */
+/** 편집기 고르기 상자: 무리 제 방향(크기는 뺀 자리·회전) 좌표의 상자 */
 export function nodeBounds(top: Node, object: Node): Bounds | null {
   if (!object.visible) return null;
   top.updateWorld();

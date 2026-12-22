@@ -1,7 +1,7 @@
 import { WINDOW } from './room';
 
 /**
- * 미닫이 창짝 자리와 열린 몫 (판 좌표, three 없음). 창 모양(`look/window.ts`)·창빛 가림 그림(`graphics/windowLight.ts`)·바람(`deskCurtain.ts`)이 함께 읽는다.
+ * 미닫이 창짝 자리와 열린 몫 (판 좌표, three 없음). 창 모양(`look/window.ts`)·창빛 가림 그림(`windowMask.ts`)·바람(`curtain.ts`)이 함께 읽는다.
  */
 
 /** 미닫이 창짝 하나: 두께 가운데 x, 바깥 끝 y·z 범위 (판 좌표), 가운데서 다른 짝과 겹치는 쪽 */
@@ -12,7 +12,7 @@ export interface Sash {
   readonly meets: 'front' | 'back';
 }
 
-/** 열린 몫이 바뀌면 부를 것 (창빛 가림 그림, `graphics/windowLight.ts`) */
+/** 열린 몫이 바뀌면 부를 것 (창빛 가림 그림, `graphics/gpu/homeGpuScene.ts`) */
 const listeners: (() => void)[] = [];
 
 /** 열린 몫이 바뀔 때 부른다 */
@@ -29,7 +29,7 @@ export function windowOpenAmount(): number {
 }
 
 /**
- * 창이 열린 몫을 바꾼다 (끌어 여닫기, `deskWindow.ts`). 트인 자리(`windowOpening`)·바람이 따라가고,
+ * 창이 열린 몫을 바꾼다 (끌어 여닫기, `graphics/gpu/homeTouch.ts`). 트인 자리(`windowOpening`)·바람이 따라가고,
  * 창빛 가림 그림은 움직이는 창짝 막대를 GPU 그늘 층에 다시 그린다 (`renderWindowMask`, 초당 12번까지).
  */
 export function setWindowOpenAmount(open: number): void {
@@ -73,7 +73,7 @@ let opening: Opening | null = null;
 
 /**
  * 열린 창의 트인 자리 (판 좌표 y·z): 밀려 간 움직이는 짝의 뒤 끝부터 창틀 안쪽 가장자리까지. 닫혀 있으면 y 범위가 비어 있다(앞 끝 ≥ 뒤 끝).
- * 바람(`deskCurtain.ts`의 `windAt`)이 이 자리로 든다. 열린 몫을 주지 않으면 지금 몫이다.
+ * 바람(`curtain.ts`의 `windAt`)이 이 자리로 든다. 열린 몫을 주지 않으면 지금 몫이다.
  */
 export function windowOpening(open?: number): Opening {
   if (open === undefined && opening) return opening;

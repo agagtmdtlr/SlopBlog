@@ -503,7 +503,7 @@ export function windowNodes(light: { boost: number; fill: number }): WindowNodes
   const sash = new Node('window-sash');
   const sashPaint = new Mesh(shapes.sashPaint, paint);
   const sashPane = new Mesh(shapes.sashGlass, pane);
-  // 편집기의 노멀 보기는 면을 불투명하게 칠한다: 창밖이 보이게 유리만 뺀다 (`debugPlan.ts`)
+  // 편집기의 노멀 보기는 면을 불투명하게 칠한다: 창밖이 보이게 유리만 뺀다 (`lib/editable/gpu/renderModes.ts`)
   for (const mesh of [meshes[2], sashPane]) mesh.userData.debugClear = true;
   sashPane.renderOrder = 1;
   sash.add(sashPaint, sashPane);
@@ -543,7 +543,6 @@ export function windowNodes(light: { boost: number; fill: number }): WindowNodes
 
 /**
  * 창을 끄는 고르기 판 (창 무리 좌표): 창 면 안쪽(판 x)에 선 창 구멍 크기의 직사각형. 그리지 않고 누르기만 한다
- * (three 길 `graphics/deskWindow.ts`의 `handle`과 같은 자리)
  */
 export function windowHandleGeometry(): Geometry {
   const [y0, y1] = WINDOW.y;

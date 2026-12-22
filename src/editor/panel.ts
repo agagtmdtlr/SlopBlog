@@ -14,14 +14,16 @@ import {
   type TuningFile,
   type Value,
 } from '../lib/tuning';
-import { RENDER_MODE_LABELS, RENDER_MODES, renderModePages, type EditAction, type EditRenderModes, type EditScene, type PlaceTool, type RenderMode } from '../lib/editable';
+import { renderModePages, type EditAction, type EditRenderModes, type EditScene, type PlaceTool, type RenderMode } from '../lib/editable';
 import { applyLookValues, parseLookCopy } from '../lib/lookPanel/overrides';
 import { storageKey } from '../lib/storage/namespace';
 import { AssetSection, putLocalAsset } from './assetsSection';
 import { NewSceneForm } from './newScene';
+import type { HierarchyHost, HierarchyView } from './hierarchyView';
 import { ObjectsView } from './objectsView';
 import { SculptView } from './sculptView';
 import { UndoHistory, type UndoChange } from './undo';
+import { ViewBar } from './viewBar';
 import { autoStep, displayColor, initialPage, insertWhereValid, matchesAll, moveItem, searchTokens, stepPage, storedColor, type SceneChoice } from './state';
 import {
   applySnapshot,
@@ -224,7 +226,7 @@ export class EditorPanel {
   private readonly assets: AssetSection | null;
 
   // 모드, 오브젝트 고르기, 실행 취소 (docs/tools/editor.md)
-  /** 맨 위 한 줄: 씬, 그리는 방식(그래픽스·추상화), 렌더 모드, 패널 접기 */
+  /** 맨 위 한 줄: 씬, 패널 접기 */
   private readonly bar = el('div', 'te-bar');
   private readonly sceneRow = el('span', 'te-scenes');
   private readonly sceneSelect = el('select', 'te-scene');
@@ -236,15 +238,16 @@ export class EditorPanel {
   private leaving = false;
   /** 옮기려는 씬 id (`LIST_TARGET`이면 씬 목록). 저장을 기다리는 동안 다른 곳을 고르면 바뀐다 */
   private target: string | null = null;
-  private readonly viewRow = el('nav', 'te-seg te-views');
+  /** 씬 화면 위의 보기 막대: 그리는 방식(그래픽스·추상화)과 렌더 모드 */
+  readonly viewBar: ViewBar;
   private readonly viewNote = el('p', 'te-view-note', '추상화는 단색으로 그려 셰이더·재질을 바꿔도 이 화면에는 보이지 않습니다. 그래픽스에서 확인하세요.');
-  private readonly viewButtons = new Map<EditorView, HTMLButtonElement>();
   private viewValue: EditorView = 'graphics';
-  /** 렌더 모드 (docs/tools/editor.md "렌더 모드"): 그래픽스 화면을 광원·와이어프레임·노멀로 그린다 */
-  private readonly renderSelect = el('select', 'te-render');
   /** 패널 접기·펴기 (index.ts가 폭을 바꾼다). 접는 일을 받지 않으면 숨긴다 */
   private readonly collapseButton: HTMLButtonElement;
+  /** 렌더 모드 (docs/tools/editor/renderModes.md): 그래픽스 화면을 광원·와이어프레임·노멀로 그린다 */
   private renderValue: RenderMode = 'lit';
+  /** 지금 편집 장면이 콘텐츠 화면을 덮는 것(추상화 보기)인지 */
+  private covered = false;
   /** 렌더 모드를 받는 콘텐츠 장면. 추상화 보기가 덮어도 잊지 않는다 (돌아오면 같은 모드로 그린다) */
   private renderScene: EditRenderModes | null = null;
   private readonly shotButtons: HTMLButtonElement[] = [];
@@ -293,7 +296,7 @@ export class EditorPanel {
     private readonly contentId: string | null,
     private readonly onPageChange: (pageId: string | null) => void,
     /** 그리는 방식을 바꾼다. 추상화 보기가 없는 콘텐츠면 `null` (전환 단추를 숨긴다) */
-    private readonly onView: ((view: EditorView) => void) | null = null,
+    onView: ((view: EditorView) => void) | null = null,
     /** 씬 메뉴에 보일 콘텐츠와, 고른 씬의 편집기를 여는 일 */
     scenes: readonly SceneChoice[] = [],
     private readonly onScene: (id: string) => void = () => {},
@@ -301,6 +304,8 @@ export class EditorPanel {
     private readonly onCollapse: (() => void) | null = null,
     /** 편집기 시작 화면(씬 목록)으로 간다 */
     private readonly onList: () => void = () => {},
+    /** 하이라키 창이 나오고 들어갈 때, 그 창을 접거나 펼 때 (`index.ts`가 폭을 맞춘다) */
+    hierarchy: HierarchyHost = { shown: () => {}, collapse: () => {} },
   ) {
     this.root.setAttribute('aria-label', '편집기');
     this.buildScenes(scenes);
@@ -314,34 +319,10 @@ export class EditorPanel {
     this.autoPlay.checked = true;
     this.soundRow.hidden = true;
     this.stopPreviews = onSoundPreviewsChanged(() => this.renderSound());
-    const views: [EditorView, string, string][] = [
-      ['graphics', '그래픽스', '빛·재질·후처리가 들어간 실제 화면을 보며 고친다'],
-      ['abstract', '추상화', '단색과 외곽선으로 그린 화면을 보며 고친다 (평면도·안내선·비율 띠·카메라 개체)'],
-    ];
-    for (const [view, text, help] of views) {
-      const item = button('te-seg-item', text, help, () => this.onView?.(view));
-      this.viewButtons.set(view, item);
-      this.viewRow.append(item);
-    }
-    this.viewRow.hidden = !this.onView;
-    const renderHelp: Record<RenderMode, string> = {
-      lit: '빛·재질·후처리가 모두 들어간 실제 화면',
-      lighting: '광원 보기: 재질 색을 버린 회색으로 받은 빛·그림자만 보인다. 광원 자리를 표시하고, 셰이더 넘기기는 광원 페이지만 돈다',
-      wireframe: '삼각형 선만 그린다 (후처리 없이)',
-      normals: '면 법선(월드)을 색으로: x 빨강, y 초록, z 파랑 (후처리 없이)',
-    };
-    for (const mode of RENDER_MODES) {
-      const item = el('option', undefined, RENDER_MODE_LABELS[mode]);
-      item.value = mode;
-      item.title = renderHelp[mode];
-      this.renderSelect.append(item);
-    }
-    this.renderSelect.title = '렌더 모드: 그래픽스 화면을 실제·광원·와이어·노멀로 그린다';
-    this.renderSelect.addEventListener('change', () => this.setRenderMode(this.renderSelect.value as RenderMode));
-    this.renderSelect.hidden = true;
+    this.viewBar = new ViewBar(onView, (mode) => this.setRenderMode(mode));
     this.collapseButton = button('te-collapse', '⇥', '패널 접기 (Shift+`)', () => this.onCollapse?.());
     this.collapseButton.hidden = !this.onCollapse;
-    this.bar.append(this.sceneRow, this.viewRow, this.renderSelect, this.collapseButton);
+    this.bar.append(this.sceneRow, this.collapseButton);
     this.objects = new ObjectsView(
       () => this.onPageChange(this.page),
       (text, error) => this.setStatus(text, error),
@@ -352,6 +333,7 @@ export class EditorPanel {
         this.show(page);
       },
       (action) => this.recordEdit(action),
+      hierarchy,
     );
     this.sculpt = new SculptView(
       (text, error) => this.setStatus(text, error),
@@ -626,14 +608,10 @@ export class EditorPanel {
   /** 지금 그리는 방식을 패널에 보인다. 여는 중(`busy`)이면 단추를 막는다. 바꾸는 일은 `index.ts`가 한다 */
   setView(view: EditorView, busy = false): void {
     this.viewValue = view;
-    for (const [name, item] of this.viewButtons) {
-      item.classList.toggle('te-on', name === view);
-      item.setAttribute('aria-pressed', String(name === view));
-      item.disabled = busy;
-    }
+    this.viewBar.setView(view, busy);
     const abstract = view === 'abstract';
     this.root.classList.toggle('te-view-abstract', abstract);
-    this.renderSelect.hidden = abstract || !this.renderScene;
+    this.showRenderModes();
     // 화면 찍기는 실제 화면을 찍는다. 추상화로 보는 동안은 그 화면이 멈춰 있다
     for (const item of this.shotButtons) item.disabled = abstract;
   }
@@ -649,6 +627,7 @@ export class EditorPanel {
 
   /** 콘텐츠의 편집 장면(`lib/editable`)을 붙인다. 없으면 오브젝트 탭이 꺼진다. */
   attachScene(scene: EditScene | null, wantedObject: string | null = null): void {
+    this.covered = !!scene?.cover;
     // 추상화 보기(덮는 장면)는 렌더 모드가 없다: 그동안 단추만 숨기고 콘텐츠 장면은 기억한다
     if (!scene?.cover) {
       const modes = scene?.renderModes ?? null;
@@ -656,7 +635,7 @@ export class EditorPanel {
       this.renderScene = modes;
       this.applyRenderMode();
     }
-    this.renderSelect.hidden = this.viewValue === 'abstract' || !!scene?.cover || !this.renderScene;
+    this.showRenderModes();
     if (wantedObject) this.wantedObject = wantedObject;
     this.objects.attach(scene, this.wantedObject ?? this.objects.selection);
     if (scene && this.objects.selection) this.wantedObject = null;
@@ -702,10 +681,19 @@ export class EditorPanel {
     const supported = this.renderScene?.supported ?? [];
     const mode = supported.includes(this.renderValue) ? this.renderValue : 'lit';
     this.renderScene?.set(mode);
-    for (const item of Array.from(this.renderSelect.options)) item.disabled = !supported.includes(item.value as RenderMode);
-    this.renderSelect.value = mode;
-    this.renderSelect.classList.toggle('te-on', mode !== 'lit');
     this.root.classList.toggle('te-render-debug', mode !== 'lit');
+    this.showRenderModes();
+  }
+
+  /** 보기 막대의 렌더 모드 단추를 맞춘다. 추상화 보기와 렌더 모드를 받지 않는 콘텐츠에서는 숨긴다 */
+  private showRenderModes(): void {
+    const supported = this.viewValue === 'abstract' || this.covered ? [] : (this.renderScene?.supported ?? []);
+    this.viewBar.setRender(supported.includes(this.renderValue) ? this.renderValue : 'lit', supported);
+  }
+
+  /** 왼쪽 하이라키 창 */
+  get hierarchy(): HierarchyView {
+    return this.objects.hierarchy;
   }
 
   /** 넘겨 볼 셰이더 페이지 (렌더 모드가 광원 보기면 광원 페이지만) */
@@ -866,6 +854,7 @@ export class EditorPanel {
     this.unsubscribeAll?.();
     this.unsubscribe?.();
     this.gui?.destroy();
+    this.viewBar.root.remove();
     this.root.remove();
   }
 

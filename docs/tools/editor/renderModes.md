@@ -6,7 +6,7 @@
 
 ## 렌더 모드
 
-그래픽스 화면을 확인용 그림으로 바꿔 그린다 (2026-12-17 사용자 요청: 광원만 보이고 조절하는 모드, 와이어프레임, 노멀 색). 패널 맨 위 줄의 렌더 모드 메뉴(**실제 · 광원 · 와이어 · 노멀**), 주소 `&render=lighting|wireframe|normals`. 편집 장면이 `renderModes`(`lib/editable`의 `EditRenderModes`)를 밝힌 콘텐츠에만 보이고(지금 메인 페이지), 추상화 보기에서는 숨는다. 편집기를 닫으면 실제 화면으로 돌아간다 (D10).
+그래픽스 화면을 확인용 그림으로 바꿔 그린다 (2026-12-17 사용자 요청: 광원만 보이고 조절하는 모드, 와이어프레임, 노멀 색). 씬 화면 위 보기 막대의 렌더 모드 단추([panel.md](panel.md) "보기 막대", **실제 · 광원 · 와이어 · 노멀**), 주소 `&render=lighting|wireframe|normals`. 편집 장면이 `renderModes`(`lib/editable`의 `EditRenderModes`)를 밝힌 콘텐츠에만 보이고(지금 메인 페이지), 추상화 보기에서는 숨는다. 편집기를 닫으면 실제 화면으로 돌아간다 (D10).
 
 | 모드 | 보이는 것 |
 |---|---|
@@ -15,7 +15,7 @@
 | 와이어 | 삼각형 선만. 카메라를 마주한 면일수록 밝다 |
 | 노멀 | 월드 면 법선을 색으로 (x 빨강, y 초록, z 파랑, -1~1을 0~1로). 뒷면은 뒤집어 앞쪽 법선이다 |
 
-- 확인용 그림은 후처리 없이 캔버스에 바로 그린다 (`lib/editable/graphics/debugView.ts`). 그리는 동안만 메시 재질을 바꿔 끼우고 돌려놓으며, 정적 묶음 대신 원래 메시로 그린다 (`StaticBatcher.withSources`). 셰이더에서 정점을 옮기는 재질은 그 `positionNode`를 넘기고, 정점 단계를 통째로 쓰는 재질(`vertexNode`: 먼지·김)과 더하는 빛판·추상화에서 숨는 것(`userData.layoutHidden`)은 와이어·노멀에서 숨긴다 (`debugPlan.ts`). 창밖 집·나뭇가지·잎은 추상화에서는 숨고 `userData.debugDrawn`으로 와이어·노멀에는 나오며, 바람 흔들림도 그대로다 (2026-12-17 사용자 요청). 노멀에서는 창유리(`userData.debugClear`)를 빼 창밖이 보인다.
+- 확인용 그림은 후처리 없이 캔버스에 바로 그린다 (`lib/editable/gpu/renderModes.ts`, three 길 `graphics/debugView.ts`·`debugPlan.ts`는 WebGPU 포팅 단계 8d에 지웠다). 그리는 동안만 메시 재질을 바꿔 끼우고 돌려놓으며, 정적 묶음 대신 원래 메시로 그린다 (`StaticBatcher.withSources`). 셰이더에서 정점을 옮기는 재질은 그 `positionNode`를 넘기고, 정점 단계를 통째로 쓰는 재질(`vertexNode`: 먼지·김)과 더하는 빛판·추상화에서 숨는 것(`userData.layoutHidden`)은 와이어·노멀에서 숨긴다 (`planSceneDebugDraw`). 창밖 집·나뭇가지·잎은 추상화에서는 숨고 `userData.debugDrawn`으로 와이어·노멀에는 나오며, 바람 흔들림도 그대로다 (2026-12-17 사용자 요청). 노멀에서는 창유리(`userData.debugClear`)를 빼 창밖이 보인다.
 - 배포에 들지 않는다: 콘텐츠는 렌더 모드를 개발 서버에서만 밝히고 그리는 모듈은 처음 켤 때 내려받는다. PBR 셰이더의 회색 흙 분기도 `import.meta.env.DEV`일 때만 넣는다.
 - 노을 창빛은 튜닝 `windowSun`(편집기 "노을 창빛": 세기 2.1, 색, 방 빛 0.25, 해 쪽 방향)으로 뺐다. 값을 바꾸면 모든 소품·커튼·창밖·빛줄기가 함께 참조하는 `DUSK.sunColor`를 제자리에서 고치고 방 빛 세기(`ENVIRONMENT.intensity`)를 넣는다. 해 쪽 방향은 창빛 가림 그림·그림자 카메라·창밖이 처음에 한 번 읽어 다시 불러야 따른다(`reload`). 방 반사 그림(환경 맵)은 처음 한 번 그린 그대로다. "모니터 화면 빛" 페이지의 판 크기(`size`)와 책상 번짐(`deskGlow`)도 같은 날 박힌 값에서 뺐다. 재질은 모두 장면 빛 묶음 `HOME_LIGHTS` 하나를 읽는다 ([lib/sceneLights.md](../../lib/sceneLights.md)).
 

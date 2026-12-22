@@ -5,7 +5,7 @@
 - **기준:** main `3090c27` (2026-12-13)
 - **규칙:** [rules.md](../../rules.md)의 "컨셉"(실제 회사 이름·로고·캐릭터를 쓰지 않음), "리소스"
 
-경로는 `src/content/home/handheld/graphics/` 기준이다. 코드는 `deskBusinessCard.ts`(`businessCard`, 2026-12-13 사용자 요청·결정: 책상 위에 내 명함), 테스트는 `handheld.test.ts`의 "명함꽂이와 내 명함"이다. 리소스는 없다.
+경로는 `src/content/home/handheld/look/` 기준이다. 코드는 `businessCard.ts`(`businessCard`, 2026-12-13 사용자 요청·결정: 책상 위에 내 명함), 테스트는 `handheld.test.ts`의 "명함꽂이와 내 명함"이다. 리소스는 없다.
 
 ## 명함에 적는 것
 

@@ -11,7 +11,7 @@ import { TUNED } from '../../tuning';
 export const HOME_OUTSIDE_MATERIAL = 'home.outside';
 
 /**
- * 창밖 풍경 재질 (three 길 `shaders/outside.ts`의 TSL판과 같은 식): 이웃 지붕·건물, 전봇대·전깃줄, 나뭇가지·잎을 선형 RGB로 노을빛을 받아 그리고,
+ * 창밖 풍경 재질: 이웃 지붕·건물, 전봇대·전깃줄, 나뭇가지·잎을 선형 RGB로 노을빛을 받아 그리고,
  * 멀수록 뒤 하늘 판의 색으로 옅어진다. 하늘 판처럼 톤 매핑 없이 낸다. `BRANCH`면 나뭇가지·잎 흔들림을 켠다.
  * 꼭짓점 값은 gpu 층의 의미 자리에 묶는다 (`outsideGpuGeometry`): 색 rgb + 창 시드(`color`), 잎·껍질 자리(`uv`), 잎인지·전깃줄 출렁임(`uv1`),
  * 굽힘·떨림·잎 씨앗(`tangent`, 나뭇가지만).
@@ -132,7 +132,7 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
 `,
 };
 
-/** 창밖 모양(속성 이름은 three 길 셰이더의 것)을 gpu 층 의미 자리로 묶는다. 위치·법선·uv 배열은 함께 쓴다 */
+/** 창밖 모양(`look/outside.ts`)을 gpu 층 의미 자리로 묶는다. 위치·법선·uv 배열은 함께 쓴다 */
 export function outsideGpuGeometry(source: Geometry, branch?: BranchMotion): Geometry {
   const array = (name: string) => source.getAttribute(name)!.array as Float32Array;
   const position = array('position');
@@ -163,7 +163,7 @@ export function outsideGpuGeometry(source: Geometry, branch?: BranchMotion): Geo
 }
 
 /**
- * gpu 길 창밖 풍경 (three 길 `graphics/outsideView.ts`의 `createOutsideView` 짝): 집·전깃줄과 나뭇가지 두 메시를 방 무리 아래에 달고,
+ * gpu 길 창밖 풍경 (모양 `look/outside.ts`): 집·전깃줄과 나뭇가지 두 메시를 방 무리 아래에 달고,
  * 프레임마다 바람·창 불빛을 시각에 맞추고, 잎 그늘(잎 테두리 점만 CPU로 옮긴 것)을 창빛 가림 그림에 넘긴다.
  */
 export class HomeOutside {
@@ -187,7 +187,7 @@ export class HomeOutside {
     // 흔들려도 잘리지 않게
     tree.frustumCulled = false;
     for (const mesh of [solid, tree]) mesh.castShadow = false;
-    // 창밖 풍경은 추상화에서 숨고, 와이어·노멀 보기에서는 집·나뭇가지·잎을 보인다 (three 길 `deskRoom.ts`와 같다, docs/tools/editor/renderModes.md)
+    // 창밖 풍경은 추상화에서 숨고, 와이어·노멀 보기에서는 집·나뭇가지·잎을 보인다 (docs/tools/editor/renderModes.md)
     for (const mesh of [solid, tree]) Object.assign(mesh.userData, { layoutHidden: true, debugDrawn: true });
     this.root.add(solid, tree);
     this.materials = [solid.material, tree.material];

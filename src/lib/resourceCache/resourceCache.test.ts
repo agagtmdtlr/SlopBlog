@@ -225,42 +225,42 @@ describe('주소와 키', () => {
   });
 });
 
-describe('cachedGeometry', () => {
+describe('cachedSceneGeometry', () => {
   it('저장본으로 만든 지오메트리가 원래와 같다', async () => {
-    const { BoxGeometry } = await import('three');
-    const { cachedGeometry } = await import('./graphics/geometry');
+    const { boxGeometry } = await import('../geometry');
+    const { cachedSceneGeometry } = await import('./geometry');
     const backend = createMemoryBackend();
     const spec = { id: 'home/box', key: 'k' };
     const first = makeCache(backend);
     await first.preload('home');
-    const made = cachedGeometry(first, spec, () => new BoxGeometry(1, 2, 3));
+    const made = cachedSceneGeometry(first, spec, () => boxGeometry({ width: 1, height: 2, depth: 3 }));
     await first.settle('home');
     const second = makeCache(backend);
     await second.preload('home');
-    const read = cachedGeometry(second, spec, () => {
+    const read = cachedSceneGeometry(second, spec, () => {
       throw new Error('다시 만들면 안 된다');
     });
     expect(second.hits).toBe(1);
-    for (const name of ['position', 'normal', 'uv'] as const) expect([...read.getAttribute(name).array]).toEqual([...made.getAttribute(name).array]);
-    expect([...read.getIndex()!.array]).toEqual([...made.getIndex()!.array]);
+    for (const name of ['position', 'normal', 'uv'] as const) expect([...read.attribute(name).array]).toEqual([...made.attribute(name).array]);
+    expect([...read.index!]).toEqual([...made.index!]);
     read.translate(1, 1, 1); // 저장본과 따로 복사본이라 변형해도 된다
   });
 
   it('첫 방문에 받은 지오메트리를 저장 전에 변형해도 저장본은 만든 그대로다', async () => {
-    const { BoxGeometry } = await import('three');
-    const { cachedGeometry } = await import('./graphics/geometry');
+    const { boxGeometry } = await import('../geometry');
+    const { cachedSceneGeometry } = await import('./geometry');
     const backend = createMemoryBackend();
     const spec = { id: 'home/box', key: 'k' };
-    const build = () => new BoxGeometry(1, 2, 3);
+    const build = () => boxGeometry({ width: 1, height: 2, depth: 3 });
     const first = makeCache(backend);
     await first.preload('home');
-    // `Parts.box`처럼 받자마자 자리를 옮긴다. 저장(`settle`)은 첫 화면 뒤다
-    cachedGeometry(first, spec, build).translate(0, 0, 5);
+    // 받자마자 자리를 옮긴다. 저장(`settle`)은 첫 화면 뒤다
+    cachedSceneGeometry(first, spec, build).translate(0, 0, 5);
     await first.settle('home');
     const second = makeCache(backend);
     await second.preload('home');
-    const read = cachedGeometry(second, spec, build);
+    const read = cachedSceneGeometry(second, spec, build);
     expect(second.hits).toBe(1);
-    expect([...read.getAttribute('position').array]).toEqual([...build().getAttribute('position').array]);
+    expect([...read.attribute('position').array]).toEqual([...build().attribute('position').array]);
   });
 });

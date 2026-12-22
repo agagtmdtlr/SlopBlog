@@ -4,7 +4,8 @@
 
 ## 정한 것
 
-- **한 벌로 짓고 두 길에 잇기** (2026-12-21 사용자 "1번 한 벌로"): 소품을 three 없이 한 번만 짓고, 작은 짝 코드로 three 길과 gpu 길에 둘 다 붙인다. gpu 길에 따로 한 벌 더 짓는 안(약 1만 줄 늘어남)은 고르지 않았다. 그래서 지금 메인 페이지(three 길) 코드도 바뀌고, PR마다 three 길 화면이 그대로인지 지문으로 확인한다 (아래 "확인").
+- **한 벌로 짓고 두 길에 잇기** (2026-12-21 사용자 "1번 한 벌로"): 소품을 three 없이 한 번만 짓고, 이식하는 동안은 작은 짝 코드로 three 길과 gpu 길에 둘 다 붙였다. gpu 길에 따로 한 벌 더 짓는 안(약 1만 줄 늘어남)은 고르지 않았다. PR마다 three 길 화면이 그대로인지 지문으로 확인했다 (아래 "확인").
+- **지금:** 메인 페이지는 gpu 길 하나다. three 길(`handheld/graphics/`의 three 파일, `shaders/`, 짝 코드)은 단계 8d에 지웠다 ([finishPort.md](finishPort.md) "8d 결과"). 아래 절은 지금 코드를 적고, three 길 이야기는 지난 일로만 남긴다.
 - **중복 정리 먼저** (2026-12-21 사용자 "정리 먼저 올려"): 메인 방 중복 코드 정리 계획의 A(도우미)·B(아틀라스 상자·팔레트 칠하기)는 #264(2026.12.22-1)로 먼저 들어갔다. C(재질 묶음)는 H1, 그림자 공통 코드는 H4, 공간 표는 H3에서 한다.
 - 메인 페이지 파일은 한 번에 한 작업만 고친다 (정리와 이식이 같은 파일을 만진다).
 
@@ -12,10 +13,11 @@
 
 | 폴더 | 무엇 | three |
 |---|---|---|
-| `handheld/look/` | 소품의 값·모양·그림: 재질 값 묶음(`homeMaterial.ts`)과 scene 재질 짝(`homeSceneMaterial.ts`), 빛 안 받는 재질 묶음(`homeUnlit.ts`), 아틀라스 상자(`atlasBox.ts`), 캔버스 그림(`canvasImage.ts`), 옮긴 소품의 scene 노드 트리 | 없음 |
-| `handheld/graphics/` | three 길: 값 묶음을 three 재질로 바꾸는 짝(`homeMaterial.ts`), scene 노드 트리를 three 객체로 바꾸는 거울(`homeThree.ts`), 아직 옮기지 않은 소품 | 있음 |
+| `handheld/look/` | 소품의 값·모양·그림: 재질 값 묶음(`homeMaterial.ts`)과 scene 재질(`homeSceneMaterial.ts`), 빛 안 받는 재질 묶음(`homeUnlit.ts`), 아틀라스 상자(`atlasBox.ts`), 캔버스 그림(`canvasImage.ts`), 소품의 scene 노드 트리 | 없음 |
+| `handheld/graphics/gpu/` | gpu 길: 장면·빛·그림자(`homeGpuScene.ts`), 모델(`homeModels.ts`), 후처리(`homePost.ts`), 누르기(`homeTouch.ts`·`homeInput.ts`), 보기(`homeGpuView.ts`), 재질 WGSL(`homeTypes.ts`) | 없음 |
+| `handheld/graphics/` | 추상화 보기 등록부(`objects.ts`), 로파이 그림(`lofiLoop.ts`) | 없음 |
 
-아직 옮기지 않은 소품 파일은 값 묶음 함수(`xxxSpec()`)와 three 길 재질(`homeMaterial(xxxSpec())`)을 함께 둔다. 옮긴 소품은 아래 "소품 모양"처럼 `look/`에 한 벌만 있다.
+이식하는 동안 `handheld/graphics/`에 있던 three 길(값 묶음을 three 재질로 바꾸는 짝 `homeMaterial.ts`, 거울 `homeThree.ts`, 소품 three 파일)은 단계 8d에 지웠다.
 
 ## PR 나누기
 
@@ -27,66 +29,52 @@
 | H2 | 소품 모양 한 벌: 모양을 `lib/geometry`로, 소품을 scene 노드 트리로 짓고 three 짝이 바꾼다. 빛 안 받는 재질(화면·번짐) 묶음, 이어폰 glTF. 소품이 많아 여러 PR로 나눈다 (H2a 거울과 아틀라스 상자 소품 넷 #266, H2b 책상·의자·팔레트 #267, H2c 정적 소품 다섯 #268, H2d 움직이는 소품 다섯 #269, H2e 시계·달력·전화 #270, H2f 음악 기기·본체·키보드·마우스 #271, H2g 벽 포스터·디스크·멀티탭 #272, H2h 모니터 스티커·천장 등 #273. 방·창·창밖은 H3, 커튼은 H4) | #266~#273 |
 | H3 | 방 구성: 책상 장면 트리·배치(`deskScene`·`spawnLayout`)를 scene 데이터로, 공간 표(정리 9) 하나로. H3a 공간 표 #274, H3b 방 벽·창·하늘 판 #275, H3c 장면 트리 | H3c 이 PR |
 | H4 | 조명·그림자: 해 그림자·창 가림·화면 빛·천장 등·커튼 (그림자 공통 코드, 정리 6). H4a 공용 PBR에 빛 배율·환경 맵·창빛 가림 변형 #277, H4b 창빛 가림 그림 #278, H4c 노을 방 환경 #279, H4d 화면 빛 그림자 #280, H4e 커튼 #281 | #277~#281 |
-| H5 | gpu 그리기: 메인 페이지 보기(`handheldView`)의 gpu 짝, 정적 묶기, `?engine=gpu`. H5a 방 장면·빛·그림자 #282, H5b 모델 소품 #283, H5c 움직임·카메라 조작 | #282~#284 |
+| H5 | gpu 그리기: 메인 페이지 보기(`handheldView`)의 gpu 짝, 정적 묶기, 그때는 `?engine=gpu`로 골랐다. H5a 방 장면·빛·그림자 #282, H5b 모델 소품 #283, H5c 움직임·카메라 조작 | #282~#284 |
 | H6 | 후처리 체인: ssao·빛줄기·제목 카드·레트로·필름 느낌. H6a 체인, H6b 제목 가림(로봇), H6c 창밖 풍경·잎 그늘, H6d 모니터 화면 내용 | #285~#288 |
 | H7 | 페이지 흐름·고르기·편집기 잇기, 문서 정리. H7a 페이지 흐름(액정·미리 보기·음악), H7b 장면 누르기·끌기, H7c 편집기 창구·마무리 | H7a #289, H7b #290, H7c 이 PR |
 
 ## 재질 묶음
 
-`look/homeMaterial.ts`의 `HomeMaterialSpec`은 공용 PBR 옵션 이름을 따르는 값 묶음이다 (바탕색·거칠기·금속성·스스로 빛·표면 무늬·해진 느낌·그림·보풀 광택·불투명도·양면·깊이 쓰기·깊이 당기기). 빛은 모두 메인 방 광원 묶음(`HOME_LIGHTS`)에서 오고, 재질은 그 빛을 얼마나 받는지만 정한다:
+`look/homeMaterial.ts`의 `HomeMaterialSpec`은 공용 PBR 옵션 이름을 따르는 값 묶음이다 (바탕색·거칠기·금속성·스스로 빛·표면 무늬·해진 느낌·그림·보풀 광택·불투명도·양면·깊이 쓰기·깊이 당기기). 빛은 모두 메인 방 광원 묶음(`gpu/homeGpuScene.ts`의 `SceneLights`, 값 `look/homeLights.ts`)에서 오고, 재질은 그 빛을 얼마나 받는지만 정한다:
 
-- `roomBoost`: 방 빛(환경 맵) 배율 (그늘에 묻히는 소품을 띄우는 꾀, 소품별 값은 `materials.ts` `ROOM_BOOST`).
-- `sunBoost`: 노을 창빛 배율 (책상·방·벽). three 짝이 `DUSK.sunColor × 배율`을 그리기마다 읽는 값으로 넘긴다.
+- `roomBoost`: 방 빛(환경 맵) 배율 (그늘에 묻히는 소품을 띄우는 꾀, 소품별 값은 `look/roomBoost.ts` `ROOM_BOOST`).
+- `sunBoost`: 노을 창빛 배율 (책상·방·벽). 재질 값 `lightScale`로 넘긴다 (아래 "빛").
 - `slotted`: 편집기 재질 슬롯 재질이다 (무늬 코드를 늘 넣어 셰이더가 크므로 슬롯이 있는 소품만, 2026-12-15 휴대폰 트레이스).
 
-해진 느낌 묶음 값(`WEAR_PROFILES`, 2026-12-13 사용자 요청)과 표면 무늬로 묶음을 고르는 표도 이 파일로 옮겼다. three 짝(`graphics/wear.ts`)은 모두가 함께 쓰는 그림 한 장과 튜닝 세기(`wear.strength`)를 붙인다. `homeMaterialSpec(옵션, 기본색)`은 16진 sRGB 색(`srgb`)과 표면 무늬로 고르는 해진 느낌, 잣대 9cm 기본값을 채운다.
+해진 느낌 묶음 값(`WEAR_PROFILES`, 2026-12-13 사용자 요청)과 표면 무늬로 묶음을 고르는 표도 이 파일로 옮겼다. 모두가 함께 쓰는 그림 한 장(`lib/shading/wearMap.ts`, 이름표 `home.wear`)은 `gpu/homeGpuScene.ts`가 올리고, 세기는 튜닝 `wear.strength`다. `homeMaterialSpec(옵션, 기본색)`은 16진 sRGB 색(`srgb`)과 표면 무늬로 고르는 해진 느낌, 잣대 9cm 기본값을 채운다.
 
-그림은 `ImageTexture`(캔버스, `canvasImage`·`drawnImage`)나 `DataTexture`(니트 노멀 맵·마우스 손때)다. three 짝은 `linkThreeTexture`·`linkThreeDataTexture`로 그림 하나에 three 텍스처 하나를 짓고, 다시 그리면(`needsUpdate()`) 따라간다 ([../../lib/texture.md](../../lib/texture.md) "three와 짝"). 그리는 동안 바뀌는 색(천장 등 갓, 로봇 눈)은 `{ value }` 객체로 넘긴다.
+그림은 `ImageTexture`(캔버스, `canvasImage`·`drawnImage`)나 `DataTexture`(니트 노멀 맵·마우스 손때)다. 다시 그리면 `needsUpdate()`로 `version`을 올리고 gpu 길이 따라간다 ([../../lib/texture.md](../../lib/texture.md)). 그리는 동안 바뀌는 색(천장 등 갓, 로봇 눈)은 `{ value }` 객체로 넘긴다.
 
-scene 짝 `homeSceneMaterial(spec)`(`look/`)은 scene `Material`(공용 PBR 타입 `pbr`)을 짓고, 그림이 있으면 그 변형(`MAP`·`MAP_BUMP`·`METAL_ROUGH_MAP`·`NORMAL_MAP`·`SURFACE`·`WEAR`·`SHEEN`·`ALPHA_TEST`·`DOUBLE_SIDED`)을 켠다. 바뀌는 색은 `syncHomeSceneMaterial`이 다시 넣는다. 방 빛·해 배율과 해진 느낌 그림(이름표 `home.wear`)·세기는 광원 묶음이 gpu 길에 들어올 때(H4·H5) 잇는다.
-
-아직 묶음 밖인 것: 직접 짠 TSL 셰이더(창밖·먼지·김·CRT, H4~H6).
+`homeSceneMaterial(spec)`(`look/`)은 scene `Material`(공용 PBR 타입 `pbr`)을 짓고, 그림이 있으면 그 변형(`MAP`·`MAP_BUMP`·`METAL_ROUGH_MAP`·`NORMAL_MAP`·`SURFACE`·`WEAR`·`SHEEN`·`ALPHA_TEST`·`DOUBLE_SIDED`)을 켠다. 바뀌는 색은 `syncHomeSceneMaterial`이 다시 넣는다. 방 빛·해 배율과 해진 느낌 그림(이름표 `home.wear`)·세기는 H4·H5에서 이었다. 직접 짠 셰이더(창밖·김·CRT)는 H5~H6에서 WGSL 재질 타입으로 옮겼다 (`gpu/homeOutside.ts`, `gpu/homeTypes.ts`, `gpu/homeScreens.ts`). 먼지는 2026-12-18부터 꺼 두었고 옮기지 않았다.
 
 ## 소품 모양
 
-옮긴 소품은 `look/<소품>.ts` 한 파일에 치수·그림·모양·재질 값 묶음과 scene 노드 트리 함수(`stickyPadsNode()` 따위)를 둔다. 모양은 `lib/geometry`(`Geometry`, `mergeGeometries`, 아틀라스 면 `atlasFace`·`atlasBox`)로 짓고, 메시 재질은 `homeSceneMaterial(값 묶음)`이다. three 길 파일(`graphics/desk<소품>.ts`)은 이름을 다시 내보내고 `homeThreeObject(노드)`로 three 객체를 받는 몇 줄만 남는다 (`createDeskStickyPads` 따위는 그대로라 장면 짜기는 안 바뀐다).
+옮긴 소품은 `look/<소품>.ts` 한 파일에 치수·그림·모양·재질 값 묶음과 scene 노드 트리 함수(`stickyPadsNode()` 따위)를 둔다. 모양은 `lib/geometry`(`Geometry`, `mergeGeometries`, 아틀라스 면 `atlasFace`·`atlasBox`)로 짓고, 메시 재질은 `homeSceneMaterial(값 묶음)`이다. 이식하는 동안 three 길 파일(`graphics/desk<소품>.ts`)은 `homeThreeObject(노드)`로 three 객체를 받는 몇 줄만 남았고, 단계 8d에 지웠다.
 
-`homeThree.ts`는 공용 거울(`lib/scene/graphics/three.ts`의 `ThreeMirror`, [../../lib/scene.md](../../lib/scene.md) "three와 짝")에 재질 바꾸기를 끼운 것이다: scene 재질의 `userData.home`(값 묶음)을 `homeMaterial`로 바꾸고, 같은 scene 재질은 three 재질 하나를 함께 쓴다 (카세트 두 더미). 지오메트리는 `toThreeGeometry`로 바꾸며 three 빌더와 꼭짓점 차례가 같다. 움직이는 소품은 노드를 고치고 보기가 그리기 전에 `syncHomeThree()`를 부른다 움직이는 소품은 자세·색을 시각으로 정하는 함수를 scene 노드 쪽(`look/`)에 두고(선풍기 `FanMotion.pose`, 로봇 `pose`·`glow`, 웹캠 `blink`, 물컵 `iceTick`, 머그 `steamPose`), three 길은 지금처럼 그리기 직전(`onBeforeRender`)에 그 함수를 부른 뒤 그 노드만 옮긴다(`syncHomeThreeNode`). gpu 길은 프레임 고리에서 같은 함수를 부른다 (H5). 거울 밖 three 객체가 트리 안 노드나 재질을 쥘 때는 `homeThreeFind`·`homeThreeMaterialOf`를 쓴다 (의자 `swivel`을 three 길 보기가 돌리고, 불러온 가디건 단추가 의자 PVC 재질을 함께 쓴다).
+움직이는 소품은 자세·색을 시각으로 정하는 함수를 scene 노드 쪽(`look/`)에 두고(선풍기 `FanMotion.pose`, 로봇 `pose`·`glow`, 웹캠 `blink`, 물컵 `iceTick`, 머그 `steamPose`), gpu 길이 프레임 고리에서 부른다 (H5). 이식하는 동안 three 길은 공용 거울(`ThreeMirror`)에 재질 바꾸기를 끼운 `homeThree.ts`로 같은 트리를 그렸다 (단계 8d에 지웠다).
 
-glTF 모델(모니터 몸체, 이어폰, 게임기, 의자에 걸친 가디건)은 길마다 불러온다: three 길은 지금처럼 `GLTFLoader`로, gpu 길은 `lib/gltf`(`parseGlb`·`buildGltfScene`)로 같은 리소스를 읽어 scene 노드로 짓는다 (H5). 재질 값 묶음(`look/monitor.ts`의 `monitorCaseSpec`, `look/earphones.ts`의 `earphonesSpec`, `look/chair.ts`의 `garmentFinishes`, `look/plastic.ts`의 `plasticSpec`)은 두 길이 함께 쓴다.
+glTF 모델(모니터 몸체, 이어폰, 게임기, 의자에 걸친 가디건)은 `gpu/homeModels.ts`가 `lib/gltf`(`parseGlb`·`buildGltfScene`)로 읽어 scene 노드로 짓는다 (H5, 게임기는 `lib/handheld/model.ts`). 재질 값 묶음은 `look/monitor.ts`의 `monitorCaseSpec`, `look/earphones.ts`의 `earphonesSpec`, `look/chair.ts`의 `garmentFinishes`, `look/plastic.ts`의 `plasticSpec`이다.
 
-여러 소품이 함께 쓰는 짓기 도구도 `look/`에 scene 판이 있다: 책상 치수·마감 재질(`look/studentDesk.ts`의 `finishMaterial`)과 상자 묶음(`SceneParts`, 둥근 상자 저장본은 `cachedSceneGeometry`), 재질별 합치기(`look/chair.ts`의 `mergeByMaterial`), 팔레트 그림(`look/paletteAtlas.ts`). 아직 옮기지 않은 소품이 쓰는 three 판(`Parts`·`finish`·`paletteAtlas`)은 `graphics/`에 남고 그림(`paletteMaps`)과 값 묶음은 같은 것을 쓴다.
+여러 소품이 함께 쓰는 짓기 도구도 `look/`에 scene 판이 있다: 책상 치수·마감 재질(`look/studentDesk.ts`의 `finishMaterial`)과 상자 묶음(`SceneParts`, 둥근 상자 저장본은 `cachedSceneGeometry`), 재질별 합치기(`look/chair.ts`의 `mergeByMaterial`), 팔레트 그림(`look/paletteAtlas.ts`). three 판(`Parts`·`finish`·`paletteAtlas`)은 단계 8d에 지웠다.
 
 ## 방 구성
 
-메인 방 장면은 scene 노드 트리 한 벌로도 짓는다 (`look/deskNodes.ts`의 `deskSceneNodes`, three 없음). 눕힌 판(`root`) 아래 책상·방(벽·창·하늘 판·커튼 봉, 천장 등)과 배치 파일 차례의 소품이고, 소품 자리는 공간 표(`look/deskSpaces.ts`의 `deskPose`)가 정한다. 종류마다 노드를 짓는 표(`buildNode`)가 소품 노드 함수(`magazineNodes` 따위)를 부른다. glTF 모델 소품(게임기·모니터·이어폰)은 자리만 잡은 빈 노드이고 모델은 그리는 길이 불러 단다 (모니터 스티커는 붙어 있다). three 길(`graphics/deskScene.ts`)은 지금처럼 three 짝으로 짓고, 지문 도구가 두 트리의 소품·책상·방 월드 행렬이 같은지 견준다 (`tools/gpu/homeScene.gpucheck.ts`). gpu 길(H5)은 이 트리를 그리고, 소품 노드 함수가 돌려준 움직임 함수(선풍기 `FanMotion.pose` 따위)를 프레임 고리에서 부른다.
+메인 방 장면은 scene 노드 트리 한 벌로 짓는다 (`look/deskNodes.ts`의 `deskSceneNodes`, three 없음). 눕힌 판(`root`) 아래 책상·방(벽·창·하늘 판·커튼 봉, 천장 등)과 배치 파일 차례의 소품이고, 소품 자리는 공간 표(`look/deskSpaces.ts`의 `deskPose`)가 정한다. 종류마다 노드를 짓는 표(`buildNode`)가 소품 노드 함수(`magazineNodes` 따위)를 부른다. glTF 모델 소품(게임기·모니터·이어폰)은 자리만 잡은 빈 노드이고 모델은 `gpu/homeModels.ts`가 불러 단다 (모니터 스티커는 붙어 있다). 트리의 소품·책상·방 월드 행렬은 three 길(`graphics/deskScene.ts`, 단계 8d에 지웠다)을 지우기 전에 떠 둔 값과 같은지 `tools/gpu/homeScene.gpucheck.ts`가 본다. gpu 길(H5)은 이 트리를 그리고, 소품 노드 함수가 돌려준 움직임 함수(선풍기 `FanMotion.pose` 따위)를 프레임 고리에서 부른다.
 
 ## 빛
 
-메인 방 빛은 공용 PBR의 재질 값·변형으로 gpu 길에 잇는다 (`lib/shading/wgsl`의 `pbr` 타입, [../../lib/shading/wgsl.md](../../lib/shading/wgsl.md)). three 길 광원 묶음(`graphics/materials.ts`의 `HOME_LIGHTS`)과 같은 몫이다:
+메인 방 빛은 공용 PBR의 재질 값·변형으로 잇는다 (`lib/shading/wgsl`의 `pbr` 타입, [../../lib/shading/wgsl.md](../../lib/shading/wgsl.md)). 장면 쪽은 `gpu/homeGpuScene.ts`, 값은 `look/homeLights.ts`와 튜닝이다 (three 길 광원 묶음 `HOME_LIGHTS`와 같은 몫으로 옮겼다):
 
 - **해:** 방향·색은 프레임 빛 묶음, 소품마다 받는 배율(`sunBoost`)은 재질 값 `lightScale`, 그림자는 해 그림자 기능(`ShadowFeature`).
-- **창빛 가림 그림:** 변형 `LIGHT_MASK`. 그림 자리 행렬(`windowMaskMatrix`, 월드 → 창 면 uv)은 `look/homeLights.ts`에 있고 three 길 그림도 같은 행렬을 쓴다. 그림은 gpu 길 기능 `WindowMaskFeature`(`graphics/gpu/windowMaskFeature.ts`)가 그려 이름표 `HOME_LIGHT_MASK`에 단다.
-- **방 빛:** 변형 `ENV_MAP`(환경 큐브 맵, 이름표 `HOME_ENVIRONMENT`). 큐브는 노을 방(`look/duskEnvironment.ts`: 벽 색, 노을 하늘을 비친 창, 뒤 벽 노을빛 자국, 화면 렌즈 반사띠 판)을 three 길은 장면으로 짓고 `CubeCamera`로, gpu 길은 광선으로 찾는 밝기 식(`enableDuskEnvironment`)으로 굽는다. 세기는 `HOME_ROOM` 세기 × 소품 배율(`roomBoost`)을 `syncHomeSceneMaterial`이 넣는다. 세기 0이면 하늘·땅 빛으로 돌아간다.
-- **화면 빛·천장 등:** 판 광원(프레임 `panel*`). 화면 빛 그림자는 render 층 기능 `PanelShadowFeature`(판마다 원근 깊이 그림 한 층)를 `graphics/gpu/screenShadow.ts`의 `enableScreenShadow`가 켜고, 카메라 값·놓는 셈(`look/screenShadow.ts`의 `SCREEN_SHADOW_LOOK`·`screenShadowPose`)은 three 길과 같이 쓴다. 천장 등은 두 길 모두 그림자가 없다.
+- **창빛 가림 그림:** 변형 `LIGHT_MASK`. 그림 자리 행렬(`windowMaskMatrix`, 월드 → 창 면 uv)은 `look/homeLights.ts`에 있다. 그림은 기능 `WindowMaskFeature`(`graphics/gpu/windowMaskFeature.ts`)가 그려 이름표 `HOME_LIGHT_MASK`에 단다.
+- **방 빛:** 변형 `ENV_MAP`(환경 큐브 맵, 이름표 `HOME_ENVIRONMENT`). 큐브는 노을 방(`look/duskEnvironment.ts`: 벽 색, 노을 하늘을 비친 창, 뒤 벽 노을빛 자국, 화면 렌즈 반사띠 판)을 광선으로 찾는 밝기 식(`gpu/duskEnvironment.ts`의 `enableDuskEnvironment`)으로 굽는다. 세기는 `HOME_ROOM` 세기 × 소품 배율(`roomBoost`)을 `syncHomeSceneMaterial`이 넣는다. 세기 0이면 하늘·땅 빛으로 돌아간다.
+- **화면 빛·천장 등:** 판 광원(프레임 `panel*`). 화면 빛 그림자는 render 층 기능 `PanelShadowFeature`(판마다 원근 깊이 그림 한 층)를 `graphics/gpu/screenShadow.ts`의 `enableScreenShadow`가 켜고, 카메라 값·놓는 셈(`look/screenShadow.ts`의 `SCREEN_SHADOW_LOOK`·`screenShadowPose`)이다. 천장 등은 그림자가 없다.
 
 ## 확인
 
-정리와 이식은 three 길 화면을 바꾸지 않는 것이 기준이다. 메인 페이지 three 길은 아직 Dawn 비교 도구(`content.gpucheck.ts`)로 그리지 못해(창 가림·그림자 렌더 타깃·워커) 지문으로 견준다:
+이식하는 동안(H1~H7)은 three 길 화면을 바꾸지 않는 것이 기준이었다. three 길은 Dawn 비교 도구(`content.gpucheck.ts`)로 그리지 못해(창 가림·그림자 렌더 타깃·워커) Node에서 책상 장면을 짓고 노드 트리·PBR 재질 옵션·캔버스 그리기 호출을 해시로 뜬 지문을 main과 브랜치에서 견줬다 (`homeFingerprintDiff.mjs`, 단계 8d에 three 길과 함께 지웠다).
 
-```
-HOME_FP=/tmp/main.json npx vitest run -c tools/gpu/vitest.gpucheck.config.mjs tools/gpu/homeScene.gpucheck.ts   # main에서
-HOME_FP=/tmp/pr.json   npx vitest run -c tools/gpu/vitest.gpucheck.config.mjs tools/gpu/homeScene.gpucheck.ts   # 브랜치에서
-node tools/gpu/homeFingerprintDiff.mjs /tmp/main.json /tmp/pr.json
-```
-
-`homeScene.gpucheck.ts`는 Node에서 책상 장면(`createDeskScene`)을 짓고 셋을 해시로 뜬다 (날짜·시각 고정, GPU 없음):
-
-- 노드 트리: 이름·종류·보임·그림자·그리는 차례·층·지역 행렬(Float64 비트), 지오메트리 속성·색인 배열(비트), 재질 기본 값.
-- PBR 재질 옵션: `createPbrNodeMaterial`에 넘긴 옵션 전부 (수는 유효 숫자 7자리, GPU uniform이 float32라서. 텍스처는 그림 지문과 설정, 공유 uniform은 지금 값, 빠진 값과 `null`은 같게 본다).
-- 그림: 2D 캔버스에 부른 그리기 호출 전부 (색·좌표·글자, 난수가 하나라도 다르면 잡힌다).
-
-지문은 튜닝 값을 바꾸면 따라 바뀌므로 CI 시험이 아니라 손으로 견주는 도구다. 반투명·톤 매핑처럼 실제 GPU에서만 보이는 차이는 로컬에서 배포 버전을 열어 본다.
+지금은 `tools/gpu/homeScene.gpucheck.ts`가 장면 트리(`look/deskNodes.ts`)의 소품·책상·방 월드 행렬을 three 길을 지우기 전에 떠 둔 값(`homeScene.reference.json`)과 견준다 (GPU 없음). 반투명·톤 매핑처럼 실제 GPU에서만 보이는 차이는 로컬에서 배포 버전을 열어 본다.
 
 ## 결과
 

@@ -39,9 +39,9 @@ import { worldMapNode } from './worldMapPoster';
 
 /**
  * 메인 방 장면을 scene 노드 트리 한 벌로 짓는다 (three 없음, docs/plans/webgpuPort/homePort.md "방 구성"). gpu 길(H5)이 이 트리를 그린다.
- * 트리는 three 길(`graphics/deskScene.ts`)과 같다: 눕힌 판(`root`) 아래 책상·방(천장 등 포함)과 배치 파일 차례의 소품, 자리는 공간 표(`deskSpaces.ts`의 `deskPose`).
+ * 트리: 눕힌 판(`root`) 아래 책상·방(천장 등 포함)과 배치 파일 차례의 소품, 자리는 공간 표(`deskSpaces.ts`의 `deskPose`).
  * glTF 모델 소품(게임기·모니터·이어폰)은 자리를 잡은 빈 노드이고 모델은 그리는 길이 불러 단다 (모니터 스티커는 이미 붙어 있다). 의자에 걸친 옷도 그리는 길이 `chair.swivel`에 단다.
- * 저절로 하는 움직임(시각·날개·김·눈빛 따위)은 소품마다 `animate`로 모았다. gpu 길 프레임 고리가 부른다 (three 길은 소품 짝이 그리기 직전에 부른다). 누르기·끌기는 고르기와 함께 잇는다 (H7).
+ * 저절로 하는 움직임(시각·날개·김·눈빛 따위)은 소품마다 `animate`로 모았다. gpu 길 프레임 고리가 부른다. 누르기·끌기는 고르기와 함께 잇는다 (H7).
  */
 
 /** 소품 하나 */
@@ -103,7 +103,7 @@ export interface DeskSceneNodes {
   readonly kinds: Readonly<Record<DeskKind, KindDef<Record<string, never>, DeskNodeObject>>>;
 }
 
-/** 책상 윗면 높이 (게임기 뒷면 바로 아래, `graphics/deskScene.ts`와 같다) */
+/** 책상 윗면 높이 (게임기 뒷면 바로 아래) */
 export const DESK_FLOOR_Z = -BODY.depth * MODEL_SCALE - 0.002;
 
 /** 모델 소품: 자리만 잡은 빈 노드 (모델은 그리는 길이 불러 단다) */
@@ -248,7 +248,7 @@ export function meshesOf(root: Node): Mesh[] {
   return out;
 }
 
-/** 머그 김: 시간을 넣고 머그 좌표의 카메라 쪽으로 돌린다 (three 길 `graphics/deskMug.ts`가 그리기 직전에 하는 일) */
+/** 머그 김: 시간을 넣고 머그 좌표의 카메라 쪽으로 돌린다 */
 function steamFacing(mug: MugNodes, frame: PropFrame): boolean {
   const parent = mug.steam.parent ?? mug.group;
   const [x, y] = parent.worldMatrix.clone().invert().transformPoint([frame.camera[0], frame.camera[1], frame.camera[2]]);

@@ -32,7 +32,7 @@ export interface PaletteAtlas<K extends string> {
 
 /**
  * 팔레트 그림 한 장 (`grid` × `grid` 칸, 칸 하나가 픽셀 하나). 부품마다 색을 바꾸지 않고 uv를 칸 가운데로 찍어
- * 소품 하나를 메시 하나로 그린다. 칸끼리 섞이지 않게 가장 가까운 픽셀로 읽는다. three 길도 같은 그림(`drawPalette`)을 쓴다.
+ * 소품 하나를 메시 하나로 그린다. 칸끼리 섞이지 않게 가장 가까운 픽셀로 읽는다.
  */
 export function paletteAtlas<K extends string>(palette: Readonly<Record<K, Swatch>>, grid: number): PaletteAtlas<K> {
   const uv = paletteUv(palette, grid);

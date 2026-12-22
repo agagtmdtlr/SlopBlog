@@ -3,7 +3,7 @@ import LAYOUT_DATA from './layout.json';
 
 /**
  * 메인 페이지 책상 소품의 종류 명세와 놓이는 곳 (배치 파일 `layout.json`, 공용 구조 `lib/sceneObjects`, docs/content/home.md).
- * 튜닝(`tuning.ts`)이 이것으로 오브젝트 배치 페이지를 만들고, 보기(`graphics/deskObjects.ts`)가 만들기·옮기기를 붙여 소품을 만든다.
+ * 튜닝(`tuning.ts`)이 이것으로 오브젝트 배치 페이지를 만들고, 장면 트리(`look/deskNodes.ts`)가 만들기·옮기기를 붙여 소품을 만든다.
  * 그래서 튜닝·three.js를 가져오지 않는다. GPU·DOM 없음.
  *
  * 모든 소품은 x·y·높이·돌림·크기를 다 바꾼다 (2026-12-13 사용자 요청: 크기가 막힌 소품을 풀고 높이도 옮기게).
@@ -178,19 +178,19 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
 
 /**
- * 책상 판: 눕힌 책상 판의 x·y(판 좌표 z = 0이 책상 윗면), 돌린 각, 크기. 범위 ±10은 학생 책상(`studentDesk.ts`의 `DESK_EDGES`, x −7.15~9.55)을 덮는다.
+ * 책상 판: 눕힌 책상 판의 x·y(판 좌표 z = 0이 책상 윗면), 돌린 각, 크기. 범위 ±10은 학생 책상(`look/studentDesk.ts`의 `DESK_EDGES`, x −7.15~9.55)을 덮는다.
  * `frame`(판 좌표 → 월드)은 보기가 준다. 튜닝 페이지에는 쓰이지 않아 기본값은 단위 행렬이다.
  */
 export const deskSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 10, scale: [0.5, 2] });
 
 /**
- * 방 바닥 (2026-12-13, 의자부터): 책상 판과 같은 x·y 축이고 판 좌표 z = 0이 장판 윗면이다. 범위 ±20은 방(`windowLight.ts`의 `ROOM`) 중
+ * 방 바닥 (2026-12-13, 의자부터): 책상 판과 같은 x·y 축이고 판 좌표 z = 0이 장판 윗면이다. 범위 ±20은 방(`look/room.ts`의 `ROOM`) 중
  * 카메라 앞까지 덮는다. 바닥에 놓이는 종류(의자, 선풍기)는 이 판에서 옮기고 `frame`은 보기가 준다.
  */
 export const roomSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 20, scale: [0.5, 2] });
 
 /**
- * 뒤 벽 (2026-12-13, 포스터부터): 책상이 붙은 뒤 벽(`windowLight.ts`의 `ROOM.back`)의 안쪽 면. 판 x는 책상 판 x, 판 y는 책상 윗면에서 잰 높이,
+ * 뒤 벽 (2026-12-13, 포스터부터): 책상이 붙은 뒤 벽(`look/room.ts`의 `ROOM.back`)의 안쪽 면. 판 x는 책상 판 x, 판 y는 책상 윗면에서 잰 높이,
  * 판 z(높이 값)는 벽에서 방 쪽으로 띄운 거리다. 돌림은 벽면 안에서 기운 각. 범위 ±20은 벽 전체(바닥 −8.3 ~ 천장 18.4)를 덮는다. `frame`은 보기가 준다.
  */
 export const wallSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 20, scale: [0.5, 2] });
@@ -199,7 +199,7 @@ export const wallSpace = (frame: () => readonly number[] = () => IDENTITY): Spac
 export const WALL_KINDS: readonly DeskKind[] = ['ringsPoster', 'heroPoster', 'aircon'];
 
 /**
- * 창 벽 (2026-12-13, 세계 지도 포스터부터): 왼쪽 창 벽(`windowLight.ts`의 `WINDOW.wallX`)의 안쪽 면. 자리 x는 벽을 따라 판 좌표 y(뒤가 +),
+ * 창 벽 (2026-12-13, 세계 지도 포스터부터): 왼쪽 창 벽(`look/room.ts`의 `WINDOW.wallX`)의 안쪽 면. 자리 x는 벽을 따라 판 좌표 y(뒤가 +),
  * y는 책상 윗면에서 잰 높이(판 좌표 z), 높이는 벽에서 방 쪽으로 띄운 거리, 돌림은 벽 면 안에서 기울인 각이다. 범위 ±20은 창 벽 전체를 덮는다.
  * 벽에 붙이는 종류는 이 판에서 옮기고 `frame`은 보기가 준다.
  */

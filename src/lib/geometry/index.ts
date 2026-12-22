@@ -1,7 +1,7 @@
 /**
  * 지오메트리 (docs/lib/geometry.md): 꼭짓점 속성·색인·재질 칸을 가진 순수 데이터 `Geometry`, three.js와 같은 꼴을 내는 빌더,
  * 곡선·모양, 합치기, 광선 닿기, 이름으로 만드는 종류 등록부. 포팅 계획(docs/plans/webgpuPort.md)의 단계 2, scene 층이다.
- * three.js와 GPU를 가져오지 않는다 (three 짝 맞추기는 `graphics/three.ts`).
+ * three.js와 GPU를 가져오지 않는다 (gpu 층에 올리기는 `lib/render`).
  */
 export { GeometryAttribute, attributeFormat, attributeBytes, type AttributeArray, type AttributeFormat, type AttributeName, type GeometrySemantic } from './attribute';
 export { Geometry, makeIndex, type GeometryGroup, type IndexArray, type Topology, type VertexStream } from './geometry';

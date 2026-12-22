@@ -10,7 +10,7 @@
 - `Geometry`는 GPU 핸들을 갖지 않는다. 바꾸면 `version`이 오르고, render 층이 그 수를 보고 재질 타입이 읽는 속성만 끼운 흐름(`vertexStreams`)으로 GPU 짝을 만들거나 다시 올린다 ([render.md](render.md) "GPU 짝").
 - 빌더는 같은 값이면 three.js의 같은 이름 지오메트리와 꼭짓점·색인·재질 칸이 같다 (시험 `geometry.test.ts`가 three판과 견준다, Float32 반올림만 다르다). 그래서 콘텐츠를 옮길 때 모양은 그대로다.
 - 확장은 등록으로 한다: 새 종류는 `registerGeometryKind`, 새 속성은 이름 하나(표준 의미 밖은 콘텐츠가 정한 이름).
-- DOM과 three.js를 쓰지 않는다 (`graphics/three.ts`만 three를 가져온다). gpu 층도 가져오지 않는다: 둘이 만나는 꼴(`VertexStream`)은 모양으로만 맞춘다 (`src/layers.test.ts`).
+- DOM과 three.js를 쓰지 않는다 (three 짝 `graphics/three.ts`는 WebGPU 포팅 단계 8d에 지웠다). gpu 층도 가져오지 않는다: 둘이 만나는 꼴(`VertexStream`)은 모양으로만 맞춘다 (`src/layers.test.ts`).
 - 식은 three.js r187에서 옮겼다 (결정 N5). 사용 허가는 `src/lib/geometry/THIRD_PARTY.md`.
 
 ## 파일
@@ -27,7 +27,6 @@
 | `merge.ts` | `mergeGeometries`, `mergeVertices` |
 | `raycast.ts` | `intersectGeometry`: 광선과 가장 가까운 닿음, `attributeAt`: 닿은 곳의 꼭짓점 값 |
 | `registry.ts` | 종류 등록부, `buildGeometry`, `geometryKey`, `GeometryCache` |
-| `graphics/three.ts` | three `BufferGeometry` ↔ `Geometry` |
 | `geometry.test.ts` | three판과 견주기, 합치기, 고치는 도우미, 경계, 흐름, 광선, 등록부 |
 
 ## 데이터 구조
@@ -84,13 +83,6 @@
 - `GeometryCache`는 같은 모양(`geometryKey`: 기본값을 채운 값의 글)이면 한 벌만 만들어 나눠 쓴다. 나눠 쓴 지오메트리는 고치지 않는다.
 - 기본 종류: `box roundedBox plane circle ring sphere cylinder cone capsule torus torusKnot lathe tetrahedron octahedron icosahedron dodecahedron`. 곡선·모양을 받는 관·판 모양·돌출은 코드로 만든다.
 - 새 종류: `registerGeometryKind({ name, title, params, build })`. 이미 있는 이름이면 오류.
-
-## three와 짝
-
-공존 기간에만 쓴다 (단계 8에서 지운다). `graphics/` 폴더라 three를 가져올 수 있다.
-
-- `fromThreeGeometry(bufferGeometry)`: three로 만든 모양(옮기지 않은 빌더, GLTF 메시)을 gpu 길로. 배열은 복사하지 않고 함께 쓴다. 끼워 넣은 속성은 `stride`·`offset`으로 옮긴다.
-- `toThreeGeometry(geometry)`: 우리 빌더로 만든 모양을 three 길에서. 콘텐츠를 옮기기 전에 빌더부터 바꿀 수 있다.
 
 ## 함정·한계
 

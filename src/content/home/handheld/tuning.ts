@@ -102,7 +102,7 @@ export const HOME_TUNING = defineTuning(
         overscan: { type: 'number', default: 0.015, min: 0, max: 0.08, step: 0.005, label: '화면 확대', help: '흔들려도 가장자리가 비지 않게 키우는 몫 (0.015면 1.5%)', group: '화면' },
       },
     },
-    // 노을 창빛과 방 빛 (`graphics/duskRoom.ts`의 `DUSK.sunColor`, `materials.ts`의 `ENVIRONMENT`). 편집기의 광원 보기에서 고치려고 튜닝으로 뺐다
+    // 노을 창빛과 방 빛 (`graphics/gpu/homeGpuScene.ts`의 해·방 빛). 편집기의 광원 보기에서 고치려고 튜닝으로 뺐다
     // (2026-12-17 사용자 요청: 광원만 보이고 조절하는 렌더 모드). 기본값은 그 전 상수 그대로다 (세기 2.1 × 색 = [2.1, 0.78, 0.3], 방 빛 0.25).
     windowSun: {
       label: '노을 창빛',
@@ -148,7 +148,7 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
-    // 모니터 화면 빛 (`graphics/screenLight.ts`). 노을 창빛(세기 약 2)과 함께 소품을 비추게 맞춘 세기 (2026-12-13 사용자 요청).
+    // 모니터 화면 빛 (`graphics/gpu/homeGpuScene.ts`의 판 광원). 노을 창빛(세기 약 2)과 함께 소품을 비추게 맞춘 세기 (2026-12-13 사용자 요청).
     // 2026-12-17 사용자 요청("crt모니터 화면 빛세기를 줄여줘")으로 320 → 200.
     screenLight: {
       label: '모니터 화면 빛',
@@ -195,7 +195,7 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
-    // 천장 등 (`graphics/ceilingLight.ts`, 2026-12-13 사용자 요청: 천장에서 비추는 조명). 노을·모니터 빛을 덮지 않게 낮게 켠 전구색.
+    // 천장 등 (`look/ceilingLight.ts`, 2026-12-13 사용자 요청: 천장에서 비추는 조명). 노을·모니터 빛을 덮지 않게 낮게 켠 전구색.
     // 2026-12-17 사용자 요청("천장 조명도 밝기를 줄여줘")으로 60 → 35.
     ceilingLight: {
       label: '천장 등',
@@ -220,7 +220,7 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
-    // 로봇 눈 빛 (`graphics/deskRobot.ts`의 `ROBOT.eyes`, 2026-12-13 사용자 요청: 얼굴 비추는 점 광원 대신 로봇 눈이 약하게 빛나게).
+    // 로봇 눈 빛 (`look/robot.ts`의 `ROBOT.eyes`, 2026-12-13 사용자 요청: 얼굴 비추는 점 광원 대신 로봇 눈이 약하게 빛나게).
     robotEyes: {
       label: '로봇 눈 빛',
       params: {
@@ -244,7 +244,7 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
-    // 책상 소품의 해진 느낌 (`graphics/wear.ts`, 2026-12-13 사용자 요청). 긁힘·손자국·올·닳음 그림을 재질 묶음마다 다른 무게로 거칠기에 섞는다.
+    // 책상 소품의 해진 느낌 (`look/homeMaterial.ts`의 `WEAR_PROFILES`, 2026-12-13 사용자 요청). 긁힘·손자국·올·닳음 그림을 재질 묶음마다 다른 무게로 거칠기에 섞는다.
     wear: {
       label: '해진 느낌',
       params: {
@@ -276,10 +276,10 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
-    // 창밖 풍경 (`graphics/outsideView.ts`, 2026-12-13 사용자 요청: 창밖 이웃 지붕·전깃줄·나뭇가지를 3D로, 잎 그림자가 책상에 진다).
+    // 창밖 풍경 (`look/outside.ts`, 2026-12-13 사용자 요청: 창밖 이웃 지붕·전깃줄·나뭇가지를 3D로, 잎 그림자가 책상에 진다).
     outside: {
       label: '창밖',
-      files: ['shaders/outside.ts'],
+      files: ['graphics/gpu/homeOutside.ts'],
       params: {
         sunLight: { type: 'number', default: 0.9, min: 0, max: 3, step: 0.05, label: '노을빛', help: '해를 보는 지붕·벽면이 받는 노을빛 몫', group: '빛' },
         shade: { type: 'number', default: 2.5, min: 0, max: 6, step: 0.05, label: '그늘 밝기', help: '해를 등진 면이 받는 하늘빛 몫 (방 둘레 빛 색에 곱한다)', group: '빛' },
@@ -299,7 +299,7 @@ export const HOME_TUNING = defineTuning(
     },
     toneMapping: {
       label: '톤 매핑',
-      files: ['../../lib/shading/node/color.ts'],
+      files: ['../../../lib/shading/wgsl/tone.wgsl'],
       params: {
         mapping: {
           type: 'select',
@@ -364,12 +364,12 @@ export const HOME_TUNING = defineTuning(
     },
     ssao: {
       label: '둘레 빛 가림 SSAO (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/ssao.ts'],
+      files: ['../../../lib/shading/post/gpu/ssao.ts'],
       params: SSAO_PARAMS,
     },
     depthOfField: {
       label: '피사계 심도 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/depthOfField.ts'],
+      files: ['../../../lib/shading/post/gpu/depthOfField.ts'],
       params: {
         ...DEPTH_OF_FIELD_PARAMS,
         focusSpread: {
@@ -386,32 +386,32 @@ export const HOME_TUNING = defineTuning(
     },
     lightShafts: {
       label: '창 틈새 빛줄기 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/lightShafts.ts'],
+      files: ['../../../lib/shading/post/gpu/lightShafts.ts'],
       params: LIGHT_SHAFTS_PARAMS,
     },
     titleCard: {
       label: '제목 카드 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/titleCard.ts'],
+      files: ['../../../lib/shading/post/gpu/titleCard.ts'],
       params: TITLE_CARD_PARAMS,
     },
     lensDistortion: {
       label: '렌즈 왜곡 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/lensDistortion.ts'],
+      files: ['../../../lib/shading/post/gpu/lensDistortion.ts'],
       params: LENS_DISTORTION_PARAMS,
     },
     wetLens: {
       label: '젖은 렌즈 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/wetLens.ts'],
+      files: ['../../../lib/shading/post/gpu/wetLens.ts'],
       params: WET_LENS_PARAMS,
     },
     retro: {
       label: '레트로 열화 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/retro.ts'],
+      files: ['../../../lib/shading/post/gpu/retro.ts'],
       params: RETRO_PARAMS,
     },
     filmLook: {
       label: '필름 룩 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/filmLook.ts'],
+      files: ['../../../lib/shading/post/gpu/filmLook.ts'],
       params: FILM_LOOK_PARAMS,
     },
     // 소리 (편집기의 소리 탭, `../soundTuning.ts`)

@@ -4,7 +4,7 @@ import { storageKey } from '../../lib/storage/namespace';
 import { registerSoundPreviews, type SoundPreview } from '../../lib/tuning';
 import { BOOT_TICK_MS, BootCover, StaticVeil, bootTarget, easeProgress, takeBootCover, type Curtain } from './bootCover';
 import contentsData from './contents.json';
-import type { HandheldControl, HandheldView, HandheldViewOptions } from './handheld/graphics/handheldView';
+import type { HandheldControl, HandheldView, HandheldViewOptions } from './handheld/view';
 import { loadTrace, READY_MARK } from '../../lib/profiler';
 import { resourceCache } from '../../lib/resourceCache';
 import { takeHomeResources } from './homeResources';
@@ -12,7 +12,6 @@ import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
 import { drawPreview } from './drawnPreviews';
-import type { Graphics } from '../../runtime/render/graphics';
 import { signalCoverage } from './staticScreen';
 import { createChairCreak } from './chairCreak';
 import { createClickSounds, type ClickKind } from './clickSounds';
@@ -153,31 +152,17 @@ export interface HandheldHandle {
 }
 
 /**
- * 메인 페이지의 휴대용 게임기 보기: three.js로 만든 게임기 3D 모델(`handheld/graphics/`)을 책상 위에 비스듬히 눕혀 두고,
+ * 메인 페이지의 휴대용 게임기 보기: 게임기 3D 모델(`handheld/graphics/gpu/`)을 책상 위에 비스듬히 눕혀 두고,
  * 그 액정에 콘텐츠 미리 보기를 띄운다. 미리 보기는 액정 해상도(160 × 144)로 줄여 어두운 픽셀과 빈 픽셀로만 그린다.
  * 십자 버튼·B·화면 밀기·휠·화살표 키로 콘텐츠를 넘기고, 화면·A·START·Enter로 그 콘텐츠로 간다.
- * 3D 모델 코드는 이 보기를 열 때 따로 내려받고, 실행 틀이 만든 렌더러로 그린다.
- * 렌더러가 없으면(WebGPU·WebGL2를 못 씀) 액정 그림만 평면으로 보여 준다.
+ * 3D 모델 코드는 이 보기를 열 때 따로 내려받고, 실행 틀의 render 층 창구로 그린다.
+ * WebGPU를 못 쓰면 액정 그림만 평면으로 보여 준다.
  */
 /**
  * 3D 장면(보기)을 짓는 길: 장면이 들어갈 상자, 코드로 만드는 그림이 다 준비될 때, 보기 선택지를 받아 보기를 돌려준다.
- * three 길은 `threeHandheldView`, gpu 길은 `graphics/gpu/homeGpuView.ts`의 것이다
+ * `graphics/gpu/homeGpuView.ts`의 것이다 (순수 WebGPU 길). 그래픽이 없으면 부르는 쪽이 던지는 것을 넘겨 액정 그림만 평면으로 보인다
  */
 export type HandheldViewFactory = (box: HTMLElement, resources: Promise<unknown>, options: HandheldViewOptions) => Promise<HandheldView>;
-
-/** three 길 보기: three.js 장면 모듈·재질 셰이더를 내려받고, 그림이 준비되면 실행 틀의 렌더러로 짓는다 */
-export function threeHandheldView(renderer: Graphics['webgpu']): HandheldViewFactory {
-  return async (box, resources, options) => {
-    const { createHandheldView } = await loadTrace.time('home:view-import', () => import('./handheld/graphics/handheldView'));
-    if (!renderer) throw new Error('렌더러를 쓸 수 없습니다');
-    // 재질·셰이더(TSL판) 모듈을 먼저 내려받는다
-    const { usePbrBackend } = await loadTrace.time('home:pbr-import', () => import('./handheld/graphics/pbr'));
-    await loadTrace.time('home:pbr-modules', () => usePbrBackend());
-    await loadTrace.time('home:resources', () => resources);
-    // 던져도 단계를 적는다 (`time`)
-    return loadTrace.time('home:create-view', () => createHandheldView(box, renderer, options));
-  };
-}
 
 export function showHandheld(root: HTMLElement, makeView: HandheldViewFactory): HandheldHandle {
   const contents: LinkedContent[] = newestFirst(loadContents(contentsData));
@@ -598,7 +583,7 @@ export function showHandheld(root: HTMLElement, makeView: HandheldViewFactory): 
   // 코드로 만드는 그림: 저장본 읽기와 워커로 미리 그리기를 `main.ts`가 모듈을 받는 동안 먼저 시작해 두었다
   const resourcesReady = takeHomeResources();
 
-  // 3D 장면은 고른 길(three 길 `threeHandheldView`, gpu 길 `graphics/gpu/homeGpuView.ts`)이 따로 내려받아 짓는다. 못 그리면 액정 그림만 평면으로 보여 준다.
+  // 3D 장면은 gpu 보기(`graphics/gpu/homeGpuView.ts`)가 따로 내려받아 짓는다. 못 그리면 액정 그림만 평면으로 보여 준다.
   void makeView(frameBox, resourcesReady, {
     lcdCanvas: lcd,
     titleCanvas,

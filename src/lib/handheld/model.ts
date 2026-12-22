@@ -20,8 +20,8 @@ import { COLORS, type PlasticOptions } from './skin';
 import { dedupe, handheldSockets, type Point, type Socket } from './sockets';
 
 /**
- * 게임기 모델, three 없는 판 (docs/lib/handheld.md "두 그리기 길"): `lib/geometry` 도형과 `lib/scene` 노드로 짓는다.
- * three 길 `graphics/handheldModel.ts`·`graphics/parts/`와 같은 도형·자리·차례이고 `handheld.test.ts`가 꼭짓점을 견준다.
+ * 게임기 모델, three 없는 판 (docs/lib/handheld.md "쓰는 법"): `lib/geometry` 도형과 `lib/scene` 노드로 짓는다.
+ * three 길(단계 8d에 지웠다)과 같은 도형·자리·차례이고 `handheld.test.ts`가 꼭짓점을 견준다.
  * 재질은 쓰는 콘텐츠가 `HandheldSceneSkin`으로 준다 (gpu 길 재질 타입).
  */
 
@@ -58,7 +58,7 @@ export interface HandheldScene {
 const PRESS_SPEED = 30;
 const CURVE_SEGMENTS = 32;
 
-// ---------- 윤곽 (three 길 `graphics/shapes.ts`) ----------
+// ---------- 윤곽 ----------
 
 function traceRoundedRect(path: Path, rect: RoundedRect): void {
   const x0 = rect.x - BODY.width / 2;
@@ -117,7 +117,7 @@ function socketPath<T extends Path>(points: readonly Point[], into: T): T {
   return into;
 }
 
-// ---------- 파츠 (three 길 `graphics/parts/`) ----------
+// ---------- 파츠 ----------
 
 const mesh = (geometry: Geometry, material: Material, name = '', castShadow = false): Mesh => {
   const m = new Mesh(geometry, material, name);
@@ -333,7 +333,7 @@ function createSockets(skin: HandheldSceneSkin): Node {
 // ---------- 조립 ----------
 
 /**
- * 파츠를 따로 만들어 한 몸으로 합친다 (three 길 `createHandheldModel`과 같은 차례): 케이스, 화면 테두리, 액정, 표시등, 화면 렌즈, 제목,
+ * 파츠를 따로 만들어 한 몸으로 합친다: 케이스, 화면 테두리, 액정, 표시등, 화면 렌즈, 제목,
  * 십자 버튼, A·B, SELECT·START, 버튼·스피커 구멍 속.
  */
 export function createHandheldScene(skin: HandheldSceneSkin, { titleAspect, depth = BODY.depth }: HandheldSceneOptions): HandheldScene {

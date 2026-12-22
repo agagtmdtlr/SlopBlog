@@ -1,5 +1,5 @@
 /**
- * 책상 밑 선풍기 날개의 빠르기 (docs/content/home/fan.md "켜고 끄기"). three.js를 가져오지 않아 날개(`graphics/deskFan.ts`)와
+ * 책상 밑 선풍기 날개의 빠르기 (docs/content/home/fan.md "켜고 끄기"). three.js를 가져오지 않아 날개(`look/fan.ts`)와
  * 바람 소리(`../fanWind.ts`)가 같은 값을 쓴다: 소리가 날개와 같은 빠르기로 커지고 잦아든다.
  */
 export const FAN_SPIN = {

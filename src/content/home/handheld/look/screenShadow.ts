@@ -2,8 +2,8 @@ import type { Vec3 } from '../../../../lib/math';
 
 /**
  * 모니터 화면 빛 그림자 가운데 three 없는 몫 (docs/plans/webgpuPort/homePort.md "빛"): 그림 크기, 카메라 값, 읽는 값, 화면 자리에서 카메라를 놓는 셈.
- * three 길(`graphics/screenShadow.ts`, 깊이 그림 한 장을 가로 칸으로 나눈다)과 gpu 길(`graphics/gpu/screenShadow.ts`, lib `PanelShadowFeature`의 층)이 같은 값을 쓴다.
- * 왜 이렇게 놓는지는 `graphics/screenShadow.ts` 머리 설명에 있다 (2026-12-17 사용자 요청).
+ * gpu 길(`graphics/gpu/screenShadow.ts`, lib `PanelShadowFeature`의 층)이 이 값을 쓴다.
+ * 왜 이렇게 놓는지는 docs/content/home/screenShadow.md에 있다 (2026-12-17 사용자 요청).
  */
 export const SCREEN_SHADOW_LOOK = {
   /** 그림자를 쓰는 모니터 수 (앞쪽 화면 빛부터). three 길 `PBR_SCREEN_SHADOWS`와 같다 (`screenShadow.test.ts`가 맞춰 본다) */
@@ -34,7 +34,7 @@ export interface ScreenShadowPose {
 
 /**
  * 화면 빛 자리(월드 화면 가운데)와 앞쪽(`normal`)에서 그림자 카메라를 놓는다: 앞으로 `lift`만큼 띄우고, `deskUp`(책상 면 법선) 반대쪽으로 `tilt`만큼 기울여 본다.
- * 위쪽은 `deskUp`이다. 셈은 three 길이 하던 순서 그대로다 (앞쪽 정규화 → 띄운 자리 → 그 자리에서 cos·sin만큼 더한 곳을 본다).
+ * 위쪽은 `deskUp`이다. 셈 순서 (앞쪽 정규화 → 띄운 자리 → 그 자리에서 cos·sin만큼 더한 곳을 본다).
  */
 export function screenShadowPose(position: Vec3, normal: Vec3, deskUp: Vec3): ScreenShadowPose {
   // three `Vector3.normalize`와 같은 셈: 길이의 역수를 곱한다

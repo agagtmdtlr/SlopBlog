@@ -1,4 +1,4 @@
-import type { HandheldControl } from './graphics/handheldModel';
+import type { HandheldControl } from './view';
 import { HOME_TITLE_CARD } from '../titleCardStyle';
 
 /**
@@ -6,7 +6,7 @@ import { HOME_TITLE_CARD } from '../titleCardStyle';
  * 글은 사이트 제목처럼 영어 소문자, 글꼴은 제목 카드 부제의 손글씨(Caveat)다. three.js를 가져오지 않는다.
  */
 
-/** 포인터 아래의 누를 수 있는 것 (`handheldView.ts`의 레이캐스트 결과에서 메시만 뺀 것) */
+/** 포인터 아래의 누를 수 있는 것 (`graphics/gpu/homeTouch.ts`의 고른 결과에서 메시만 뺀 것) */
 export type HintTarget =
   | { readonly kind: 'handheld'; readonly control: HandheldControl }
   | { readonly kind: 'monitor'; readonly control: HandheldControl; readonly side: boolean }

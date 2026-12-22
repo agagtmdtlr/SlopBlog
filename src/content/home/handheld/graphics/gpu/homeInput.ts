@@ -1,6 +1,6 @@
 import { createHoverHint, type HintTarget, type HoverHint } from '../../hoverHint';
 import { MOUSE_DRAG_THRESHOLD, startWindowDrag, SWIPE_THRESHOLD, WINDOW_DRAG_START, windowDragTarget, type WindowDrag } from '../../touchGestures';
-import type { HandheldViewOptions } from '../handheldView';
+import type { HandheldViewOptions } from '../../view';
 import type { HomeGpuScene } from './homeGpuScene';
 import { HomeTouch, type HomeHit, type HomeTarget } from './homeTouch';
 
@@ -15,9 +15,9 @@ export interface HomeInput {
 }
 
 /**
- * gpu 길 장면 누르기·끌기 (docs/plans/webgpuPort/homePort.md H7b): three 길 `handheldView.ts`의 포인터 손짓과 같다.
+ * gpu 길 장면 누르기·끌기 (docs/plans/webgpuPort/homePort.md H7b).
  * 버튼은 누르는 순간 움직이고 동작하며, 화면은 뗄 때 밀었는지 눌렀는지 가린다. 마우스·의자·창은 끌고, 옆 모니터 화면은 포인터와 머그를 움직인다.
- * 고르기와 물건 움직임은 `homeTouch.ts`, 문턱 값은 `../../touchGestures.ts`가 three 길과 함께 쓴다.
+ * 고르기와 물건 움직임은 `homeTouch.ts`, 문턱 값은 `../../touchGestures.ts`에 있다.
  */
 export function connectHomeInput(
   scene: HomeGpuScene,
@@ -256,7 +256,7 @@ export function connectHomeInput(
     hoverEvent = null;
     hint.hide();
   };
-  // 터치로 마우스·의자·창을 끄는 동안 브라우저가 그 손짓을 화면 밀기·확대로 가져가 끌기가 끊기지 않게 막는다 (three 길과 같다)
+  // 터치로 마우스·의자·창을 끄는 동안 브라우저가 그 손짓을 화면 밀기·확대로 가져가 끌기가 끊기지 않게 막는다
   const onTouchStart = (event: TouchEvent) => {
     if (mouseDrag && event.cancelable) event.preventDefault();
   };

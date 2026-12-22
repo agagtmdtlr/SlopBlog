@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readLayout } from '../../../lib/sceneObjects';
 import { MAIN_CAMERA, readMainCamera, viewTarget } from './cameraLayout';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY, WALL_KINDS, type DeskKind } from './deskLayout';
-import { DESK_EDGES } from './graphics/studentDesk';
-import { ROOM } from './graphics/windowLight';
+import { DESK_EDGES } from './look/studentDesk';
+import { ROOM } from './look/room';
 import LAYOUT_DATA from './layout.json';
 import { HOME_TUNING } from './tuning';
 

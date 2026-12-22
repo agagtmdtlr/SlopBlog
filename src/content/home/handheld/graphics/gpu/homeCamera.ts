@@ -10,11 +10,11 @@ export interface HandheldCameraParams extends ShakeParams {
   readonly overscan: number;
 }
 
-/** 먼 면 (three 길 `handheldView`의 `FAR`) */
+/** 먼 면 */
 const FAR = 400;
 
 /**
- * gpu 길 메인 카메라 (three 길 `handheldView`의 `holdCamera`·`aimAt`과 같은 셈): 지금 구도(튜닝 `camera`)에 은은한 손떨림·숨과 포인터 쪽 고개를 더한다.
+ * gpu 길 메인 카메라: 지금 구도(튜닝 `camera`)에 은은한 손떨림·숨과 포인터 쪽 고개를 더한다.
  * 움직임 줄이기면 흔들지도 키우지도 않는다. 화면은 `overscan`만큼 당겨 흔들려도 가장자리가 비지 않게 한다.
  */
 export class HomeCamera {
@@ -50,7 +50,7 @@ export class HomeCamera {
 
 /**
  * 구도(자리·보는 곳·위)에 카메라 좌표의 돌림(three `Euler(pitch, yaw, roll, 'YXZ')`)과 보는 쪽으로 밀기를 더한다.
- * three 길은 `rest.quaternion × Euler`로 돌리고 자리를 보는 쪽으로 `push`만큼 민다. 보는 곳까지의 거리는 그대로다.
+ * `rest.quaternion × Euler`로 돌리고 자리를 보는 쪽으로 `push`만큼 민다. 보는 곳까지의 거리는 그대로다.
  */
 export function shakeCamera(position: Vec3, target: Vec3, up: Vec3, pose: ShakePose): { position: Vec3; target: Vec3; up: Vec3 } {
   const forward = unit(sub(target, position));
@@ -65,7 +65,7 @@ export function shakeCamera(position: Vec3, target: Vec3, up: Vec3, pose: ShakeP
   return { position: moved, target: [moved[0] + look[0] * distance, moved[1] + look[1] * distance, moved[2] + look[2] * distance], up: toWorld(rotate([0, 1, 0])) };
 }
 
-/** 창 전체의 포인터를 따라 카메라 고개를 돌린다 (three 길 `handheldView`의 `onWindowPointer`·`onPageLeave`). 돌려준 함수로 뗀다 */
+/** 창 전체의 포인터를 따라 카메라 고개를 돌린다. 돌려준 함수로 뗀다 */
 export function followPointer(camera: HomeCamera, container: HTMLElement, params: () => HandheldCameraParams): () => void {
   const onPointer = (event: PointerEvent) => {
     if (!event.isPrimary) return;

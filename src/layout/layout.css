@@ -1,8 +1,9 @@
-/* 편집기의 추상화 보기 (docs/tools/abstractView.md). 콘텐츠 화면을 덮는다. 오른쪽은 편집기 패널(src/editor/editor.css)이다 */
+/* 편집기의 추상화 보기 (docs/tools/abstractView.md). 콘텐츠 화면을 덮는다. 왼쪽은 하이라키 창, 오른쪽은 편집기 패널(src/editor/editor.css)이다 */
 #layout-view {
   position: fixed;
   inset: 0;
   right: var(--te-width, 0);
+  left: var(--te-left, 0);
   /* 콘텐츠 화면과 그 위 단추보다 위, 편집기 고르기 겹판(998)보다 아래 */
   z-index: 990;
   background: #f4f1ea;
@@ -46,20 +47,22 @@ html:not(.is-abstract) #layout-view {
 
 .layout-toolbar {
   position: fixed;
-  left: 12px;
-  /* 왼쪽 위 프레임 수 줄(12px) 아래 */
-  top: 20px;
+  /* 씬 화면 위쪽 가운데, 편집기 보기 막대(높이 38px) 바로 아래 */
+  top: 58px;
+  left: calc((100% + var(--te-left, 0px) - var(--te-width, 0px)) / 2);
+  transform: translateX(-50%);
+  white-space: nowrap;
   display: flex;
   gap: 6px;
-  /* 편집기 고르기 겹판(998)보다 위, 패널(1000)보다 아래 */
-  z-index: 999;
+  /* 편집기 고르기 겹판(998)과 디버그 패널(2147483000)보다 위 */
+  z-index: 2147483001;
 }
 
 .layout-toolbar button {
   padding: 6px 12px;
   border: 1px solid #3a3d46;
   border-radius: 6px;
-  background: rgba(30, 31, 36, 0.85);
+  background: #1e1f24;
   color: #fff;
   font: 13px system-ui, sans-serif;
   cursor: pointer;
@@ -69,9 +72,4 @@ html:not(.is-abstract) #layout-view {
   background: #f0b429;
   border-color: #f0b429;
   color: #1e1f24;
-}
-
-/* 단추 줄과 겹치는 설정 단추(⚙)를 숨긴다 (닫기는 ` 키) */
-.is-abstract .te-launch {
-  display: none !important;
 }

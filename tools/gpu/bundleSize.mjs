@@ -13,6 +13,9 @@ const COMMON = ['index.html', 'src/content/index.ts', 'src/runtime/app.ts', 'src
 
 /** 콘텐츠별 길의 뿌리. 단계마다 옮긴 콘텐츠를 더하고, three 길을 지운 콘텐츠는 gpu 길만 둔다 (단계 8) */
 export const PATHS = {
+  home: {
+    gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/home/index.ts', 'src/content/home/handheld/graphics/gpu/homeGpuView.ts'],
+  },
   'box-stack': {
     gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/box-stack/index.ts', 'src/content/box-stack/graphics/gpu/boxStackGpuScene.ts'],
   },

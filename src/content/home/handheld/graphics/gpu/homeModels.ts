@@ -16,17 +16,17 @@ import { newCanvas } from '../../../canvasArt';
 import { LCD_TEXEL, lcdBackground } from '../../lcdPaint';
 
 /**
- * 메인 방 gpu 길의 모델 소품 (docs/plans/webgpuPort/homePort.md H5b): three 길이 `GLTFLoader`로 부르던 모델을 three 없는 glTF 읽기(`lib/gltf`)로 짓고
+ * 메인 방 gpu 길의 모델 소품 (docs/plans/webgpuPort/homePort.md H5b): 모델을 three 없는 glTF 읽기(`lib/gltf`)로 짓고
  * 같은 재질 값 묶음을 입힌다. 게임기는 공용 모델의 scene 판(`lib/handheld/model.ts`)에 이 방의 피부를 입힌다.
- * 모델은 glTF y 위라 x축으로 세우고 모델 단위(미터)를 월드로 키운다 (three 길과 같다).
+ * 모델은 glTF y 위라 x축으로 세우고 모델 단위(미터)를 월드로 키운다.
  */
 
 /** 꺼진 화면 유리 (선형, 톤 매핑 없음). 화면 그림은 H6에서 CRT·로파이로 바꾼다 */
 const SCREEN_OFF: [number, number, number] = [0.012, 0.016, 0.024];
-/** 조명을 받지 않는 그림에 곱하는 방 빛 (three 길 `DUSK.unlitTint` 1, 0.93, 0.86) */
+/** 조명을 받지 않는 그림에 곱하는 방 빛 (1, 0.93, 0.86) */
 const UNLIT_TINT: [number, number, number] = [1, 0.93, 0.86];
 
-/** 빈 액정 그림 (올리브 초록 바탕과 격자, three 길 `handheldPage.ts`의 액정 캔버스 크기). 콘텐츠 미리 보기는 화면 그림을 잇는 H6에서 칠한다 */
+/** 빈 액정 그림 (올리브 초록 바탕과 격자, `handheldPage.ts`의 액정 캔버스 크기). 콘텐츠 미리 보기는 화면 그림을 잇는 H6에서 칠한다 */
 export function blankLcd(): HTMLCanvasElement {
   const canvas = newCanvas(LCD_WIDTH * LCD_TEXEL, LCD_HEIGHT * LCD_TEXEL);
   const context = canvas.getContext('2d');
@@ -39,7 +39,7 @@ export function blankLcd(): HTMLCanvasElement {
 }
 
 /**
- * 휴대용 게임기 (공용 모델의 scene 판, three 길 `graphics/handheldModel.ts`): 플라스틱은 `plasticSpec`, 액정·제목 스티커는 빛 안 받는 그림.
+ * 휴대용 게임기 (공용 모델의 scene 판 `lib/handheld/model.ts`): 플라스틱은 `plasticSpec`, 액정·제목 스티커는 빛 안 받는 그림.
  * 액정 캔버스를 다시 그리면 돌려준 `lcd` 그림에 `needsUpdate()`를 부른다
  */
 export function homeHandheld(lcdCanvas: HTMLCanvasElement, titleCanvas: HTMLCanvasElement): { model: HandheldScene; lcd: ImageTexture } {
@@ -90,7 +90,7 @@ async function loadModel(
   return { root, meshes };
 }
 
-/** CRT 모니터 (three 길 `graphics/deskMonitor.ts`): 케이스 재질 하나, 화면 유리는 `screen`(CRT 화면 재질, 없으면 꺼진 화면) */
+/** CRT 모니터 (크기·색 `look/monitor.ts`): 케이스 재질 하나, 화면 유리는 `screen`(CRT 화면 재질, 없으면 꺼진 화면) */
 export function loadMonitor(screen?: Material): Promise<{ root: Node; meshes: Mesh[]; screen: Mesh | null }> {
   const caseMaterial = homeSceneMaterial(monitorCaseSpec());
   const glass = screen ?? homeUnlitMaterial({ color: SCREEN_OFF, toneMapped: false, label: 'crt screen' });
@@ -106,7 +106,7 @@ export function loadMonitor(screen?: Material): Promise<{ root: Node; meshes: Me
   }));
 }
 
-/** 유선 이어폰 (three 길 `graphics/deskEarphones.ts`): 모델에 든 바탕 그림을 입힌 플라스틱 한 벌 */
+/** 유선 이어폰 (`look/earphones.ts`): 모델에 든 바탕 그림을 입힌 플라스틱 한 벌 */
 export function loadEarphones(): Promise<Node> {
   let material: Material | null = null;
   return loadModel(EARPHONES_MODEL.asset, EARPHONES.scale, (_name, info, textures) => {
@@ -115,7 +115,7 @@ export function loadEarphones(): Promise<Node> {
   }).then(({ root }) => root);
 }
 
-/** 의자에 걸친 가디건 (three 길 `graphics/deskChair.ts`): 니트 재질 셋, 단추는 의자 PVC 재질 */
+/** 의자에 걸친 가디건 (`look/chair.ts`): 니트 재질 셋, 단추는 의자 PVC 재질 */
 export function loadGarment(pvc: Material): Promise<Node> {
   const finishes = garmentFinishes();
   const knit = {

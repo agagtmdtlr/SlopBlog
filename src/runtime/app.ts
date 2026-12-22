@@ -44,7 +44,7 @@ export class App {
    * 실행 틀을 만들고 첫 콘텐츠를 연다. 그리는 길은 콘텐츠가 그릴 수 있는 길(`definition.engines`)과 주소 `?engine=`으로 고른다.
    * three 길은 콘텐츠가 바라는 대로(`definition.graphics`) 렌더러를 한 번 만든다. WebGPU도 WebGL2도 쓸 수 없거나 렌더러를 만들지 못하면
    * 안내를 띄우고 `null`을 돌려준다. 콘텐츠가 그래픽 없이도 열린다고 했으면(`optional`) 안내 없이 `NoGraphics`로 연다.
-   * gpu 길은 장치를 얻지 못하면 콘텐츠에 three 길이 있을 때 그 길로 가고 (결정 N2 (c)), 없으면 안내만 띄운다 (단계 8). 렌더러가 비동기로 준비되므로 이 함수도 비동기다.
+   * gpu 길은 장치를 얻지 못하면 콘텐츠에 three 길이 있을 때 그 길로 가고 (결정 N2 (c)), 없으면 안내만 띄운다 (단계 8). `optional`이면 안내 없이 `NoGraphics`로 연다. 렌더러가 비동기로 준비되므로 이 함수도 비동기다.
    */
   static async create(canvas: HTMLCanvasElement, definition: ContentDefinition): Promise<App | null> {
     const options = definition.graphics ?? {};
@@ -63,13 +63,15 @@ export class App {
       );
       graphics = gpu;
       if (!graphics) {
-        if (!definition.engines?.includes('three')) {
+        // 그래픽 없이도 여는 콘텐츠(`optional`, 메인 페이지)는 안내 없이 연다 (평면 그림만 보인다)
+        if (definition.engines?.includes('three')) engine = 'three';
+        else if (options.optional) graphics = new NoGraphics(canvas);
+        else {
           // three 길을 지운 콘텐츠 (포팅 단계 8, 결정 N2): WebGPU가 없으면 안내만 띄운다
           if (!gpuAvailable()) showNotice('이 브라우저는 WebGPU를 지원하지 않습니다', 'Chrome·Edge 최신판이나 Safari 26 이상에서 열어 주세요.');
           else showNotice('그래픽을 초기화하지 못했습니다', '브라우저를 새로 고쳐 주세요.');
           return null;
         }
-        engine = 'three';
       }
     }
     if (engine === 'three') {

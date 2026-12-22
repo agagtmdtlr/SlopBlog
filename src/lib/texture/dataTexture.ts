@@ -9,9 +9,9 @@ export interface DataTextureOptions {
   /** 밉 (`rgba8unorm`만, 2 × 2 평균). 기본 끔 */
   readonly mipmaps?: boolean;
   readonly label?: string;
-  /** three 길 짝(`graphics/three.ts`)에서 uv 0~1 밖을 되풀이한다 (gpu 길은 재질 타입의 텍스처 자리가 정한다). 기본 끔 */
+  /** uv 0~1 밖을 되풀이한다 (gpu 길은 재질 타입의 텍스처 자리가 정한다). 기본 끔 */
   readonly repeat?: boolean;
-  /** three 길 짝에서 비스듬히 볼 때 또렷하게 (밉맵이 있을 때). 기본 1 */
+  /** 비스듬히 볼 때 또렷하게 (밉맵이 있을 때). 기본 1 */
   readonly anisotropy?: number;
   /** `rgba8unorm` 색 그림이면 `srgb` (읽을 때 선형으로 바꾼다, 마우스 손때 색). 기본 `linear` (값 그대로) */
   readonly colorSpace?: 'srgb' | 'linear';

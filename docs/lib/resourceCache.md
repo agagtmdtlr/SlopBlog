@@ -18,7 +18,7 @@
 |---|---|---|
 | `canvas(spec, size, draw)` | 불투명 캔버스 그림을 PNG(무손실)로. 맞으면 `createImageBitmap` → 캔버스 | 책상 라미네이트 `drawLaminate`, 방 무늬 `drawSpeckle` |
 | `bytes(spec, build)` | 바이트 배열 그대로 (값을 읽는 그림은 손실·알파 곱 때문에 PNG로 안 한다) | 해진 느낌 그림, 커튼 결 회색 값·노멀 맵 |
-| `arrays(spec, build)` | 이름 붙은 형식 배열 묶음 | `cachedGeometry`(정점·법선·uv·인덱스): 책상 둥근 상자 |
+| `arrays(spec, build)` | 이름 붙은 형식 배열 묶음 | `cachedSceneGeometry`(정점·법선·uv·인덱스): 책상 둥근 상자 |
 
 - 저장본이 없거나 키가 다르면 그냥 만든다. 저장·읽기·정리가 어떻게 실패해도 만드는 길로 돌아가 화면은 같다.
 - 개발 서버는 기본으로 끈다 (그림 코드를 자주 고쳐서). `?cache=on`으로 켠다. 주소 값: `on`·`off`(쓰지도 저장하지도 않음, 첫 방문 시간을 재는 용)·`clear`(지우고 다시).
@@ -38,12 +38,12 @@
 - 그림 코드 해시는 `tools/dev/resourceHash.mjs`의 `RESOURCE_SOURCES` 파일 내용의 해시다. `vite.config.ts`가 `__RESOURCE_SOURCE_HASH__`로 넣어 빌드마다 정해진다. 목록의 파일이 바뀌면 모든 저장본이 옛 것이 된다. 손으로 버전을 올릴 필요가 없고, 올리는 걸 잊어 옛 그림이 남는 일이 없다.
 - 그림을 만드는 코드(픽셀 루프와 도우미)가 든 파일을 새로 캐시에 넣으면 `RESOURCE_SOURCES`에 더한다. 안 더하면 그 파일을 고쳐도 키가 안 바뀐다 (가장 큰 함정).
 - 색·크기·씨앗 같은 인자는 부르는 쪽이 `resourceKey`에 넣는다.
-- 저장 방식(부호기·형식)을 바꾸면 `FORMAT`을 올린다. 지오메트리는 three 판(`REVISION`)도 키에 든다.
+- 저장 방식(부호기·형식)을 바꾸면 `FORMAT`을 올린다. 지오메트리는 판 번호(`GEOMETRY_REVISION`)도 키에 든다.
 
 ## 새 리소스를 캐시에 넣으려면
 
 1. 결과가 부르는 쪽의 인자와 코드만으로 정해지는지(시간·무작위·환경에 안 흔들리는지) 본다. 흔들리면 인자를 키에 넣거나 넣지 않는다 (세계 지도 포스터는 시간대와 가장자리 알파 때문에 넣지 않았다).
-2. 그림이면 `canvas`(불투명만), 값 배열이면 `bytes`, 정점이면 `cachedGeometry`/`arrays`로 감싼다. 장면 만들기 전에 `initResourceCache(범위)`가 돌았는지 확인한다 (메인 페이지는 `homeResources.ts`).
+2. 그림이면 `canvas`(불투명만), 값 배열이면 `bytes`, 정점이면 `cachedSceneGeometry`/`arrays`로 감싼다. 장면 만들기 전에 `initResourceCache(범위)`가 돌았는지 확인한다 (메인 페이지는 `homeResources.ts`).
 3. 그림을 만드는 파일을 `RESOURCE_SOURCES`에 더한다.
 
 ## 계측
@@ -54,7 +54,7 @@
 
 ## 메시
 
-`cachedGeometry(cache, spec, build)`(`graphics/geometry.ts`, three를 가져오는 자리라 계층 규칙대로 `graphics/` 안)는 `position`·`normal`·`uv`와 인덱스만 저장하고, 맞으면 복사된 배열로 지오메트리를 만든다. 빗나갔을 때도 저장할 값은 만들자마자 복사해 둔다. 저장은 첫 화면 뒤라, 그때 복사하면 부르는 쪽이 옮긴(`translate`) 정점이 저장되어 재방문 때 두 번 옮겨진다 (2026-12-15 의자·책상이 어긋난 버그). 그래서 돌려받은 것을 변형해도 저장본은 그대로다 (`bytes`도 같다. `canvas`는 복사하지 않으니 받은 캔버스에 덧그리지 않는다). 지금은 책상 `Parts.box`의 둥근 상자에만 쓴다. scene 지오메트리(`lib/geometry`) 판은 `cachedSceneGeometry`(`geometry.ts`, three 없음)이고 저장본 판이 따로다(`.g1`, 공용 빌더 식을 바꾸면 올린다). 메인 페이지 `SceneParts.box`가 쓴다. 메시를 넓힐 때는 조각 하나가 정점 수천 개 이상이라 만들기가 10ms를 넘는 것만 고른다: 항목마다 저장소 읽기 비용이 들고, 작은 조각 수백 개를 저장하면 저장본을 읽는 시간이 만드는 시간을 넘는다.
+`cachedSceneGeometry(cache, spec, build)`(`geometry.ts`, scene 지오메트리 `lib/geometry`, three 없음)는 `position`·`normal`·`uv`와 인덱스만 저장하고, 맞으면 복사된 배열로 지오메트리를 만든다. 빗나갔을 때도 저장할 값은 만들자마자 복사해 둔다. 저장은 첫 화면 뒤라, 그때 복사하면 부르는 쪽이 옮긴(`translate`) 정점이 저장되어 재방문 때 두 번 옮겨진다 (2026-12-15 의자·책상이 어긋난 버그). 그래서 돌려받은 것을 변형해도 저장본은 그대로다 (`bytes`도 같다. `canvas`는 복사하지 않으니 받은 캔버스에 덧그리지 않는다). 저장본 판은 키 끝 `.g1`이다 (공용 빌더 식을 바꾸면 `GEOMETRY_REVISION`을 올린다). 메인 페이지 `SceneParts.box`의 둥근 상자가 쓴다. three 판 `cachedGeometry`(`graphics/geometry.ts`)는 WebGPU 포팅 단계 8d에 지웠다. 메시를 넓힐 때는 조각 하나가 정점 수천 개 이상이라 만들기가 10ms를 넘는 것만 고른다: 항목마다 저장소 읽기 비용이 들고, 작은 조각 수백 개를 저장하면 저장본을 읽는 시간이 만드는 시간을 넘는다.
 
 ## 워커로 미리 그리기
 

@@ -1,5 +1,5 @@
 /**
- * 책상·방 표면 그림의 픽셀 (three.js·DOM 없음). 워커(`paintWorker.ts`)와 메인 스레드(`graphics/studentDesk.ts`)가 같은 함수를 부른다.
+ * 책상·방 표면 그림의 픽셀 (three.js·DOM 없음). 워커(`paintWorker.ts`)와 메인 스레드(`look/studentDesk.ts`)가 같은 함수를 부른다.
  * 이 파일을 고치면 저장본이 옛 것이 된다 (`tools/dev/resourceHash.mjs`).
  */
 
