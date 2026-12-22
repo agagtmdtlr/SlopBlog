@@ -604,6 +604,13 @@
   color: var(--te-text);
 }
 
+.te .te-scene-list {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
 /* 붙은 단추 묶음 (그래픽스 | 추상화) */
 .te-seg {
   display: inline-flex;

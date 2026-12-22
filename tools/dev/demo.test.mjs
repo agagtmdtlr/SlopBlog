@@ -49,6 +49,8 @@ describe('PR 보기 원클릭 실행기', () => {
     expect(firstQuery(['meadow', 'spheres'])).toBe('');
     expect(firstQuery(['materials'], true)).toBe('?content=materials&edit');
     expect(firstQuery([], true)).toBe('?edit');
+    expect(firstQuery(['meadow', 'spheres'], true, 'editor.html')).toBe('editor.html');
+    expect(firstQuery([], false, 'editor.html')).toBe('');
   });
 
   it('전용 폴더는 원래 폴더 옆에 둔다', () => {

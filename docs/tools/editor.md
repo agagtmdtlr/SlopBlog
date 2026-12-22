@@ -8,6 +8,7 @@
 | 나눈 문서 | 담은 절 |
 |---|---|
 | 이 문서 | "실행하기", "편집기 쓰는 법", "씬 바꾸기", "소리", 구조·파일, 함정 |
+| [editor/sceneList.md](editor/sceneList.md) | 시작 화면(씬 목록): 여는 길, 이어서 편집, 반영 대기 표시 |
 | [editor/renderModes.md](editor/renderModes.md) | "렌더 모드"(실제·광원·와이어·노멀) |
 | [editor/decisions.md](editor/decisions.md) | "결정" D1~D15·C1~C9 |
 | [editor/panel.md](editor/panel.md) | "패널 배치"(위 한 줄, 바닥 한 줄, ⋯ 서랍, 패널 접기), "편의 기능" |
@@ -30,12 +31,12 @@
 값만 고칠 때는 원래 폴더(main) 서버(25173)에서 열어 저장하고 **main에 반영**한다 ([workflow.md](../dev/workflow.md) M22, 아래 "반영"). 코드도 같이 고칠 때만 작업 워크트리의 서버로 연다. 포트와 고르기 메뉴는 [environments.md](../dev/environments.md).
 
 ```powershell
-npm run edit                                 # 번호 메뉴 하나로 콘텐츠를 고른다. 원래 폴더면 원래 폴더 서버로
+npm run edit                                 # 씬 목록에서 고른다. 원래 폴더면 원래 폴더 서버로
 npm run edit -- meadow --topic meadow-grass  # 원래 폴더: feature/meadow-grass 워크트리를 만들거나 찾아 그 서버로 (코드도 고칠 때)
 npm run edit -- meadow                       # 작업 워크트리 안: 미리 보기 자리(25180)를 받아 그 서버로
 ```
 
-- `tools/dev/edit.mjs`. 콘텐츠 이름은 `contents.json`의 `open.content`, `home`, 목록에 아직 없는 등록 콘텐츠(`planet` 등). `--mode objects|sculpt`로 처음 탭을 고른다 (작은 행성 지형 탭은 `npm run sculpt`). 안 주면 터미널에서는 번호 메뉴(`menu.mjs`), 아니면 메인 페이지다.
+- `tools/dev/edit.mjs`. 콘텐츠 이름은 `contents.json`의 `open.content`, `home`, 목록에 아직 없는 등록 콘텐츠(`planet` 등). `--mode objects|sculpt`로 처음 탭을 고른다 (작은 행성 지형 탭은 `npm run sculpt`). 이름을 안 주면 씬 목록이다 ([editor/sceneList.md](editor/sceneList.md)).
 - 서버가 이미 떠 있으면 주소만 연다. 주소창 없는 전용 창으로 열고 `--tab`이면 평소 브라우저로 연다 ([environments.md](../dev/environments.md) "전용 창"). `--no-open`은 주소만 찍는다. 원래 폴더면 main을 origin/main으로 빨리 감고, 작업 워크트리면 최신 main을 받는다. 미리 보기 자리를 다른 브랜치가 쓰면 알리고 멈춘다. 이 명령이 띄운 서버는 Ctrl+C로 끄고 자리도 돌려준다.
 - 손으로 열 때는 작업 워크트리에서 `npm run task:preview` 뒤 앱은 `preview_start {name: "preview"}`, 그 주소에 아래를 붙인다.
 
@@ -60,6 +61,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 
 패널 맨 위 **씬** 메뉴에서 고르면 그 씬의 편집기가 바로 열린다 (2026-12-17 사용자 요청). 메인 페이지, 메인 페이지 목록의 콘텐츠(같은 제목), 아직 목록에 없는 등록 콘텐츠(`materials` 등, id로) 차례다 (`state.ts`의 `sceneChoices`). 편집기는 콘텐츠를 가져오지 않으므로 등록부(`CONTENT_IDS`)와 `contents.json`은 `main.ts`가 넘긴다. 새 콘텐츠는 등록하면 저절로 나온다.
 
+- **☰:** 씬 목록으로 돌아간다 ([editor/sceneList.md](editor/sceneList.md)). 저장 안 한 값은 씬을 바꿀 때처럼 묻는다.
 - **＋ 새 씬:** 씬 메뉴 옆 단추로 이름과 제목을 넣으면 빈 씬(씬 파일 하나)을 만들고 그 씬으로 옮긴다 ([content/scenes.md](../content/scenes.md)).
 - 실행 틀은 한 페이지에 콘텐츠 하나라 페이지를 새로 연다 (`?content=<id>&edit`). 패널 폭과 그리는 방식은 이어지고, 실행 취소 기록은 비워진다. 메인 페이지가 띄운 틀 안이면 바깥 페이지를 옮긴다.
 - 자리·카메라는 저장하고 간다. 저장 안 한 셰이더 값이 있으면 **저장하고 이동 | 버리고 이동 | 취소**를 묻는다. 반영 안 한 값 파일은 폴더에 남으므로 씬을 바꿀 때는 묻지 않는다.
@@ -87,6 +89,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `src/editor/panel.ts` | 패널(`EditorPanel`): 모드 탭, 머리줄, 값 칸(lil-gui, D4), 목록 값, 저장 줄, 편의 기능, 실행 취소, 저장 |
 | `src/editor/objectsView.ts`, `freeCamera.ts` | 오브젝트 모드, 자유 카메라 조작 |
 | `src/editor/sculptView.ts` | 지형 탭: 붓, 붓 원, 획 되돌리기, 지형 파일 저장 ([editor/sculpt.md](editor/sculpt.md)) |
+| `src/editor/sceneList.ts`, `recent.ts` | 시작 화면(씬 목록), 최근 씬 기록 ([editor/sceneList.md](editor/sceneList.md)) |
 | `src/editor/newScene.ts` | 씬 메뉴 아래 새 씬 줄 (`NewSceneForm`, [content/scenes.md](../content/scenes.md)) |
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |
 | `src/editor/editor.css` | 나눈 화면, 패널, ⚙ |
@@ -94,9 +97,9 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `src/lib/editable/` | 편집 장면 등록부, 고르기·자리·카메라 계산, 렌더 모드(`RENDER_MODES`·`renderModePages`). `graphics/rayPicker.ts`는 콘텐츠가 쓰는 광선 고르기(three.js), `pixelPicker.ts`는 그 계획(`planPickPass`), `debugView.ts`·`debugPlan.ts`는 렌더 모드 그리기와 그 계획 |
 | `tools/tuning/save.mjs`, `vitePlugin.mjs` | 저장 경로와 검사 (`tuning.json`·`layout.json`·`terrain.json`·씬 파일 `scene.json`), 새 씬 만들기 `/__scene/create`, 개발 서버에 붙이기·HMR 건너뛰기 (`vite.config.ts`) |
 | `tools/tuning/publish.mjs`, `mergeValues.mjs` | 반영·최신 받기, 값 단위 병합 |
-| `tools/dev/edit.mjs`, `menu.mjs` | `npm run edit` 실행기, 번호 메뉴 |
+| `tools/dev/edit.mjs` | `npm run edit` 실행기 |
 
-테스트(`shared`): `src/lib/tuning/*.test.ts`, `src/lib/editable/*.test.ts`, `src/editor/*.test.ts`, `tools/tuning/save.test.mjs`, `tools/dev/edit.test.mjs`·`menu.test.mjs`, 콘텐츠마다 `TUNING.problems`가 빈 배열, `src/layers.test.ts`(편집기는 `lib/`과 `lil-gui`만 가져오고, 편집기를 가져오는 곳은 `main.ts`뿐).
+테스트(`shared`): `src/lib/tuning/*.test.ts`, `src/lib/editable/*.test.ts`, `src/editor/*.test.ts`, `tools/tuning/save.test.mjs`, `tools/dev/edit.test.mjs`, 콘텐츠마다 `TUNING.problems`가 빈 배열, `src/layers.test.ts`(편집기는 `lib/`과 `lil-gui`만 가져오고, 편집기를 가져오는 곳은 `main.ts`와 `editorMain.ts`뿐).
 
 ## 함정·한계
 

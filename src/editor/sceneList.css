@@ -1,0 +1,216 @@
+/* 편집기 시작 화면: 씬 목록 (src/editor/sceneList.ts, 개발 서버 전용). 색은 편집기 패널(editor.css)과 같다 */
+:root {
+  --te-bg: #1e1f24;
+  --te-surface: #272930;
+  --te-line: #3a3d46;
+  --te-text: #e8e6e1;
+  --te-dim: #9a9ca5;
+  --te-accent: #ffcf5a;
+  --te-error: #ff8a7a;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--te-bg);
+  color: var(--te-text);
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+#scenes {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 24px 40px;
+}
+
+.sl-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 0 12px;
+  background: var(--te-bg);
+}
+
+.sl-head h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  white-space: nowrap;
+}
+
+#scenes input,
+#scenes button {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--te-line);
+  border-radius: 6px;
+  background: var(--te-surface);
+  color: var(--te-text);
+  font: inherit;
+}
+
+#scenes button {
+  cursor: pointer;
+}
+
+#scenes button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sl-search {
+  width: 240px;
+}
+
+.sl-section h2 {
+  margin: 22px 0 10px;
+  color: var(--te-dim);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.sl-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 10px;
+  border: 1px solid var(--te-line);
+  border-radius: 8px;
+  background: var(--te-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.sl-card:hover {
+  border-color: var(--te-dim);
+}
+
+.sl-card:focus-visible,
+#scenes input:focus-visible,
+#scenes button:focus-visible {
+  outline: 2px solid var(--te-accent);
+  outline-offset: 2px;
+}
+
+.sl-recent .sl-card:first-child {
+  border-color: var(--te-accent);
+}
+
+.sl-picture {
+  display: grid;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #15161a;
+}
+
+.sl-picture > img,
+.sl-picture > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.sl-blank {
+  place-self: center;
+  color: var(--te-line);
+  font-size: 48px;
+  font-weight: 700;
+}
+
+.sl-title {
+  overflow: hidden;
+  padding: 10px 12px 0;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sl-note {
+  min-height: 1.4em;
+  padding: 0 12px;
+  color: var(--te-dim);
+  font-size: 12px;
+}
+
+.sl-pending {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--te-accent);
+  color: #1e1f24;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sl-pending[hidden],
+.sl-empty[hidden],
+.te-new-scene[hidden] {
+  display: none;
+}
+
+.sl-empty {
+  color: var(--te-dim);
+}
+
+/* 새 씬 칸 (newScene.ts, 패널과 함께 쓴다) */
+.te-new-scene {
+  display: grid;
+  gap: 10px;
+  max-width: 520px;
+  margin-left: auto;
+  padding: 14px;
+  border: 1px solid var(--te-line);
+  border-radius: 8px;
+}
+
+.te-new-scene label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--te-dim);
+}
+
+.te-new-scene input {
+  flex: 1;
+  min-width: 0;
+}
+
+.te-new-scene-note {
+  margin: 0;
+  color: var(--te-dim);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.te-new-scene-note.te-error {
+  color: var(--te-error);
+}
+
+.te-actions {
+  display: flex;
+  gap: 8px;
+}
+
+#scenes .te-save:not(:disabled) {
+  border-color: var(--te-accent);
+  color: var(--te-accent);
+}

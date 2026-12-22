@@ -66,22 +66,25 @@ export interface SceneChoice {
 }
 
 /**
- * 씬 메뉴 목록: 메인 페이지, 메인 페이지 목록에 있는 콘텐츠(보이는 차례, 같은 제목), 목록에 없는 등록 콘텐츠(id).
+ * 씬 메뉴 목록: 메인 페이지, 메인 페이지 목록에 있는 콘텐츠(보이는 차례, 같은 제목), 목록에 없는 등록 콘텐츠(`titles`의 제목, 없으면 id).
  * 편집기는 콘텐츠를 가져오지 않으므로 등록부와 목록은 `main.ts`가 넘긴다.
  */
-export function sceneChoices(ids: readonly string[], listed: readonly { title: string; open?: { content?: string } }[]): SceneChoice[] {
+export function sceneChoices(ids: readonly string[], listed: readonly { title: string; open?: { content?: string } }[], titles: Readonly<Record<string, string>> = {}): SceneChoice[] {
   const known = new Set(ids);
   const shown = listed.flatMap(({ title, open }) => (open?.content && known.has(open.content) ? [{ id: open.content, title }] : []));
   const seen = new Set([HOME_CONTENT_ID, ...shown.map((scene) => scene.id)]);
   return [
     { id: HOME_CONTENT_ID, title: '메인 페이지' },
     ...shown,
-    ...ids.filter((id) => !seen.has(id)).map((id) => ({ id, title: id, unlisted: true })),
+    ...ids.filter((id) => !seen.has(id)).map((id) => ({ id, title: titles[id] ?? id, unlisted: true })),
   ];
 }
 
 /** 그 씬의 편집기를 여는 주소. 보던 셰이더 페이지·오브젝트는 씬마다 달라 넘기지 않는다 */
 export const sceneEditHref = (pathname: string, id: string): string => `${pathname}${id === HOME_CONTENT_ID ? '?' : `${contentHref(id)}&`}edit`;
+
+/** 편집기 시작 화면(씬 목록)의 주소 (docs/tools/editor/sceneList.md). 콘텐츠 페이지와 같은 폴더에 있다 */
+export const SCENE_LIST_HREF = './editor.html';
 
 /** 주소에서 콘텐츠 id: `?content= (옛 `?scene=`도 읽는다, `lib/contentFrame`) */
 export { contentIdOf } from '../lib/contentFrame';

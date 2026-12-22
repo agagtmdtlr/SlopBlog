@@ -133,6 +133,9 @@ interface Row {
   refresh(): void;
 }
 
+/** 씬 대신 씬 목록으로 옮길 때 쓰는 표시 (씬 id는 빈 글이 될 수 없다) */
+const LIST_TARGET = '';
+
 /**
  * 오른쪽 패널. 한 번에 셰이더 페이지 하나를 보여 주고 넘긴다 (docs/tools/editor.md "편집기 쓰는 법").
  * 머리줄(넘기기·번호·바로 가기), 원문 파일, 공용 값 링크, 값 칸(lil-gui), 저장 줄로 되어 있다.
@@ -231,6 +234,8 @@ export class EditorPanel {
   private readonly leaveRow = el('div', 'te-leave');
   /** 씬을 바꾸느라 페이지를 떠나는 중 (반영 안 한 파일은 그대로 남으므로 묻지 않는다) */
   private leaving = false;
+  /** 옮기려는 씬 id (`LIST_TARGET`이면 씬 목록). 저장을 기다리는 동안 다른 곳을 고르면 바뀐다 */
+  private target: string | null = null;
   private readonly viewRow = el('nav', 'te-seg te-views');
   private readonly viewNote = el('p', 'te-view-note', '추상화는 단색으로 그려 셰이더·재질을 바꿔도 이 화면에는 보이지 않습니다. 그래픽스에서 확인하세요.');
   private readonly viewButtons = new Map<EditorView, HTMLButtonElement>();
@@ -294,6 +299,8 @@ export class EditorPanel {
     private readonly onScene: (id: string) => void = () => {},
     /** 패널을 접거나 편다. 없으면 접기 단추를 숨긴다 */
     private readonly onCollapse: (() => void) | null = null,
+    /** 편집기 시작 화면(씬 목록)으로 간다 */
+    private readonly onList: () => void = () => {},
   ) {
     this.root.setAttribute('aria-label', '편집기');
     this.buildScenes(scenes);
@@ -484,8 +491,10 @@ export class EditorPanel {
     }
     this.sceneSelect.title = '편집할 씬을 바꾼다';
     this.sceneSelect.value = this.contentId ?? '';
-    this.sceneSelect.addEventListener('change', () => void this.chooseScene(this.sceneSelect.value));
-    this.sceneRow.append(this.sceneSelect);
+    this.sceneSelect.addEventListener('change', () => void this.leaveFor(this.sceneSelect.value));
+    const list = button('te-action te-scene-list', '☰', '씬 목록으로 돌아간다', () => void this.leaveFor(LIST_TARGET));
+    list.setAttribute('aria-label', '씬 목록으로');
+    this.sceneRow.append(list, this.sceneSelect);
     if (scenes.length === 0) return;
     // 새 씬: 만들면 메뉴에 넣고 그 씬으로 옮긴다 (저장 안 한 값이 있으면 옮기기 전에 묻는다)
     const form = new NewSceneForm(
@@ -494,7 +503,7 @@ export class EditorPanel {
         form.close();
         this.sceneSelect.append(option({ id, title: id }));
         this.sceneSelect.value = id;
-        void this.chooseScene(id);
+        void this.leaveFor(id);
       },
     );
     this.newScene = form;
@@ -517,15 +526,16 @@ export class EditorPanel {
     this.collapseButton.setAttribute('aria-expanded', String(!collapsed));
   }
 
-  /** 고른 씬으로 옮긴다. 저장 안 한 값(자리·카메라·지형 포함)이 있으면 먼저 묻는다 */
-  private async chooseScene(id: string): Promise<void> {
+  /** 고른 씬이나 씬 목록(`LIST_TARGET`)으로 옮긴다. 저장 안 한 값(자리·카메라·지형 포함)이 있으면 먼저 묻는다 */
+  private async leaveFor(id: string): Promise<void> {
     this.leaveRow.hidden = true;
+    this.target = id;
     if (id === this.contentId) return;
     this.stopFlash();
     if (this.compare) this.toggleCompare();
     await this.saving;
-    // 저장을 기다리는 동안 다른 씬을 골랐으면 그쪽이 옮긴다
-    if (this.sceneSelect.value !== id) return;
+    // 저장을 기다리는 동안 다른 곳을 골랐으면 그쪽이 옮긴다
+    if (this.target !== id) return;
     const pages = this.tuning?.dirtyPages() ?? [];
     if (pages.length === 0 && !this.sculpt.hasUnsaved) {
       this.leaveTo(id);
@@ -553,8 +563,9 @@ export class EditorPanel {
 
   private leaveTo(id: string): void {
     this.leaving = true;
-    this.setStatus('씬을 여는 중…');
-    this.onScene(id);
+    this.setStatus(id === LIST_TARGET ? '씬 목록으로 가는 중…' : '씬을 여는 중…');
+    if (id === LIST_TARGET) this.onList();
+    else this.onScene(id);
   }
 
   /** 콘텐츠의 튜닝을 붙인다 (없으면 빈 패널) */

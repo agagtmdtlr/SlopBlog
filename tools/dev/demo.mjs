@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ghJson, runGh } from '../git/pr.mjs';
 import { git, isAlive, readJson, tryGit, writeJson } from '../git/state.mjs';
 import { TaskError, context, portInUse, syncModules } from '../git/task.mjs';
-import { openBrowser, openEditor, waitForPort } from './edit.mjs';
+import { openBrowser, openEditor, startPage, waitForPort } from './edit.mjs';
 import { waitEnter } from './menu.mjs';
 
 /** 바로가기 이름 (파일 이름은 `<이름>.lnk`) */
@@ -120,10 +120,10 @@ export function build(root, log) {
   if (result.status !== 0) fail('이 PR은 빌드되지 않습니다. 위 오류를 봅니다');
 }
 
-/** 먼저 열 쿼리: PR이 바꾼 콘텐츠가 하나면 그 콘텐츠, 아니면 메인 페이지. 편집기 보기면 편집기를 연 채로 */
-export const firstQuery = (ids, edit = false) => {
+/** 먼저 열 쿼리: PR이 바꾼 콘텐츠가 하나면 그 콘텐츠, 아니면 메인 페이지. 편집기 보기면 편집기를 연 채로, 아니면 `start`(씬 목록) */
+export const firstQuery = (ids, edit = false, start = '?edit') => {
   if (ids.length === 1) return `?content=${ids[0]}${edit ? '&edit' : ''}`;
-  return edit ? '?edit' : '';
+  return edit ? start : '';
 };
 
 /** 보기 방식에 따른 포트 */
@@ -138,7 +138,7 @@ function conflictsWithMain(root) {
 function announce(root, pr, edit, log) {
   const url = `http://localhost:${portOf(edit)}/`;
   const mode = edit ? '편집기 보기' : '빌드 보기';
-  log(`\n${prLine(pr)}  [${git(['rev-parse', '--short', 'HEAD'], root)}] ${mode}\n메인 페이지 → ${url}${firstQuery([], edit)}`);
+  log(`\n${prLine(pr)}  [${git(['rev-parse', '--short', 'HEAD'], root)}] ${mode}\n${edit ? '편집기' : '메인 페이지'} → ${url}${firstQuery([], edit, startPage(root))}`);
   const base = tryGit(['merge-base', 'origin/main', 'HEAD'], root);
   const files = base ? git(['diff', '--name-only', base, 'HEAD'], root).split('\n') : [];
   const ids = changedContents(files, readFileSync(join(root, 'src/content/index.ts'), 'utf8'));
@@ -146,7 +146,7 @@ function announce(root, pr, edit, log) {
   if (edit) log(`편집기에서 저장한 값은 ${root}에만 남고 다음 PR을 열 때 덮입니다. main에 반영은 원래 폴더 편집기에서 합니다`);
   // PR이 main과 부딪히면 알리기만 한다: 푸는 것은 PR을 맡은 쪽이다 (이 폴더는 PR 커밋 그대로)
   if (base && conflictsWithMain(root)) log('이 PR은 main과 부딪혀 지금은 병합되지 않습니다. PR을 맡은 세션이 풀면 Enter로 다시 받습니다');
-  return url + firstQuery(ids, edit);
+  return url + firstQuery(ids, edit, startPage(root));
 }
 
 export async function demo({ argv = [], log = console.log } = {}) {
