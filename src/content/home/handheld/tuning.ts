@@ -419,7 +419,7 @@ export const HOME_TUNING = defineTuning(
   },
   saved,
   {
-    // 편집기 페이지 목록의 묶음 (docs/tools/editor/panel.md "패널 배치"). 셰이더 탭과 소리 탭이 각자 제 페이지만 보인다
+    // 편집기 페이지 목록의 묶음 (docs/tools/editor/panel.md "패널 배치"). 셰이더 창의 셰이더 탭과 소리 탭이 각자 제 페이지만 보인다
     sections: [
       { name: '카메라·재질', pages: ['handheldCamera', 'materials'] },
       { name: '빛', pages: ['windowSun', 'screenLight', 'ceilingLight', 'robotEyes'] },

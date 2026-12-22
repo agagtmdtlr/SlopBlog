@@ -1,6 +1,6 @@
 /**
  * 셰이더 편집기 (docs/tools/editor.md "편집기 쓰는 법").
- * 가운데에는 콘텐츠가 그대로 돌고, 오른쪽 패널에 셰이더 페이지를 한 장씩 보여 준다. 오브젝트 탭에서는 왼쪽에 하이라키 창이 나온다.
+ * 가운데에는 콘텐츠가 그대로 돌고, 오른쪽 패널에 셰이더 페이지를 한 장씩 보여 준다. 왼쪽 하이라키 창, 오른쪽 위 오브젝트 창, 아래 셰이더 창이 늘 함께 보인다.
  * 콘텐츠 위쪽의 설정 버튼(⚙), 주소의 `&edit`, `` ` `` 키로 열고 닫는다. 개발 서버에만 붙고(2026-12-04 사용자 결정,
  * 배포 빌드는 `main.ts`가 불러오지 않는다), 값은 콘텐츠 폴더의 `tuning.json` 파일에 저장한다.
  * 패널(`panel.ts`, lil-gui 포함)은 처음 열 때 내려받는다.
@@ -96,8 +96,6 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   let collapsed = readStored(COLLAPSED_KEY) === '1';
   let hierarchyWidth = clampHierarchyWidth(Number(readStored(HIERARCHY_WIDTH_KEY) ?? NaN), window.innerWidth);
   let hierarchyCollapsed = readStored(HIERARCHY_COLLAPSED_KEY) === '1';
-  /** 하이라키 창이 나와 있는지 (오브젝트 편집이 켜진 동안) */
-  let hierarchyShown = false;
   let stopRegistry: (() => void) | null = null;
   let stopScenes: (() => void) | null = null;
   /** 패널에서 누른 채 끄는 중인지 (끄는 동안 엔진의 마우스 시점 돌리기를 막는다) */
@@ -188,7 +186,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
 
   const updateUrl = () => {
     const state: EditorUrlState = { open: panel !== null, shader: panel?.page ?? null };
-    if (panel?.mode === 'objects' || panel?.mode === 'split' || panel?.mode === 'sculpt') state.mode = panel.mode;
+    if (panel) state.mode = panel.chosenTool;
     if (panel?.object) state.object = panel.object;
     state.view = view;
     if (panel && panel.render !== 'lit') state.render = panel.render;
@@ -196,7 +194,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   };
 
   const applyWidth = () => {
-    const { left, right } = editorWidths({ width, collapsed }, hierarchyShown ? { width: hierarchyWidth, collapsed: hierarchyCollapsed } : null, window.innerWidth);
+    const { left, right } = editorWidths({ width, collapsed }, { width: hierarchyWidth, collapsed: hierarchyCollapsed }, window.innerWidth);
     document.documentElement.style.setProperty('--te-width', `${right}px`);
     document.documentElement.style.setProperty('--te-left', `${left}px`);
   };
@@ -211,20 +209,13 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     window.dispatchEvent(new Event('resize'));
   };
 
-  /** 하이라키 창이 나오고 들어가거나 접히면 콘텐츠 화면의 왼쪽 끝이 바뀐다 */
-  const hierarchy = {
-    shown: (shown: boolean) => {
-      hierarchyShown = shown;
-      applyWidth();
-      window.dispatchEvent(new Event('resize'));
-    },
-    collapse: () => {
-      hierarchyCollapsed = !hierarchyCollapsed;
-      store(HIERARCHY_COLLAPSED_KEY, hierarchyCollapsed ? '1' : '0');
-      panel?.hierarchy.setCollapsed(hierarchyCollapsed);
-      applyWidth();
-      window.dispatchEvent(new Event('resize'));
-    },
+  /** 하이라키 창을 접거나 편다. 콘텐츠 화면의 왼쪽 끝이 바뀐다 */
+  const toggleHierarchy = () => {
+    hierarchyCollapsed = !hierarchyCollapsed;
+    store(HIERARCHY_COLLAPSED_KEY, hierarchyCollapsed ? '1' : '0');
+    panel?.hierarchy.setCollapsed(hierarchyCollapsed);
+    applyWidth();
+    window.dispatchEvent(new Event('resize'));
   };
 
   const open = async (wantedPage: string | null, initial: Pick<EditorUrlState, 'mode' | 'object' | 'render'> & { look?: string | null } = {}) => {
@@ -232,7 +223,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     opening = true;
     const { EditorPanel } = await import('./panel').finally(() => (opening = false));
     if (panel) return;
-    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null, options.scenes ?? [], goToScene, toggleCollapsed, goToList, hierarchy, grid);
+    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null, options.scenes ?? [], goToScene, toggleCollapsed, goToList, toggleHierarchy, grid);
     if (contentId) rememberScene(contentId);
     panel.setCollapsed(collapsed);
     launcher.setAttribute('aria-pressed', 'true');
@@ -269,10 +260,9 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     stopRegistry = onTuningsChanged(() => {
       if (panel && contentId) panel.attach(findTuning(contentId) ?? null, panel.page);
     });
-    // 오브젝트 모드: 콘텐츠가 올린 편집 장면 (메인 페이지는 보기를 바꾸면 내려가고 다시 올라온다)
+    // 콘텐츠가 올린 편집 장면 (메인 페이지는 보기를 바꾸면 내려가고 다시 올라온다)
     panel.attachScene(contentId ? (findEditScene(contentId) ?? null) : null, initial.object ?? null);
-    if (initial.mode) panel.setMode(initial.mode);
-    else panel.restoreMode();
+    if (initial.mode) panel.setTool(initial.mode);
     if (initial.render) panel.setRenderMode(initial.render);
     stopScenes = onEditScenesChanged(() => {
       if (panel && contentId) panel.attachScene(findEditScene(contentId) ?? null);
@@ -317,7 +307,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       if (!event.repeat) void panel.save();
       return true;
     }
-    // `/`: 셰이더·소리 탭의 검색 칸으로 (docs/tools/editor/panel.md "패널 배치")
+    // `/`: 셰이더 창의 검색 칸으로 (docs/tools/editor/panel.md "패널 배치")
     if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !isTyping(event.target) && panel.focusSearch()) {
       event.preventDefault();
       return true;
@@ -326,12 +316,12 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       event.preventDefault();
       return true;
     }
-    // 오브젝트 모드의 카메라: F 고른 것 보기, 자유 카메라 날기 (오른쪽 버튼을 누른 채 WASD·Q·E)
+    // 고르기 도구의 카메라: F 고른 것 보기, 자유 카메라 날기 (오른쪽 버튼을 누른 채 WASD·Q·E)
     if (!isTyping(event.target) && panel.cameraKey(event, true)) {
       event.preventDefault();
       return true;
     }
-    // 오브젝트 모드의 복제(Ctrl+D)·지우기(Delete): 오브젝트를 더하고 빼는 장면(편집기에서 만든 씬)에서만
+    // 고르기 도구의 복제(Ctrl+D)·지우기(Delete): 오브젝트를 더하고 빼는 장면(편집기에서 만든 씬)에서만
     if (!isTyping(event.target) && !event.altKey && !event.repeat) {
       const copy = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.code === 'KeyD';
       const remove = !event.ctrlKey && !event.metaKey && (event.code === 'Delete' || event.code === 'Backspace');
@@ -340,7 +330,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
         return true;
       }
     }
-    // 오브젝트 모드의 끌기 도구: W 옮기기, E 돌리기, R 크기 (콘텐츠의 WASD로 가지 않는다)
+    // 고르기 도구의 끌기 도구: W 옮기기, E 돌리기, R 크기 (콘텐츠의 WASD로 가지 않는다)
     const tool = PLACE_KEYS[event.code];
     if (tool && !event.ctrlKey && !event.metaKey && !event.altKey && !isTyping(event.target) && panel.setPlaceTool(tool)) {
       event.preventDefault();
