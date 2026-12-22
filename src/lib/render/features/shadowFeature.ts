@@ -104,10 +104,11 @@ export class ShadowFeature implements RenderFeature {
     const shadow = frame.lights.sun.shadow ?? this.options.area ?? null;
     if (!shadow || !this.buffer) return;
     this.active = true;
-    const camera = shadowCamera(frame.lights.sun.direction, shadow.center, shadow.radius, shadow.distance, shadow.range);
+    const sun = shadow.direction ?? frame.lights.sun.direction;
+    const camera = shadowCamera(sun, shadow.center, shadow.radius, shadow.distance, shadow.range);
     const { near, far } = camera;
-    const eye = shadow.fromOrigin === undefined ? camera.eye : shadowEye(frame.lights.sun.direction, shadow.fromOrigin);
-    this.viewMatrix.makeView(eye, shadow.center, upFor(frame.lights.sun.direction));
+    const eye = shadow.fromOrigin === undefined ? camera.eye : shadowEye(sun, shadow.fromOrigin);
+    this.viewMatrix.makeView(eye, shadow.center, upFor(sun));
     const r = shadow.radius;
     this.projection.makeOrthographic(-r, r, r, -r, near, far, 'webgpu');
     this.lightMatrix.copy(this.projection).multiply(this.viewMatrix);

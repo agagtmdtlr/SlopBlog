@@ -19,6 +19,7 @@ export const PLANET_TUNING = defineTuning(
       label: '빛과 배경',
       params: {
         sunDirection: { type: 'vec3', default: [0.55, 0.45, 0.7], min: -1, max: 1, label: '해 방향' },
+        sunSpeed: { type: 'number', default: 0.04, min: 0, max: 0.5, step: 0.005, label: '해가 도는 빠르기 (라디안/초)', help: '해가 행성 둘레를 돌아 밝은 곳이 옮겨 간다. 0이면 멈춘다. 편집기가 열려 있으면 해 방향 그대로 멈춘다' },
         sunColor: { type: 'color', default: [1, 0.92, 0.8], space: 'linear', label: '해 색' },
         sunStrength: { type: 'number', default: 2.2, min: 0, max: 8, step: 0.05, label: '해 세기' },
         sky: { type: 'color', default: [0.5, 0.48, 0.78], space: 'linear', label: '해 쪽 둘레 빛', help: '그늘이 받는 빛이라 보라·파랑으로 두면 그림자가 물든다' },
@@ -142,6 +143,19 @@ export const PLANET_TUNING = defineTuning(
         tint: { type: 'number', default: 0.18, min: 0, max: 0.6, step: 0.01, label: '나무마다 색 흔들림', group: '모양' },
       },
     },
+    // 바다를 떠도는 배 (boats.ts)
+    boats: {
+      label: '배',
+      files: ['boats.ts', 'graphics/gpu/boatSets.ts'],
+      params: {
+        enabled: { type: 'bool', default: true, label: '켜기' },
+        seed: { type: 'int', default: 1, min: 0, max: 9999, label: '씨앗', help: '바꾸면 배가 다른 자리에서 떠난다' },
+        count: { type: 'int', default: 10, min: 0, max: 40, label: '배 수', help: '넓은 바다가 모자라면 덜 뜬다' },
+        size: { type: 'number', default: 1.8, min: 0.4, max: 4, step: 0.05, label: '크기', help: '클수록 좁은 물길에 들어가지 않는다' },
+        speed: { type: 'number', default: 0.02, min: 0, max: 0.15, step: 0.002, label: '빠르기 (라디안/초)', help: '앞이 막히면 느려지며 돌아 나온다' },
+        wake: { type: 'number', default: 9, min: 0, max: 20, step: 0.5, label: '물결이 남는 시간 (초)', help: '지나간 자리에 남는 붓자국 같은 거품 줄. 갈수록 퍼지고 옅어진다. 0이면 물결이 없다' },
+      },
+    },
     // 플레이 중 땅을 누르면 서는 집 (village.ts). 바꾼 값은 다음에 세우는 집부터 쓴다
     village: {
       label: '누르면 서는 집',
@@ -171,7 +185,7 @@ export const PLANET_TUNING = defineTuning(
         heightJitter: { type: 'number', default: 0.03, min: 0, max: 0.1, step: 0.005, label: '높이 흔들림', group: '자리' },
         band: { type: 'number', default: 50, min: 0, max: 85, step: 1, label: '떠다니는 위도 (± 도)', help: '적도에서 이 위도까지 구름이 흩어진다', group: '자리' },
         speed: { type: 'number', default: 0.025, min: 0, max: 0.3, step: 0.005, label: '도는 빠르기 (라디안/초)', help: '구름마다 0.8~1.2배로 흔든다. 0이면 멈춘다', group: '움직임' },
-        shadowRate: { type: 'int', default: 6, min: 1, max: 30, label: '구름 그림자 다시 그리기 (초당)', help: '구름이 도는 동안 해 그림자를 이만큼 자주 다시 그린다. 낮출수록 가볍다', group: '움직임' },
+        shadowRate: { type: 'int', default: 6, min: 1, max: 30, label: '그림자 다시 그리기 (초당)', help: '구름·배·해가 움직이는 동안 해 그림자를 이만큼 자주 다시 그린다. 낮출수록 가볍다', group: '움직임' },
       },
     },
     camera: {
@@ -188,7 +202,7 @@ export const PLANET_TUNING = defineTuning(
     // 편집기 페이지 목록의 묶음 (docs/tools/editor/panel.md "패널 배치")
     sections: [
       { name: '빛·그림자', pages: ['light', 'shadow'] },
-      { name: '땅·바다', pages: ['terrain', 'sea', 'forest', 'village', 'clouds'] },
+      { name: '땅·바다', pages: ['terrain', 'sea', 'forest', 'village', 'boats', 'clouds'] },
       { name: '구도·붓', pages: ['camera', 'brush'] },
       { name: '후처리', pages: ['post', 'depthOfField', 'watercolor', 'filmLook'] },
     ],

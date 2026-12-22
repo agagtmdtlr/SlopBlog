@@ -31,9 +31,10 @@ import type { Graphics } from '../../runtime/render/graphics';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import type { PlanetGpuScene } from './graphics/gpu/planetGpuScene';
-import { PLANET_RADIUS, TERRAIN_FILE, savedTerrain } from './objects/terrain';
+import { PLANET_RADIUS, SEA_FRACTION, TERRAIN_FILE, savedTerrain } from './objects/terrain';
 import { PLANET_PASS_OPTIONS, PLANET_TUNING, TUNED } from './tuning';
 import { SPACES } from './placement';
+import { sunAround } from './sun';
 import { landUnder } from './village';
 import { ClearHousesButton } from './clearButton';
 import { openVillageBook, type VillageBook } from './records';
@@ -107,6 +108,8 @@ class PlanetContent implements ContentInstance {
   private readonly passes: ScreenPassList<PlanetPass>;
   /** 마지막으로 끌거나 굴린 뒤 지난 초 (가만히 두면 저절로 돈다) */
   private idle = 0;
+  /** 해가 처음 방향에서 돈 각 (라디안) */
+  private sunAngle = 0;
   /** 후처리를 쓰는지 (`?post=off`면 끈다). 렌더 모드가 실제가 아니면 땅 모양을 보도록 끈다 */
   private readonly post = new URLSearchParams(location.search).get('post') !== 'off';
   private renderMode: RenderMode = 'lit';
@@ -128,6 +131,8 @@ class PlanetContent implements ContentInstance {
     this.passes = new ScreenPassList<PlanetPass>({ ...post.standaloneGpuPassFactories(TUNED), depthOfField: () => post.createDepthOfFieldGpu(TUNED.depthOfField) }, false);
     ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'forest'));
     ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'sea', 'level'));
+    ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'speed' && key !== 'wake' && scene.launchBoats(), 'boats'));
+    ctx.own(PLANET_TUNING.onChange(() => scene.launchBoats(), 'sea', 'level'));
     ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'speed' && key !== 'shadowRate' && scene.rebuildClouds(), 'clouds'));
     // 후처리: 순서는 튜닝 `post.chain`(처음 수채화). 편집기에서 바꾸면 새 순서로 다시 넘긴다 (빠진 모듈은 엔진이 지운다)
     debugControls.flag({ param: 'post', on: this.post });
@@ -231,7 +236,7 @@ class PlanetContent implements ContentInstance {
         return edit && sculptEdit(edit);
       },
       generate: (seed) => {
-        const edit = replaceTerrain(field, () => generateTerrain(field, { seed, seaLevel: TUNED.sea.level }));
+        const edit = replaceTerrain(field, () => generateTerrain(field, { seed, seaLevel: TUNED.sea.level, seaFraction: SEA_FRACTION }));
         view.terrainChanged();
         return sculptEdit(edit);
       },
@@ -314,6 +319,8 @@ class PlanetContent implements ContentInstance {
     this.idle += seconds;
     const { spin, idleDelay } = TUNED.camera;
     if (spin > 0 && !isEditorOpen()) this.camera.turn(spin * seconds * Math.min(1, Math.max(0, (this.idle - idleDelay) / 2)));
+    // 해도 행성 둘레를 돈다. 편집기에서는 튜닝의 해 방향 그대로 멈춘다 (값을 맞추기 쉽게)
+    this.sunAngle = isEditorOpen() ? 0 : (this.sunAngle + TUNED.light.sunSpeed * seconds) % (Math.PI * 2);
     this.camera.update(seconds);
     this.focus();
     // 수채화는 시각을 쓰지 않지만 필름 룩을 넣으면 그레인이 흐른다
@@ -331,11 +338,12 @@ class PlanetContent implements ContentInstance {
 
   render(): FrameView {
     const l = TUNED.light;
-    this.scene.sync(normalize(l.sunDirection) as Vec3);
+    const sun = sunAround(normalize(l.sunDirection) as Vec3, this.sunAngle);
+    this.scene.sync(sun);
     return {
       camera: this.camera.view(TUNED.camera.fovDegrees, NEAR, FAR),
       environment: {
-        lightDirection: normalize(l.sunDirection),
+        lightDirection: sun,
         lightColor: l.sunColor,
         skyColor: l.sky,
         groundColor: l.ground,

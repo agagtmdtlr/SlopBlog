@@ -139,7 +139,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 - 노드 표시: `Mesh`·`InstanceSet`의 `castShadow`(깊이 그림에 그린다)·`receiveShadow`(객체 칸 `flags.x`). 둘 다 기본 거짓이다.
 - 깊이 그림은 기능이 지키는 텍스처라 장치를 잃으면 `detach` → `attach`로 새로 만든다.
-- 둘레 값: `distance`를 주면 그 거리에 카메라를 두고 앞뒤를 둘레 반지름만큼 자른다 (작은 행성). `softness`는 3×3 비교 간격(칸 수)이다. `range: [near, far]`는 앞뒤 자르는 거리를, `fromOrigin`은 원점에서 해 쪽으로 물러난 카메라 자리를 따로 준다 (이끼 낀 게임기).
+- 둘레 값: `distance`를 주면 그 거리에 카메라를 두고 앞뒤를 둘레 반지름만큼 자른다 (작은 행성). `softness`는 3×3 비교 간격(칸 수)이다. `range: [near, far]`는 앞뒤 자르는 거리를, `fromOrigin`은 원점에서 해 쪽으로 물러난 카메라 자리를 따로 준다 (이끼 낀 게임기). `direction`은 그림자만 쓰는 해 방향이다 (작은 행성의 도는 해).
 - 그림자 캐시 (`redraw: 'changed'`, 단계 6 작은 행성): 빛 행렬이 그대로이고 `invalidate()`가 없으면 깊이 그림을 다시 그리지 않고 지난 그림을 읽는다. 드리우는 것이 움직이거나 바뀌면 쓰는 곳이 `invalidate()`를 부른다. 파이프라인이 덜 준비돼 빠진 그리기가 있으면(`DrawView.pending`) 다음 프레임에 다시 그리고, 그 수를 `pending()`으로 `RenderStats.pending`에 더한다 (첫 프레임 판정·확인 도구가 다 그린 그림을 기다린다).
 - 기능의 `cull` 옵션은 깊이 보기의 면 고르기다 (Sponza는 `none`).
 - 하늘 가림(방향 여럿의 깊이 그림으로 둘레 빛 줄이기)은 [render/sceneReads.md](render/sceneReads.md) "하늘 가림", 판 광원 그림자(판마다 원근 깊이 그림)는 같은 문서 "판 광원 그림자".
