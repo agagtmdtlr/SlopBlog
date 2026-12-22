@@ -24,28 +24,6 @@ export const PATHS = {
     ],
     gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/box-stack/index.ts', 'src/content/box-stack/graphics/gpu/boxStackGpuScene.ts'],
   },
-  train: {
-    three: [
-      'src/content/train/index.ts',
-      'node_modules/three/examples/jsm/capabilities/WebGL.js',
-      'src/runtime/render/renderer.ts',
-      'node_modules/three/build/three.webgpu.js',
-      'src/lib/shading/post/node/chain.ts',
-      'src/content/train/graphics/trainLayer.ts',
-    ],
-    gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/train/index.ts', 'src/content/train/graphics/gpu/trainGpuScene.ts'],
-  },
-  'giant-hand': {
-    three: [
-      'src/content/giant-hand/index.ts',
-      'node_modules/three/examples/jsm/capabilities/WebGL.js',
-      'src/runtime/render/renderer.ts',
-      'node_modules/three/build/three.webgpu.js',
-      'src/lib/shading/post/node/chain.ts',
-      'src/content/giant-hand/graphics/blockoutLayer.ts',
-    ],
-    gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/giant-hand/index.ts', 'src/content/giant-hand/graphics/gpu/blockoutGpuScene.ts'],
-  },
   materials: {
     three: [
       'src/content/materials/index.ts',

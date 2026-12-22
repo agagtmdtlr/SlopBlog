@@ -97,7 +97,7 @@
 | Sponza (`content/sponza/graphics/sponzaLayer.ts`) | `pbr` 스타일: glTF 그림, 그림자, 하늘 가림 |
 | 구체 들판·홀로그램 들판 (`content/spheres/shaders/`) | `toon`·`pbr`·`surface` 함수 (`node.ts`). 재질 프리셋 값(`objects/materials.ts`의 `presetLook`) |
 | 초원 (`content/meadow/shaders/`) | `color` 함수 (`node.ts`) |
-| 상자 쌓기·기차·거인의 손 (`content/box-stack`·`train`·`giant-hand`의 `graphics/`) | `createToonNodeMaterial` |
+| 상자 쌓기 (`content/box-stack/graphics/`) | `createToonNodeMaterial` |
 
 ## TSL 구현
 
