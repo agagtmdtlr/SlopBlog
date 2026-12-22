@@ -5,7 +5,7 @@ import type { LiveRgb, Rgb } from './homeMaterial';
 /**
  * 빛을 받지 않는 소품 재질 값 묶음 (웹캠 표시등 따위). 색은 선형 RGB이고, 그리는 동안 바뀌면 `{ value }` 객체로 넘긴다.
  * scene 재질은 공용 `unlit` 타입이고, three 길은 `userData.homeUnlit`을 `MeshBasicMaterial`로 바꾼다 (`graphics/homeThree.ts`).
- * 톤 매핑을 건너뛰는지(`toneMapped: false`, 밝게 빛나는 점)는 gpu 길 후처리를 옮길 때(H6) 잇는다.
+ * 톤 매핑을 건너뛰는지(`toneMapped: false`, 밝게 빛나는 점)와 더하기 섞기(`blending: 'additive'`, gpu 길은 셰이더가 알파를 곱한다)는 두 길이 같다.
  */
 export interface HomeUnlitSpec {
   readonly color: Rgb | LiveRgb;
@@ -31,6 +31,7 @@ export function homeUnlitMaterial(spec: HomeUnlitSpec): Material {
   material.userData.homeUnlit = spec;
   if (spec.opacity !== undefined) material.set('opacity', spec.opacity);
   if (spec.toneMapped === false) material.set('toneMapped', 0);
+  if (spec.blending === 'additive') material.set('additive', 1);
   if (spec.map) material.setTexture('map', spec.map).define('MAP', true);
   syncHomeUnlitMaterial(material);
   return material;

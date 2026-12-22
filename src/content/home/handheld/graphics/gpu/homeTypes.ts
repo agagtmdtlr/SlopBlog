@@ -20,6 +20,8 @@ export const HOME_UNLIT_TYPE: MaterialType = {
     { name: 'opacity', type: 'f32', default: 1 },
     /** 1이면 톤 매핑을 거친다 (three `toneMapped`) */
     { name: 'toneMapped', type: 'f32', default: 1 },
+    /** 1이면 더하기 섞기다: 색에 알파를 곱해 내보낸다 (three `AdditiveBlending`의 src-alpha·one, gpu `additive`는 one·one) */
+    { name: 'additive', type: 'f32', default: 0 },
   ],
   textures: [{ name: 'map' }],
   vertex: ['position'],
@@ -59,7 +61,11 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   if (material.toneMapped > 0.5) {
     color = toneMap(color);
   }
-  return vec4f(outputFromLinear(color), alpha);
+  var out = outputFromLinear(color);
+  if (material.additive > 0.5) {
+    out *= alpha;
+  }
+  return vec4f(out, alpha);
 }
 `,
 };
