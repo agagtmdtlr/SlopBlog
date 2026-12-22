@@ -89,7 +89,7 @@ TUNING.values.grass.saturation; // 0.7
 
 ## 저장 경로 (`tools/tuning/`)
 
-- `POST /__tuning/save` `{ file, values, base }`: `base`(편집기가 들고 있던 저장된 값)가 있으면 바꾼 값만 지금 파일에 얹는다. `file`은 `src/content/<이름>/tuning.json`과 한 단계 아래 `src/content/<이름>/<이름>/tuning.json`(`home/handheld`, `spheres/holo`), 이미 있는 배치 파일 `src/content/(home/)<이름>/layout.json`만 받는다. 그 밖, `..`, 절대 경로, 없는 폴더는 400. JSON만(415), 1MB까지. 로컬 호스트 밖 `Origin`이나 `sec-fetch-site: cross-site`는 403. 원래 폴더(main) 서버도 저장한다 (M22).
+- `POST /__tuning/save` `{ file, values, base }`: `base`(편집기가 들고 있던 저장된 값)가 있으면 바꾼 값만 지금 파일에 얹는다. `file`은 `src/content/<이름>/tuning.json`과 한 단계 아래 `src/content/<이름>/<이름>/tuning.json`(`home/handheld`), 이미 있는 배치 파일 `src/content/(home/)<이름>/layout.json`만 받는다. 그 밖, `..`, 절대 경로, 없는 폴더는 400. JSON만(415), 1MB까지. 로컬 호스트 밖 `Origin`이나 `sec-fetch-site: cross-site`는 403. 원래 폴더(main) 서버도 저장한다 (M22).
 - 쓰기 꼴: `tuning.json`은 `formatTuning`(2칸, 벡터·목록은 한 줄), `layout.json`은 `formatLayout` ([sceneObjects.md](../../lib/sceneObjects.md)).
 - `GET /__tuning/info`: `{ root, publish }`. `publish`는 원래 폴더(main) 서버일 때 참 (편집기의 반영 줄).
 - `GET /__tuning/pending`: `{ files, behind }` 원래 폴더에서 반영 안 한 값 파일과 main이 앞선 커밋 수. `?fetch`면 원격을 먼저 받는다 (작업 워크트리 서버는 빈 목록과 0). `POST /__tuning/publish`는 그 파일을 main에 반영하고 `POST /__tuning/sync`는 최신 main만 받는다. 본문은 없거나 `{ choices }`(같은 값이 갈렸을 때 고른 쪽). 원래 폴더 서버가 아니면 403, main 잠금 중 423, 같은 값이 갈림 409와 `conflicts`, 깨진 JSON 400 ([publish.md](publish.md)).
