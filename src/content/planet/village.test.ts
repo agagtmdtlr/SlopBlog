@@ -3,7 +3,9 @@ import { SphereHeightField, surfaceNormal, type Vec3 } from '../../lib/heightFie
 import { houseMatrix } from './graphics/gpu/planetGpuScene';
 import { savedTerrain } from './objects/terrain';
 import { TUNED } from './tuning';
-import { houseAt, landUnder, popScale } from './village';
+import { createMemoryBackend, RecordBook } from '../../lib/save';
+import { VILLAGE_SPEC, type VillageProgress } from './records';
+import { canStand, houseAt, landUnder, popScale } from './village';
 
 const RULES = TUNED.village;
 const SEA = -0.02;
@@ -77,5 +79,33 @@ describe('누르면 서는 집', () => {
     expect(popScale(0)).toBeCloseTo(0, 6);
     expect(popScale(1)).toBe(1);
     expect(Math.max(...Array.from({ length: 100 }, (_, i) => popScale(i / 100)))).toBeGreaterThan(1.03);
+  });
+});
+
+describe('지은 집 남기기', () => {
+  const backend = createMemoryBackend();
+  const book = () => new RecordBook<null, never, VillageProgress>(VILLAGE_SPEC, backend);
+
+  it('남긴 집을 그대로 꺼내 같은 자리에 다시 세울 수 있고, 지우면 없다', async () => {
+    const field = savedTerrain();
+    const sea = TUNED.sea.level;
+    const houses = directions.flatMap((d, i) => houseAt(field, RULES, sea, d, [], i) ?? []).slice(0, 50);
+    await book().saveProgress({ houses });
+    const saved = await book().progress();
+    expect(saved?.houses).toEqual(houses);
+    for (const house of saved!.houses) expect(canStand(field, RULES, sea, house.direction, [])).toBe(true);
+    // 해수면이 올라 잠긴 자리에는 서지 않는다
+    expect(canStand(field, RULES, 0.25, houses[0].direction, [])).toBe(false);
+    await book().clearProgress();
+    expect(await book().progress()).toBeUndefined();
+  });
+
+  it('깨진 집만 빼고 읽고, 모르는 꼴이면 없는 것으로 본다', async () => {
+    const good = houseAt(flat(), RULES, SEA, around(0), [], 1)!;
+    const bad = [null, { ...good, size: NaN }, { ...good, direction: [0, 0, 9] }, { ...good, roof: 1 }, { ...good, front: 'x' }];
+    await backend.put('progress', 'planet', { version: 1, data: { houses: [...bad, good] } });
+    expect((await book().progress())?.houses).toEqual([good]);
+    await backend.put('progress', 'planet', { version: 1, data: 'x' });
+    expect(await book().progress()).toBeUndefined();
   });
 });

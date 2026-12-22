@@ -3,7 +3,7 @@ import { createRandom } from '../../lib/math/random';
 
 /**
  * 플레이 중 땅을 누르면 그 자리에 서는 집 (docs/content/planet.md "누르면 서는 집", 2026-12-22 사용자 요청).
- * 바다·가파른 비탈·다른 소품과 겹치는 자리에는 서지 않는다. 집은 저장하지 않아 콘텐츠를 다시 열면 비어 있다. GPU와 DOM에 의존하지 않는다.
+ * 바다·가파른 비탈·다른 소품과 겹치는 자리에는 서지 않는다. 집은 `records.ts`가 이 브라우저에 남긴다. GPU와 DOM에 의존하지 않는다.
  */
 
 /** 누르면 서는 집의 규칙 (튜닝 `village` 페이지) */
@@ -60,6 +60,14 @@ export function landUnder(field: SphereHeightField, radius: number, seaLevel: nu
   return unit(hit.direction);
 }
 
+/** `direction`에 집이 설 수 있는지: 바다 위이고, 너무 가파르지 않고, 다른 집·소품과 떨어져 있다. 저장한 집을 다시 세울 때도 본다 */
+export function canStand(field: SphereHeightField, rules: VillageRules, seaLevel: number, direction: Vec3, occupied: readonly Vec3[], radius = 1): boolean {
+  if (!rules.enabled || field.heightAt(direction) - seaLevel < rules.shore) return false;
+  const near = Math.cos(rules.spacing);
+  if (occupied.some((o) => dot(o, direction) > near)) return false;
+  return dot(surfaceNormal(field, radius, direction), direction) >= rules.flatness;
+}
+
 /** `direction`에 집이 설 수 있으면 그 집, 아니면 `null`. `occupied`는 이미 있는 집·소품의 표면 방향, `seed`가 크기·지붕·비틀림을 정한다 */
 export function houseAt(
   field: SphereHeightField,
@@ -70,12 +78,9 @@ export function houseAt(
   seed: number,
   radius = 1,
 ): House | null {
-  if (!rules.enabled || field.heightAt(direction) - seaLevel < rules.shore) return null;
-  const near = Math.cos(rules.spacing);
-  if (occupied.some((o) => dot(o, direction) > near)) return null;
+  if (!canStand(field, rules, seaLevel, direction, occupied, radius)) return null;
   const normal = surfaceNormal(field, radius, direction);
   const upright = dot(normal, direction);
-  if (upright < rules.flatness) return null;
 
   const random = createRandom(seed * 7919 + 211);
   const turn = random() * 2 - 1;

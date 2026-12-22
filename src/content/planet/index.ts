@@ -35,6 +35,8 @@ import { PLANET_RADIUS, TERRAIN_FILE, savedTerrain } from './objects/terrain';
 import { PLANET_PASS_OPTIONS, PLANET_TUNING, TUNED } from './tuning';
 import { SPACES } from './placement';
 import { landUnder } from './village';
+import { ClearHousesButton } from './clearButton';
+import { openVillageBook, type VillageBook } from './records';
 import { editableObjects, followTuning, type Kinds, type SpawnedObject } from '../../lib/sceneObjects';
 import type { GpuRenderModes } from '../../lib/editable/gpu/renderModes';
 
@@ -110,6 +112,9 @@ class PlanetContent implements ContentInstance {
   /** 후처리를 쓰는지 (`?post=off`면 끈다). 렌더 모드가 실제가 아니면 땅 모양을 보도록 끈다 */
   private readonly post = new URLSearchParams(location.search).get('post') !== 'off';
   private renderMode: RenderMode = 'lit';
+  /** 지은 집을 남기는 기록장. 저장한 집을 다 읽기 전에는 `null`이다 */
+  private book: VillageBook | null = null;
+  private readonly clearButton: ClearHousesButton;
   /** 화면 한 점에서 나가는 광선에 쓸 투영 × 뷰 행렬 */
   private readonly viewProjection: () => readonly number[] | null;
   readonly debug: Readonly<Record<string, unknown>>;
@@ -132,6 +137,10 @@ class PlanetContent implements ContentInstance {
     ctx.own(this.passes);
     ctx.graphics.setScreenPasses(this.chain() as never);
     ctx.own(PLANET_TUNING.onChange(() => ctx.graphics.setScreenPasses(this.chain() as never), 'post', 'chain'));
+    this.clearButton = ctx.own(new ClearHousesButton(ctx.session, () => scene.village.length, () => this.clearHouses()));
+    let left = false;
+    ctx.own(() => (left = true));
+    void this.restoreHouses(() => left);
     // 편집기(지형 붓·오브젝트 모드·렌더 모드, 개발 서버에서만)
     if (import.meta.env.DEV) ctx.own(this.editScene(ctx.graphics, this.gpuEditView(ctx.graphics, scene)));
     this.debug = { camera: this.camera, scene, field: this.field };
@@ -273,7 +282,34 @@ class PlanetContent implements ContentInstance {
     const viewProjection = this.viewProjection();
     const ray = viewProjection && rayFromScreen(viewProjection, x, y);
     const land = ray && landUnder(this.field, PLANET_RADIUS, TUNED.sea.level, ray.origin, ray.direction);
-    if (land) this.scene.addHouse(land);
+    if (land && this.scene.addHouse(land)) this.housesChanged();
+  }
+
+  /** 지난번에 지은 집을 다시 세운다. 읽는 동안 새로 지은 집이 있으면 함께 남긴다 */
+  private async restoreHouses(left: () => boolean): Promise<void> {
+    try {
+      const book = await openVillageBook();
+      const saved = await book.progress();
+      if (left()) return;
+      this.book = book;
+      const built = this.scene.village.length > 0;
+      if (saved) this.scene.restoreHouses(saved.houses);
+      if (built) this.housesChanged();
+      else this.clearButton.refresh();
+    } catch (error) {
+      console.warn('지난번에 지은 집을 읽지 못했습니다.', error);
+    }
+  }
+
+  /** 집이 늘었다: 곧바로 남긴다. 저장이 안 돼도 놀이는 이어 간다 */
+  private housesChanged(): void {
+    this.clearButton.refresh();
+    this.book?.saveProgress({ houses: this.scene.village }).catch((error) => console.warn('지은 집을 남기지 못했습니다.', error));
+  }
+
+  private clearHouses(): void {
+    this.scene.clearHouses();
+    this.book?.clearProgress().catch((error) => console.warn('남긴 집을 지우지 못했습니다.', error));
   }
 
   update(seconds: number): void {

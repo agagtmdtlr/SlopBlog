@@ -17,7 +17,7 @@
 | 산 그림자: 켜기, 가장자리 부드럽기, 치우침 | 튜닝 `shadow`, `graphics/gpu/planetGpuScene.ts` (공용 `ShadowFeature`) |
 | 수채화 모습 (물감 뭉침·가장자리·종이 결·그림자 물들임·흔들림), 후처리 순서 | 튜닝 `watercolor`·`post` (공용 모듈 [lib/screenPass.md](../lib/screenPass.md) "모듈") |
 | 해·둘레 빛·배경, 시야각, 가만히 두면 도는 빠르기 | 튜닝 `light`·`camera`, 카메라 시작 자리는 `index.ts` (아래 "디오라마 연출") |
-| 누르면 서는 집: 켜기, 설 수 있는 높이·기울기·간격, 둘레 나무 비우기, 크기, 솟아오르는 시간 (아래 "누르면 서는 집") | 튜닝 `village`, 규칙 `village.ts`, 누르기 `index.ts`의 `buildHouse`, 그리기 `graphics/gpu/planetGpuScene.ts` |
+| 누르면 서는 집: 켜기, 설 수 있는 높이·기울기·간격, 둘레 나무 비우기, 크기, 솟아오르는 시간 (아래 "누르면 서는 집") | 튜닝 `village`, 규칙 `village.ts`, 저장 `records.ts`, 지우기 단추 `clearButton.ts`, 누르기 `index.ts`의 `buildHouse`, 그리기 `graphics/gpu/planetGpuScene.ts` |
 | 구름 띠: 켜기, 씨앗, 수, 크기·색, 높이, 위도 띠, 빠르기, 그림자 다시 그리기 | 튜닝 `clouds`, 규칙 `clouds.ts`, 그리기 `graphics/gpu/planetGpuScene.ts` (아래 "구름 띠") |
 | 미니어처 흐림: 조리개, 가장 큰 흐림, 초점 여유·깊이 | 튜닝 `depthOfField` (공용 피사계 심도 모듈), 초점은 `index.ts`의 `focus` |
 | 땅·바다 메시, 소품·숲·구름, 그림자 (scene 데이터) | `graphics/gpu/planetGpuScene.ts` (`PlanetGpuScene`, 아래 "그리기 길") |
@@ -85,7 +85,9 @@
 - **자리** (`village.ts`, GPU·DOM 없음): `landUnder`가 화면 광선이 닿는 땅을 찾는다 (바다가 앞을 가리면 없다). `houseAt`이 해수면 위 높이 `shore`, 기울기 `flatness`, 다른 집·소품과의 거리 `spacing`을 보고, 맞지 않으면 아무 일도 하지 않는다. 문은 내리막을 보고(평지면 아무 쪽), 크기와 지붕 색은 몇 번째 집인지로 정한다. 상한 `MAX_HOUSES` 500채.
 - **앉히기** (`houseMatrix`): 바닥 네 귀 가운데 가장 낮은 땅에 맞춘다. 비탈에서는 뒤쪽 벽이 땅에 묻힌다.
 - **그리기** (`PlanetGpuScene.addHouse`): 공용 소품 `house`의 조각(벽·지붕·문·굴뚝)마다 인스턴스 묶음 하나라 몇 채든 그리기 네 번이다. 해 그림자는 세울 때와 다 솟았을 때 다시 그린다. 둘레 `clear` 안의 숲 나무는 치운다 (다시 뿌리지 않고 솎는다. 숲은 자리마다 운이 따로라 결과가 같다).
-- 저장하지 않는다. 콘텐츠를 다시 열면 사라진다. 편집기가 열려 있으면 눌러도 서지 않는다 (소품은 오브젝트 모드로 놓는다). 땅을 고치면 새 높이에 다시 앉는다.
+- **저장** (`records.ts`, 2026-12-22 사용자 요청): 집이 설 때마다 집 목록(방향·문 쪽·크기·지붕)을 공용 기록장([lib/save.md](../lib/save.md))의 "하다 만 판" 자리(`planet`)에 남긴다. 이 기기의 이 브라우저에만 남는다. 다시 열면 `restoreHouses`가 연출 없이 세우고, 그 사이 땅·소품이 바뀌어 설 수 없는 집(`canStand`)은 뺀다. 뺀 집은 다음에 집을 지을 때 기록에서도 빠진다.
+- **모두 지우기** (`clearButton.ts`): 집이 있으면 시작·멈춤 카드에 단추가 뜨고, 두 번 누르면 집과 기록을 함께 지운다. 비운 자리에 나무가 돌아온다. 하나만 지우는 방법은 없다.
+- 편집기가 열려 있으면 눌러도 서지 않는다 (소품은 오브젝트 모드로 놓는다). 땅을 고치면 새 높이에 다시 앉는다.
 
 ## 디오라마 연출
 

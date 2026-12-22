@@ -17,7 +17,7 @@ import { MAX_TREES, scatterForest, type Tree, type TreeKind } from '../../forest
 import { PLANET_RADIUS } from '../../objects/terrain';
 import { KIND_SPECS, LAYOUT, type SizeShape } from '../../placement';
 import { TUNED } from '../../tuning';
-import { MAX_HOUSES, houseAt, popScale, type House } from '../../village';
+import { MAX_HOUSES, canStand, houseAt, popScale, type House } from '../../village';
 import { PLANET_TYPES } from './planetTypes';
 
 /** 소품 한 칸의 월드 크기와 묻는 깊이 */
@@ -171,22 +171,57 @@ export class PlanetGpuScene {
    */
   addHouse(direction: Vec3): boolean {
     if (this.houses.length >= MAX_HOUSES) return false;
-    const rules = TUNED.village;
-    const occupied = [...this.props.map((p) => surfaceDirection(p.spot[0], p.spot[1])), ...this.houses.map((h) => h.house.direction)];
-    const house = houseAt(this.field, rules, TUNED.sea.level, direction, occupied, this.houses.length + 1, PLANET_RADIUS);
+    const house = houseAt(this.field, TUNED.village, TUNED.sea.level, direction, this.occupied(), this.houses.length + 1, PLANET_RADIUS);
     if (!house) return false;
-    const index = this.houses.push({ house, born: performance.now(), grown: false }) - 1;
+    this.pushHouse(house, false);
+    this.villageChanged();
+    return true;
+  }
+
+  /** 지금 서 있는 집 (세운 차례) */
+  get village(): readonly House[] {
+    return this.houses.map(({ house }) => house);
+  }
+
+  /** 저장한 집을 솟아오르는 연출 없이 다시 세운다. 그 사이 땅·소품이 바뀌어 설 수 없는 집은 뺀다 */
+  restoreHouses(saved: readonly House[]): void {
+    const before = this.houses.length;
+    for (const house of saved) {
+      if (this.houses.length >= MAX_HOUSES) break;
+      if (canStand(this.field, TUNED.village, TUNED.sea.level, house.direction, this.occupied(), PLANET_RADIUS)) this.pushHouse(house, true);
+    }
+    if (this.houses.length > before) this.villageChanged();
+  }
+
+  /** 누르면 선 집을 모두 치우고, 비웠던 자리에 숲을 다시 뿌린다 */
+  clearHouses(): void {
+    this.houses.length = 0;
+    for (const set of this.houseSets) set.setCount(0);
+    this.forestDirty = true;
+    this.shadow.invalidate();
+  }
+
+  /** 이미 있는 소품과 집의 표면 방향 */
+  private occupied(): Vec3[] {
+    return [...this.props.map((p) => surfaceDirection(p.spot[0], p.spot[1])), ...this.houses.map((h) => h.house.direction)];
+  }
+
+  private pushHouse(house: House, grown: boolean): void {
+    const index = this.houses.push({ house, born: performance.now(), grown }) - 1;
     const roofs = PROP_LINEAR_COLORS.roofs;
     for (const set of this.houseSets) {
       set.setCount(this.houses.length);
       if (set.attributes.some((a) => a.semantic === 'instanceColor')) set.setColor(index, roofs[Math.floor(house.roof * roofs.length)]);
     }
-    this.placeHouse(index, 0);
+    this.placeHouse(index, grown ? 1 : 0);
+  }
+
+  /** 집이 늘었다: 둘레 나무를 솎고 그림자를 다시 그린다 */
+  private villageChanged(): void {
     this.clearTrees();
     this.refitForest();
     this.paintForest();
     this.shadow.invalidate();
-    return true;
   }
 
   /** 화면 한 점(NDC)에 보이는 소품 id를 앞에서 뒤로 (편집기 오브젝트 모드). 땅이 앞을 가리면 거기서 멈춘다 */
