@@ -17,3 +17,8 @@
 - 렌더 모드: [../../tools/editor/renderModes.md](../../tools/editor/renderModes.md) "gpu 길". 고르기: [../../tools/editor/objects.md](../../tools/editor/objects.md) "화면에서 고르기".
 - 확인: `tools/gpu/renderModes.gpucheck.ts`(Dawn으로 빨간 PBR 상자를 네 모드로 그려 회색 흙·법선 색·선을 본다), `tools/gpu/homeGpu.gpucheck.ts`(메인 페이지 장면을 네 모드로 오류 없이 그린다: 그리기 실제 337, 광원 341, 와이어 326, 노멀 324), `tools/gpu/materials.gpucheck.ts`(디버그 재질 타입 셋을 Tint로 컴파일, naga도 통과), `src/lib/editable/gpu/gpu.test.ts`(변 색인·그리기 계획·고르기 계획).
 - 실제 화면(`?engine=gpu&edit`)은 브라우저에서 본다. 클라우드 세션은 화면을 볼 수 없다.
+
+## 7b 결과
+
+- 추상화 보기를 render 층으로 다시 썼다 ([../../tools/abstractView.md](../../tools/abstractView.md) "구조·파일"). 작업 화면과 비율 띠 칸 셋이 캔버스마다 `RenderContext` 하나를 갖고 GPU 장치 하나를 함께 쓴다. 카메라 개체(`cameraRig.ts`)는 scene 노드이고, 메인 페이지 등록부(`objects.ts`)는 gpu 길 게임기 보기와 같은 책상 노드·편집 대상·모델 읽기를 쓴다. `src/layout/`과 등록부에서 three.js가 빠졌다.
+- 확인: `tools/gpu/layout.gpucheck.ts`(등록부 장면과 카메라 개체를 가짜 GPU로 그려 툰·외곽선·선만 쓰는지, 콘텐츠 구도에서 소품이 골라지는지). 실제 화면은 브라우저에서 본다.
