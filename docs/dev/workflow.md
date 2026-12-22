@@ -39,8 +39,8 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 
 워크트리 만들기·지우기는 클로드 코드 기본 기능으로 옮기는 중이다 (1단계, 2026-12-22 사용자 요청). `task:check`·`task:pr`·`task:preview`·가드는 그대로 쓴다.
 
-- 만들기: 앱 세션 또는 `claude -w <이름>`. 위치 `<원래 폴더>/.claude/worktrees/<이름>`(`.gitignore`), 기준은 `origin/main`(`worktree.baseRef`의 기본 "fresh"). 브랜치 이름은 아무거나 되고(`BRANCH_PATTERN`은 `task:start`만 본다), 앱은 설정 > Code의 "Branch prefix"를 붙인다.
-- `node_modules`: `.claude/settings.json`의 `worktree.symlinkDirectories`가 CLI·하위 에이전트 워크트리에 링크를 건다. 앱 Code 탭은 이 키를 쓰지 않아 링크가 없다. 그 워크트리는 `node_modules`가 없으니 그 안에서 `npm ci`를 한다. 링크가 걸린 워크트리의 설치는 가드가 막는다.
+- 만들기: 앱 세션 또는 `claude -w <이름>`. 위치 `<원래 폴더>/.claude/worktrees/<이름>`(`.gitignore`), 기준은 `origin/main`(`worktree.baseRef`의 기본 "fresh"). 브랜치 이름은 아무거나 되고(`BRANCH_PATTERN`은 `task:start`만 본다), 앱은 설정 > Code의 "Branch prefix"를 붙인다. 다만 CI(`pr.yml`)가 병합하는 브랜치는 `feature/`·`fix/`·`docs/`·`claude/`와 기본 이름 `worktree-<이름>`뿐이고, 다른 이름은 검사만 하고 `task:pr`이 `blocked`로 멈춘다.
+- `node_modules`: `.claude/settings.json`의 `worktree.symlinkDirectories`가 CLI·하위 에이전트(`EnterWorktree` 포함) 워크트리에 링크를 건다. git은 이 링크를 폴더가 아닌 파일로 보므로 `.gitignore`는 `node_modules/`가 아니라 `node_modules`로 둔다 (아니면 `task:pr`이 커밋 안 한 변경으로 멈춘다). 앱 Code 탭은 이 키를 쓰지 않아 링크가 없다. 그 워크트리는 `node_modules`가 없으니 그 안에서 `npm ci`를 한다. 링크가 걸린 워크트리의 설치는 가드가 막는다.
 - 가드: `.claude/worktrees/` 아래는 원래 폴더가 아니라 작업 자리로 본다 (`guardTool.mjs`의 `inMain`). 그 밖 규칙(`git add -A`, main push, `launch.json`)은 같다.
 - 정리: `task:pr`이 병합을 본 뒤 `git worktree remove`로 지운다. 안 지운 것은 앱의 보관 처리(30일)나 `task:drop`.
 - 2단계 (2026-12-22): `status`·겹침 알림·핫스팟 알림은 작업 목록(`tasks.json`)과 git에 등록된 모든 브랜치 워크트리를 함께 본다 (`activeTasks`). 치우기는 계속 `task:start` 작업 목록과 `-wt` 아래만 본다 (새로 만든 빈 워크트리를 반영된 것으로 오해해 지우지 않으려고). 가드는 손으로 하는 `git worktree add/move/remove`를 계속 막고 안내만 고쳤다. `task:start`는 옛 길로 남기고 안내를 덧붙였다.
