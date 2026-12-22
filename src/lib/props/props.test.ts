@@ -88,6 +88,7 @@ describe('공용 소품', () => {
       });
     }
     // three 길 `PROP_LINEAR.wall`
-    expect(PROP_LINEAR_COLORS.wall).toEqual([0.8962693533719567, 0.7912979403281553, 0.623960391667596]);
+    // 부동소수 끝자리는 실행 환경의 Math.pow에 따라 다를 수 있어 9자리까지 견준다
+    [0.8962693533719567, 0.7912979403281553, 0.623960391667596].forEach((v, i) => expect(PROP_LINEAR_COLORS.wall[i]).toBeCloseTo(v, 9));
   });
 });
