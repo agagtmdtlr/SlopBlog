@@ -13,6 +13,8 @@ export type VertexSemantic =
   | 'uv1'
   | 'skinIndex'
   | 'skinWeight'
+  | 'localPosition'
+  | 'localNormal'
   | 'instanceMatrix'
   | 'instanceColor'
   | 'instanceData'
@@ -29,6 +31,9 @@ export const SEMANTICS: Readonly<Record<VertexSemantic, { readonly location: num
   uv1: { location: 5 },
   skinIndex: { location: 6 },
   skinWeight: { location: 7 },
+  /** 정적 묶음이 구운 물체 자체 좌표 × 크기·법선 (docs/lib/render/batching.md). 뼈 메시는 묶지 않으므로 뼈 자리를 같이 쓴다 */
+  localPosition: { location: 6 },
+  localNormal: { location: 7 },
   instanceMatrix: { location: 8, span: 4 },
   instanceColor: { location: 12 },
   instanceData: { location: 13 },

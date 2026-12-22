@@ -28,8 +28,9 @@ fn vs(v: VertexIn) -> VertexOut {
   out.normal = normalMatrix(v) * vertexNormal(v);
   out.uv = vertexUv(v);
   // 무늬·해짐은 물체 자체 좌표에 붙는다 (객체 크기만 곱한다: 인스턴스·노드가 움직여도 무늬가 따라간다)
-  out.localPosition = v.position * length(object.world[0].xyz);
-  out.localNormal = vertexNormal(v);
+  // (정적 묶음은 구워 둔 값을 읽는다: vertexLocalPosition·vertexLocalNormal)
+  out.localPosition = vertexLocalPosition(v);
+  out.localNormal = vertexLocalNormal(v);
   out.color = select(material.baseColor, instanceColor(v), INSTANCE_COLOR) * vertexColor(v).rgb;
   return out;
 }

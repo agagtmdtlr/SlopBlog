@@ -58,3 +58,5 @@ export { PostProgram, type PostProgramDesc, type PostTextureSlot, type PostDefin
 export { PostRunner, type PostDraw, type PostDrawResult, type PostTextureInput } from './post/postRunner';
 export { COPY_PROGRAM, UPSCALE_PROGRAM, DOWNSAMPLE_PROGRAM, generateMips, fullMipCount } from './post/builtins';
 export * from './post/passPlan';
+export { StaticBatches, bakeMember, type StaticBatchStats, type StaticBatchesOptions } from './batching/staticBatches';
+export { BatchPlanner, type BatchCandidate, type BatchChanges, type BatchGroupPlan, type BatchPlannerOptions } from './batching/batchPlanner';

@@ -72,6 +72,12 @@ export interface MaterialType {
    * (알파로 자르는 잎·천이 그림자·하늘 가림에서도 구멍을 내게, `discard`만 한다)
    */
   readonly depthFragment?: { readonly entry: string; readonly when: string };
+  /**
+   * 참이면 정적 묶음이 이 타입의 불투명 메시를 월드 좌표로 이어 그려도 된다 (docs/lib/render/batching.md). 템플릿이 `object.world`·
+   * `modelMatrix(v)`를 꼭짓점을 옮기는 데만 쓰고, 물체 자체 좌표는 `vertexLocalPosition(v)`·`vertexLocalNormal(v)`로 읽어야 한다
+   * (묶음은 객체 행렬이 단위 행렬이다). 그러면 이 둘을 `optionalVertex`에 넣는다.
+   */
+  readonly batch?: boolean;
 }
 
 /** 등록된 타입과 그 스키마에서 만든 uniform 레이아웃 */
