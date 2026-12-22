@@ -42,7 +42,8 @@ export interface GpuLayerProfiledRenderer {
   };
   /** 실행 틀 프레임 처음에 이번 프레임 세기를 지운다 */
   resetFrameStats(): void;
-  readonly frameTotals: Readonly<DrawTotals>;
+  /** `byPass`는 패스 이름마다의 호출·삼각형 (gpu 층 `GpuDrawStats.byPass`) */
+  readonly frameTotals: Readonly<DrawTotals> & { readonly byPass?: readonly PassDraws[] };
   /** GPU 시간(ms)과 패스마다의 이름·시간을 받을 곳을 정한다. 잴 수 있으면 `true`. 한 프레임에 여러 번 보내면 같은 `info.frame`으로 여러 번 부른다. 받은 배열은 다시 쓰이므로 담아 두지 않는다 */
   setGpuTimeListener(
     listener: ((ms: number, passNames: readonly string[], passMs: readonly number[], info: { readonly frame: number; readonly untimed: number }) => void) | null,
@@ -55,6 +56,23 @@ export type ProfiledRenderer = WebGlProfiledRenderer | GpuLayerProfiledRenderer;
 const isGpuLayer = (renderer: ProfiledRenderer): renderer is GpuLayerProfiledRenderer =>
   (renderer as Partial<GpuLayerProfiledRenderer>).isGpuLayer === true;
 
+/** 렌더 패스 하나의 그리기: 한 프레임 평균 호출·삼각형 수 */
+export interface PassDraws {
+  readonly name: string;
+  readonly calls: number;
+  readonly triangles: number;
+}
+
+/** render 층이 메인 카메라 그리기 목록에 넣은 것 (`RenderStats`, `recordScene`): 한 프레임 평균 */
+export interface SceneDraws {
+  /** 그리기 목록에 넣은 그리기 수 */
+  readonly items: number;
+  /** 화면 밖이라 고른 노드 수 */
+  readonly culled: number;
+  /** 파이프라인이 준비되지 않아 건너뛴 수 */
+  readonly pending: number;
+}
+
 /**
  * 그리기 세기. 호출·정점·도형 수는 실행 틀 한 프레임의 평균(`DrawTotals`, 인스턴스 수를 곱함),
  * 지오메트리·텍스처는 렌더러가 GPU에 올려 둔 수다.
@@ -64,6 +82,10 @@ export interface RendererStats extends Readonly<DrawTotals> {
   readonly textures: number;
   /** 만든 버퍼·텍스처의 바이트 합 (gpu 층만 안다, 아니면 없음) */
   readonly gpuBytes?: number;
+  /** 패스 이름마다의 그리기 (gpu 층만, 간격 동안 돈 패스) */
+  readonly passes?: readonly PassDraws[];
+  /** 메인 카메라 그리기 목록 (실행 틀이 `recordScene`으로 넣었을 때만) */
+  readonly scene?: SceneDraws;
 }
 
 /**
@@ -214,6 +236,8 @@ export class Profiler {
   /** 간격 동안 더한 그리기 세기와 그 프레임 수 */
   private drawSum: DrawTotals = { calls: 0, instancedCalls: 0, instances: 0, vertices: 0, triangles: 0, lines: 0, points: 0 };
   private renderedFrames = 0;
+  private readonly passSum = new Map<string, { calls: number; triangles: number }>();
+  private sceneSum = { items: 0, culled: 0, pending: 0, frames: 0 };
   private pressure: CpuPressure | null = null;
   private readonly notes = new Map<string, string>();
   private readonly descriptions = new Map<string, string>();
@@ -442,6 +466,18 @@ export class Profiler {
     this.gpuEnd = { at: this.clock(), wait: this.waits.waitMs };
   }
 
+  /**
+   * render 층이 이번 프레임 메인 카메라 목록에 넣은 그리기 (`RenderContext.render`가 돌려준 `RenderStats`).
+   * 실행 틀이 그린 뒤 부른다. 자세히 재기일 때만 모은다.
+   */
+  recordScene(stats: { readonly draws: number; readonly culled: number; readonly pending: number }): void {
+    if (!this.detailed) return;
+    this.sceneSum.items += stats.draws;
+    this.sceneSum.culled += stats.culled;
+    this.sceneSum.pending += stats.pending;
+    this.sceneSum.frames++;
+  }
+
   /** 실행 틀 프레임의 끝 */
   endFrame(): void {
     if (this.frameStart === null) return;
@@ -471,6 +507,13 @@ export class Profiler {
       const sum = this.drawSum as Record<keyof DrawTotals, number>;
       const frame = (isGpuLayer(renderer) ? renderer.frameTotals : this.draws.totals) as Record<keyof DrawTotals, number>;
       for (const key of Object.keys(sum) as (keyof DrawTotals)[]) sum[key] += frame[key];
+      if (isGpuLayer(renderer))
+        for (const pass of renderer.frameTotals.byPass ?? []) {
+          const entry = this.passSum.get(pass.name) ?? { calls: 0, triangles: 0 };
+          entry.calls += pass.calls;
+          entry.triangles += pass.triangles;
+          this.passSum.set(pass.name, entry);
+        }
       this.renderedFrames++;
     }
     if (this.uninstallDevice) {
@@ -527,8 +570,14 @@ export class Profiler {
         geometries: renderer.info.memory.geometries,
         textures: renderer.info.memory.textures,
         ...(isGpuLayer(renderer) ? { gpuBytes: renderer.info.memory.bytes } : {}),
+        ...(this.passSum.size > 0 ? { passes: [...this.passSum].map(([name, p]) => ({ name, calls: p.calls / frames, triangles: p.triangles / frames })) } : {}),
+        ...(this.sceneSum.frames > 0
+          ? { scene: { items: this.sceneSum.items / this.sceneSum.frames, culled: this.sceneSum.culled / this.sceneSum.frames, pending: this.sceneSum.pending / this.sceneSum.frames } }
+          : {}),
       };
     }
+    this.passSum.clear();
+    this.sceneSum = { items: 0, culled: 0, pending: 0, frames: 0 };
     this.drawSum = { calls: 0, instancedCalls: 0, instances: 0, vertices: 0, triangles: 0, lines: 0, points: 0 };
     this.renderedFrames = 0;
     return {

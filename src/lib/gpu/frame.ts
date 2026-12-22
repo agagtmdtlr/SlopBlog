@@ -30,6 +30,7 @@ export class GpuFrame {
     const timestampWrites = this.host.timestamps.passWrites(desc.label);
     const encoder = this.encoder.beginRenderPass(timestampWrites ? { ...desc, timestampWrites } : desc);
     this.host.stats.passes++;
+    this.host.stats.beginPass(desc.label);
     this.open = new GpuRenderPass(encoder, this.host.stats);
     return this.open;
   }

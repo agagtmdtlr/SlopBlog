@@ -36,7 +36,7 @@ export {
 } from './pipeline';
 export { UniformLayout, UniformBlock, UNIFORM_TYPES, type UniformField, type UniformType } from './uniformLayout';
 export { SortBucket, writeSortKey, compareSortKeys, sortDraws, depthBits, type SortKeyParts } from './sortKey';
-export { GpuDrawStats } from './stats';
+export { GpuDrawStats, type PassDrawStats } from './stats';
 export { GpuRenderPass } from './renderPass';
 export { GpuFrame } from './frame';
 export { GpuTimestamps, sumPassNanoseconds, type GpuTimeInfo, type GpuTimeListener, type GpuTimingState } from './timestamps';
