@@ -93,6 +93,14 @@ describe('도구 가드', () => {
     expect(checkTool({ tool_name: 'Read', tool_input: { file_path: join(mainRoot, 'a') }, cwd: mainRoot }, options)).toBeNull();
   });
 
+  it('클로드 코드 기본 워크트리(.claude/worktrees)는 작업 자리다', () => {
+    const own = join(mainRoot, '.claude/worktrees/bright-fox');
+    expect(edit(join(own, 'src/main.ts'), own)).toBeNull();
+    expect(bash('git commit -m x', own)).toBeNull();
+    expect(bash('git add -A', own)).toMatch(/git add/);
+    expect(edit(join(mainRoot, '.claude/settings.json'))).toMatch(/task:start/);
+  });
+
   it('저장소 밖이면 막지 않는다', () => {
     expect(checkTool({ tool_name: 'Bash', tool_input: { command: 'git commit -m x' }, cwd: mainRoot }, { mainRoot: null })).toBeNull();
   });

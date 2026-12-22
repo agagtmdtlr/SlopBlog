@@ -18,7 +18,7 @@ three.js로 그래픽스 작업을 플레이하는 공간으로 보여 주는 �
 
 **로컬 세션** (사용자 PC): 작업 도구(`npm run task:*`)로 워크트리에서 일하고 PR로 반영한다 ([docs/dev/workflow.md](docs/dev/workflow.md)).
 
-1. 원래 폴더에서 `npm run task:start -- <feature|fix|docs>/<주제>`. 이후 모든 일은 `../GameBlog-wt/<주제>`에서 한다.
+1. 워크트리는 클로드 코드 기본(앱 세션, `claude -w`)으로 `.claude/worktrees/`에 만들고 거기서 일한다 ("기본 워크트리" 절). 옛 `npm run task:start -- <feature|fix|docs>/<주제>`도 된다.
 2. 화면을 볼 때는 워크트리에서 `npm run task:preview` 뒤 `preview_start {name: "preview"}`. "N번째"로 끝나면 조금 뒤 다시. 끝나면 `preview_stop`.
 3. 다 했으면 스킬 [`/land`](.claude/skills/land/SKILL.md)로 마무리한다 (`npm run task:pr`을 백그라운드로 돌린다: 로컬 검사 → push → PR → CI가 main과 합쳐 검사·병합 → 정리). `check-failed`면 워크트리에서 고쳐 다시 친다. `task:start`·`task:status`가 최근 배포 실패를 알리면 사용자에게 알린다.
 
