@@ -32,6 +32,13 @@ describe('문서 절 읽기 (npm run doc)', () => {
     expect(section(text, '없는 절')).toBeUndefined();
   });
 
+  it('줄 끝이 CRLF여도 (Windows에서 받은 문서) 같은 목차와 절을 준다', () => {
+    const crlf = text.replaceAll('\n', '\r\n');
+    expect(headings(crlf)).toEqual(headings(text));
+    expect(section(crlf, '하나')).toBe(section(text, '하나'));
+    expect(section(crlf, '굵은 이름')).toBe(section(text, '굵은 이름'));
+  });
+
   it('docs 기준 경로와 저장소 기준 경로를 모두 받는다', () => {
     expect(resolveDoc('tools/editor.md')).toMatch(/docs[\\/]tools[\\/]editor\.md$/);
     expect(resolveDoc('docs/rules.md')).toMatch(/docs[\\/]rules\.md$/);
