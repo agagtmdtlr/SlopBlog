@@ -30,3 +30,10 @@
 - 메인 페이지와 holo를 뺀 콘텐츠를 그냥 열면 gpu 길로 그린다 (기차·거인의 손은 같은 날 다른 작업에서 콘텐츠째 지웠다). `?engine=three`면 three 길, WebGPU가 없으면 three 길로 간다 (`chooseEngine`, 시험 `runtime/engine.test.ts`).
 - `main.ts`는 메인 페이지 밖에서 `?engine=three`일 때만 three 렌더러 모듈을 미리 받는다. WebGPU가 없어 three로 가는 브라우저는 길을 고른 뒤에 받는다.
 - 기본 길만 바뀌어 콘텐츠의 첫 번들이 줄어든다 (단계 6에서 잰 표, [contentPort.md](contentPort.md)). gpu 길 그림 코드는 그대로다.
+
+## 8b 결과
+
+- box-stack·materials·sponza·sausage·씬 실행기는 gpu 길만 있다 (`engines: ['gpu']`). three 길 층·TSL 셰이더 15파일을 지웠다 (box-stack `boxStackLayer.ts`, materials `materialsLayer.ts`·`labels.ts`·`shaders/{common,emissive,glass,metal}.ts`, sponza `sponzaLayer.ts`·`skyDome.ts`, sausage `sausageLayer.ts`·`shaders/casing.ts`, scenes `sceneLayer.ts`·`models.ts`).
+- WebGPU가 없는 브라우저에서 이 콘텐츠를 열면 "이 브라우저는 WebGPU를 지원하지 않습니다" 안내만 뜬다 (`runtime/app.ts`, N2).
+- 확인 도구 `tools/gpu/content.gpucheck.ts`는 three 길과 견주지 않고 기록값(`content.reference.json`, 8 × 8 칸 평균 24 × 16)과 견준다. 기록값은 지우기 전 main에서 적었고, 그때 같은 시험의 three 길 비교도 통과했다. 지우기 전후 gpu 그림 8장(materials·spheres 둘·planet·overgrown·scenes·meadow 둘)이 바이트까지 같았다. Sponza·소시지 시험은 모델 리소스가 있을 때만 돌아 기록값이 없다.
+- 번들(gzip JS·CSS, gpu 길): box-stack 167.4KB → 166.8KB, materials 153.0 → 151.8KB, sponza 153.8 → 152.5KB, sausage 126.9 → 126.2KB, scenes 139.5 → 138.7KB (콘텐츠 그림 코드에서 three 갈래가 빠진 만큼).

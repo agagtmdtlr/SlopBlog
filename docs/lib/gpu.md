@@ -9,8 +9,8 @@ three.js 없이 WebGPU를 직접 부르는 gpu 층과, 그것으로 그리는 �
 
 - 길은 콘텐츠 단위로 고른다 (결정 N6). 콘텐츠가 `ContentDefinition.engines`에 그릴 수 있는 길을 적고(첫 값이 기본), 주소 `?engine=three|gpu`가 고른다 (`runtime/engine.ts`의 `chooseEngine`). WebGPU가 없거나 장치를 얻지 못하면 three 길로 간다 (N2).
 - gpu 길이면 실행 틀(`runtime/app.ts`)이 `GpuDevice`를 만들고 그 위에 gpu 층 창구 `GpuContext`를 세워 `GpuGraphics.gpu`로 연다. three.js는 받지 않는다. 단계 3부터 콘텐츠는 이 위의 render 층 창구 `graphics.renderContext`에 장면을 더하고 실행 틀이 그린다 ([render.md](render.md)). 직접 그리려면 `draw`에서 `graphics.gpu`를 쓴다 (그때는 장치를 잃으면 이어 그리지 못한다).
-- 콘텐츠는 `preload(engine)`으로 고른 길의 그림 코드만 받는다 (box-stack: `graphics/boxStackLayer.ts` 또는 `graphics/gpu/`).
-- 지금 gpu 길로 그리는 콘텐츠: box-stack.
+- 콘텐츠는 `preload(engine)`으로 고른 길의 그림 코드만 받는다 (planet: `graphics/planetLayer.ts` 또는 `graphics/gpu/`). gpu 길만 있는 콘텐츠는 `graphics/gpu/`만 받는다.
+- 포팅 단계 8a부터 메인 페이지와 holo를 뺀 콘텐츠는 gpu 길이 기본이다. 단계 8b부터 box-stack·materials·sponza·sausage·씬 실행기는 gpu 길만 있다 (`engines: ['gpu']`, [plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)).
 
 ## 층과 객체
 

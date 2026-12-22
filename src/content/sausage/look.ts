@@ -1,5 +1,5 @@
 /**
- * 두 그리기 길(three 길 `SausageLayer`, gpu 길 `SausageGpuScene`)이 같이 쓰는 모양 값 (docs/content/sausage.md). three.js를 쓰지 않는다.
+ * `SausageGpuScene`이 쓰는 모양 값 (docs/content/sausage.md). three.js를 쓰지 않는다.
  */
 
 /** 접시의 단면 (반지름, 높이). 캐릭터가 서는 면이 높이 0이다 */

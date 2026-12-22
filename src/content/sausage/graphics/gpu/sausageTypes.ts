@@ -4,7 +4,7 @@ import { HIGHLIGHT_ABOVE, HIGHLIGHT_DIRECTION } from '../../look';
 const f = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 /**
- * 소시지 껍질 `sausage.casing` (gpu 길, docs/content/sausage.md "두 그리기 길"): three 길 `createCasingMaterial`(TSL)과 같은 식이다.
+ * 소시지 껍질 `sausage.casing` (gpu 길, docs/content/sausage.md "그리기 길").
  * 그늘을 정한 색으로 칠하는 2단 툰에 화면을 따라다니는 둥근 하이라이트를 머리에만 얹는다. 하이라이트를 둘 높이는 셰이프 키·뼈를 넣기 전
  * 기본 자세의 높이라서 지오메트리 `uv1.x`에 넣어 둔다 (셰이프 키는 CPU에서 자리를 고쳐 쓴다).
  */

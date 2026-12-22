@@ -32,7 +32,7 @@ type Paint = readonly [group: 'look' | 'chair' | 'stage', name: string];
 const conjugate = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]];
 
 /**
- * 소시지 방의 gpu 길 장면 (docs/content/sausage.md "두 그리기 길", 포팅 단계 6). three 길 `SausageLayer`와 같은 캐릭터·의자·접시를 짓는다:
+ * 소시지 방의 gpu 길 장면 (docs/content/sausage.md "그리기 길", 포팅 단계 6). 캐릭터·의자·접시를 짓는다:
  * 캐릭터는 뼈로 움직이는 메시(`SkinnedMesh`)와 셰이프 키(`MorphTargets`), 의자·접시는 공용 툰, 몸은 껍질 재질(`sausage.casing`),
  * 외곽선은 공용 외곽선 껍데기를 같은 지오메트리(캐릭터는 같은 뼈대)로 겹쳐 그린다. 자세는 콘텐츠가 `sync`로 넘긴다.
  */

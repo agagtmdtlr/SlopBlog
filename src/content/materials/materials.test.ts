@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATHODE_PIXEL, CATHODE_SHELL } from './shaders/emissive';
+import { CATHODE_PIXEL, CATHODE_SHELL } from './shaders/constants';
 import { cameraView, cellCenter, CUBE_SIZE, GRID_COLUMNS, GRID_SPACING, LABEL_LIFT, LABEL_SIZE, labelCenter, labelNumber, labelRowV, MATERIAL_STYLES } from './styles';
 
 describe('재질 격자', () => {

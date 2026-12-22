@@ -1,6 +1,6 @@
 import type { MaterialStyleId } from '../styles';
 
-// 칸 장식 값 (three 없이 두 그리기 길이 같이 쓴다, docs/content/materials.md)
+// 칸 장식 값 (three 없음, docs/content/materials.md)
 
 export type Rgb = readonly [number, number, number];
 
