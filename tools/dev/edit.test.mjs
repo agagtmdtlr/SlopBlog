@@ -31,8 +31,8 @@ describe('편집기 한 줄 실행기', () => {
   });
 
   it('인자를 읽는다: 콘텐츠 이름, --topic, --no-open', () => {
-    expect(parseArgs([])).toEqual({ id: null, topic: null, open: true, mode: null });
-    expect(parseArgs(['meadow', '--topic', 'grass', '--no-open'])).toEqual({ id: 'meadow', topic: 'grass', open: false, mode: null });
+    expect(parseArgs([])).toEqual({ id: null, topic: null, open: true, mode: null, tab: false });
+    expect(parseArgs(['meadow', '--topic', 'grass', '--no-open'])).toEqual({ id: 'meadow', topic: 'grass', open: false, mode: null, tab: false });
     expect(parseArgs(['planet', '--mode', 'sculpt'])).toMatchObject({ id: 'planet', mode: 'sculpt' });
     expect(() => parseArgs(['planet', '--mode', 'paint'])).toThrow('모르는 탭');
     expect(() => parseArgs(['--mode'])).toThrow(EditError);

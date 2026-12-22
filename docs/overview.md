@@ -33,7 +33,7 @@
 ```bash
 npm run dev                     # 개발 서버. 인자 없이 치면 vite 기본 포트 5173 (편집기 주소는 &edit 또는 ` 키)
 npm run edit                    # 번호 메뉴로 콘텐츠를 골라 편집기를 서버(25173)와 함께 연다
-npm run launch                  # 묻지 않고 메인 페이지 편집기 열기 (launch:shortcut은 편집·PR 보기·빌드 보기 바로가기를 만든다)
+npm run launch                  # 묻지 않고 메인 페이지 편집기를 전용 창으로 열기 (launch:shortcut은 편집·PR 보기·빌드 보기 바로가기를 만든다)
 npm run view                    # 이 폴더를 배포본과 같은 빌드로 띄우기 (localhost:4173)
 npm run demo -- [PR 번호]       # 열린 PR을 빌드해 편집기 없이 보기 (4173, 번호가 없으면 가장 최근 PR)
 npm test                        # 테스트 전부
