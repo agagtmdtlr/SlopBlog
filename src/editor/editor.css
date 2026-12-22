@@ -1,10 +1,12 @@
 /*
- * 셰이더 편집기 (src/editor/, 개발 서버 전용). 화면을 왼쪽 콘텐츠, 오른쪽 패널로 나눈다.
- * 콘텐츠 영역(엔진 캔버스·영상 층·시작 화면, 메인 페이지 #home)의 오른쪽 끝을 패널 폭만큼 당긴다.
+ * 셰이더 편집기 (src/editor/, 개발 서버 전용). 화면을 왼쪽 하이라키(오브젝트 탭), 가운데 콘텐츠, 오른쪽 패널로 나눈다.
+ * 콘텐츠 영역(엔진 캔버스·영상 층·시작 화면, 메인 페이지 #home)의 양 끝을 두 창의 폭만큼 당긴다.
  * 엔진은 프레임마다 캔버스 크기를 읽는다.
  */
 .is-editing {
   --te-width: 360px;
+  /* 하이라키 창의 폭. 나와 있지 않으면 0 */
+  --te-left: 0px;
   --te-bg: #1e1f24;
   --te-surface: #272930;
   --te-line: #3a3d46;
@@ -18,8 +20,14 @@
 .is-editing #screen,
 .is-editing #home {
   right: var(--te-width) !important;
+  left: var(--te-left) !important;
   /* 캔버스는 width: auto면 그리기 버퍼 크기로 늘어나므로 폭을 직접 준다. */
-  width: calc(100% - var(--te-width)) !important;
+  width: calc(100% - var(--te-width) - var(--te-left)) !important;
+}
+
+/* 프레임 표시·디버그 패널(lib/profiler)은 하이라키 창 옆으로 옮긴다 */
+.is-editing .frame-counter {
+  left: calc(env(safe-area-inset-left) + var(--te-left));
 }
 
 /* 저작권 버튼·패널도 편집기 패널 옆으로 옮긴다 (src/content/home/credits.ts) */
@@ -56,6 +64,42 @@
   --string-color: #b5e08a;
   --title-background-color: var(--te-surface);
   --name-width: 42%;
+}
+
+/* 하이라키 창 (src/editor/hierarchyView.ts): 왼쪽에 붙은 같은 모양의 창 */
+.te.te-hierarchy {
+  right: auto;
+  left: 0;
+  width: var(--te-left);
+  border-right: 1px solid var(--te-line);
+  border-left: none;
+}
+
+.te.te-hierarchy[hidden],
+.te-object-items[hidden],
+.te-object-edit[hidden] {
+  display: none;
+}
+
+.te-hierarchy .te-resizer {
+  right: -4px;
+  left: auto;
+}
+
+.te-hierarchy .te-object-edit {
+  flex-wrap: wrap;
+  padding: 8px 10px 0;
+}
+
+.te-hierarchy .te-object-edit > select {
+  flex: 1 0 100%;
+}
+
+.te-hierarchy .te-object-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 10px;
 }
 
 .te-resizer {
@@ -425,7 +469,7 @@
 
 /*
  * 콘텐츠 위쪽의 설정 버튼(⚙). 씬은 위쪽 가운데(초원 캠코더 화면의 네 귀퉁이 표시와 녹화 표시를 피한다),
- * 미니 게임은 왼쪽 위 홈 버튼 바로 아래에 게임 버튼 모양으로 둔다 (홈 버튼 오른쪽은 좁은 화면에서 점수 칸과 겹친다). 패널이 열리면 씬의 버튼은 왼쪽 칸 가운데로 간다.
+ * 미니 게임은 왼쪽 위 홈 버튼 바로 아래에 게임 버튼 모양으로 둔다 (홈 버튼 오른쪽은 좁은 화면에서 점수 칸과 겹친다). 패널이 열리면 보기 막대 끝에 붙는다.
  */
 .te-launch {
   position: fixed;
@@ -455,8 +499,42 @@
   transform: rotate(45deg);
 }
 
-.is-editing .te-launch {
-  left: calc((100% - var(--te-width)) / 2 - 22px);
+/* 보기 막대 (src/editor/viewBar.ts): 씬 화면 위쪽 가운데. 넓게 펴진 디버그 패널(lib/profiler, 2147483000)에 덮이지 않게 그 위에 둔다 */
+.te-viewbar {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: calc((100% + var(--te-left) - var(--te-width)) / 2);
+  z-index: 2147483001;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--te-line);
+  border-radius: 8px;
+  background: var(--te-bg);
+  color: var(--te-text);
+  font: 12px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* 보일 단추가 하나도 없으면 빈 막대를 남기지 않는다 */
+.te-viewbar:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.te-viewbar .te-launch {
+  position: static;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: none;
+  backdrop-filter: none;
+}
+
+.te-viewbar .te-launch svg {
+  width: 18px;
+  height: 18px;
 }
 
 /* 리소스 칸 (개발 서버, src/editor/assetsSection.ts) */
@@ -576,11 +654,13 @@
 }
 
 .te .te-mode {
-  flex: 1;
+  flex: 1 0 auto;
   height: 28px;
+  padding: 0 4px;
+  white-space: nowrap;
 }
 
-/* 맨 위 한 줄 (docs/tools/editor.md "패널 배치"): 씬 메뉴, 그래픽스·추상화, 렌더 모드, 접기 */
+/* 맨 위 한 줄 (docs/tools/editor/panel.md "패널 배치"): 씬 메뉴, 접기 */
 .te-bar {
   display: flex;
   flex-wrap: wrap;
@@ -616,26 +696,45 @@
   display: inline-flex;
 }
 
-.te .te-seg-item {
-  height: 28px;
-  padding: 0 8px;
-  font-size: 12px;
+.te-seg[hidden],
+.te-seg-item[hidden],
+.te-launch[hidden] {
+  display: none;
 }
 
-.te .te-seg-item:not(:first-child) {
+.te-seg-item {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--te-line);
+  border-radius: 4px;
+  background: var(--te-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.te-seg-item.te-on {
+  border-color: var(--te-accent);
+  background: #3d3524;
+  color: var(--te-accent);
+  /* 옆 단추의 테두리에 덮이지 않는다 */
+  position: relative;
+}
+
+.te-seg-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.te-seg-item:not(:first-child) {
   margin-left: -1px;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }
 
-.te .te-seg-item:not(:last-child) {
+.te-seg-item:not(:last-child) {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
-}
-
-.te .te-render {
-  height: 28px;
-  font-size: 12px;
 }
 
 .te .te-collapse {
@@ -737,21 +836,74 @@
   display: none;
 }
 
-.te:not(.te-mode-objects) .te-objects,
-.te.te-mode-objects .te-find,
-.te.te-mode-objects .te-page-list,
-.te.te-mode-sculpt .te-find,
-.te.te-mode-sculpt .te-page-list,
-.te.te-mode-objects .te-head,
-.te.te-mode-objects .te-meta,
-.te.te-mode-objects .te-sound,
-.te.te-mode-objects .te-body,
-.te:not(.te-mode-sculpt) .te-sculpt,
-.te.te-mode-sculpt .te-head,
-.te.te-mode-sculpt .te-meta,
-.te.te-mode-sculpt .te-sound,
-.te.te-mode-sculpt .te-body {
+/* 패널 가운데: 고른 오브젝트, 경계, 값 페이지, 지형 붓. 탭에 맞는 것만 보인다 */
+.te-main,
+.te-pages {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.te:not(.te-mode-objects):not(.te-mode-split) .te-objects,
+.te:not(.te-mode-split) .te-divider,
+.te.te-mode-objects .te-pages,
+.te.te-mode-sculpt .te-pages,
+.te:not(.te-mode-sculpt) .te-sculpt {
   display: none;
+}
+
+/* 함께 탭: 위는 고른 오브젝트, 아래는 셰이더 값. 고른 것의 값을 맨 위에 두고 카메라 줄은 그 아래로 내린다 */
+.te-mode-split .te-objects {
+  flex: 0 0 var(--te-split);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.te-mode-split .te-objects > * {
+  flex: none;
+}
+
+.te-mode-split .te-object-info {
+  order: -1;
+  margin: 0 0 10px;
+  padding: 0 0 10px;
+  border-top: none;
+  border-bottom: 1px solid var(--te-line);
+}
+
+/* 바꿀 칸이 먼저 보이게 id·상자 크기와 도움말은 오브젝트 탭에만 둔다 */
+.te-mode-split .te-objects .te-object-facts,
+.te-mode-split .te-objects .te-chain-help {
+  display: none;
+}
+
+.te-mode-split .te-object-title {
+  display: block;
+  margin-bottom: 6px;
+}
+
+/* 칸이 낮으니 페이지 목록은 값 칸보다 넓어지지 않는다 */
+.te-mode-split .te-page-list {
+  flex: none;
+  max-height: 30%;
+}
+
+.te-divider {
+  flex: none;
+  height: 7px;
+  border-top: 1px solid var(--te-line);
+  border-bottom: 1px solid var(--te-line);
+  background: var(--te-surface);
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.te-divider:hover,
+.te-divider:focus-visible {
+  background: var(--te-accent);
+  outline: none;
 }
 
 /* 지형 탭: 붓 고르기, 반경·세기·단단함 막대, 자동 저장 줄 */
@@ -814,6 +966,16 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+.te-object-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.te-object-list > .te-section-head {
+  flex: none;
 }
 
 .te-object-group {

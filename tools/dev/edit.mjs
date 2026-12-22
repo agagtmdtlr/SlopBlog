@@ -34,7 +34,7 @@ const fail = (message) => {
 };
 
 /** 편집기를 열 때 고를 수 있는 탭 (`&mode=`, src/editor/state.ts) */
-export const EDIT_MODES = ['objects', 'sculpt'];
+export const EDIT_MODES = ['objects', 'split', 'sculpt'];
 
 /** 명령 인자: { id, topic, open, mode, tab }. 콘텐츠를 안 주면 id는 null (씬 목록). `mode`는 처음 열 편집기 탭, `tab`이면 전용 창 대신 평소 브라우저 */
 export function parseArgs(argv) {

@@ -66,6 +66,7 @@ import {
 import { TRANSFORM_AXES, transformAxisEditable, type Param, type PoseParam, type TransformParam, type Tuning } from '../lib/tuning';
 import { materialLabel } from '../lib/shading/materialPresets';
 import { FreeCamera, type CameraMode } from './freeCamera';
+import { HierarchyView, type HierarchyHost } from './hierarchyView';
 import { displayColor, storedColor } from './state';
 
 /** 이만큼(px) 넘게 움직이면 누르기가 아니라 끌기로 본다 */
@@ -240,9 +241,8 @@ interface PlaceDrag {
  */
 export class ObjectsView {
   readonly root = el('section', 'te-objects');
-  private readonly list = el('div', 'te-object-list');
-  /** 오브젝트 더하기·복제·빼기 줄 (장면이 `objectList`를 밝혔을 때) */
-  private readonly listBar = el('div', 'te-actions te-object-edit');
+  /** 왼쪽 하이라키 창: 오브젝트 목록과 더하기·복제·빼기 줄 */
+  readonly hierarchy: HierarchyView;
   private readonly info = el('div', 'te-object-info');
   private readonly overlay = el('canvas', 'te-overlay');
   private scene: EditScene | null = null;
@@ -256,8 +256,6 @@ export class ObjectsView {
   /** 겹 캔버스 위 마우스 자리. 움직이면 다음 그리기에서 한 번만 가리킨 것을 고른다 (픽셀 고르기는 GPU를 기다린다) */
   private pointer: { x: number; y: number } | null = null;
   private hoverDirty = false;
-  /** 목록 단추 (id → 단추). 보이는지·고른 것 표시를 매 프레임 맞춘다 */
-  private buttons = new Map<string, HTMLButtonElement>();
   private tool: PlaceTool = 'move';
   private drag: Drag | null = null;
   /** 고른 것의 자리 칸 (값 차례), 도구 단추, ↺ ⌂. 고른 것에 자리가 없으면 비었다 */
@@ -296,7 +294,10 @@ export class ObjectsView {
     private readonly openPage: ((page: string) => void) | null = null,
     /** 오브젝트 더하기·복제·빼기를 실행 취소 기록에 넣는다 */
     private readonly onEdit: (action: EditAction) => void = () => {},
+    /** 하이라키 창을 담는 쪽: 나오고 들어갈 때와 접을 때 알린다 */
+    private readonly host: HierarchyHost = { shown: () => {}, collapse: () => {} },
   ) {
+    this.hierarchy = new HierarchyView({ select: (id) => this.select(id), collapse: () => this.host.collapse() });
     this.camera = new FreeCamera(
       () => this.scene,
       () => [...this.boxes().values()].filter((box): box is Bounds => box !== null),
@@ -305,9 +306,7 @@ export class ObjectsView {
     this.buildCameraRow();
     this.root.append(
       this.cameraRow,
-      el('p', 'te-chain-help', '왼쪽 화면이나 목록에서 고른다. 같은 자리를 다시 누르면 뒤에 겹친 것, Esc는 고르기 풀기.'),
-      this.listBar,
-      this.list,
+      el('p', 'te-chain-help', '씬 화면이나 왼쪽 하이라키에서 고른다. 같은 자리를 다시 누르면 뒤에 겹친 것, Esc는 고르기 풀기.'),
       this.info,
     );
     this.overlay.setAttribute('aria-hidden', 'true');
@@ -436,6 +435,8 @@ export class ObjectsView {
       document.body.append(this.overlay);
       window.addEventListener('blur', this.onBlur);
       this.camera.sync(true);
+      this.hierarchy.root.hidden = false;
+      this.host.shown(true);
       this.lastFrame = performance.now();
       const loop = (now = performance.now()) => {
         this.camera.step((now - this.lastFrame) / 1000);
@@ -449,6 +450,8 @@ export class ObjectsView {
       window.removeEventListener('blur', this.onBlur);
       // 편집 모드를 벗어나면 콘텐츠 카메라로 돌아간다 (다시 켜면 자유 카메라 자리 그대로)
       this.camera.sync(false);
+      this.hierarchy.root.hidden = true;
+      this.host.shown(false);
       this.overlay.remove();
       this.hovered = null;
       this.pointer = null;
@@ -465,6 +468,7 @@ export class ObjectsView {
   dispose(): void {
     this.setActive(false);
     this.camera.dispose();
+    this.hierarchy.root.remove();
     this.root.remove();
   }
 
@@ -789,8 +793,9 @@ export class ObjectsView {
   /** 오브젝트 더하기·복제·빼기 줄 */
   private renderListBar(): void {
     const list = this.scene?.objectList;
-    this.listBar.replaceChildren();
-    this.listBar.hidden = !list;
+    const { listBar } = this.hierarchy;
+    listBar.replaceChildren();
+    listBar.hidden = !list;
     if (!list) return;
     const select = el('select', 'te-place-field');
     select.title = '더할 오브젝트 종류';
@@ -832,7 +837,7 @@ export class ObjectsView {
     remove.type = 'button';
     remove.title = '고른 것을 지운다 (Delete). 실행 취소로 되돌린다';
     remove.addEventListener('click', () => this.editSelected('remove'));
-    this.listBar.append(select, add, duplicate, remove);
+    listBar.append(select, add, duplicate, remove);
   }
 
   /** 카메라 개체 끌기 시작: 손잡이를 눌렀으면 그것, 아니면 몸체를 누른 때 도구의 기본 손잡이 */
@@ -1004,32 +1009,17 @@ export class ObjectsView {
   }
 
   private renderList(): void {
-    this.list.replaceChildren();
-    this.buttons.clear();
-    const objects = this.objects();
-    if (objects.length === 0) {
-      this.list.append(el('p', 'te-empty', this.scene ? '고를 오브젝트가 없다.' : '이 콘텐츠는 아직 오브젝트를 올리지 않았다.'));
-      return;
-    }
-    let group: string | undefined;
-    for (const object of objects) {
-      if (object.group !== group) {
-        group = object.group;
-        if (group) this.list.append(el('p', 'te-object-group', group));
-      }
-      const item = el('button', 'te-object-item', object.label);
-      item.type = 'button';
-      item.title = object.id;
-      item.addEventListener('click', () => this.select(object.id));
-      this.buttons.set(object.id, item);
-      this.list.append(item);
-    }
+    this.hierarchy.render(this.objects(), this.scene ? '고를 오브젝트가 없다.' : '이 콘텐츠는 아직 오브젝트를 올리지 않았다.');
   }
 
   private renderInfo(): void {
-    for (const [id, item] of this.buttons) item.classList.toggle('te-on', id === this.selected);
+    this.hierarchy.select(this.selected);
     const object = this.objects().find((o) => o.id === this.selected);
     if (!object) {
+      // 지운 오브젝트의 칸을 남겨 두면 다음 그리기가 없는 값을 읽다 멈춘다
+      this.materialSelect = null;
+      this.propertyFields = [];
+      this.slotFields = [];
       this.info.replaceChildren(el('p', 'te-chain-help', '고른 것 없음'));
       return;
     }
@@ -1485,7 +1475,7 @@ export class ObjectsView {
     context.clearRect(0, 0, width, height);
     if (!viewProjection) return;
     const boxes = this.boxes();
-    for (const [id, item] of this.buttons) item.disabled = !boxes.get(id);
+    this.hierarchy.setPresent((id) => Boolean(boxes.get(id)));
     const stroke = (id: string | null, color: string, lineWidth: number, dash: number[]) => {
       const box = id ? boxes.get(id) : null;
       if (!box) return null;

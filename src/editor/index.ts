@@ -1,11 +1,11 @@
 /**
  * 셰이더 편집기 (docs/tools/editor.md "편집기 쓰는 법").
- * 왼쪽에는 콘텐츠가 그대로 돌고, 오른쪽 패널에 셰이더 페이지를 한 장씩 보여 준다.
+ * 가운데에는 콘텐츠가 그대로 돌고, 오른쪽 패널에 셰이더 페이지를 한 장씩 보여 준다. 오브젝트 탭에서는 왼쪽에 하이라키 창이 나온다.
  * 콘텐츠 위쪽의 설정 버튼(⚙), 주소의 `&edit`, `` ` `` 키로 열고 닫는다. 개발 서버에만 붙고(2026-12-04 사용자 결정,
  * 배포 빌드는 `main.ts`가 불러오지 않는다), 값은 콘텐츠 폴더의 `tuning.json` 파일에 저장한다.
  * 패널(`panel.ts`, lil-gui 포함)은 처음 열 때 내려받는다.
  *
- * 왼쪽은 실제 화면(그래픽스)과 단색 화면(추상화, `layout/`)을 오간다 (docs/tools/abstractView.md). 추상화 화면은 `main.ts`가 넣어 준다.
+ * 콘텐츠 화면은 실제 화면(그래픽스)과 단색 화면(추상화, `layout/`)을 오간다 (docs/tools/abstractView.md). 추상화 화면은 `main.ts`가 넣어 준다.
  *
  * 편집기는 콘텐츠를 모르고 공용 튜닝 등록부(`lib/tuning/`)만 본다. 콘텐츠 id는 주소의 `?content=`이고,
  * 메인 페이지는 `home`을 넘긴다 (게임기 보기를 그릴 때 튜닝이 등록된다).
@@ -17,12 +17,15 @@ import { findEditScene, onEditScenesChanged, setEditorOpen, type PlaceTool } fro
 import { findTuning, onTuningsChanged } from '../lib/tuning';
 import type { EditorPanel, EditorView } from './panel';
 import { rememberScene } from './recent';
-import { SCENE_LIST_HREF, clampPanelWidth, contentIdOf, shownPanelWidth, readEditorState, sceneEditHref, writeEditorState, type EditorUrlState, type SceneChoice } from './state';
+import { SCENE_LIST_HREF, clampHierarchyWidth, clampPanelWidth, contentIdOf, editorWidths, readEditorState, sceneEditHref, writeEditorState, type EditorUrlState, type SceneChoice } from './state';
 import './editor.css';
 
 const WIDTH_KEY = storageKey('gameblog.tuningEditor.width');
 /** 패널을 접어 두었는지 (이 브라우저에 기억) */
 const COLLAPSED_KEY = storageKey('gameblog.tuningEditor.collapsed');
+/** 하이라키 창의 폭과 접힘 (이 브라우저에 기억) */
+const HIERARCHY_WIDTH_KEY = storageKey('gameblog.tuningEditor.hierarchyWidth');
+const HIERARCHY_COLLAPSED_KEY = storageKey('gameblog.tuningEditor.hierarchyCollapsed');
 /** 마지막에 쓴 그리는 방식 (그래픽스·추상화) */
 const VIEW_KEY = storageKey('gameblog.tuningEditor.view');
 const TOGGLE_KEY = 'Backquote';
@@ -83,6 +86,10 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   let width = clampPanelWidth(Number(readStored(WIDTH_KEY) ?? NaN), window.innerWidth);
   /** 패널을 좁은 띠로 접었는지. 접어도 패널은 열려 있고 값·단축키는 그대로다 */
   let collapsed = readStored(COLLAPSED_KEY) === '1';
+  let hierarchyWidth = clampHierarchyWidth(Number(readStored(HIERARCHY_WIDTH_KEY) ?? NaN), window.innerWidth);
+  let hierarchyCollapsed = readStored(HIERARCHY_COLLAPSED_KEY) === '1';
+  /** 하이라키 창이 나와 있는지 (오브젝트 편집이 켜진 동안) */
+  let hierarchyShown = false;
   let stopRegistry: (() => void) | null = null;
   let stopScenes: (() => void) | null = null;
   /** 패널에서 누른 채 끄는 중인지 (끄는 동안 엔진의 마우스 시점 돌리기를 막는다) */
@@ -146,7 +153,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
 
   const updateUrl = () => {
     const state: EditorUrlState = { open: panel !== null, shader: panel?.page ?? null };
-    if (panel?.mode === 'objects' || panel?.mode === 'sculpt') state.mode = panel.mode;
+    if (panel?.mode === 'objects' || panel?.mode === 'split' || panel?.mode === 'sculpt') state.mode = panel.mode;
     if (panel?.object) state.object = panel.object;
     state.view = view;
     if (panel && panel.render !== 'lit') state.render = panel.render;
@@ -154,7 +161,9 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   };
 
   const applyWidth = () => {
-    document.documentElement.style.setProperty('--te-width', `${shownPanelWidth(width, collapsed)}px`);
+    const { left, right } = editorWidths({ width, collapsed }, hierarchyShown ? { width: hierarchyWidth, collapsed: hierarchyCollapsed } : null, window.innerWidth);
+    document.documentElement.style.setProperty('--te-width', `${right}px`);
+    document.documentElement.style.setProperty('--te-left', `${left}px`);
   };
 
   /** 패널을 접거나 편다 (위 줄의 ⇥ 단추, Shift+`). 화면 크기가 바뀌므로 콘텐츠에 알린다 */
@@ -167,26 +176,54 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     window.dispatchEvent(new Event('resize'));
   };
 
+  /** 하이라키 창이 나오고 들어가거나 접히면 콘텐츠 화면의 왼쪽 끝이 바뀐다 */
+  const hierarchy = {
+    shown: (shown: boolean) => {
+      hierarchyShown = shown;
+      applyWidth();
+      window.dispatchEvent(new Event('resize'));
+    },
+    collapse: () => {
+      hierarchyCollapsed = !hierarchyCollapsed;
+      store(HIERARCHY_COLLAPSED_KEY, hierarchyCollapsed ? '1' : '0');
+      panel?.hierarchy.setCollapsed(hierarchyCollapsed);
+      applyWidth();
+      window.dispatchEvent(new Event('resize'));
+    },
+  };
+
   const open = async (wantedPage: string | null, initial: Pick<EditorUrlState, 'mode' | 'object' | 'render'> & { look?: string | null } = {}) => {
     if (panel || opening) return;
     opening = true;
     const { EditorPanel } = await import('./panel').finally(() => (opening = false));
     if (panel) return;
-    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null, options.scenes ?? [], goToScene, toggleCollapsed, goToList);
+    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null, options.scenes ?? [], goToScene, toggleCollapsed, goToList, hierarchy);
     if (contentId) rememberScene(contentId);
     panel.setCollapsed(collapsed);
     launcher.setAttribute('aria-pressed', 'true');
-    const root = panel.root;
+    panel.hierarchy.setCollapsed(hierarchyCollapsed);
+    // 설정 단추는 편집하는 동안 보기 막대 끝에 붙는다
+    panel.viewBar.root.append(launcher);
+    const surfaces = [panel.root, panel.hierarchy.root, panel.viewBar.root];
     // 패널 안의 입력이 게임(창·문서에 건 키·마우스 듣기)으로 가지 않게 막는다.
-    for (const type of ['keydown', 'keyup', 'wheel', 'mousemove', 'pointerdown', 'click', 'contextmenu']) {
-      root.addEventListener(type, (event) => {
-        if (type === 'keydown') onPanelKey(event as KeyboardEvent);
-        if (type === 'pointerdown') dragging = true;
-        event.stopPropagation();
-      });
+    for (const surface of surfaces) {
+      for (const type of ['keydown', 'keyup', 'wheel', 'mousemove', 'pointerdown', 'click', 'contextmenu']) {
+        surface.addEventListener(type, (event) => {
+          if (type === 'keydown') onPanelKey(event as KeyboardEvent);
+          if (type === 'pointerdown') dragging = true;
+          event.stopPropagation();
+        });
+      }
     }
-    setupResizer(root.querySelector('.te-resizer') as HTMLElement);
-    document.body.append(root);
+    setupResizer(panel.root.querySelector('.te-resizer') as HTMLElement, {
+      drag: (x) => !collapsed && (width = clampPanelWidth(window.innerWidth - x, window.innerWidth)),
+      done: () => store(WIDTH_KEY, String(width)),
+    });
+    setupResizer(panel.hierarchy.resizer, {
+      drag: (x) => !hierarchyCollapsed && (hierarchyWidth = clampHierarchyWidth(x, window.innerWidth)),
+      done: () => store(HIERARCHY_WIDTH_KEY, String(hierarchyWidth)),
+    });
+    document.body.append(...surfaces);
     document.documentElement.classList.add('is-editing');
     // 콘텐츠가 숨긴 마우스(엔진의 포인터 잠금)를 풀어 패널과 화면을 누를 수 있게 한다.
     setEditorOpen(true);
@@ -200,6 +237,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     // 오브젝트 모드: 콘텐츠가 올린 편집 장면 (메인 페이지는 보기를 바꾸면 내려가고 다시 올라온다)
     panel.attachScene(contentId ? (findEditScene(contentId) ?? null) : null, initial.object ?? null);
     if (initial.mode) panel.setMode(initial.mode);
+    else panel.restoreMode();
     if (initial.render) panel.setRenderMode(initial.render);
     stopScenes = onEditScenesChanged(() => {
       if (panel && contentId) panel.attachScene(findEditScene(contentId) ?? null);
@@ -216,6 +254,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     stopScenes?.();
     stopScenes = null;
     lastPage = panel.page;
+    document.body.append(launcher);
     panel.dispose();
     panel = null;
     void applyView();
@@ -289,19 +328,19 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     }
   };
 
-  const setupResizer = (handle: HTMLElement) => {
+  /** 창 가장자리 끌기. `drag`는 마우스의 가로 자리로 폭을 바꾸고, `done`은 놓을 때 기억한다 */
+  const setupResizer = (handle: HTMLElement, { drag, done }: { drag(x: number): void; done(): void }) => {
     handle.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       handle.setPointerCapture(event.pointerId);
       const move = (e: PointerEvent) => {
-        if (collapsed) return;
-        width = clampPanelWidth(window.innerWidth - e.clientX, window.innerWidth);
+        drag(e.clientX);
         applyWidth();
       };
       const up = () => {
         handle.removeEventListener('pointermove', move);
         handle.removeEventListener('pointerup', up);
-        store(WIDTH_KEY, String(width));
+        done();
       };
       handle.addEventListener('pointermove', move);
       handle.addEventListener('pointerup', up);
@@ -335,11 +374,9 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   window.addEventListener('mousemove', (event) => dragging && event.stopPropagation(), true);
   window.addEventListener('pointerup', () => (dragging = false), true);
   window.addEventListener('resize', () => {
-    const next = clampPanelWidth(width, window.innerWidth);
-    if (next !== width) {
-      width = next;
-      applyWidth();
-    }
+    width = clampPanelWidth(width, window.innerWidth);
+    hierarchyWidth = clampHierarchyWidth(hierarchyWidth, window.innerWidth);
+    applyWidth();
   });
 
   // 설정 버튼은 셰이더 페이지가 있는 콘텐츠에만 보인다 (2048처럼 없으면 숨김). 튜닝이 늦게 등록돼도 따라간다.

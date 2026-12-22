@@ -9,8 +9,8 @@ import { isRenderMode, type RenderMode } from '../lib/editable';
 export interface EditorUrlState {
   open: boolean;
   shader: string | null;
-  /** 오브젝트 모드면 `objects` (`&mode=objects`), 지형 탭이면 `sculpt` (`&mode=sculpt`). 없으면 셰이더 모드 */
-  mode?: 'objects' | 'sculpt';
+  /** 오브젝트 모드면 `objects` (`&mode=objects`), 함께 탭이면 `split`, 지형 탭이면 `sculpt` (`&mode=sculpt`). 없으면 셰이더 모드 */
+  mode?: 'objects' | 'split' | 'sculpt';
   /** 고른 오브젝트 id (`&object=`) */
   object?: string;
   /** 그리는 방식 (`&view=graphics|abstract`, docs/tools/abstractView.md). 없으면 마지막에 쓴 것 */
@@ -25,7 +25,7 @@ export function readEditorState(search: string): EditorUrlState {
   const edit = params.get('edit');
   const state: EditorUrlState = { open: edit !== null && edit !== '0' && edit !== 'false', shader: params.get('shader') };
   const mode = params.get('mode');
-  if (mode === 'objects' || mode === 'sculpt') state.mode = mode;
+  if (mode === 'objects' || mode === 'split' || mode === 'sculpt') state.mode = mode;
   const object = params.get('object');
   if (object) state.object = object;
   const view = params.get('view');
@@ -109,6 +109,34 @@ export const COLLAPSED_PANEL_WIDTH = 40;
 /** 지금 화면을 나눌 패널 폭. 접혀 있으면 좁은 띠, 아니면 고른 폭 */
 export const shownPanelWidth = (width: number, collapsed: boolean): number => (collapsed ? COLLAPSED_PANEL_WIDTH : width);
 
+export const HIERARCHY_WIDTH = { min: 160, default: 220, maxRatio: 0.3 } as const;
+
+/** 하이라키 창의 폭을 화면 폭에 맞춰 자른다. */
+export function clampHierarchyWidth(width: number, viewport: number): number {
+  const max = Math.max(HIERARCHY_WIDTH.min, Math.floor(viewport * HIERARCHY_WIDTH.maxRatio));
+  return Math.round(Math.min(max, Math.max(HIERARCHY_WIDTH.min, Number.isFinite(width) ? width : HIERARCHY_WIDTH.default)));
+}
+
+/** 창 하나의 고른 폭과 접힘 */
+export interface PaneWidth {
+  readonly width: number;
+  readonly collapsed: boolean;
+}
+
+/** 화면을 나눌 두 창의 폭 (`left`는 하이라키, 없으면 0). 합쳐 화면의 60%를 넘으면 패널을 최소 폭까지 줄여 씬 화면을 남긴다 */
+export function editorWidths(panel: PaneWidth, hierarchy: PaneWidth | null, viewport: number): { left: number; right: number } {
+  const left = hierarchy ? shownPanelWidth(hierarchy.width, hierarchy.collapsed) : 0;
+  const room = Math.max(PANEL_WIDTH.min, Math.floor(viewport * PANEL_WIDTH.maxRatio) - left);
+  return { left, right: shownPanelWidth(Math.min(panel.width, room), panel.collapsed) };
+}
+
+/** 함께 탭에서 위 칸(고른 오브젝트)이 차지하는 몫 */
+export const SPLIT_RATIO = { min: 0.2, default: 0.4, max: 0.8 } as const;
+
+/** 위 칸의 몫을 두 칸이 모두 보이는 범위로 자른다. */
+export const clampSplitRatio = (ratio: number): number =>
+  Number.isFinite(ratio) ? Math.min(SPLIT_RATIO.max, Math.max(SPLIT_RATIO.min, ratio)) : SPLIT_RATIO.default;
+
 /** 패널 폭을 화면 폭에 맞춰 자른다. */
 export function clampPanelWidth(width: number, viewport: number): number {
   const max = Math.max(PANEL_WIDTH.min, Math.floor(viewport * PANEL_WIDTH.maxRatio));
@@ -137,6 +165,18 @@ export function autoStep(min: number, max: number): number {
   const power = Math.pow(10, Math.floor(Math.log10(raw)));
   const unit = [1, 2, 5, 10].find((m) => m * power >= raw) ?? 10;
   return unit * power;
+}
+
+/** 하이라키에 보일 무리들. 무리는 처음 나온 차례이고, 떨어져 있어도 이름이 같으면 한데 모은다. 무리 없는 것은 이름이 빈 글이다 */
+export function groupObjects<T extends { readonly group?: string }>(objects: readonly T[]): { name: string; objects: T[] }[] {
+  const groups = new Map<string, T[]>();
+  for (const object of objects) {
+    const name = object.group ?? '';
+    const members = groups.get(name);
+    if (members) members.push(object);
+    else groups.set(name, [object]);
+  }
+  return [...groups].map(([name, members]) => ({ name, objects: members }));
 }
 
 /** 목록에서 `from` 자리의 것을 `to` 자리로 옮긴 새 목록 (자리가 틀리면 그대로) */
