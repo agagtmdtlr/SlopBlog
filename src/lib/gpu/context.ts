@@ -9,7 +9,7 @@ import { SamplerCache } from './sampler';
 import { ShaderModuleCache } from './shader';
 import { GpuDrawStats } from './stats';
 import { GpuTexture, type GpuTextureDesc } from './texture';
-import { GpuTimestamps, type GpuTimingState } from './timestamps';
+import { GpuTimestamps, type GpuTimeListener, type GpuTimingState } from './timestamps';
 
 /**
  * gpu 층의 창구 (docs/lib/gpu.md): 장치(`GpuBackend`) 위에 자원 만들기, 캐시 넷(샘플러·셰이더 모듈·바인드 그룹 레이아웃·파이프라인),
@@ -118,7 +118,7 @@ export class GpuContext implements GpuFrameHost {
   }
 
   /** GPU 시간을 받을 곳 (`null`이면 끈다). 잴 수 있으면 `true` */
-  setGpuTimeListener(listener: ((ms: number) => void) | null): boolean {
+  setGpuTimeListener(listener: GpuTimeListener | null): boolean {
     return this.timestamps.setListener(listener);
   }
 

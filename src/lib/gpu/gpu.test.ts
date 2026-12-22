@@ -20,13 +20,14 @@ function fakeDevice() {
   const calls: string[] = [];
   let pipelineDelay: Promise<void> = Promise.resolve();
   let mapDelay: Promise<void> = Promise.resolve();
+  let mapped: ArrayBuffer | null = null;
   const buffer = (size: number) => {
     const data = new ArrayBuffer(size);
     return {
       size,
       destroy: () => calls.push('buffer.destroy'),
       mapAsync: () => mapDelay,
-      getMappedRange: (offset = 0, length = size) => data.slice(offset, offset + length),
+      getMappedRange: (offset = 0, length = size) => (mapped ?? data).slice(offset, offset + length),
       unmap: () => calls.push('unmap'),
       data,
     };
@@ -35,6 +36,10 @@ function fakeDevice() {
     calls,
     setPipelineDelay(promise: Promise<void>) {
       pipelineDelay = promise;
+    },
+    /** 읽기 버퍼를 열었을 때 보일 값 */
+    setMapped(values: BigUint64Array<ArrayBuffer>) {
+      mapped = values.buffer;
     },
     setMapDelay(promise: Promise<void>) {
       mapDelay = promise;
@@ -377,6 +382,20 @@ describe('타임스탬프', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     // 가짜 읽기 버퍼는 0으로 차 있어 결과가 없다 (끝이 시작보다 앞이 아니다)
     expect(results).toEqual([]);
+  });
+
+  it('패스마다 이름표와 시간을 넘기고, 이름이 없으면 차례로 부른다', async () => {
+    const device = fakeDevice();
+    device.setMapped(new BigUint64Array([0n, 2_000_000n, 2_000_000n, 3_000_000n]));
+    const timestamps = new GpuTimestamps(asDevice(device), true);
+    const seen: unknown[] = [];
+    timestamps.setListener((ms, names, times) => seen.push([ms, [...names], [...times]]));
+    const frame = new GpuFrame({ device: asDevice(device), stats: new GpuDrawStats(), timestamps });
+    frame.beginRenderPass({ label: 'scene', colorAttachments: [] });
+    frame.beginRenderPass({ colorAttachments: [] });
+    frame.submit();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(seen).toEqual([[3, ['scene', 'pass 2'], [2, 1]]]);
   });
 
   it('읽기가 밀리면 그 프레임은 재지 않고, 지원하지 않으면 늘 재지 않는다', () => {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { detailFlag } from './frameCounter';
+import { detailFlag, parseGroups } from './frameCounter';
 import { readJsHeap } from './memory';
 import { watchCpuPressure, type CpuPressure } from './pressure';
-import { Profiler, formatProfileLines, type ProfiledRenderer, type ProfileStats } from './profiler';
+import { Profiler, type ProfiledRenderer } from './profiler';
+import type { MeteredDevice } from './deviceMeter';
 import { WorkWindow } from './workWindow';
 
 const FRAME = { fps: 60, averageMs: 16.7, worstMs: 18 };
@@ -254,85 +255,10 @@ describe('Profiler', () => {
   });
 });
 
-describe('formatProfileLines', () => {
-  const base: ProfileStats = {
-    frame: FRAME,
-    cpu: { averageMs: 3.24, worstMs: 6.1, totalMs: 48, samples: 15 },
-    cpuBusy: 0.19,
-    cpuPressure: 'fair',
-    gpu: { averageMs: 5.06, worstMs: 7, totalMs: 75, samples: 15 },
-    gpuState: 'measuring',
-    gpuEstimate: null,
-    jsHeap: { usedMB: 48.4, limitMB: 4096 },
-    renderer: { calls: 85, instancedCalls: 3, instances: 12_000, vertices: 3_600_000, triangles: 1_234_567, lines: 0, points: 0, geometries: 120, textures: 34 },
-  };
-
-  it('줄 다섯으로 적는다', () => {
-    expect(formatProfileLines(base)).toEqual([
-      'CPU  3.2 ms (max 6.1)  19%  fair',
-      'GPU  5.1 ms (max 7.0)',
-      'MEM  JS 48 / 4096 MB  geo 120  tex 34',
-      'DRAW 85  inst 3 (12k)',
-      'GEOM vtx 3.6M  tri 1.2M',
-    ]);
-  });
-
-  it('콘텐츠가 적은 줄은 맨 뒤에 붙인다', () => {
-    const lines = formatProfileLines({ ...base, notes: [['BATCH', '23  mesh 206  saved 183']] });
-    expect(lines.slice(4)).toEqual(['GEOM vtx 3.6M  tri 1.2M', 'BATCH 23  mesh 206  saved 183']);
-  });
-
-  it('선·점은 있을 때만 적는다', () => {
-    expect(formatProfileLines({ ...base, renderer: { ...base.renderer!, lines: 40, points: 2 } })[4]).toBe('GEOM vtx 3.6M  tri 1.2M  line 40  pt 2');
-  });
-
-  it('잴 수 없는 값은 n/a, 아직 없는 값은 --', () => {
-    const lines = formatProfileLines({ ...base, cpu: null, cpuBusy: null, cpuPressure: null, gpu: null, gpuState: 'unsupported', jsHeap: null, renderer: null });
-    expect(lines).toEqual(['CPU  --', 'GPU  n/a', 'MEM  JS n/a', 'DRAW --', 'GEOM --']);
-    expect(formatProfileLines({ ...base, gpu: null })[1]).toBe('GPU  --');
-  });
-
-  it('CPU 나누기가 있으면 CPU 줄 밑에 WAIT 줄을 적는다', () => {
-    const w = (averageMs: number, worstMs: number) => ({ averageMs, worstMs, totalMs: averageMs * 4, samples: 4 });
-    const lines = formatProfileLines({ ...base, cpuSplit: { wait: w(3.04, 5.2), update: w(2.1, 3), send: w(2.96, 4), gl: w(4.2, 6) } });
-    expect(lines.slice(0, 3)).toEqual(['CPU  3.2 ms (max 6.1)  19%  fair', 'WAIT 3.0 ms (max 5.2)  upd 2.1  send 3.0  gl 4.2', 'GPU  5.1 ms (max 7.0)']);
-  });
-
-  it('WebGL 호출을 재지 않았으면 WAIT 대신 SPLIT 줄, 구간은 gl·wait 없이 적는다', () => {
-    const w = (averageMs: number, worstMs: number) => ({ averageMs, worstMs, totalMs: averageMs * 4, samples: 4 });
-    const lines = formatProfileLines({
-      ...base,
-      cpuSplit: { wait: w(0, 0), update: w(1.24, 2), send: w(2.96, 4), gl: w(0, 0), metered: false },
-      sections: [{ name: 'scene', total: w(2.5, 3), gl: w(0, 0), wait: w(0, 0), on: false }],
-    });
-    expect(lines.slice(1, 3)).toEqual(['SPLIT upd 1.2 ms (max 2.0)  send 3.0 ms (max 4.0)', '  scene    2.5 ms (max 3.0)  off']);
-  });
-
-  it('여러 줄 글은 둘째 줄부터 들여 적는다', () => {
-    const lines = formatProfileLines({ ...base, notes: [['CULL', 'culling ON\nall 1 / 2']] });
-    expect(lines.slice(5)).toEqual(['CULL culling ON', '     all 1 / 2']);
-  });
-
-  it('구간은 WAIT 밑 GPU 위에 한 줄씩, 끈 구간은 off를 붙인다', () => {
-    const w = (averageMs: number, worstMs: number) => ({ averageMs, worstMs, totalMs: averageMs * 4, samples: 4 });
-    const lines = formatProfileLines({
-      ...base,
-      sections: [
-        { name: 'cloth', total: w(3.12, 4), gl: w(0, 0), wait: w(0, 0), on: true },
-        { name: 'post', total: w(0, 0), gl: w(0, 0), wait: w(0, 0), on: false },
-      ],
-    });
-    expect(lines.slice(1, 4)).toEqual([
-      '  cloth    3.1 ms (max 4.0)  gl 0.0  wait 0.0',
-      '  post     0.0 ms (max 0.0)  gl 0.0  wait 0.0  off',
-      'GPU  5.1 ms (max 7.0)',
-    ]);
-  });
-
-  it('어림한 GPU는 est와 아래-위 범위로 적는다', () => {
-    const estimating = { ...base, gpu: null, gpuState: 'estimating' as const };
-    expect(formatProfileLines({ ...estimating, gpuEstimate: { lowMs: 4.24, highMs: 7.91 } })[1]).toBe('GPU  est 4.2-7.9 ms');
-    expect(formatProfileLines(estimating)[1]).toBe('GPU  est --');
+describe('parseGroups', () => {
+  it('참·거짓만 남기고, 망가진 값은 빈 기억으로 읽는다', () => {
+    expect(parseGroups('{"cpu":false,"draw":true,"x":1}')).toEqual({ cpu: false, draw: true });
+    for (const bad of [null, '', '{', 'null', '3']) expect(parseGroups(bad)).toEqual({});
   });
 });
 
@@ -433,7 +359,7 @@ describe('Profiler와 gpu 층 (순수 WebGPU 길)', () => {
   /** gpu 층 `GpuContext`가 프로파일러에 내주는 모양만 흉내 낸다 */
   function fakeGpuLayer(supported: boolean) {
     const totals = { calls: 0, instancedCalls: 0, instances: 0, vertices: 0, triangles: 0, lines: 0, points: 0 };
-    let listener: ((ms: number) => void) | null = null;
+    let listener: ((ms: number, names: readonly string[], times: readonly number[]) => void) | null = null;
     const renderer: ProfiledRenderer = {
       isGpuLayer: true,
       info: { memory: { geometries: 6, textures: 2, bytes: 3 * 1048576 } },
@@ -445,8 +371,51 @@ describe('Profiler와 gpu 층 (순수 WebGPU 길)', () => {
       },
       gpuTimeState: supported ? 'measuring' : 'unsupported',
     };
-    return { renderer, totals, emit: (ms: number) => listener?.(ms), listening: () => listener !== null };
+    return { renderer, totals, emit: (...times: number[]) => listener?.(times.reduce((sum, ms) => sum + ms, 0), ['scene', 'blur', 'blur'].slice(0, times.length), times), listening: () => listener !== null };
   }
+
+  it('이름이 같은 패스는 더하고, 한 간격 동안 돌지 않은 패스는 목록에서 뺀다', () => {
+    const profiler = new Profiler(() => 0, () => () => {}, () => null);
+    const layer = fakeGpuLayer(true);
+    profiler.attach(layer.renderer);
+    profiler.enable();
+    layer.emit(2, 1, 1);
+    layer.emit(4);
+    const passes = profiler.collect(FRAME).gpuPasses!;
+    expect(passes.map((p) => [p.name, p.total.averageMs, p.total.worstMs])).toEqual([['scene', 3, 4], ['blur', 1, 2]]);
+    layer.emit(4);
+    expect(profiler.collect(FRAME).gpuPasses!.map((p) => p.name)).toEqual(['scene']);
+  });
+
+  it('캔버스 크기, 프레임마다 올린 바이트, 로딩 뒤에 만든 파이프라인을 낸다', () => {
+    let loaded = false;
+    const profiler = new Profiler(() => 0, () => () => {}, () => null, () => loaded);
+    const device = {
+      queue: { writeBuffer: () => {}, writeTexture: () => {}, copyExternalImageToTexture: () => {} },
+      createRenderPipelineAsync: () => Promise.resolve({}),
+    } as unknown as MeteredDevice;
+    const layer = fakeGpuLayer(true);
+    profiler.attach({ ...layer.renderer, device, canvas: { width: 1920, height: 1080 } } as ProfiledRenderer);
+    profiler.enable();
+    const frame = (bytes: number, label?: string) => {
+      profiler.beginFrame();
+      device.queue.writeBuffer({} as GPUBuffer, 0, new Uint8Array(bytes));
+      if (label) void device.createRenderPipelineAsync({ label } as GPURenderPipelineDescriptor);
+      profiler.endFrame();
+    };
+    frame(100, 'early');
+    loaded = true;
+    frame(300);
+    let stats = profiler.collect(FRAME);
+    expect(stats.resolution).toEqual({ width: 1920, height: 1080 });
+    expect(stats.device).toEqual({ uploadAverageBytes: 200, uploadWorstBytes: 300, latePipelines: 0, lastLatePipeline: '' });
+    frame(0, 'late toon');
+    stats = profiler.collect(FRAME);
+    expect(stats.device).toMatchObject({ latePipelines: 1, lastLatePipeline: 'late toon' });
+    // 장치가 없는 렌더러(WebGL2 대체)는 재지 못한다
+    profiler.attach(fakeRenderer().renderer);
+    expect(profiler.collect(FRAME).device).toBeNull();
+  });
 
   it('그리기 세기·메모리 바이트·타임스탬프 GPU 시간을 읽는다', () => {
     let now = 0;
@@ -470,10 +439,6 @@ describe('Profiler와 gpu 층 (순수 WebGPU 길)', () => {
     expect(stats.renderer).toEqual({ calls: 3, instancedCalls: 2, instances: 40, vertices: 1500, triangles: 500, lines: 0, points: 0, geometries: 6, textures: 2, gpuBytes: 3 * 1048576 });
     expect(stats.gpuState).toBe('measuring');
     expect(stats.gpu).toEqual({ averageMs: 3, worstMs: 4, totalMs: 6, samples: 2 });
-    const lines = formatProfileLines(stats);
-    expect(lines).toContain('GPU  3.0 ms (max 4.0)');
-    expect(lines.find((l) => l.startsWith('MEM'))).toBe('MEM  JS n/a  geo 6  tex 2  gpu 3.0 MB');
-    expect(lines).toContain('DRAW 3  inst 2 (40)');
     // 다른 렌더러로 바꾸면 듣기를 그만둔다
     profiler.attach(null);
     expect(layer.listening()).toBe(false);

@@ -28,6 +28,7 @@ export class FrameTarget {
     this.fit(canvas.width, canvas.height);
     const msaa = this.samples > 1;
     return frame.beginRenderPass({
+      label: 'scene',
       colorAttachments: [
         {
           view: msaa ? this.color!.view : canvas.createView(),

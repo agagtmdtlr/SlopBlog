@@ -39,7 +39,7 @@ export { SortBucket, writeSortKey, compareSortKeys, sortDraws, depthBits, type S
 export { GpuDrawStats } from './stats';
 export { GpuRenderPass } from './renderPass';
 export { GpuFrame } from './frame';
-export { GpuTimestamps, sumPassNanoseconds, type GpuTimingState } from './timestamps';
+export { GpuTimestamps, sumPassNanoseconds, type GpuTimeListener, type GpuTimingState } from './timestamps';
 export { hashString } from './hash';
 export { BufferUsage, TextureUsage, ShaderStage, MapMode } from './flags';
 export { FrameTarget, MSAA_SAMPLES, DEPTH_FORMAT } from './frameTarget';

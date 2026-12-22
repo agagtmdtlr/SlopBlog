@@ -17,7 +17,7 @@ const NOTE = 'CULL';
 
 /**
  * 구체 들판의 디버그 보기 (docs/content/spheres.md). 따로 패널을 띄우지 않고 공용 디버그 패널(`lib/profiler`, docs/lib/profiler/debugPanel.md "디버그 패널")에
- * 전체 인스턴스 중 컬링을 지나 그리기에 든 수를 층·모양별로 적고(`CULL` 줄), `scene` 줄에 컬링 단추를 올린다.
+ * 전체 인스턴스 중 컬링을 지나 그리기에 든 수를 층·모양별로 적고(`CULL` 묶음), `scene` 줄에 컬링 단추를 올린다.
  * FPS·프레임 시간은 공용 패널 첫 줄이 보인다. `C` 키로도 컬링을 켜고 끈다. 패널을 접거나 `?profile=0`이면 글은 보이지 않는다.
  */
 export class SpheresDebug {

@@ -1,5 +1,6 @@
 import { DrawCounter, type DrawTotals } from './drawCounter';
-import { FrameTrace, formatHitchLines, type HitchReport } from './frameTrace';
+import { DeviceMeter, type MeteredDevice } from './deviceMeter';
+import { FrameTrace, type HitchReport } from './frameTrace';
 import { GpuSampler, type GpuSample, type SyncContext } from './gpuSampler';
 import { GlWaitMeter } from './glWait';
 import { GpuTimer, type GpuTimerState, type TimerQueryContext } from './gpuTimer';
@@ -8,11 +9,19 @@ import { readJsHeap, type JsHeapStats } from './memory';
 import { watchCpuPressure, type CpuPressure } from './pressure';
 import { WorkWindow, type WorkStats } from './workWindow';
 
+/** 캔버스에서 읽는 것: 그리는 버퍼의 픽셀 크기 */
+export interface CanvasSize {
+  readonly width: number;
+  readonly height: number;
+}
+
 /**
  * 프로파일러가 읽는 렌더러의 모습. three.js `WebGLRenderer`가 그대로 맞는다
  * (`lib/`은 three.js를 가져오지 않으므로 필요한 것만 적었다).
  */
 export interface WebGlProfiledRenderer {
+  /** 그리는 캔버스 (렌더 해상도) */
+  readonly domElement?: CanvasSize;
   getContext(): WebGLRenderingContext | WebGL2RenderingContext;
   readonly info: {
     readonly memory: { readonly geometries: number; readonly textures: number };
@@ -26,6 +35,8 @@ export interface WebGlProfiledRenderer {
  */
 export interface WebGpuProfiledRenderer {
   readonly isWebGPURenderer: true;
+  readonly domElement?: CanvasSize;
+  /** WebGPU 백엔드면 `device`가 있고 WebGL2 대체 백엔드면 없다 */
   readonly backend: object;
   readonly info: {
     readonly memory: { readonly geometries: number; readonly textures: number };
@@ -42,14 +53,16 @@ export interface WebGpuProfiledRenderer {
  */
 export interface GpuLayerProfiledRenderer {
   readonly isGpuLayer: true;
+  readonly canvas?: CanvasSize;
+  readonly device?: MeteredDevice;
   readonly info: {
     readonly memory: { readonly geometries: number; readonly textures: number; readonly bytes: number };
   };
   /** 실행 틀 프레임 처음에 이번 프레임 세기를 지운다 */
   resetFrameStats(): void;
   readonly frameTotals: Readonly<DrawTotals>;
-  /** GPU 시간(ms)을 받을 곳을 정한다. 잴 수 있으면 `true` */
-  setGpuTimeListener(listener: ((ms: number) => void) | null): boolean;
+  /** GPU 시간(ms)과 패스마다의 이름·시간을 받을 곳을 정한다. 잴 수 있으면 `true`. 배열은 다시 쓰이므로 담아 두지 않는다 */
+  setGpuTimeListener(listener: ((ms: number, passNames: readonly string[], passMs: readonly number[]) => void) | null): boolean;
   readonly gpuTimeState: GpuTimerState;
 }
 
@@ -109,6 +122,23 @@ export interface SectionStats {
   readonly on: boolean;
 }
 
+/** 이름이 같은 GPU 패스를 더한 한 프레임 시간 (gpu 층만) */
+export interface GpuPassStats {
+  readonly name: string;
+  readonly total: WorkStats;
+}
+
+/** WebGPU 장치로 보낸 것 (`DeviceMeter`, 장치가 없으면 재지 못한다) */
+export interface DeviceStats {
+  /** 한 프레임에 GPU로 올린 바이트의 평균과 최대 */
+  readonly uploadAverageBytes: number;
+  readonly uploadWorstBytes: number;
+  /** 로딩이 끝난 뒤 만들기 시작한 파이프라인(셰이더) 수. 0이 아니면 플레이 중 멈칫할 수 있다 */
+  readonly latePipelines: number;
+  /** 그중 마지막 것의 이름표. 없거나 이름이 없으면 빈 글 */
+  readonly lastLatePipeline: string;
+}
+
 interface SectionWindows {
   readonly total: WorkWindow;
   readonly gl: WorkWindow;
@@ -137,6 +167,12 @@ export interface ProfileStats {
   /** 한 프레임의 그리기 명령을 GPU가 처리한 시간 */
   readonly gpu: WorkStats | null;
   readonly gpuState: GpuState;
+  /** GPU 시간을 패스로 나눈 것, 그린 차례 (gpu 층이 타임스탬프로 잴 때만) */
+  readonly gpuPasses?: readonly GpuPassStats[];
+  /** 올린 바이트와 늦은 셰이더 (WebGPU 장치가 있을 때만) */
+  readonly device?: DeviceStats | null;
+  /** 그리는 캔버스 버퍼의 픽셀 크기 */
+  readonly resolution?: CanvasSize | null;
   /** 측정 확장이 없을 때 동기 표본으로 어림한 GPU 시간의 아래·위 (`gpuState`가 `estimating`일 때만) */
   readonly gpuEstimate: GpuSample | null;
   /** 자바스크립트 힙 (Chromium만, 거친 값) */
@@ -166,6 +202,15 @@ export class Profiler {
   private detailed = false;
   private readonly cpu = new WorkWindow();
   private readonly gpu = new WorkWindow();
+  private readonly gpuPasses = new Map<string, { readonly window: WorkWindow; frame: number }>();
+  private readonly device = new DeviceMeter();
+  private uninstallDevice: (() => void) | null = null;
+  /** 프레임마다 올린 바이트 (`WorkWindow`를 바이트로 쓴다) */
+  private readonly uploads = new WorkWindow();
+  private uploadedBefore = 0;
+  /** 로딩이 끝났을 때까지 만든 파이프라인 수 */
+  private loadedPipelines = 0;
+  private lastLatePipeline = '';
   private frameStart: number | null = null;
   private windowStart: number | null = null;
   private readonly draws = new DrawCounter();
@@ -197,6 +242,8 @@ export class Profiler {
     private readonly clock: () => number = () => performance.now(),
     private readonly watchPressure: typeof watchCpuPressure = watchCpuPressure,
     private readonly readHeap: () => JsHeapStats | null = () => readJsHeap(),
+    /** 로딩이 끝났나. 그 뒤에 만든 파이프라인을 늦은 것으로 센다 */
+    private readonly loaded: () => boolean = () => true,
   ) {
     this.waits = new GlWaitMeter(clock);
   }
@@ -209,6 +256,8 @@ export class Profiler {
     this.webgpuTiming = false;
     this.webgpuFrames = 0;
     this.gpuSampler = null;
+    this.gpuPasses.clear();
+    this.releaseDevice();
     this.uninstallWaits?.();
     this.uninstallWaits = null;
     this.uninstallDraws?.();
@@ -235,11 +284,16 @@ export class Profiler {
     const renderer = this.renderer;
     if (!renderer) return;
     if (isGpuLayer(renderer)) {
-      renderer.setGpuTimeListener((ms) => this.gpu.add(ms));
+      renderer.setGpuTimeListener((ms, names, times) => {
+        this.gpu.add(ms);
+        this.addGpuPasses(names, times);
+      });
+      this.meterDevice(renderer.device);
       return;
     }
     if (isWebGpu(renderer)) {
       this.webgpuTiming = (renderer.backend as { trackTimestamp?: boolean }).trackTimestamp === true;
+      this.meterDevice((renderer.backend as { device?: MeteredDevice | null }).device);
       return;
     }
     const gl = renderer.getContext() as Partial<TimerQueryContext>;
@@ -255,6 +309,33 @@ export class Profiler {
     }
     // 모든 WebGL 함수를 감싸 오래 걸린 호출(GPU를 기다리며 멈춘 때)을 센다. 그리기 세기 위에 겹쳐 감싼다.
     this.uninstallWaits = this.waits.install(gl);
+  }
+
+  private meterDevice(device: MeteredDevice | null | undefined): void {
+    if (!device?.queue) return;
+    this.uninstallDevice = this.device.install(device);
+    this.uploadedBefore = 0;
+    this.loadedPipelines = 0;
+    this.lastLatePipeline = '';
+  }
+
+  private releaseDevice(): void {
+    this.uninstallDevice?.();
+    this.uninstallDevice = null;
+    this.uploads.clear();
+  }
+
+  /** 한 프레임의 패스 시간을 이름별로 더해 넣는다. 이번에 돌지 않은 패스는 0으로 센다 */
+  private addGpuPasses(names: readonly string[], times: readonly number[]): void {
+    for (let i = 0; i < names.length; i++) {
+      let pass = this.gpuPasses.get(names[i]);
+      if (!pass) this.gpuPasses.set(names[i], (pass = { window: new WorkWindow(), frame: 0 }));
+      pass.frame += times[i];
+    }
+    for (const pass of this.gpuPasses.values()) {
+      pass.window.add(pass.frame);
+      pass.frame = 0;
+    }
   }
 
   /** 확장으로 잴 수 없어 어림으로 넘어갈 때 (확장 유무는 첫 `beginGpu`에서 정해진다) */
@@ -420,6 +501,12 @@ export class Profiler {
       for (const key of Object.keys(sum) as (keyof DrawTotals)[]) sum[key] += frame[key];
       this.renderedFrames++;
     }
+    if (this.uninstallDevice) {
+      this.uploads.add(this.device.uploadedBytes - this.uploadedBefore);
+      this.uploadedBefore = this.device.uploadedBytes;
+      if (!this.loaded()) this.loadedPipelines = this.device.pipelines;
+      else if (this.device.pipelines > this.loadedPipelines) this.lastLatePipeline = this.device.lastPipeline;
+    }
     this.frameStart = null;
   }
 
@@ -441,6 +528,15 @@ export class Profiler {
       const wait = s.wait.take();
       if (this.detailed && total && gl && wait) sections.push({ name, total, gl, wait, on: this.sectionOn(name) });
     }
+    const gpuPasses: GpuPassStats[] = [];
+    for (const [name, pass] of this.gpuPasses) {
+      const total = pass.window.take();
+      if (!total) continue;
+      // 한 번만 도는 패스(환경 그림 굽기)는 0이 되면 목록에서 뺀다
+      if (total.totalMs > 0) gpuPasses.push({ name, total });
+      else this.gpuPasses.delete(name);
+    }
+    const upload = this.uploads.take();
     const renderer = this.renderer;
     let rendererStats: RendererStats | null = null;
     if (this.detailed && renderer && this.renderedFrames > 0) {
@@ -470,6 +566,16 @@ export class Profiler {
       cpuPressure: this.detailed ? this.pressure : null,
       gpu: this.detailed ? gpu : null,
       gpuState: this.gpuState(),
+      gpuPasses,
+      device: this.uninstallDevice
+        ? {
+            uploadAverageBytes: upload?.averageMs ?? 0,
+            uploadWorstBytes: upload?.worstMs ?? 0,
+            latePipelines: this.device.pipelines - this.loadedPipelines,
+            lastLatePipeline: this.lastLatePipeline,
+          }
+        : null,
+      resolution: this.detailed && renderer ? canvasOf(renderer) : null,
       gpuEstimate: this.detailed && this.sampling ? this.gpuSampler!.estimate : null,
       jsHeap: this.detailed ? this.readHeap() : null,
       renderer: rendererStats,
@@ -520,6 +626,7 @@ export class Profiler {
     this.gpuTimer?.dispose();
     this.gpuTimer = null;
     this.gpuSampler = null;
+    this.releaseDevice();
     this.uninstallWaits?.();
     this.uninstallWaits = null;
     this.uninstallDraws?.();
@@ -532,54 +639,13 @@ export class Profiler {
 /** 튄 프레임 보고(`HITCH` 줄)를 새로 내는 가장 짧은 간격 (ms). 디버그 패널이 기본이라 모든 방문자에게 돈다 (docs/lib/profiler/debugPanel.md "비용") */
 export const HITCH_REPORT_MS = 1000;
 
-const count = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(0)}k` : `${Math.round(n)}`);
-
-/**
- * 자세한 표시 줄 (프레임 수 줄 밑). 잴 수 없는 값은 `n/a`, 아직 결과가 없으면 `--`로 적는다.
- * 자세히 재기를 켜고 렌더러가 있으면 CPU 줄 밑에 `WAIT 3.0 ms (max 5.2)  upd 2.1  send 3.0  gl 4.2`(GPU 대기, 그 밖의 갱신·보내기, WebGL 호출 안 시간 모두의 평균 ms)를,
- * 그 밑에 콘텐츠가 잰 구간마다 `  curtain  3.1 ms (max 4.0)  gl 0.0  wait 0.0`을 적는다.
- * GPU를 측정 확장 없이 어림했으면 `GPU  est 4.2-7.9 ms`처럼 `est`와 아래-위 범위로 적는다 (정확한 값이 아니다).
- * 그리기 줄의 수는 한 프레임 평균이고 인스턴스 수를 곱했다. 선·점은 있을 때만 적는다. 콘텐츠가 `note`로 적은 줄은 맨 뒤에 붙인다.
- * 예: `CPU  3.2 ms (max 6.1)  19%  fair` / `GPU  5.1 ms (max 7.0)` / `MEM  JS 48 / 4096 MB  geo 120  tex 34` /
- * `DRAW 85  inst 3 (12k)` / `GEOM vtx 3.6M  tri 1.2M`
- */
-export function formatProfileLines(stats: ProfileStats): string[] {
-  const work = (w: WorkStats) => `${w.averageMs.toFixed(1)} ms (max ${w.worstMs.toFixed(1)})`;
-  const cpuParts = [stats.cpu ? work(stats.cpu) : '--'];
-  if (stats.cpuBusy !== null) cpuParts.push(`${Math.round(stats.cpuBusy * 100)}%`);
-  if (stats.cpuPressure) cpuParts.push(stats.cpuPressure);
-  const est = stats.gpuEstimate;
-  const gpu =
-    stats.gpuState === 'measuring' ? (stats.gpu ? work(stats.gpu) : '--')
-    : stats.gpuState === 'estimating' ? (est ? `est ${est.lowMs.toFixed(1)}-${est.highMs.toFixed(1)} ms` : 'est --')
-    : stats.gpuState === 'lost' ? 'lost'
-    : 'n/a';
-  const r = stats.renderer;
-  const missing = stats.gpuState === 'none' ? 'n/a' : '--';
-  const heap = stats.jsHeap ? `JS ${Math.round(stats.jsHeap.usedMB)} / ${Math.round(stats.jsHeap.limitMB)} MB` : 'JS n/a';
-  const gpuMem = r?.gpuBytes !== undefined ? `  gpu ${(r.gpuBytes / 1048576).toFixed(1)} MB` : '';
-  const mem = r ? `${heap}  geo ${r.geometries}  tex ${r.textures}${gpuMem}` : heap;
-  const draw = r ? `${count(r.calls)}  inst ${count(r.instancedCalls)} (${count(r.instances)})` : missing;
-  const geomParts = r ? [`vtx ${count(r.vertices)}`, `tri ${count(r.triangles)}`] : [missing];
-  if (r && r.lines >= 0.5) geomParts.push(`line ${count(r.lines)}`);
-  if (r && r.points >= 0.5) geomParts.push(`pt ${count(r.points)}`);
-  // 여러 줄 글은 둘째 줄부터 이름 폭만큼 들여 적는다 (예: 구체 들판의 그린 수 표)
-  const notes = (stats.notes ?? []).flatMap(([label, text]) => text.split('\n').map((line, i) => `${(i === 0 ? label : '').padEnd(4)} ${line}`));
-  const split = stats.cpuSplit;
-  const metered = split?.metered ?? true;
-  const waitLine = !split
-    ? []
-    : metered
-      ? [`WAIT ${work(split.wait)}  upd ${split.update.averageMs.toFixed(1)}  send ${split.send.averageMs.toFixed(1)}  gl ${split.gl.averageMs.toFixed(1)}`]
-      : [`SPLIT upd ${work(split.update)}  send ${work(split.send)}`];
-  const sectionLines = (stats.sections ?? []).map(
-    (s) => `  ${s.name.padEnd(8)} ${work(s.total)}${metered ? `  gl ${s.gl.averageMs.toFixed(1)}  wait ${s.wait.averageMs.toFixed(1)}` : ''}${s.on ? '' : '  off'}`,
-  );
-  return [`CPU  ${cpuParts.join('  ')}`, ...waitLine, ...sectionLines, ...formatHitchLines(stats.hitches), `GPU  ${gpu}`, `MEM  ${mem}`, `DRAW ${draw}`, `GEOM ${geomParts.join('  ')}`, ...notes];
-}
-
 /** WebGPU 렌더러가 이 프레임에 센 그리기 세기. 인스턴싱·정점 수는 three.js가 세지 않아 0이다 */
 function webgpuTotals(renderer: WebGpuProfiledRenderer): DrawTotals {
   const r = renderer.info.render;
   return { calls: r.drawCalls, instancedCalls: 0, instances: 0, vertices: 0, triangles: r.triangles, lines: r.lines, points: r.points };
 }
+
+const canvasOf = (renderer: ProfiledRenderer): CanvasSize | null => {
+  const canvas = isGpuLayer(renderer) ? renderer.canvas : renderer.domElement;
+  return canvas ? { width: canvas.width, height: canvas.height } : null;
+};

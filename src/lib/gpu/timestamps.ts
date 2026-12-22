@@ -10,17 +10,29 @@ export type GpuTimingState = 'measuring' | 'unsupported' | 'lost';
 
 /** 풀린 타임스탬프(나노초, 패스마다 시작·끝 한 쌍)에서 패스 시간을 더한다. 끝이 시작보다 앞인 쌍(재지 못한 패스)은 뺀다 */
 export function sumPassNanoseconds(values: BigUint64Array, pairs: number): number {
-  let total = 0n;
-  for (let i = 0; i < pairs; i++) {
-    const begin = values[i * 2];
-    const end = values[i * 2 + 1];
-    if (end > begin) total += end - begin;
-  }
-  return Number(total);
+  let total = 0;
+  for (let i = 0; i < pairs; i++) total += passNanoseconds(values, i);
+  return total;
 }
+
+/** `index`번째 패스의 시간(나노초). 재지 못했으면 0 */
+export function passNanoseconds(values: BigUint64Array, index: number): number {
+  const begin = values[index * 2];
+  const end = values[index * 2 + 1];
+  return end > begin ? Number(end - begin) : 0;
+}
+
+/**
+ * 한 프레임의 GPU 시간을 받는다: 모든 패스의 합(ms)과, 패스 이름·시간(ms, 그린 차례).
+ * 두 배열은 다음 프레임에 다시 쓰므로 담아 두지 않는다. 같은 이름의 패스가 여럿일 수 있다.
+ */
+export type GpuTimeListener = (ms: number, passNames: readonly string[], passMs: readonly number[]) => void;
 
 interface Readback {
   readonly buffer: GPUBuffer;
+  /** 이 버퍼에 담긴 프레임의 패스 이름과 시간 (프레임마다 다시 쓴다) */
+  readonly names: string[];
+  readonly times: number[];
   busy: boolean;
 }
 
@@ -34,7 +46,7 @@ export class GpuTimestamps {
   private querySet: GPUQuerySet | null = null;
   private resolveBuffer: GPUBuffer | null = null;
   private readonly readbacks: Readback[] = [];
-  private listener: ((ms: number) => void) | null = null;
+  private listener: GpuTimeListener | null = null;
   private lost = false;
   /** 이번 프레임에 쓰는 읽기 버퍼 (재지 않는 프레임이면 `null`) */
   private current: Readback | null = null;
@@ -51,7 +63,7 @@ export class GpuTimestamps {
   }
 
   /** 재기를 켠다 (`null`이면 끈다). 켤 수 있으면 `true` */
-  setListener(listener: ((ms: number) => void) | null): boolean {
+  setListener(listener: GpuTimeListener | null): boolean {
     this.listener = listener;
     return this.supported && !this.lost;
   }
@@ -66,13 +78,15 @@ export class GpuTimestamps {
     const free = this.readbacks.find((r) => !r.busy) ?? this.makeReadback();
     if (!free) return;
     free.busy = true;
+    free.names.length = 0;
     this.current = free;
   }
 
-  /** 렌더 패스 하나의 타임스탬프 자리. 재지 않으면 `undefined` */
-  passWrites(): GPURenderPassTimestampWrites | undefined {
+  /** 렌더 패스 하나의 타임스탬프 자리. 재지 않으면 `undefined`. `name`은 패스별 시간의 이름 */
+  passWrites(name = ''): GPURenderPassTimestampWrites | undefined {
     if (!this.current || this.passes >= MAX_TIMED_PASSES) return undefined;
     const index = this.passes++;
+    this.current.names.push(name || `pass ${index + 1}`);
     return { querySet: this.ensureQuerySet(), beginningOfPassWriteIndex: index * 2, endOfPassWriteIndex: index * 2 + 1 };
   }
 
@@ -102,7 +116,10 @@ export class GpuTimestamps {
         const values = new BigUint64Array(current.buffer.getMappedRange(0, pairs * 16).slice(0));
         current.buffer.unmap();
         const ns = sumPassNanoseconds(values, pairs);
-        if (ns > 0) this.listener?.(ns / 1e6);
+        if (ns <= 0) return;
+        current.times.length = 0;
+        for (let i = 0; i < pairs; i++) current.times.push(passNanoseconds(values, i) / 1e6);
+        this.listener?.(ns / 1e6, current.names, current.times);
       })
       .catch(() => {
         // 장치를 잃으면 열기가 실패한다
@@ -144,6 +161,8 @@ export class GpuTimestamps {
     const readback = {
       buffer: this.device.createBuffer({ size: MAX_TIMED_PASSES * 16, usage: BufferUsage.MAP_READ | BufferUsage.COPY_DST, label: 'gpu timestamps read' }),
       busy: false,
+      names: [],
+      times: [],
     };
     this.readbacks.push(readback);
     return readback;
