@@ -27,7 +27,7 @@ export class GpuFrame {
   /** 패스를 연다. 앞 패스가 열려 있으면 닫는다 */
   beginRenderPass(desc: GPURenderPassDescriptor): GpuRenderPass {
     this.open?.end();
-    const timestampWrites = this.host.timestamps.passWrites();
+    const timestampWrites = this.host.timestamps.passWrites(desc.label);
     const encoder = this.encoder.beginRenderPass(timestampWrites ? { ...desc, timestampWrites } : desc);
     this.host.stats.passes++;
     this.open = new GpuRenderPass(encoder, this.host.stats);

@@ -42,6 +42,7 @@ export class LayeredDepthPass implements RenderPass {
     void this.target;
     this.views.forEach((view, layer) => {
       const pass = context.frame.beginRenderPass({
+        label: 'sky occlusion',
         colorAttachments: [],
         depthStencilAttachment: { view: this.texture.layerView(layer), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
       });
