@@ -33,6 +33,7 @@ import type { FeatureFrame, FeaturePrepare, RenderFeature, ScenePassInputs, View
 import { RenderQueue } from './renderQueue';
 import { ScenePass, type SceneDrawer, type SceneTarget } from './scenePass';
 import { assembleShader, type ShaderFlavor } from './shaderAssembly';
+import type { StaticBatches } from './batching/staticBatches';
 import type { ShaderLibrary } from './shaderLibrary';
 
 /** 패스 묶음(그룹 1)에 꽂는 것 */
@@ -167,6 +168,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
   private frameNumber = 0;
   /** 이번 프레임의 바꿔 그리기 (편집기 렌더 모드, `DrawOverride`) */
   private override: DrawOverride | null = null;
+  /** 이번 프레임 정적 묶음 (없으면 묶지 않음) */
+  private batches: StaticBatches | null = null;
   private stats = { draws: 0, culled: 0, pending: 0, failed: 0 };
 
   constructor(
@@ -205,6 +208,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     lights: SceneLights | null = null,
     tone: ToneMapping = DEFAULT_TONE,
     override: DrawOverride | null = null,
+    /** 정적 묶음과 묶을 장면 (docs/lib/render/batching.md). 바꿔 그리기가 켜진 동안은 `null`로 넘긴다 */
+    batching: { readonly batches: StaticBatches; readonly scenes: readonly Scene[] } | null = null,
   ): RenderStats {
     if (this.gpu.isLost) return { draws: 0, culled: 0, pending: 0, failed: 0 };
     this.gpu.resizeToDisplay();
@@ -213,6 +218,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     this.materials.beginFrame(this.frameNumber);
     this.stats = { draws: 0, culled: 0, pending: 0, failed: 0 };
     this.override = override;
+    this.batches = batching?.batches ?? null;
+    if (batching) this.timer.time('batch', () => batching.batches.update(batching.scenes));
     const frameLights = lights ?? SceneLights.fromEnvironment(view.environment, this.ownLights);
     this.timer.time('prep', () => {
       const camera = this.camera.setFromView(view.camera).update(this.gpu.aspect);
@@ -261,6 +268,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
         scene.updateWorld();
         scene.traverseVisible((node) => this.collect(node));
       }
+      // 묶인 구성원은 위에서 건너뛰었다: 그 대신 묶음 메시를 그린다
+      this.batches?.forEachMesh((mesh) => this.collect(mesh));
       if (this.objectCount > 0) this.objectBuffer.write(this.objectData.subarray(0, this.objectCount * OBJECT_FLOATS));
       if (this.boneCount > 0) this.boneBuffer.write(this.boneData.subarray(0, this.boneCount * 16));
       this.queue.sort(this.camera.near, this.camera.far);
@@ -489,12 +498,16 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     } else {
       return;
     }
-    if (bounds && !this.visible(bounds, node, this.frustum)) this.stats.culled++;
-    else this.push(this.queue, node, geometry, material, set, 'color', null);
+    // 묶음 구성원은 메인 카메라·그림자 보기에서 묶음이 대신 그린다. 노드를 골라 그리는 보기(`only`, 제목 가림)는 구성원을 그대로 그린다
+    const batched = this.batches?.covers(node) === true;
+    if (!batched) {
+      if (bounds && !this.visible(bounds, node, this.frustum)) this.stats.culled++;
+      else this.push(this.queue, node, geometry, material, set, 'color', null);
+    }
     for (const view of this.views.values()) {
       if (!view.requested) continue;
       const only = view.desc.only;
-      if (only ? !only.has(node) : !castShadow) continue;
+      if (only ? !only.has(node) : batched || !castShadow) continue;
       if (bounds && !this.visible(bounds, node, view.frustum)) continue;
       if (this.push(view.queue, node, geometry, material, set, 'depth', view)) view.draws++;
     }

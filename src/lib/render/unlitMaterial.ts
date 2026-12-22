@@ -12,6 +12,7 @@ export const UNLIT_MATERIAL: MaterialType = {
   ],
   vertex: ['position'],
   optionalVertex: ['color'],
+  batch: true,
   state: (material) => {
     const opacity = material.get('opacity');
     return typeof opacity === 'number' && opacity < 1 ? { bucket: 'transparent', blend: 'alpha', depthWrite: false } : {};

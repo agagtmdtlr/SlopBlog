@@ -44,6 +44,9 @@ const READERS: readonly { semantic: VertexSemantic; fn: string; type: string; fa
   { semantic: 'color', fn: 'vertexColor', type: 'vec4f', fallback: 'vec4f(1.0)' },
   { semantic: 'instanceTag', fn: 'instanceTag', type: 'vec2f', fallback: 'vec2f(0.0)' },
   { semantic: 'instanceData1', fn: 'instanceData1', type: 'vec4f', fallback: 'vec4f(0.0)' },
+  // 물체 자체 좌표 × 크기와 자체 법선 (공용 PBR 무늬·해짐). 정적 묶음은 구운 값을 준다 (docs/lib/render/batching.md)
+  { semantic: 'localPosition', fn: 'vertexLocalPosition', type: 'vec3f', fallback: '' },
+  { semantic: 'localNormal', fn: 'vertexLocalNormal', type: 'vec3f', fallback: 'vertexNormal(v)' },
 ];
 
 /** 쓸 형으로 넓힌다 (색 vec3 → vec4) */
@@ -303,7 +306,13 @@ export function assembleShader(variant: ShaderVariant): string {
   );
   for (const reader of READERS) {
     const format = attributes.get(reader.semantic);
-    const body = format ? widen(`v.${reader.semantic}`, WGSL_OF_FORMAT[format], reader.type) : reader.fallback;
+    // 자리 없는 흐름(화면 한 장 그리기)은 물체 좌표를 0으로
+    const position = attributes.get('position');
+    const fallback =
+      reader.semantic !== 'localPosition' ? reader.fallback
+      : position && ['vec3f', 'vec4f'].includes(WGSL_OF_FORMAT[position]) ? `${widen('v.position', WGSL_OF_FORMAT[position], 'vec3f')} * length(object.world[0].xyz)`
+      : 'vec3f(0.0)';
+    const body = format ? widen(`v.${reader.semantic}`, WGSL_OF_FORMAT[format], reader.type) : fallback;
     out.push(`fn ${reader.fn}(v: VertexIn) -> ${reader.type} {\n  return ${body};\n}`);
   }
   out.push(SHADOW_HELPERS, SKY_OCCLUSION_HELPERS, PANEL_SHADOW_HELPERS);
