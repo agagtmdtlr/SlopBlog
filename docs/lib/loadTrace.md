@@ -1,5 +1,7 @@
 # 로딩·초기화 계측 (lib/profiler/loadTrace)
 
+<!-- 색인: 로딩·초기화 계측 | `lib/profiler/loadTrace.ts`, 단계별 시간·힙·자원, `?profile`의 LOAD 줄, 트레이스 `load` 줄 -->
+
 페이지를 열고 첫 화면이 걷힐 때까지의 단계별 시간과 메모리를 재는 `src/lib/profiler/loadTrace.ts`의 구조와 읽는 법. 프레임 단위 계측([profiler.md](../lib/profiler.md))은 첫 프레임 뒤부터라 로딩 병목을 못 본다.
 
 - **기준:** main (2026-12-15), 사용자 요청 "로딩 초기화 병목이 심하니 단계별로 처리되는 시간과 메모리도 측정"

@@ -1,5 +1,7 @@
 # 제목 카드 (lib/titleCard)
 
+<!-- 색인: 제목 카드 | `lib/titleCard/`, 스크린 패스 `titleCard`, 장면 위 큰 제목·손글씨 부제, 글꼴 리소스 -->
+
 장면 위에 로파이 영상 표지처럼 큰 제목과 손글씨 부제를 얹는 그림(`src/lib/titleCard/`)과 그것을 합성하는 스크린 패스 모듈 `titleCard`를 다룬다.
 
 - **기준:** main `9dd23af` (2026-12-14)

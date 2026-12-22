@@ -1,5 +1,7 @@
 # 홀로그래피 천
 
+<!-- 색인: 홀로그래피 천 | `content/holo/`, `?content=holo`, 구기기·펴기, 천 시뮬레이션 `CrumpleCloth`, `holo.cloth` -->
+
 바닥에 깔린 무지개빛 호일 천의 일부를 가까이 보고, 마우스로 끌어 구기고 펴는 씬 `holo`(`src/content/holo/`, `?content=holo`)를 다룬다.
 
 - **기준:** main `d3185e4` (2026-12-22)

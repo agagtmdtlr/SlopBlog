@@ -27,8 +27,7 @@ description: 새 콘텐츠(씬·놀이)를 src/content/<id>/에 만들어 등록
 | `src/content/<id>/tuning.ts`·`tuning.json` | 보이는 값 페이지와 `look` 목록. `tuning.json`은 `{}`로 시작 |
 | `src/content/<id>/*.test.ts` | 상태 테스트와 `expect(TUNING.problems).toEqual([])` |
 | `src/content/index.ts` | `CONTENT_LOADERS`에 한 줄 |
-| `docs/content/<id>.md` | 짧게: 놀이, 고칠 곳, 함정 (`docs/README.md "문서 관리"`) |
-| `docs/README.md` | 콘텐츠 표에 한 줄 (덧붙이기만, `docs/rules.md "병렬 작업"`) |
+| `docs/content/<id>.md` | 제목 아래 색인 줄 `<!-- 색인: 이름 | 키워드 -->`, 그 아래 짧게: 놀이, 고칠 곳, 함정 (`docs/README.md "문서 관리"`). README 표는 고치지 않는다 |
 | `docs/overview.md` | "폴더 지도"의 `src/content/` 칸과 "테스트" 표의 프로젝트 이름 |
 
 메인 페이지에 놓을 때만 `src/content/home/contents.json`에 자기 항목을 더한다 (`added`·`updated`).

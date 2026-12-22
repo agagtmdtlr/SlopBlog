@@ -35,8 +35,9 @@ npm run task:pr -- --no-wait     PR을 열고(또는 push하고) 바로 끝낸�
 
 1. PR 머리를 받고 `npm ci` (prepare가 리소스 목록·`launch.json` 병합 드라이버와 훅을 건다).
 2. 시도마다: `origin/main`을 받아 그 위에 PR 머리를 `--no-ff`로 합친다 (메시지 `Merge branch '<브랜치>'`, M2와 같은 꼴). 부딪히면 PR에 파일 목록을 댓글로 남기고 실패.
-3. 그 병합 커밋으로 `assets:check` → `npm test` → `npm run build`.
-4. 병합할 PR(이 저장소의 `feature|fix|docs|claude/` 브랜치, 초안 아님)이면: PR 머리가 그대로인지 보고 `git push origin HEAD:refs/heads/main` (강제 아님). 그사이 다른 PR이 main을 움직였으면 push가 거절되어 2부터 다시 한다 (최대 3번). 그 밖의 PR은 검사만.
-5. 병합했으면 원격 브랜치를 지우고 `gh workflow run deploy.yml --ref main`으로 배포를 부른다 (워크플로 토큰의 push는 push 이벤트를 만들지 않는다).
+3. 합친 문서들의 색인 줄로 `docs/README.md` 표를 만들어(`npm run doc:index`) 바뀌었으면 그 병합 커밋에 담고, 24KB를 넘은 문서를 경고로 알린다(`npm run doc:size`, 막지 않는다).
+4. 그 병합 커밋으로 `assets:check` → `npm test` → `npm run build`.
+5. 병합할 PR(이 저장소의 `feature|fix|docs|claude/` 브랜치, 초안 아님)이면: PR 머리가 그대로인지 보고 `git push origin HEAD:refs/heads/main` (강제 아님). 그사이 다른 PR이 main을 움직였으면 push가 거절되어 2부터 다시 한다 (최대 3번). 그 밖의 PR은 검사만.
+6. 병합했으면 원격 브랜치를 지우고 `gh workflow run deploy.yml --ref main`으로 배포를 부른다 (워크플로 토큰의 push는 push 이벤트를 만들지 않는다).
 
 문서 덧붙이기·`contents.json` 충돌은 병합 드라이버가 풀고(M29), 그 밖의 충돌은 세션이 `task:sync`로 풀어 다시 친다. 검사한 병합 커밋을 그대로 main에 올리고 push가 main이 안 움직였을 때만 되므로, 따로 통과한 PR 둘이 함께 들어가 깨지는 일이 없다. GitHub 병합 대기열은 개인 계정 저장소에서 쓸 수 없어 이렇게 한다. push된 커밋이 PR 머리를 담고 있어 GitHub가 PR을 병합됨으로 닫는다.

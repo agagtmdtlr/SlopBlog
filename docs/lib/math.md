@@ -1,5 +1,7 @@
 # 수학 (lib/math)
 
+<!-- 색인: 수학 | `lib/math/`, `Vec3`·`Quat`·`Mat4` 튜플, `Matrix4`·`Euler`·`Color`·`Box3`·`Ray`·`Frustum`, 깊이 범위 -->
+
 벡터·사원수·행렬 튜플 도우미와, 포팅 단계 2([plans/webgpuPort.md](../plans/webgpuPort.md))에서 three.js 수학 대신 쓰려고 넓힌 클래스들. 시뮬레이션·지오메트리·render 층이 함께 쓴다.
 
 - **기준:** main `3ee2aaa` + 단계 2 (2026-12-21)

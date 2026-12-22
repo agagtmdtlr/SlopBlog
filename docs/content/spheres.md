@@ -1,5 +1,7 @@
 # 구체 들판
 
+<!-- 색인: 구체 들판 | `content/spheres/`, 인스턴싱, 임포스터 구, 디버그 패널 -->
+
 수십만 개의 구와 도형 사이를 날아다니는 씬 `spheres`(`src/content/spheres/`, `?content=spheres`)를 다룬다. 같은 배치를 무지개빛 크롬으로 그리던 파생 씬 `holo`는 2026-12-22 천 씬으로 떼어 냈다 ([holo.md](holo.md)).
 
 - **기준:** main `e391414` (2026-12-11)

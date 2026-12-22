@@ -1,10 +1,12 @@
 // 문서 한 절만 읽기 (docs/README.md의 "문서 관리"). 큰 문서를 통째로 읽지 않고 목차 → 필요한 절만 꺼낸다.
 //   npm run doc -- <문서>            절 목차: 줄 번호, 제목, 크기
 //   npm run doc -- <문서> "<절>"     그 절만 (제목부터 같은 높이 이하의 다음 제목 전까지)
+//   npm run doc -- --find <말…>      문서 색인에서 그 말이 모두 든 행만 (색인을 통째로 읽지 않는다)
 // <문서>는 저장소 기준(`docs/tools/editor.md`)이나 docs 기준(`tools/editor.md`) 경로. 나눈 문서(<기능>/<주제>.md)도 함께 찾는다.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { entries, findEntries } from './index.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -62,9 +64,16 @@ export function section(text, name) {
 }
 
 function main(args) {
+  if (args[0] === '--find') {
+    const words = args.slice(1).flatMap((arg) => arg.split(/\s+/)).filter(Boolean);
+    const found = words.length > 0 ? findEntries(entries(), words) : [];
+    for (const { path, section, name, text } of found) console.log(`docs/${path}  ${section === '전체' ? '' : `${name}: `}${text}`);
+    if (found.length === 0) console.log(words.length > 0 ? `색인에 "${words.join(' ')}"이 든 문서가 없다. 다른 말로 찾거나 docs/README.md를 본다` : 'npm run doc -- --find <말…>');
+    return found.length > 0 ? 0 : 1;
+  }
   const [name, wanted] = args;
   if (!name) {
-    console.log('npm run doc -- <문서> ["<절>"]   (예: npm run doc -- tools/editor.md "튜닝")');
+    console.log('npm run doc -- <문서> ["<절>"]   (예: npm run doc -- tools/editor.md "튜닝"), 문서 찾기: npm run doc -- --find <말…>');
     return 1;
   }
   const file = resolveDoc(name);

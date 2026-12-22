@@ -1,5 +1,7 @@
 # 재질 격자 (`?content=materials`)
 
+<!-- 색인: 재질 격자 | `content/materials/`, `?content=materials`, 반투명·네온·CRT·툰 재질 아홉 가지 3×3, 뒷배경 흐림, 프레넬 림, 둘레 빛 -->
+
 한 캐릭터 모양(구·둥근 큐브 몸 + 눈 둘)에 입힌 스타일 재질 아홉 가지를 3 × 3으로 나란히 보는 고정 카메라 씬이다 (2026-12-16 사용자 요청). 카메라 조작은 없고, 젤리만 눌러 볼 수 있다. 검토와 용어집은 [plans/materialStyles.md](../plans/materialStyles.md).
 
 - **기준:** main `8eeaa6d` 이후 (2026-12-16)

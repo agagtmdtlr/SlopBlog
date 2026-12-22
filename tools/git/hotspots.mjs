@@ -9,8 +9,13 @@ import { isEditorValueFile } from '../tuning/save.mjs';
 /** 핫스팟. appendOnly면 있던 줄을 고치거나 지우지 않고 덧붙이기만 한다 (문서 병합 드라이버가 덧붙이기끼리는 둘 다 살린다) */
 export const HOTSPOTS = [
   {
-    name: '문서 색인·홈 문서',
-    match: (file) => /^docs\/(README|overview|rules)\.md$/.test(file) || /^docs\/content\/home(\.md$|\/)/.test(file),
+    name: '문서 색인',
+    match: (file) => file === 'docs/README.md',
+    rule: '표는 병합할 때 자동으로 만든다. 표를 고치지 말고 그 기능 문서의 색인 줄(<!-- 색인: … -->)을 고친다',
+  },
+  {
+    name: '개요·규칙·홈 문서',
+    match: (file) => /^docs\/(overview|rules)\.md$/.test(file) || /^docs\/content\/home(\.md$|\/)/.test(file),
     appendOnly: true,
     rule: '줄을 덧붙이기만 한다. 있던 줄을 고치거나 지우면 다른 세션과 부딪힌다',
   },

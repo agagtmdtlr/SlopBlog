@@ -1,5 +1,7 @@
 # 규칙
 
+<!-- 색인: 지켜야 할 규칙: 컨셉, 구조, 플레이 기록, WebGPU, 공용 셰이더, 캐릭터, 리소스, 병렬 작업, 문서, 완료 조건 -->
+
 사용자가 정했거나 확인한 규칙과, 코드·테스트가 강제하는 규칙을 한 장에 모은다. 구조와 절차 같은 사실은 [README.md](README.md) 색인의 기능 문서에 있다.
 
 - **기준:** main `e391414` (2026-12-11)
@@ -104,7 +106,8 @@
 
 - **워크트리는 도구로만 만들고 지운다.** 만들기 `npm run task:start`, 버리기 `npm run task:drop`, 반영 뒤 정리는 반영 명령이 한다. 손으로 하는 `git worktree add`·`move`·`remove`와 `-wt` 폴더를 통째로 지우는 명령은 가드가 막는다 (`tools/git/guardTool.mjs`). 손으로 하면 `node_modules` 연결·작업 목록·리소스 자리가 어긋나고, 지울 때 원래 폴더의 패키지가 지워질 수 있다.
 - **핫스팟은 실제 충돌 기록으로 정한다** (`tools/git/hotspots.mjs`). 금지하지 않고 쓰는 법을 정한다. check가 핫스팟을 고친 브랜치와 같은 곳을 고치는 진행 중 작업을 알린다.
-  - 문서 색인·홈 문서(`docs/README.md`·`overview.md`·`rules.md`, `docs/content/home*`): 줄을 **덧붙이기만** 한다. 같은 자리 덧붙이기끼리는 문서 병합 드라이버가 둘 다 살린다. 있던 줄을 고쳐야 하면 고치되 부딪힐 수 있음을 안다.
+  - 문서 색인(`docs/README.md`): 표를 고치지 않는다. 그 기능 문서의 색인 줄(`<!-- 색인: … -->`)을 고치면 병합할 때 CI가 표를 만든다 ([dev/reading.md](dev/reading.md) "색인").
+  - 개요·규칙·홈 문서(`docs/overview.md`·`rules.md`, `docs/content/home*`): 줄을 **덧붙이기만** 한다. 같은 자리 덧붙이기끼리는 문서 병합 드라이버가 둘 다 살린다. 있던 줄을 고쳐야 하면 고치되 부딪힐 수 있음을 안다.
   - 콘텐츠 목록 `src/content/home/contents.json`: 자기 콘텐츠 항목만 고친다. 콘텐츠별 병합 드라이버가 합치고 `updated`는 늦은 시각을 쓴다.
   - 휴대 게임기 `src/content/home/handheld/`: 작게 나눠 끝나는 대로 반영한다.
   - 값 파일(`tuning.json`·`layout.json`·`terrain.json`): 사용자가 편집기로 고쳐 바로 반영하는 파일이다. 세션은 새 칸을 더할 때만 고친다.
