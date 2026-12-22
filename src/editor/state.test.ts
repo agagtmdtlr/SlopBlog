@@ -3,6 +3,7 @@ import {
   autoStep,
   clampHierarchyWidth,
   clampPanelWidth,
+  clampSplitRatio,
   COLLAPSED_PANEL_WIDTH,
   contentIdOf,
   displayColor,
@@ -63,6 +64,7 @@ describe('편집기 주소 상태', () => {
   it('오브젝트 모드와 고른 오브젝트를 주소에 남긴다', () => {
     expect(readEditorState('?edit&mode=objects&object=magazine')).toEqual({ open: true, shader: null, mode: 'objects', object: 'magazine' });
     expect(readEditorState('?edit&mode=other')).toEqual({ open: true, shader: null });
+    expect(readEditorState('?edit&mode=split&object=magazine')).toEqual({ open: true, shader: null, mode: 'split', object: 'magazine' });
     expect(readEditorState('?content=planet&edit&mode=sculpt')).toEqual({ open: true, shader: null, mode: 'sculpt' });
     const base = 'http://localhost:5173/';
     const url = writeEditorState(base, { open: true, shader: 'post', mode: 'objects', object: 'magazine' });
@@ -124,6 +126,13 @@ describe('패널 값', () => {
     expect(editorWidths(open(360), open(220), 1600)).toEqual({ left: 220, right: 360 });
     expect(editorWidths(open(960), open(220), 1600)).toEqual({ left: 220, right: 740 });
     expect(editorWidths(open(360), open(220), 700)).toEqual({ left: 220, right: 280 });
+  });
+
+  it('함께 탭의 위 칸은 처음 40%이고 20~80% 안에 있다', () => {
+    expect(clampSplitRatio(Number.NaN)).toBe(0.4);
+    expect(clampSplitRatio(0.55)).toBe(0.55);
+    expect(clampSplitRatio(-1)).toBe(0.2);
+    expect(clampSplitRatio(0.95)).toBe(0.8);
   });
 
   it('접은 창은 좁은 띠만큼만 자리를 쓴다', () => {

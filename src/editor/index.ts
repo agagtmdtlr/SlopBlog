@@ -153,7 +153,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
 
   const updateUrl = () => {
     const state: EditorUrlState = { open: panel !== null, shader: panel?.page ?? null };
-    if (panel?.mode === 'objects' || panel?.mode === 'sculpt') state.mode = panel.mode;
+    if (panel?.mode === 'objects' || panel?.mode === 'split' || panel?.mode === 'sculpt') state.mode = panel.mode;
     if (panel?.object) state.object = panel.object;
     state.view = view;
     if (panel && panel.render !== 'lit') state.render = panel.render;
@@ -237,6 +237,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     // 오브젝트 모드: 콘텐츠가 올린 편집 장면 (메인 페이지는 보기를 바꾸면 내려가고 다시 올라온다)
     panel.attachScene(contentId ? (findEditScene(contentId) ?? null) : null, initial.object ?? null);
     if (initial.mode) panel.setMode(initial.mode);
+    else panel.restoreMode();
     if (initial.render) panel.setRenderMode(initial.render);
     stopScenes = onEditScenesChanged(() => {
       if (panel && contentId) panel.attachScene(findEditScene(contentId) ?? null);

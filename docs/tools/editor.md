@@ -10,7 +10,7 @@
 | 이 문서 | "실행하기", "편집기 쓰는 법", "씬 바꾸기", "소리", 구조·파일, 함정 |
 | [editor/sceneList.md](editor/sceneList.md) | 시작 화면(씬 목록): 여는 길, 이어서 편집, 반영 대기 표시 |
 | [editor/renderModes.md](editor/renderModes.md) | "렌더 모드"(실제·광원·와이어·노멀) |
-| [editor/decisions.md](editor/decisions.md) | "결정" D1~D17·C1~C9 |
+| [editor/decisions.md](editor/decisions.md) | "결정" D1~D18·C1~C9 |
 | [editor/panel.md](editor/panel.md) | "패널 배치"(위 한 줄, 바닥 한 줄, ⋯ 서랍, 패널 접기), "보기 막대", "편의 기능" |
 | [editor/tuning.md](editor/tuning.md) | "튜닝"(값 종류, 페이지, 값 객체), 콘텐츠가 값을 읽는 방식, 콘텐츠별 페이지, 저장 경로, 옮기는 절차 |
 | [editor/publish.md](editor/publish.md) | "반영", 최신 받기, 값 단위 병합, 같은 값 고르기 |
@@ -36,7 +36,7 @@ npm run edit -- meadow --topic meadow-grass  # 원래 폴더: feature/meadow-gra
 npm run edit -- meadow                       # 작업 워크트리 안: 미리 보기 자리(25180)를 받아 그 서버로
 ```
 
-- `tools/dev/edit.mjs`. 콘텐츠 이름은 `contents.json`의 `open.content`, `home`, 목록에 아직 없는 등록 콘텐츠(`planet` 등). `--mode objects|sculpt`로 처음 탭을 고른다 (작은 행성 지형 탭은 `npm run sculpt`). 이름을 안 주면 씬 목록이다 ([editor/sceneList.md](editor/sceneList.md)).
+- `tools/dev/edit.mjs`. 콘텐츠 이름은 `contents.json`의 `open.content`, `home`, 목록에 아직 없는 등록 콘텐츠(`planet` 등). `--mode objects|split|sculpt`로 처음 탭을 고른다 (작은 행성 지형 탭은 `npm run sculpt`). 이름을 안 주면 씬 목록이다 ([editor/sceneList.md](editor/sceneList.md)).
 - 서버가 이미 떠 있으면 주소만 연다. 주소창 없는 전용 창으로 열고 `--tab`이면 평소 브라우저로 연다 ([environments.md](../dev/environments.md) "전용 창"). `--no-open`은 주소만 찍는다. 원래 폴더면 main을 origin/main으로 빨리 감고, 작업 워크트리면 최신 main을 받는다. 미리 보기 자리를 다른 브랜치가 쓰면 알리고 멈춘다. 이 명령이 띄운 서버는 Ctrl+C로 끄고 자리도 돌려준다.
 - 손으로 열 때는 작업 워크트리에서 `npm run task:preview` 뒤 앱은 `preview_start {name: "preview"}`, 그 주소에 아래를 붙인다.
 
@@ -46,12 +46,12 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 메인 페이지 (게임기 보기) | `/?edit` |
 
 - 콘텐츠 위쪽 가운데의 설정 버튼(⚙), `&edit`, `` ` `` 키(숫자 1 왼쪽)로 열고 닫는다 (D3). 메인 페이지의 ⚙는 게임기 보기가 떠 있을 때만, 튜닝이 없는 콘텐츠에서는 숨는다. 편집 중에는 보기 막대 끝에 붙는다. ⚙는 그림만 있다 (글자를 줄이는 컨셉의 예외).
-- 주소 상태 `&shader=<페이지 id>`, `&mode=objects`, `&object=<id>`, `&view=abstract`는 저절로 붙어 다시 불러와도 그 자리로 열린다.
+- 주소 상태 `&shader=<페이지 id>`, `&mode=objects`·`split`(함께 탭), `&object=<id>`, `&view=abstract`는 저절로 붙어 다시 불러와도 그 자리로 열린다.
 - 편집기 입구는 콘텐츠를 연 뒤, 패널(`panel.ts`와 lil-gui)은 처음 열 때 내려받는다.
 
 ## 편집기 쓰는 법
 
-1. 가운데 씬 화면은 콘텐츠가 그대로 돌고 조작된다. 그 위쪽의 보기 막대에서 화면을 **그래픽스**(실제 화면)와 **추상화**(단색·외곽선, [abstractView.md](abstractView.md))로 바꾸고, 패널 탭으로 **셰이더**와 **오브젝트**([editor/objects.md](editor/objects.md), 왼쪽에 하이라키 창이 나온다), 땅이 있는 콘텐츠면 **지형**([editor/sculpt.md](editor/sculpt.md))을 오간다. 줄 배치·⋯ 서랍·패널 접기는 [editor/panel.md](editor/panel.md).
+1. 가운데 씬 화면은 콘텐츠가 그대로 돌고 조작된다. 그 위쪽의 보기 막대에서 화면을 **그래픽스**(실제 화면)와 **추상화**(단색·외곽선, [abstractView.md](abstractView.md))로 바꾸고, 패널 탭으로 **셰이더**와 **오브젝트**([editor/objects.md](editor/objects.md), 왼쪽에 하이라키 창이 나온다), 땅이 있는 콘텐츠면 **지형**([editor/sculpt.md](editor/sculpt.md))을 오간다. **함께** 탭은 고른 오브젝트와 셰이더 값을 위아래로 같이 보인다. 줄 배치·⋯ 서랍·패널 접기는 [editor/panel.md](editor/panel.md).
 2. 셰이더 탭: 묶음별 페이지 목록에서 고르거나 ◀ ▶(패널에 포커스가 있으면 `[` `]`, `PageUp`·`PageDown`)로 넘긴다. 검색 칸(`/`)과 ★ 룩 값만 보기로 값을 찾는다 ([editor/panel.md](editor/panel.md)). 쓰이지 않는 페이지는 `(꺼짐)`. 경계를 끌어 패널 폭을 바꾼다 (이 브라우저에 기억).
 3. `live` 값은 끄는 동안, `rebuild`·`reload`는 손을 뗄 때 들어간다. 저장된 값과 다르면 `•`. 값마다 ↺(저장된 값)·⌂(기본값), ⋯ 서랍에 **되돌리기**(모든 페이지)·**기본값**(이 페이지).
 4. **저장은 저장 단추(Ctrl+S)로만 한다** (D16). 셰이더·재질(`tuning.json`), 자리·카메라(`layout.json`·씬 파일), 지형(`terrain.json`)을 한 번에 쓴다. 단추는 저장 안 한 값이 있어야 켜지고 그 수를 보인다. 저장 안 한 값을 둔 채 씬을 바꾸면 묻고, 창을 닫으면 브라우저가 한 번 묻는다. **main에 반영**은 남은 값을 먼저 저장한다. 다시 불러오지 않는다 (편집기가 쓴 지 2초 안의 변경은 HMR을 건너뛴다). `reload` 값을 바꿨으면 **다시 불러오기**가 나온다. 저장 폴더는 ⋯ 서랍에 보인다.
