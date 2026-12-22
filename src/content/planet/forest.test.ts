@@ -51,8 +51,9 @@ describe('저절로 자라는 숲', () => {
   });
 
   it('손으로 놓은 소품 둘레는 비운다', () => {
-    const keepOut = LAYOUT.objects.map((o) => surfaceDirection(o.spot[0], o.spot[1]));
     const r = rules();
+    // 놓인 소품 자리에 나무가 자라던 자리 하나를 더해, 비우는 일이 늘 일어나게 한다
+    const keepOut = [...LAYOUT.objects.map((o) => surfaceDirection(o.spot[0], o.spot[1])), scatterForest(field, r, sea)[0].direction];
     const trees = scatterForest(field, r, sea, keepOut);
     for (const tree of trees) for (const k of keepOut) expect(dot(k, tree.direction)).toBeLessThanOrEqual(Math.cos(r.clear));
     expect(trees.length).toBeLessThan(scatterForest(field, r, sea).length);

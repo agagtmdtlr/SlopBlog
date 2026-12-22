@@ -202,4 +202,55 @@ fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) 
 }`,
 });
 
-export const PLANET_TYPES: readonly MaterialType[] = [GROUND_MATERIAL, SEA_MATERIAL];
+/**
+ * 배가 남긴 물결: 물에 붙은 네모(xz -1~1, -z가 배가 가던 쪽) 위에 붓으로 그은 듯한 휜 거품 줄 하나. 바다 위에 덧그린다.
+ * `instanceData`는 (나이 0~1, 난수, 0, 0)이고, 나이 들수록 옅어지고 끊긴다. 빛은 바다 거품과 같은 식이라 밤에는 함께 어두워진다
+ */
+export const RIPPLE_MATERIAL: MaterialType = {
+  name: 'planet.ripple',
+  params: [{ name: 'foam', type: 'vec3f', default: [1, 1, 1] }],
+  vertex: ['position'],
+  state: { bucket: 'transparent', blend: 'premultiplied', depthWrite: false, castShadow: false },
+  shader: /* wgsl */ `#import color, noise, tone, pbr
+struct VertexOut {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+  @location(1) spot: vec2f,
+  @location(2) data: vec2f,
+}
+
+@vertex
+fn vs(v: VertexIn) -> VertexOut {
+  let world = modelMatrix(v) * vec4f(v.position, 1.0);
+  var out: VertexOut;
+  out.clip = frame.viewProjection * world;
+  out.world = world.xyz;
+  out.spot = v.position.xz;
+  out.data = instanceData(v).xy;
+  return out;
+}
+
+@fragment
+fn fs(input: VertexOut) -> @location(0) vec4f {
+  let age = input.data.x;
+  let x = input.spot.x;
+  // 손으로 그은 듯 조금 흔든 활 모양: 가운데가 앞서고 양 끝이 뒤로 처진다
+  let shake = (fbm2(input.spot * 2.6 + input.data.y * 37.0) - 0.5) * 0.3;
+  let bow = abs(input.spot.y + 0.55 - 1.1 * x * x + shake);
+  let reach = 1.0 - smoothstep(0.55, 0.92, abs(x));
+  let thick = mix(0.3, 0.17, age) * (0.35 + 0.65 * reach);
+  let stroke = (1.0 - smoothstep(thick * 0.55, thick, bow)) * reach;
+  // 나이 들수록 줄이 끊기며 스민다
+  let gaps = smoothstep(age * 0.6 - 0.25, age * 0.6, valueNoise2(vec2f(x * 4.0 + input.data.y * 91.0, input.data.y * 13.0)));
+  let alpha = stroke * gaps * smoothstep(0.0, 0.08, age) * (1.0 - age * age);
+  let n = normalize(input.world);
+  let v = normalize(frame.cameraPosition - input.world);
+  let sun = frame.lightColor * receivedShadow(input.world, n);
+  let lit = pbrDirect(n, v, frame.lightDirection, material.foam, 0.0, 0.9, sun) + pbrAmbient(n, v, frame.up, material.foam, 0.0, 0.9, frame.skyColor, frame.groundColor);
+  // 바다(반투명 PBR)와 같은 색 내기 (docs/lib/shading/wgsl.md "색")
+  return vec4f(outputFromLinear(linearToSrgb(toneMap(lit))) * alpha, alpha);
+}
+`,
+};
+
+export const PLANET_TYPES: readonly MaterialType[] = [GROUND_MATERIAL, SEA_MATERIAL, RIPPLE_MATERIAL];

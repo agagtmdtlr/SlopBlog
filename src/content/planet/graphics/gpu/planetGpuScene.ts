@@ -12,11 +12,13 @@ import { spawnLayout, type KindDef, type Kinds, type SpawnedObject, type Spot } 
 import { BRUSH_MAP_SIZE, drawBrushStrokeMap } from '../../../../lib/shading/brushStrokeMap';
 import { installShading, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
 import { DataTexture } from '../../../../lib/texture';
+import { BoatFleet } from '../../boats';
 import { cloudBand, type Cloud } from '../../clouds';
 import { MAX_TREES, scatterForest, type Tree, type TreeKind } from '../../forest';
 import { PLANET_RADIUS } from '../../objects/terrain';
 import { KIND_SPECS, LAYOUT, type SizeShape } from '../../placement';
 import { TUNED } from '../../tuning';
+import { BoatSets } from './boatSets';
 import { PLANET_TYPES } from './planetTypes';
 
 /** 소품 한 칸의 월드 크기와 묻는 깊이 */
@@ -29,6 +31,10 @@ const SHADOW_DISTANCE = 4;
 /** 칠하는 동안 높이 그림을 다시 굽는 가장 짧은 간격, 숲을 다시 뿌리는 가장 짧은 간격 (ms) */
 const HEIGHT_BAKE_MS = 300;
 const FOREST_GROW_MS = 300;
+/** 그림자가 쓰는 해 방향이 이 각(cos)보다 벌어지면 (편집기에서 해를 옮겼을 때) 차례를 기다리지 않고 맞춘다 */
+const SUN_JUMP = Math.cos(0.03);
+/** 배가 한 번에 나아가는 가장 긴 시간 (초, 탭을 떠났다 돌아왔을 때) */
+const BOAT_STEP = 0.1;
 
 /** 지은 소품 하나: 노드와 크기 */
 interface GpuProp {
@@ -92,7 +98,12 @@ export class PlanetGpuScene {
   private trees: readonly Tree[] = [];
   private readonly cloudNode = new Node('clouds');
   private clouds: { node: Mesh; cloud: Cloud; base: number[] }[] = [];
-  private cloudShadowAt = 0;
+  private readonly fleet: BoatFleet;
+  private readonly boatSets: BoatSets;
+  private boatsAt = performance.now();
+  /** 그림자를 마지막으로 다시 그리게 한 때와 그때의 해 방향 */
+  private movedShadowAt = 0;
+  private shadowSun: Vec3 = [0, 1, 0];
   private heightsDirty = false;
   private heightsBaked = performance.now();
   private forestDirty = false;
@@ -125,6 +136,10 @@ export class PlanetGpuScene {
     this.forest = { pine: this.treeSets('pine'), roundTree: this.treeSets('roundTree') };
     const forestRoot = new Node('planet-forest');
     for (const { trunk, crown } of Object.values(this.forest)) forestRoot.add(trunk, crown);
+    this.fleet = new BoatFleet(field);
+    this.boatSets = new BoatSets((color, roughness) => this.fixed(color, roughness));
+    this.launchBoats();
+    this.scene.add(this.boatSets.node);
     this.rebuildClouds();
     this.scene.add(groundMesh, this.seaMesh, propRoot, forestRoot, this.cloudNode);
     this.growForest();
@@ -169,21 +184,33 @@ export class PlanetGpuScene {
     this.shadow.invalidate();
   }
 
+  /** 배 규칙·해수면이 바뀌었다: 처음부터 다시 띄운다 */
+  launchBoats(): void {
+    this.fleet.launch(TUNED.boats, TUNED.sea.level);
+    this.shadow.invalidate();
+  }
+
   /** 숲 규칙·해수면·소품 자리가 바뀌었다: 조금 뒤 다시 뿌린다 */
   markForest(): void {
     this.forestDirty = true;
   }
 
-  /** 튜닝 값을 빛·재질·그림자에 쓰고, 구름을 돌린다. 그리기 전에 부른다 */
+  /** 튜닝 값을 빛·재질·그림자에 쓰고, 구름을 돌리고 배를 움직인다. 그리기 전에 부른다 */
   sync(sunDirection: Vec3): void {
     const l = TUNED.light;
     const shadow = TUNED.shadow;
+    const now = performance.now();
+    // 움직이는 것(해·구름·배)의 그림자는 정한 횟수로만 다시 그린다 (매 프레임 4096²를 그리면 무겁다)
+    const redraw = now - this.movedShadowAt >= 1000 / TUNED.clouds.shadowRate;
+    if (redraw) this.movedShadowAt = now;
+    const s = this.shadowSun;
+    if (redraw || s[0] * sunDirection[0] + s[1] * sunDirection[1] + s[2] * sunDirection[2] < SUN_JUMP) this.shadowSun = sunDirection;
     this.lights
       .setSun(sunDirection, [l.sunColor[0] * l.sunStrength, l.sunColor[1] * l.sunStrength, l.sunColor[2] * l.sunStrength])
       .setAmbient([l.sky[0] * l.ambient, l.sky[1] * l.ambient, l.sky[2] * l.ambient], [l.ground[0] * l.ambient, l.ground[1] * l.ambient, l.ground[2] * l.ambient], sunDirection);
     const shadowNow = this.lights.sun.shadow;
     const want = shadow.enabled
-      ? { center: [0, 0, 0] as Vec3, radius: SHADOW_HALF, distance: SHADOW_DISTANCE, bias: shadow.bias, normalBias: shadow.normalBias, softness: shadow.softness * 1.5 }
+      ? { center: [0, 0, 0] as Vec3, radius: SHADOW_HALF, distance: SHADOW_DISTANCE, bias: shadow.bias, normalBias: shadow.normalBias, softness: shadow.softness * 1.5, direction: this.shadowSun }
       : null;
     if (JSON.stringify(shadowNow) !== JSON.stringify(want)) this.lights.setShadow(want);
 
@@ -204,7 +231,6 @@ export class PlanetGpuScene {
       .set('rock', t.rock)
       .set('snow', t.snow);
     const brush = TUNED.brush;
-    const now = performance.now();
     const sea = TUNED.sea;
     for (const material of [this.ground, this.sea]) {
       material
@@ -241,15 +267,17 @@ export class PlanetGpuScene {
       this.heightsBaked = now;
     }
     if (this.forestDirty && now - this.forestGrown >= FOREST_GROW_MS) this.growForest();
-    // 구름은 돌고, 해 그림자는 정한 횟수로만 다시 그린다
     const clouds = TUNED.clouds;
     const seconds = now / 1000;
     for (const { node, cloud, base } of this.clouds) node.setLocalMatrix(rotateY(cloud.speed * seconds, base));
     this.cloudNode.visible = clouds.enabled;
-    if (clouds.enabled && this.clouds.length > 0 && clouds.speed > 0 && now - this.cloudShadowAt >= 1000 / clouds.shadowRate) {
-      this.cloudShadowAt = now;
-      this.shadow.invalidate();
-    }
+    const boats = TUNED.boats;
+    this.fleet.step(Math.min(BOAT_STEP, Math.max(0, (now - this.boatsAt) / 1000)), boats, sea.level);
+    this.boatsAt = now;
+    this.boatSets.update(this.fleet.boats, PLANET_RADIUS + sea.level, UNIT * boats.size, seconds, sea.foam, boats.wake);
+    this.boatSets.node.visible = sea.visible;
+    const moving = (clouds.enabled && this.clouds.length > 0 && clouds.speed > 0) || this.fleet.boats.length > 0;
+    if (redraw && moving) this.shadow.invalidate();
   }
 
   /** 지금 땅·규칙·소품 자리로 숲을 다시 뿌린다 */

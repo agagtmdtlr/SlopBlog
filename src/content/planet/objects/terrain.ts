@@ -7,6 +7,9 @@ export const TERRAIN_FILE = 'src/content/planet/terrain.json';
 /** 바탕 반지름 (월드 단위). 높이·해수면·붓 반지름이 이 단위로 적힌다 */
 export const PLANET_RADIUS = 1;
 
+/** 무작위 지형에서 바다가 덮는 몫 (2026-12-22 사용자 요청으로 0.55에서 줄여 땅을 늘렸다). 저장 지형도 이 몫으로 뽑았다 */
+export const SEA_FRACTION = 0.4;
+
 /** 파일이 없거나 깨졌을 때의 빈 땅 (해상도·높이 한계) */
 const FALLBACK = { resolution: 128, relief: 0.25 };
 

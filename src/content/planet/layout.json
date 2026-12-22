@@ -28,7 +28,7 @@
       "id": "lighthouse",
       "kind": "lighthouse",
       "space": "surface",
-      "transform": { "latitude": 23.7719, "longitude": 40.9611 }
+      "transform": { "latitude": 24, "longitude": 39 }
     },
     {
       "id": "pineA",

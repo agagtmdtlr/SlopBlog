@@ -31,6 +31,11 @@ export interface SunShadow {
   readonly range?: readonly [number, number];
   /** 빛 카메라 자리를 따로 줄 때: 원점에서 해 쪽으로 이 거리 (둘레 가운데가 아니라 원점에서 잰다, three 길 콘텐츠 그림자와 맞출 때). `distance` 대신 */
   readonly fromOrigin?: number;
+  /**
+   * 그림자를 드리우는 해 방향 (표면에서 빛 쪽). 기본은 빛 묶음의 해 방향. 해가 천천히 돌 때 밝기는 매 프레임 따라가고
+   * 깊이 그림은 가끔만 다시 그리려면 (`ShadowFeature`의 `redraw: 'changed'`) 이 방향만 띄엄띄엄 바꾼다
+   */
+  readonly direction?: Vec3;
 }
 
 const copy = (v: readonly number[]): Vec3 => [v[0], v[1], v[2]];
