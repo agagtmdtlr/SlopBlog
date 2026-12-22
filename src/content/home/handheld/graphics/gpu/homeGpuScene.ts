@@ -7,6 +7,7 @@ import { installShading } from '../../../../../lib/shading/wgsl';
 import { createRansomCanvas } from '../../../../../lib/ransomText';
 import type { HandheldScene } from '../../../../../lib/handheld/model';
 import { resourceCache } from '../../../../../lib/resourceCache';
+import { debugControls } from '../../../../../lib/profiler/debugControls';
 import type { FrameView } from '../../../../../runtime/frame';
 import { drawSunsetSky } from '../../../sunsetSky';
 import type { MainCamera } from '../../cameraLayout';
@@ -90,6 +91,7 @@ export class HomeGpuScene {
   readonly camera = new HomeCamera();
   private lastSeconds: number | null = null;
   private cameraPosition: Vec3 = [0, 0, 0];
+  private readonly batchToggle: { dispose(): void };
   private disposed = false;
 
   constructor(
@@ -148,7 +150,10 @@ export class HomeGpuScene {
     this.curtainMask = enableCurtainMask(render);
     this.wear = wearTexture(render.gpu);
     render.textures.set(WEAR_REF, this.wear);
-    render.addScene(this.scene);
+    // 정적 묶음 (docs/lib/render/batching.md): 멈춘 같은 재질 소품을 한 그리기로. `?batch=off`면 꺼 두고, 디버그 패널 `batch` 단추로 바로 끄고 켠다
+    render.addScene(this.scene, { batch: true });
+    render.batching.enabled = batchRequested(typeof location === 'undefined' ? '' : location.search);
+    this.batchToggle = debugControls.toggle('batch', () => render.batching.enabled, (on) => (render.batching.enabled = on));
     this.applyLights();
   }
 
@@ -253,6 +258,7 @@ export class HomeGpuScene {
     const chair = this.nodes.objects.find((o) => o.instance.chair)?.instance.chair;
     if (chair && stepSwivel(this.chairTurn, dt)) chair.swivel.setRotation(0, 0, this.chairTurn.x);
     this.camera.step(seconds, dt, TUNED.handheldCamera);
+    this.camera.stepLook(dt);
     // 모니터 화면: 로파이 장이 바뀌면 옆 화면을 다시 올리고, 화면마다 번쩍임·깜빡임 시계를 맞춘다
     if (this.lofi?.update(seconds, still)) this.screens.get('monitor2')?.frameChanged();
     for (const screen of this.screens.values()) screen.update(seconds);
@@ -338,10 +344,17 @@ export class HomeGpuScene {
 
   dispose(): void {
     this.disposed = true;
+    this.batchToggle.dispose();
     this.curtainMask.dispose();
     this.wear.destroy();
     this.render.textures.delete(WEAR_REF);
   }
+}
+
+/** 주소 `?batch=off`(`0`·`false`)면 정적 묶음을 끈다 */
+export function batchRequested(search: string): boolean {
+  const value = new URLSearchParams(search).get('batch');
+  return value === null || !['off', '0', 'false'].includes(value);
 }
 
 /** 장면을 아직 짓지 않았을 때 그릴 보기 (지금 구도 그대로, 빛 묶음 밖의 어두운 환경) */

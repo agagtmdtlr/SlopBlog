@@ -2,6 +2,7 @@ import type { Vec3 } from '../../../../../lib/math';
 import type { CameraView } from '../../../../../runtime/frame';
 import { prefersReducedMotion } from '../../../canvasArt';
 import type { MainCamera } from '../../cameraLayout';
+import { aimLook, createCameraLook, stepLook, type CameraLook } from '../../cameraLook';
 import { FOLLOW_SPRING, followTarget, idleShake, stepSpring, type ShakeParams, type ShakePose, type Spring } from '../../cameraShake';
 
 /** 손에 든 카메라 튜닝 (`TUNED.handheldCamera`): 흔들림 값과 포인터 쪽 고개, 가장자리 여유 */
@@ -21,8 +22,20 @@ export class HomeCamera {
   private readonly follow: { yaw: Spring; pitch: Spring } = { yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 } };
   private goal = { yaw: 0, pitch: 0 };
   private pose: ShakePose = { yaw: 0, pitch: 0, roll: 0, push: 0 };
+  /** 빈 곳을 끌어 돌린 고개 (`../../cameraLook.ts`, 손떨림과 따로 움직임 줄이기에서도 된다) */
+  readonly look: CameraLook = createCameraLook();
 
   constructor(readonly still: boolean = prefersReducedMotion()) {}
+
+  /** 둘러보기 목표 각 (`yaw` +는 왼쪽, `pitch` +는 위). 움직임 줄이기면 바로 그 각으로 */
+  lookAt(goal: { readonly yaw: number; readonly pitch: number }): void {
+    aimLook(this.look, goal, this.still);
+  }
+
+  /** 한 프레임 둘러보기 고개를 목표 쪽으로 (초). 아직 도는 중이면 true */
+  stepLook(dt: number): boolean {
+    return stepLook(this.look, dt);
+  }
 
   /** 포인터가 있는 쪽(화면 −1~1, 위가 +)으로 고개를 돌릴 목표. 화면을 벗어나면 (0, 0) */
   aim(px: number, py: number, params: HandheldCameraParams): void {
@@ -43,7 +56,8 @@ export class HomeCamera {
   view(main: MainCamera, up: Vec3, params: HandheldCameraParams): CameraView {
     const zoom = this.still ? 1 : 1 + params.overscan;
     const fov = (main.fovY * Math.PI) / 180;
-    const shaken = shakeCamera([...main.position] as Vec3, [...main.target] as Vec3, up, this.pose);
+    const looked = lookCamera([...main.position] as Vec3, [...main.target] as Vec3, up, this.look.yaw.x, this.look.pitch.x);
+    const shaken = shakeCamera([...main.position] as Vec3, looked, up, this.pose);
     return { ...shaken, fovY: 2 * Math.atan(Math.tan(fov / 2) / zoom), near: 0.1, far: FAR };
   }
 }
@@ -63,6 +77,30 @@ export function shakeCamera(position: Vec3, target: Vec3, up: Vec3, pose: ShakeP
   const moved: Vec3 = [position[0] + forward[0] * pose.push, position[1] + forward[1] * pose.push, position[2] + forward[2] * pose.push];
   const look = toWorld(rotate([0, 0, -1]));
   return { position: moved, target: [moved[0] + look[0] * distance, moved[1] + look[1] * distance, moved[2] + look[2] * distance], up: toWorld(rotate([0, 1, 0])) };
+}
+
+/**
+ * 둘러보기: 카메라 자리에서 보는 곳을 `up`(책상 면 법선) 둘레로 `yaw`(+는 왼쪽), 그다음 카메라 가로축 둘레로 `pitch`(+는 위)만큼 돌린 새 보는 곳.
+ * 좌우를 화면 위쪽이 아니라 책상 면 법선 둘레로 돌려 벽 세로선이 기울지 않는다. 보는 곳까지의 거리는 그대로다.
+ */
+export function lookCamera(position: Vec3, target: Vec3, up: Vec3, yaw: number, pitch: number): Vec3 {
+  if (yaw === 0 && pitch === 0) return target;
+  const offset = sub(target, position);
+  const distance = Math.hypot(...offset);
+  const axis = unit(up);
+  let forward = rotateAbout(unit(offset), axis, yaw);
+  const right = unit(cross(forward, axis));
+  forward = rotateAbout(forward, right, pitch);
+  return [position[0] + forward[0] * distance, position[1] + forward[1] * distance, position[2] + forward[2] * distance];
+}
+
+/** 단위 축 `axis` 둘레로 `angle`만큼 돌린 벡터 (로드리게스, 오른손 방향) */
+function rotateAbout(v: Vec3, axis: Vec3, angle: number): Vec3 {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const k = cross(axis, v);
+  const d = (axis[0] * v[0] + axis[1] * v[1] + axis[2] * v[2]) * (1 - c);
+  return [v[0] * c + k[0] * s + axis[0] * d, v[1] * c + k[1] * s + axis[1] * d, v[2] * c + k[2] * s + axis[2] * d];
 }
 
 /** 창 전체의 포인터를 따라 카메라 고개를 돌린다. 돌려준 함수로 뗀다 */

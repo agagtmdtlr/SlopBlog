@@ -117,7 +117,8 @@ export const PBR_MATERIAL: MaterialType = {
   ],
   textures: [{ name: 'map' }, { name: 'metalRough' }, { name: 'normalMap' }, { name: 'wear' }, { name: 'env', dimension: 'cube' }, { name: 'lightMask', sampler: SAMPLERS.linearClamp }],
   vertex: ['position'],
-  optionalVertex: ['normal', 'uv', 'color'],
+  optionalVertex: ['normal', 'uv', 'color', 'localPosition', 'localNormal'],
+  batch: true,
   defines: ['MAP', 'MAP_BUMP', 'METAL_ROUGH_MAP', 'NORMAL_MAP', 'SURFACE', 'WEAR', 'SHEEN', 'TRANSLUCENCY', 'ALPHA_TEST', 'DOUBLE_SIDED', 'ENV_MAP', 'LIGHT_MASK'],
   state: (material) => {
     const opacity = material.get('opacity');
@@ -159,6 +160,8 @@ export function pbrCoatMaterial(options: PbrCoatOptions): MaterialType {
     params: [...PBR_MATERIAL.params, ...(options.params ?? [])],
     textures: [...(PBR_MATERIAL.textures ?? []), ...(options.textures ?? [])],
     shader: pbrShader(options.coat ?? NO_COAT, options.world ?? PLAIN_WORLD),
+    // 막은 객체 행렬·인스턴스로 무엇을 하는지 몰라 묶지 않는다 (필요하면 콘텐츠가 따로 켠다)
+    batch: false,
   };
 }
 
