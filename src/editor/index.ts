@@ -16,7 +16,8 @@ import { storageKey } from '../lib/storage/namespace';
 import { findEditScene, onEditScenesChanged, setEditorOpen, type PlaceTool } from '../lib/editable';
 import { findTuning, onTuningsChanged } from '../lib/tuning';
 import type { EditorPanel, EditorView } from './panel';
-import { clampPanelWidth, contentIdOf, shownPanelWidth, readEditorState, sceneEditHref, writeEditorState, type EditorUrlState, type SceneChoice } from './state';
+import { rememberScene } from './recent';
+import { SCENE_LIST_HREF, clampPanelWidth, contentIdOf, shownPanelWidth, readEditorState, sceneEditHref, writeEditorState, type EditorUrlState, type SceneChoice } from './state';
 import './editor.css';
 
 const WIDTH_KEY = storageKey('gameblog.tuningEditor.width');
@@ -135,10 +136,12 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     void applyView();
   };
   // 씬은 페이지를 새로 열어 바꾼다 (실행 틀은 한 페이지에 콘텐츠 하나). 메인 페이지가 띄운 틀 안이면 틀이 아니라 바깥 페이지를 옮긴다
-  const goToScene = (id: string) => {
+  const goTo = (href: string) => {
     const target = isInContentFrame() ? window.parent : window;
-    target.location.assign(sceneEditHref(location.pathname, id));
+    target.location.assign(new URL(href, location.href));
   };
+  const goToScene = (id: string) => goTo(sceneEditHref(location.pathname, id));
+  const goToList = () => goTo(SCENE_LIST_HREF);
   const launcher = createLauncher(() => (panel ? close() : void open(lastPage)));
 
   const updateUrl = () => {
@@ -169,7 +172,8 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     opening = true;
     const { EditorPanel } = await import('./panel').finally(() => (opening = false));
     if (panel) return;
-    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null, options.scenes ?? [], goToScene, toggleCollapsed);
+    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null, options.scenes ?? [], goToScene, toggleCollapsed, goToList);
+    if (contentId) rememberScene(contentId);
     panel.setCollapsed(collapsed);
     launcher.setAttribute('aria-pressed', 'true');
     const root = panel.root;

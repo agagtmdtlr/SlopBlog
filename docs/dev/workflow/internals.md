@@ -18,6 +18,7 @@
 |---|---|
 | `lock` | main 잠금 `{ pid, branch, at }`. `start`와 병합 뒤의 `pr`이 원래 폴더 main을 맞출 때와 편집기 반영(M22)이 잡는다. 죽은 pid나 30분 안 움직인 잠금은 치운다 |
 | `tasks.json` | 진행 중인 작업 `{ <브랜치>: { path, startedAt } }` |
+| `landed.json` | 반영됐지만 아직 못 지운 워크트리 `{ <브랜치>: { path, head } }`. 치우기가 지우면 뺀다 |
 | `checks/<브랜치>.json` | check 통과 기록 `{ head, main, files, plan, at }` |
 | `preview/owner.json`, `preview-queue.json` | 미리 보기 자리 주인 `{ branch, worktree, at, seen }`, 순번 (15분 안 본 것은 버림) |
 | `overlay/<브랜치>/<대상>.json` | 세션별 로컬 기록 |

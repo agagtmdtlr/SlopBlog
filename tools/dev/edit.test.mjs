@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EditError, editQuery, editUrl, isOriginalFolder, parseArgs, prToDemo, registeredContents, sceneContents } from './edit.mjs';
+import { EditError, editQuery, editUrl, isOriginalFolder, parseArgs, prToDemo, registeredContents, sceneContents, startPage } from './edit.mjs';
 
 const contents = [
   { open: { content: 'meadow' } },
@@ -46,6 +46,18 @@ describe('편집기 한 줄 실행기', () => {
     expect(editQuery(contents, 'home')).toBe('?edit');
     expect(editQuery(contents, 'meadow')).toBe('?content=meadow&edit');
     expect(editUrl(25180, '?content=meadow&edit')).toBe('http://localhost:25180/?content=meadow&edit');
+  });
+
+  it('이름이 없으면 씬 목록, 탭을 줬거나 씬 목록이 없는 폴더면 메인 페이지 편집기를 연다', () => {
+    const root = mkdtempSync(join(tmpdir(), 'edit-start-'));
+    try {
+      expect(startPage(root)).toBe('?edit');
+      writeFileSync(join(root, 'editor.html'), '');
+      expect(editUrl(25173, startPage(root))).toBe('http://localhost:25173/editor.html');
+      expect(startPage(root, 'objects')).toBe('?edit&mode=objects');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('모르는 이름이면 고를 수 있는 이름을 보여 주고 멈춘다', () => {
