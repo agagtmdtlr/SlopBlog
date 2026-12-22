@@ -22,9 +22,9 @@ import { TARGETS, addPromote, effectiveRun, overlaySlugs, pendingPromotes, promo
 import { contentsToRefresh, testPlan } from './scope.mjs';
 import { hotspotNotes, rankingLines } from './hotspots.mjs';
 import {
-  BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, appendLog, branchOf, branchSlug, claimPreview, git, mainRootOf, previewOf,
-  readCheck, readPreview, readPreviewQueue, readTasks, releasePreview, removeCheck, stateDir, topLevel,
-  topicOf, tryGit, tryLock, updateTasks, worktreesHome, writeCheck,
+  BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, appendLog, branchOf, branchSlug, claimPreview, git, isAlive, mainRootOf, previewOf,
+  readCheck, readLanded, readPreview, readPreviewQueue, readTasks, releasePreview, removeCheck, stateDir, topLevel,
+  topicOf, tryGit, tryLock, updateLanded, updateTasks, worktreesHome, writeCheck,
 } from './state.mjs';
 
 /**
@@ -471,8 +471,23 @@ function portOpen(port, host) {
 
 // ---------- 정리 ----------
 
-/** 워크트리와 브랜치를 지운다. 정션은 먼저 떼어 원래 폴더 node_modules를 지키고, 폴더가 쥐여 있으면 몇 번 다시 해 본다 */
+/**
+ * 워크트리의 git 잠금: null(없음) | { reason, pid, stale }.
+ * 클로드 코드는 `claude -w`·`EnterWorktree` 워크트리를 "claude session <이름> (pid N)"으로 잠근다. 그 pid가 죽었으면 stale이다.
+ * 그 밖의 잠금(사람이 건 것)은 stale로 보지 않는다.
+ */
+export function worktreeLock(mainRoot, path) {
+  const item = gitWorktrees(mainRoot).find((other) => samePath(other.path, path));
+  if (!item || item.locked === null) return null;
+  const pid = Number(/^claude \S+ .*\(pid (\d+)/.exec(item.locked)?.[1]) || null;
+  return { reason: item.locked, pid, stale: pid !== null && !isAlive(pid) };
+}
+
+/** 워크트리와 브랜치를 지운다. 산 잠금은 풀지 않고 남긴다(reason에 까닭). 정션은 먼저 떼어 원래 폴더 node_modules를 지키고, 폴더가 쥐여 있으면 몇 번 다시 해 본다 */
 export function removeWorktree(mainRoot, path, branch, { force = false, deleteBranch = 'merged', tries = 1, waitMs = 500 } = {}) {
+  const lock = worktreeLock(mainRoot, path);
+  if (lock && !lock.stale) return { removed: false, branchDeleted: false, reason: `잠겨 있음: ${lock.reason || '까닭 없음'}` };
+  if (lock) tryGit(['worktree', 'unlock', path], mainRoot);
   removeLink(join(path, 'node_modules'));
   if (!existsSync(join(mainRoot, 'node_modules')) && existsSync(join(mainRoot, 'package.json'))) {
     // 정션이 아닌 것을 지웠을 리는 없지만, 원래 폴더 모듈이 없으면 알려 둔다.
@@ -499,6 +514,11 @@ export function removeWorktree(mainRoot, path, branch, { force = false, deleteBr
   return { removed, branchDeleted };
 }
 
+const forgetLanded = (dir, branch) =>
+  updateLanded(dir, (landed) => {
+    delete landed[branch];
+  });
+
 export async function cleanupTask(ctx, { checkPort, mode, deleteBranch, force = false, log }) {
   if (previewOf(ctx.dir, ctx.branch) && (await checkPort(PREVIEW_PORT))) {
     log(`미리 보기 자리(포트 ${PREVIEW_PORT})의 서버가 아직 켜져 있어 정리를 미룹니다. preview_stop 한 뒤 같은 명령을 다시`);
@@ -510,10 +530,22 @@ export async function cleanupTask(ctx, { checkPort, mode, deleteBranch, force = 
   // 워크트리가 이미 없어도 되게 원래 폴더 기준으로 본다 (main의 목록·리소스 자리는 원래 폴더에 있다).
   const left = pruneBranchAssets({ root: ctx.mainRoot, home: assetHome({ root: ctx.mainRoot }), branch: ctx.branch });
   if (left.length > 0) log(`리소스 브랜치 자리에 병합 안 된 파일이 남아 지우지 않았습니다: ${left.join(', ')}`);
-  removeLink(join(ctx.top, 'node_modules'));
   updateTasks(ctx.dir, (tasks) => {
     delete tasks[ctx.branch];
   });
+  // 반영된 작업은 적어 둔다: 지금 못 지워도 (세션이 쓰는 중, 떨어진 정리가 꺼짐) 치우기가 나중에 지운다
+  const head = revParse(`refs/heads/${ctx.branch}`, ctx.mainRoot);
+  if (deleteBranch === 'merged' && head && isAncestor(head, mainTip(ctx.mainRoot), ctx.mainRoot)) {
+    updateLanded(ctx.dir, (landed) => {
+      landed[ctx.branch] = { path: ctx.top, head };
+    });
+  }
+  const lock = worktreeLock(ctx.mainRoot, ctx.top);
+  if (lock && !lock.stale) {
+    log(`워크트리(${ctx.top})가 잠겨 있어 지금은 지우지 않습니다 (${lock.reason || '까닭 없음'}). 그 세션이 끝난 뒤 npm run task:status나 task:start가 워크트리와 브랜치를 지웁니다`);
+    return false;
+  }
+  removeLink(join(ctx.top, 'node_modules'));
   const options = { force, deleteBranch };
   // 이 프로세스(와 npm)가 워크트리 안에서 돌면 Windows는 그 폴더를 지우지 못한다: 따로 떨어진 프로세스가 끝나기를 기다려 지운다.
   if (mode === 'detached' || (mode === 'auto' && isInside(process.cwd(), ctx.top))) {
@@ -529,32 +561,27 @@ export async function cleanupTask(ctx, { checkPort, mode, deleteBranch, force = 
     return true;
   }
   const result = removeWorktree(ctx.mainRoot, ctx.top, ctx.branch, { ...options, tries: 3 });
+  if (result.removed) forgetLanded(ctx.dir, ctx.branch);
   log(result.removed ? `워크트리를 지웠습니다${result.branchDeleted ? ', 브랜치도 지웠습니다' : ''}` : `워크트리를 지우지 못했습니다: ${ctx.top}`);
   return result.removed;
 }
 
 // ---------- 남은 워크트리 치우기 ----------
 
-/** git에 등록된 모든 워크트리 [{ path, branch }] (branch는 떨어진 HEAD면 null) */
+/** git에 등록된 모든 워크트리 [{ path, branch, locked }] (branch는 떨어진 HEAD면 null, locked는 잠근 까닭이나 null) */
 function gitWorktrees(mainRoot) {
   return git(['worktree', 'list', '--porcelain'], mainRoot)
     .split(/\r?\n\r?\n/)
     .map((block) => {
       const path = /^worktree (.+)$/m.exec(block)?.[1];
-      return { path: path && resolve(path), branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null };
+      return { path: path && resolve(path), branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null, locked: /^locked ?(.*)$/m.exec(block)?.[1] ?? null };
     })
     .filter((item) => item.path);
 }
 
-/** git에 등록된 -wt 아래 워크트리 (옛 `task:start` 길) */
-function listWorktrees(mainRoot) {
-  const home = worktreesHome(mainRoot);
-  return gitWorktrees(mainRoot).filter((item) => isInside(item.path, home) && !samePath(item.path, home));
-}
-
 /**
  * 진행 중인 작업 { <브랜치>: { path } }: 작업 목록(`task:start`)과, 클로드 코드 기본 워크트리(`.claude/worktrees`)를 포함해
- * git에 등록된 원래 폴더 밖 브랜치 워크트리 전부. 알림(겹침·핫스팟)과 status가 쓴다. 치우기는 작업 목록만 본다.
+ * git에 등록된 원래 폴더 밖 브랜치 워크트리 전부. 알림(겹침·핫스팟)과 status가 쓴다. 치우기가 보는 것은 sweepWorktrees.
  */
 export function activeTasks(mainRoot) {
   const tasks = { ...readTasks(stateDir(mainRoot)) };
@@ -568,6 +595,8 @@ export function activeTasks(mainRoot) {
 /**
  * 반영이 끝났는데 남은 워크트리를 지운다. 반영 뒤 정리는 떨어진 프로세스(cleanup.mjs)가 하는데, 세션의 백그라운드 명령이 끝날 때
  * 함께 꺼져 거의 못 지웠다 (2026-12-09 확인: 72개). 그래서 원래 폴더에서 도는 start·status가 남은 것을 치운다.
+ * 보는 것: -wt 아래 워크트리와, 어디에 있든 반영됐다고 적힌(landed.json) 워크트리 중 그 뒤 브랜치가 안 움직인 것.
+ * 새로 만든 빈 기본 워크트리는 적힌 것이 없어 지우지 않는다. 세션이 살아 있는 잠금은 두고 알린다.
  * 지우는 것: 작업 목록에 없고, 브랜치가 main에 들었고, 커밋 안 한 변경(추적 안 하는 파일 포함)이 없고, 미리 보기 자리에 없고,
  * 이 프로세스가 그 안에서 돌지 않는 워크트리. 정션을 먼저 떼고 지운다 (removeWorktree). 지우지 못하면(다른 프로세스가 쥠) 다음에 다시.
  * 돌려주는 것: { removed: [경로], kept: [{ path, reason }] }
@@ -576,9 +605,13 @@ export function sweepWorktrees({ mainRoot, cwd = process.cwd(), log = console.lo
   const dir = stateDir(mainRoot);
   const tasks = readTasks(dir);
   const preview = readPreview(dir)?.branch;
+  const landed = readLanded(dir);
+  const isLanded = ({ path, branch }) =>
+    Boolean(branch && landed[branch] && samePath(landed[branch].path, path) && landed[branch].head === revParse(`refs/heads/${branch}`, mainRoot));
+  const home = worktreesHome(mainRoot);
   const removed = [];
   const kept = [];
-  for (const { path, branch } of listWorktrees(mainRoot)) {
+  for (const { path, branch } of gitWorktrees(mainRoot).filter((item) => (isInside(item.path, home) && !samePath(item.path, home)) || isLanded(item))) {
     if (!branch || tasks[branch] || branch === preview) continue;
     if (isInside(cwd, path)) continue;
     if (existsSync(path)) {
@@ -594,8 +627,10 @@ export function sweepWorktrees({ mainRoot, cwd = process.cwd(), log = console.lo
     removeOverlay(dir, branch);
     removeCheck(dir, branch);
     const result = removeWorktree(mainRoot, path, branch, { deleteBranch: 'merged' });
-    if (result.removed) removed.push(path);
-    else kept.push({ path, reason: '지우지 못함 (다른 프로세스가 쥐고 있을 수 있음, 다음에 다시)' });
+    if (result.removed) {
+      removed.push(path);
+      if (landed[branch]) forgetLanded(dir, branch);
+    } else kept.push({ path, reason: result.reason ?? '지우지 못함 (다른 프로세스가 쥐고 있을 수 있음, 다음에 다시)' });
   }
   if (removed.length > 0) {
     log(`반영이 끝나 남아 있던 워크트리 ${removed.length}개를 지웠습니다`);
@@ -712,13 +747,14 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
   const dir = stateDir(mainRoot);
   const { kept } = sweepWorktrees({ mainRoot, cwd, log });
   const tasks = activeTasks(mainRoot);
+  const landed = readLanded(dir);
   const registered = gitWorktrees(mainRoot).map((item) => item.path);
   log('진행 중인 작업:');
   if (Object.keys(tasks).length === 0) log('  없음');
   for (const [branch, task] of Object.entries(tasks)) {
     const check = readCheck(dir, branch);
     const head = revParse(`refs/heads/${branch}`, mainRoot);
-    const state = !existsSync(task.path) ? '폴더 없음 (task:drop)' : !check ? 'check 전' : check.head === head ? 'check 통과' : 'check 뒤 커밋 있음';
+    const state = !existsSync(task.path) ? '폴더 없음 (task:drop)' : head && landed[branch]?.head === head ? '반영됨 (세션이 끝나면 치운다)' : !check ? 'check 전' : check.head === head ? 'check 통과' : 'check 뒤 커밋 있음';
     log(`  ${branch}  ${task.path}  ${state}${previewOf(dir, branch) ? '  미리 보기 자리' : ''}`);
   }
   // PR로 반영하는 작업 (M28). pr.mjs가 이 파일을 불러 쓰므로 동적으로 부른다

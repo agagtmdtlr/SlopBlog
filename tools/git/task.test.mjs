@@ -1,12 +1,12 @@
 // 작업 흐름 CLI를 임시 저장소(원래 폴더 + 맨 원격)에서 돌려 본다. 테스트·빌드는 가짜 실행기로 바꾼다.
 // PR 열기·CI 기다리기는 pr.test.mjs가 본다.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addPromote } from './overlay.mjs';
-import { readCheck, readPreview, readPreviewQueue, readTasks, stateDir, updateTasks } from './state.mjs';
+import { readCheck, readLanded, readPreview, readPreviewQueue, readTasks, stateDir, updateTasks } from './state.mjs';
 import { TaskError, activeTasks, checkTask, deployLine, dropTask, previewTask, startTask, sweepWorktrees, syncTask } from './task.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'task-')));
@@ -180,6 +180,51 @@ describe('작업 흐름', { timeout: 60_000 }, () => {
     expect(await preview(b, false, { release: true })).toMatchObject({ branch: 'feature/look-b' });
     expect(readPreview(dir)).toBeNull();
     await dropTask({ branch: 'feature/look-b', cwd: mainRoot, force: true, checkPort: async () => false, cleanupMode: 'inline', log: quiet });
+  });
+
+  it('잠긴 기본 워크트리: 반영 뒤 세션이 살아 있으면 두고, 끝나면(pid 죽음) 치우기가 지운다', async () => {
+    const add = (name) => {
+      const path = join(mainRoot, '.claude', 'worktrees', name);
+      git(['worktree', 'add', '--quiet', path, '-b', `worktree-${name}`, 'origin/main']);
+      return path;
+    };
+    const lock = (path, pid) => git(['worktree', 'lock', '--reason', `claude session x (pid ${pid})`, path]);
+    const finish = (path) => dropTask({ cwd: path, checkPort: async () => false, cleanupMode: 'inline', log: quiet });
+    const sweep = () => sweepWorktrees({ mainRoot, cwd: mainRoot, log: quiet });
+    const deadPid = spawnSync(process.execPath, ['-e', '']).pid;
+
+    const path = add('locked-fox');
+    commit(path, 'src/content/pond/a.ts', 'locked\n');
+    merge(path);
+    git(['fetch', '-q', 'origin']);
+    lock(path, process.pid);
+    expect(await finish(path)).toBe(false);
+    expect(readLanded(stateDir(mainRoot))['worktree-locked-fox'].path).toBe(path);
+    expect(sweep().kept.find((item) => item.path === path).reason).toMatch(/잠겨 있음: claude session/);
+    expect(existsSync(path)).toBe(true);
+
+    // 새로 만든 빈 워크트리는 main에 들었어도 반영됐다고 적힌 것이 없어 두고, 사람이 건 잠금은 풀지 않는다
+    const fresh = add('fresh-fox');
+    git(['worktree', 'unlock', path]);
+    git(['worktree', 'lock', '--reason', 'keep', path]);
+    expect(sweep().removed).toEqual([]);
+    git(['worktree', 'unlock', path]);
+
+    lock(path, deadPid);
+    expect(sweep().removed).toEqual([path]);
+    expect(existsSync(path)).toBe(false);
+    expect(git(['branch', '--list', 'worktree-locked-fox'])).toBe('');
+    expect(readLanded(stateDir(mainRoot))['worktree-locked-fox']).toBeUndefined();
+    expect(existsSync(fresh)).toBe(true);
+
+    // 반영 뒤 같은 워크트리에서 새 커밋을 하면 다시 진행 중인 작업이다
+    lock(fresh, process.pid);
+    await finish(fresh);
+    git(['worktree', 'unlock', fresh]);
+    commit(fresh, 'src/content/pond/a.ts', 'more\n');
+    expect(sweep().removed).toEqual([]);
+    git(['worktree', 'remove', '--force', fresh]);
+    git(['branch', '-D', 'worktree-fresh-fox']);
   });
 
   it('작업 목록에서 빠졌는데 남은 워크트리: 반영된 깨끗한 것만 치우고, 나머지는 알린다', () => {
