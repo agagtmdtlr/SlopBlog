@@ -27,6 +27,8 @@ export const RIG_IDS = { eye: 'layout-main-camera', target: 'layout-camera-targe
 
 /** 추상화 보기 화면의 단추들 */
 export interface LayoutViewControls {
+  /** 작업 화면을 그리는 창구 (편집기가 원점 그리드를 더한다. 비율 띠에는 나오지 않는다) */
+  readonly render: RenderContext;
   /** 평면도(위에서 내려다보기)를 켜고 끈다. 켜졌는지 돌려준다 */
   togglePlan(): boolean;
   /** 구도 안내선을 켜고 끈다. 켜졌는지 돌려준다 */
@@ -308,6 +310,7 @@ export async function createLayoutView(container: HTMLElement, content: string, 
   let stopEditing: (() => void) | null = null;
 
   return {
+    render: main.render,
     togglePlan() {
       plan = !plan;
       // 켤 때 한 번 잰다: 카메라 개체를 끄는 동안 평면도가 따라 움직이면 끌기가 어긋난다

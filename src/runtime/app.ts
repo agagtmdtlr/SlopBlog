@@ -1,5 +1,6 @@
 import { gpuAvailable } from '../lib/gpu/available';
 import { loadTrace, profiler, READY_MARK } from '../lib/profiler';
+import type { RenderContext } from '../lib/render';
 import type { Clock, ContentDefinition, ContentInstance, RuntimeContext } from './content';
 import { chooseEngine, type Engine } from './engine';
 import { createDomInput, type Input } from './input';
@@ -168,6 +169,11 @@ export class App {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.session.pause();
     });
+  }
+
+  /** 순수 WebGPU 길의 render 층 창구 (편집기가 안내 그림을 더한다). 다른 길이면 `null` */
+  get renderContext(): RenderContext | null {
+    return this.gpu?.renderContext ?? null;
   }
 
   /**
