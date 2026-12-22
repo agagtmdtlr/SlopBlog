@@ -6,11 +6,14 @@
 import { HOME_CONTENT_ID, contentHref } from '../lib/contentFrame';
 import { isRenderMode, type RenderMode } from '../lib/editable';
 
+/** 씬 화면의 마우스가 하는 일: 오브젝트 고르기, 지형 붓, 콘텐츠 조작 */
+export type SceneTool = 'objects' | 'sculpt' | 'play';
+
 export interface EditorUrlState {
   open: boolean;
   shader: string | null;
-  /** 오브젝트 모드면 `objects` (`&mode=objects`), 함께 탭이면 `split`, 지형 탭이면 `sculpt` (`&mode=sculpt`). 없으면 셰이더 모드 */
-  mode?: 'objects' | 'split' | 'sculpt';
+  /** 씬 화면의 도구 (`&mode=sculpt`, `&mode=play`). 없으면 고르기 */
+  mode?: SceneTool;
   /** 고른 오브젝트 id (`&object=`) */
   object?: string;
   /** 그리는 방식 (`&view=graphics|abstract`, docs/tools/abstractView.md). 없으면 마지막에 쓴 것 */
@@ -25,7 +28,7 @@ export function readEditorState(search: string): EditorUrlState {
   const edit = params.get('edit');
   const state: EditorUrlState = { open: edit !== null && edit !== '0' && edit !== 'false', shader: params.get('shader') };
   const mode = params.get('mode');
-  if (mode === 'objects' || mode === 'split' || mode === 'sculpt') state.mode = mode;
+  if (mode === 'objects' || mode === 'sculpt' || mode === 'play') state.mode = mode;
   const object = params.get('object');
   if (object) state.object = object;
   const view = params.get('view');
@@ -43,7 +46,8 @@ export function writeEditorState(href: string, state: EditorUrlState): string {
   else params.delete('edit');
   if (state.open && state.shader) params.set('shader', state.shader);
   else params.delete('shader');
-  if (state.open && state.mode) params.set('mode', state.mode);
+  // 고르기가 기본이라 다른 도구일 때만 적는다
+  if (state.open && state.mode && state.mode !== 'objects') params.set('mode', state.mode);
   else params.delete('mode');
   if (state.open && state.object) params.set('object', state.object);
   else params.delete('object');
@@ -123,17 +127,17 @@ export interface PaneWidth {
   readonly collapsed: boolean;
 }
 
-/** 화면을 나눌 두 창의 폭 (`left`는 하이라키, 없으면 0). 합쳐 화면의 60%를 넘으면 패널을 최소 폭까지 줄여 씬 화면을 남긴다 */
-export function editorWidths(panel: PaneWidth, hierarchy: PaneWidth | null, viewport: number): { left: number; right: number } {
-  const left = hierarchy ? shownPanelWidth(hierarchy.width, hierarchy.collapsed) : 0;
+/** 화면을 나눌 두 창의 폭 (`left`는 하이라키). 합쳐 화면의 60%를 넘으면 패널을 최소 폭까지 줄여 씬 화면을 남긴다 */
+export function editorWidths(panel: PaneWidth, hierarchy: PaneWidth, viewport: number): { left: number; right: number } {
+  const left = shownPanelWidth(hierarchy.width, hierarchy.collapsed);
   const room = Math.max(PANEL_WIDTH.min, Math.floor(viewport * PANEL_WIDTH.maxRatio) - left);
   return { left, right: shownPanelWidth(Math.min(panel.width, room), panel.collapsed) };
 }
 
-/** 함께 탭에서 위 칸(고른 오브젝트)이 차지하는 몫 */
+/** 오브젝트 창이 패널 가운데에서 차지하는 몫 (나머지는 셰이더 창) */
 export const SPLIT_RATIO = { min: 0.2, default: 0.4, max: 0.8 } as const;
 
-/** 위 칸의 몫을 두 칸이 모두 보이는 범위로 자른다. */
+/** 오브젝트 창의 몫을 두 창이 모두 보이는 범위로 자른다. */
 export const clampSplitRatio = (ratio: number): number =>
   Number.isFinite(ratio) ? Math.min(SPLIT_RATIO.max, Math.max(SPLIT_RATIO.min, ratio)) : SPLIT_RATIO.default;
 

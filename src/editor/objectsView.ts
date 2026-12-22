@@ -66,7 +66,7 @@ import {
 import { TRANSFORM_AXES, transformAxisEditable, type Param, type PoseParam, type TransformParam, type Tuning } from '../lib/tuning';
 import { materialLabel } from '../lib/shading/materialPresets';
 import { FreeCamera, type CameraMode } from './freeCamera';
-import { HierarchyView, type HierarchyHost } from './hierarchyView';
+import { HierarchyView } from './hierarchyView';
 import { displayColor, storedColor } from './state';
 
 /** 이만큼(px) 넘게 움직이면 누르기가 아니라 끌기로 본다 */
@@ -233,9 +233,13 @@ interface PlaceDrag {
   readonly gizmo?: { readonly handle: GizmoHandle; readonly frame: GizmoFrame; readonly grab: GizmoGrab };
 }
 
+const NO_SCENE = '이 콘텐츠는 아직 오브젝트를 올리지 않았다.';
+/** 고르기 도구가 아닐 때 하이라키와 칸을 맞추는 간격 (ms) */
+const IDLE_SYNC_MS = 250;
+
 /**
  * 편집기의 오브젝트 모드 (docs/tools/editor.md): 콘텐츠가 올린 편집 장면(`lib/editable`)의 오브젝트를
- * 목록과 화면에서 고른다. 모드가 켜진 동안 콘텐츠 캔버스 위에 투명한 겹 캔버스를 덮어 누르기를 받고(콘텐츠로 가지 않는다),
+ * 목록과 화면에서 고른다. 고르기 도구인 동안 콘텐츠 캔버스 위에 투명한 겹 캔버스를 덮어 누르기를 받고(콘텐츠로 가지 않는다),
  * 마우스가 가리키는 것과 고른 것의 경계 상자를 그린다. 고르기는 콘텐츠의 픽셀 고르기(`EditScene.pick`)로, 누른 픽셀에 그려진 것을 고르고
  * 같은 자리를 다시 누르면 그 뒤에 겹쳐 그려진 것을 고른다.
  */
@@ -290,24 +294,25 @@ export class ObjectsView {
     private readonly tuning: () => Tuning | null,
     /** 끌기를 시작하고 끝낼 때 (그동안의 바뀜을 실행 취소 한 묶음으로) */
     private readonly onDragging: (dragging: boolean) => void = () => {},
-    /** 셰이더 탭의 그 페이지를 연다 (카메라 개체의 "숫자로 고치기") */
+    /** 셰이더 창에서 그 페이지를 연다 (카메라 개체의 "숫자로 고치기") */
     private readonly openPage: ((page: string) => void) | null = null,
     /** 오브젝트 더하기·복제·빼기를 실행 취소 기록에 넣는다 */
     private readonly onEdit: (action: EditAction) => void = () => {},
-    /** 하이라키 창을 담는 쪽: 나오고 들어갈 때와 접을 때 알린다 */
-    private readonly host: HierarchyHost = { shown: () => {}, collapse: () => {} },
+    /** 하이라키 창을 접거나 편다 */
+    collapseHierarchy: () => void = () => {},
   ) {
-    this.hierarchy = new HierarchyView({ select: (id) => this.select(id), collapse: () => this.host.collapse() });
+    this.hierarchy = new HierarchyView({ select: (id) => this.select(id), collapse: collapseHierarchy });
     this.camera = new FreeCamera(
       () => this.scene,
       () => [...this.boxes().values()].filter((box): box is Bounds => box !== null),
       (mode) => this.renderCamera(mode),
     );
     this.buildCameraRow();
+    // 바꿀 칸이 먼저 보이게 고른 것을 맨 위에 둔다
     this.root.append(
+      this.info,
       this.cameraRow,
       el('p', 'te-chain-help', '씬 화면이나 왼쪽 하이라키에서 고른다. 같은 자리를 다시 누르면 뒤에 겹친 것, Esc는 고르기 풀기.'),
-      this.info,
     );
     this.overlay.setAttribute('aria-hidden', 'true');
     this.overlay.addEventListener('pointerdown', (event) => {
@@ -427,31 +432,37 @@ export class ObjectsView {
     return this.camera.key(event, down);
   }
 
-  /** 모드를 켜고 끈다. 켜면 겹 캔버스를 덮고 그리기 고리를 돈다. */
+  /** 그리기 고리를 돈다. 고르기 도구가 아니어도 하이라키와 고른 것의 칸은 지금 값을 따라간다 */
+  start(): void {
+    this.lastFrame = performance.now();
+    const loop = (now = performance.now()) => {
+      if (this.active) {
+        this.camera.step((now - this.lastFrame) / 1000);
+        this.lastFrame = now;
+        this.draw();
+      } else if (now - this.lastFrame >= IDLE_SYNC_MS) {
+        this.lastFrame = now;
+        this.syncPanels(this.boxes());
+      }
+      this.frame = requestAnimationFrame(loop);
+    };
+    loop();
+  }
+
+  /** 씬 화면에서 고르기를 켜고 끈다. 켜면 콘텐츠 위에 겹 캔버스를 덮는다. */
   setActive(active: boolean): void {
     if (this.active === active) return;
     this.active = active;
+    this.root.classList.toggle('te-picking', active);
     if (active) {
       document.body.append(this.overlay);
       window.addEventListener('blur', this.onBlur);
       this.camera.sync(true);
-      this.hierarchy.root.hidden = false;
-      this.host.shown(true);
       this.lastFrame = performance.now();
-      const loop = (now = performance.now()) => {
-        this.camera.step((now - this.lastFrame) / 1000);
-        this.lastFrame = now;
-        this.draw();
-        this.frame = requestAnimationFrame(loop);
-      };
-      loop();
     } else {
-      cancelAnimationFrame(this.frame);
       window.removeEventListener('blur', this.onBlur);
-      // 편집 모드를 벗어나면 콘텐츠 카메라로 돌아간다 (다시 켜면 자유 카메라 자리 그대로)
+      // 고르기를 벗어나면 콘텐츠 카메라로 돌아간다 (다시 켜면 자유 카메라 자리 그대로)
       this.camera.sync(false);
-      this.hierarchy.root.hidden = true;
-      this.host.shown(false);
       this.overlay.remove();
       this.hovered = null;
       this.pointer = null;
@@ -467,6 +478,7 @@ export class ObjectsView {
 
   dispose(): void {
     this.setActive(false);
+    cancelAnimationFrame(this.frame);
     this.camera.dispose();
     this.hierarchy.root.remove();
     this.root.remove();
@@ -1009,7 +1021,7 @@ export class ObjectsView {
   }
 
   private renderList(): void {
-    this.hierarchy.render(this.objects(), this.scene ? '고를 오브젝트가 없다.' : '이 콘텐츠는 아직 오브젝트를 올리지 않았다.');
+    this.hierarchy.render(this.objects(), this.scene ? '고를 오브젝트가 없다.' : NO_SCENE);
   }
 
   private renderInfo(): void {
@@ -1020,7 +1032,7 @@ export class ObjectsView {
       this.materialSelect = null;
       this.propertyFields = [];
       this.slotFields = [];
-      this.info.replaceChildren(el('p', 'te-chain-help', '고른 것 없음'));
+      this.info.replaceChildren(el('p', 'te-chain-help', this.scene ? '고른 것 없음' : NO_SCENE));
       return;
     }
     const box = object.bounds();
@@ -1038,11 +1050,11 @@ export class ObjectsView {
     for (const [name, value] of rows) table.append(el('dt', undefined, name), el('dd', undefined, value));
     this.info.replaceChildren(
       el('strong', 'te-object-title', object.label),
-      table,
       this.renderPlacement(object),
       this.renderProperties(object),
       this.renderSceneMaterial(object),
       this.renderMaterials(object),
+      table,
     );
   }
 
@@ -1376,7 +1388,7 @@ export class ObjectsView {
       const page = rig.page;
       const open = el('button', 'te-action', '숫자로 고치기');
       open.type = 'button';
-      open.title = '셰이더 탭의 카메라 값 페이지를 연다 (되돌리기·기본값도 거기서)';
+      open.title = '셰이더 창에서 카메라 값 페이지를 연다 (되돌리기·기본값도 거기서)';
       open.addEventListener('click', () => this.openPage?.(page));
       const actions = el('div', 'te-actions');
       actions.append(open);
@@ -1451,6 +1463,14 @@ export class ObjectsView {
     }
   }
 
+  /** 하이라키의 흐림과 고른 것의 칸을 지금 값에 맞춘다 */
+  private syncPanels(boxes: ReadonlyMap<string, Bounds | null>): void {
+    this.hierarchy.setPresent((id) => Boolean(boxes.get(id)));
+    this.syncPlacement();
+    this.syncSlots();
+    this.syncProperties();
+  }
+
   /** 겹 캔버스를 콘텐츠 캔버스에 맞추고 가리킨 것·고른 것의 상자를 그린다. */
   private draw(): void {
     if (this.hoverDirty && !this.drag) this.updateHover();
@@ -1475,7 +1495,7 @@ export class ObjectsView {
     context.clearRect(0, 0, width, height);
     if (!viewProjection) return;
     const boxes = this.boxes();
-    this.hierarchy.setPresent((id) => Boolean(boxes.get(id)));
+    this.syncPanels(boxes);
     const stroke = (id: string | null, color: string, lineWidth: number, dash: number[]) => {
       const box = id ? boxes.get(id) : null;
       if (!box) return null;
@@ -1496,9 +1516,6 @@ export class ObjectsView {
     if (this.hovered !== this.selected) stroke(this.hovered, 'rgba(255, 255, 255, 0.85)', 1, [4, 3]);
     const lines = stroke(this.selected, '#ffcf5a', 2, []);
     this.drawHandles(context, viewProjection, boxes.get(this.selected ?? '') ?? null, width, height, ratio);
-    this.syncPlacement();
-    this.syncSlots();
-    this.syncProperties();
     const object = this.objects().find((o) => o.id === this.selected);
     if (lines?.length && object) {
       // 이름표: 상자 그림의 왼쪽 위
@@ -1652,7 +1669,7 @@ const toHex = (rgb: readonly number[]): string =>
 const fromHex = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 /**
- * 튜닝 칸 하나의 속성 칸 (오브젝트 탭). 받지 않는 꼴(목록·자리·자세·재질)이면 `null`.
+ * 튜닝 칸 하나의 속성 칸 (오브젝트 창). 받지 않는 꼴(목록·자리·자세·재질)이면 `null`.
  * 글은 다 쓰고 나서(change), 색·수 끌기는 움직이는 동안(input) 값을 넣는다
  */
 function propertyField(param: Param, read: () => unknown, write: (value: string | number | boolean | number[]) => void): { inputs: HTMLElement[]; sync: () => void } | null {

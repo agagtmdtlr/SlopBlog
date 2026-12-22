@@ -9,7 +9,7 @@ describe('편집 환경 원클릭 실행기', () => {
     const [edit, sculpt, demo, view] = shortcutSpecs('D:/Repo', 'C:/node/node.exe');
     expect(edit).toMatchObject({ name: SHORTCUT_NAME, target: 'C:/node/node.exe', cwd: 'D:/Repo' });
     expect(edit.args).toBe(`"${join('D:/Repo', 'tools', 'dev', 'launch.mjs')}"`);
-    // 지형 편집: 작은 행성의 지형 탭을 바로 연다
+    // 지형 편집: 작은 행성의 지형 도구를 바로 연다
     expect(sculpt).toMatchObject({ name: SCULPT_SHORTCUT_NAME, target: 'C:/node/node.exe', cwd: 'D:/Repo' });
     expect(sculpt.args).toBe(`"${join('D:/Repo', 'tools', 'dev', 'launch.mjs')}" planet --mode sculpt`);
     expect(demo).toMatchObject({ name: DEMO_NAME, target: 'C:/node/node.exe', cwd: 'D:/Repo' });

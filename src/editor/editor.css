@@ -1,12 +1,11 @@
 /*
- * 셰이더 편집기 (src/editor/, 개발 서버 전용). 화면을 왼쪽 하이라키(오브젝트 탭), 가운데 콘텐츠, 오른쪽 패널로 나눈다.
+ * 셰이더 편집기 (src/editor/, 개발 서버 전용). 화면을 왼쪽 하이라키, 가운데 콘텐츠, 오른쪽 패널로 나눈다.
  * 콘텐츠 영역(엔진 캔버스·영상 층·시작 화면, 메인 페이지 #home)의 양 끝을 두 창의 폭만큼 당긴다.
  * 엔진은 프레임마다 캔버스 크기를 읽는다.
  */
 .is-editing {
   --te-width: 360px;
-  /* 하이라키 창의 폭. 나와 있지 않으면 0 */
-  --te-left: 0px;
+  --te-left: 220px;
   --te-bg: #1e1f24;
   --te-surface: #272930;
   --te-line: #3a3d46;
@@ -75,7 +74,6 @@
   border-left: none;
 }
 
-.te.te-hierarchy[hidden],
 .te-object-items[hidden],
 .te-object-edit[hidden] {
   display: none;
@@ -190,7 +188,6 @@
 }
 
 .te-page-list {
-  max-height: 28vh;
   overflow: auto;
   margin-top: 6px;
   padding: 0 6px 6px;
@@ -375,12 +372,6 @@
 
 .te-drawer > :not(:first-child) {
   margin-top: 6px;
-}
-
-/* 페이지가 없는 탭(오브젝트·지형)에서는 페이지 값에만 쓰는 것을 숨긴다 */
-.te.te-mode-objects .te-paged-only,
-.te.te-mode-sculpt .te-paged-only {
-  display: none;
 }
 
 .te-actions {
@@ -646,7 +637,7 @@
   height: 30px;
 }
 
-/* 모드 (docs/tools/editor.md): 셰이더 | 오브젝트 */
+/* 지형 붓 고르기 */
 .te-modes {
   display: flex;
   gap: 4px;
@@ -804,7 +795,7 @@
   font-size: 12px;
 }
 
-.te-view-abstract:not(.te-mode-objects):not(.te-mode-sound):not(.te-mode-sculpt) .te-view-note {
+.te-view-abstract:not(.te-tab-sound) .te-view-note {
   display: block;
 }
 
@@ -821,10 +812,6 @@
   font-size: 12px;
 }
 
-.te-modes[hidden] {
-  display: none;
-}
-
 /* 룩 값 붙여넣기 (배포 사이트 룩 패널에서 복사한 글, docs/tools/lookPanel.md) */
 .te .te-look-text {
   width: 100%;
@@ -836,56 +823,72 @@
   display: none;
 }
 
-/* 패널 가운데: 고른 오브젝트, 경계, 값 페이지, 지형 붓. 탭에 맞는 것만 보인다 */
+/* 패널 가운데: 위는 오브젝트 창(지형 도구면 붓), 아래는 셰이더 창 */
 .te-main,
-.te-pages {
+.te-window {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.te:not(.te-mode-objects):not(.te-mode-split) .te-objects,
-.te:not(.te-mode-split) .te-divider,
-.te.te-mode-objects .te-pages,
-.te.te-mode-sculpt .te-pages,
-.te:not(.te-mode-sculpt) .te-sculpt {
-  display: none;
+.te-main {
+  margin-top: 8px;
 }
 
-/* 함께 탭: 위는 고른 오브젝트, 아래는 셰이더 값. 고른 것의 값을 맨 위에 두고 카메라 줄은 그 아래로 내린다 */
-.te-mode-split .te-objects {
+.te-window-object {
   flex: 0 0 var(--te-split);
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
 }
 
-.te-mode-split .te-objects > * {
+/* 편집 장면이 없는 콘텐츠: 오브젝트 창은 알림 한 줄만큼만 */
+.te-no-scene .te-window-object {
   flex: none;
 }
 
-.te-mode-split .te-object-info {
-  order: -1;
-  margin: 0 0 10px;
-  padding: 0 0 10px;
-  border-top: none;
-  border-bottom: 1px solid var(--te-line);
-}
-
-/* 바꿀 칸이 먼저 보이게 id·상자 크기와 도움말은 오브젝트 탭에만 둔다 */
-.te-mode-split .te-objects .te-object-facts,
-.te-mode-split .te-objects .te-chain-help {
+.te-no-scene .te-divider,
+/* 카메라 줄과 고르기 도움말은 고르기 도구일 때만 */
+.te-objects:not(.te-picking) > :not(.te-object-info),
+.te-objects[hidden],
+.te-sculpt[hidden] {
   display: none;
 }
 
-.te-mode-split .te-object-title {
-  display: block;
-  margin-bottom: 6px;
+.te-window-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  border-top: 1px solid var(--te-line);
+  border-bottom: 1px solid var(--te-line);
+  background: var(--te-surface);
+}
+
+.te-divider + .te-window > .te-window-head {
+  border-top: none;
+}
+
+.te .te-tab {
+  height: 29px;
+  padding: 0 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--te-dim);
+  font-weight: 600;
+}
+
+.te .te-tab.te-on {
+  border-bottom-color: var(--te-accent);
+  background: none;
+  color: var(--te-text);
 }
 
 /* 칸이 낮으니 페이지 목록은 값 칸보다 넓어지지 않는다 */
-.te-mode-split .te-page-list {
+.te-page-list {
+  box-sizing: border-box;
   flex: none;
   max-height: 30%;
 }
@@ -906,7 +909,7 @@
   outline: none;
 }
 
-/* 지형 탭: 붓 고르기, 반경·세기·단단함 막대, 자동 저장 줄 */
+/* 지형 도구: 붓 고르기, 반경·세기·단단함 막대, 자동 저장 줄 */
 .te-sculpt {
   flex: 1;
   overflow: auto;
@@ -995,12 +998,20 @@
 }
 
 .te-object-info {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--te-line);
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--te-line);
+}
+
+.te-objects:not(.te-picking) .te-object-info {
+  margin: 0;
+  padding: 0;
+  border: none;
 }
 
 .te-object-title {
+  display: block;
+  margin-bottom: 6px;
   color: var(--te-accent);
 }
 
@@ -1095,7 +1106,7 @@
   padding: 0;
 }
 
-/* 오브젝트 모드에서 콘텐츠 캔버스 위에 덮는 겹 캔버스: 누르기를 받고 경계 상자를 그린다. 설정 버튼(999) 아래 */
+/* 고르기 도구에서 콘텐츠 캔버스 위에 덮는 겹 캔버스: 누르기를 받고 경계 상자를 그린다. 설정 버튼(999) 아래 */
 .te-overlay {
   position: fixed;
   z-index: 998;

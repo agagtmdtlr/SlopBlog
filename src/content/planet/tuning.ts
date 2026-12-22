@@ -10,7 +10,7 @@ import saved from './tuning.json';
 /** 이 콘텐츠가 넣을 수 있는 스크린 패스 (편집기 순서 목록) */
 export const PLANET_PASS_OPTIONS: readonly PassModuleName[] = ['depthOfField', 'watercolor', 'filmLook'];
 
-/** 작은 행성 씬의 튜닝 값 (docs/content/planet.md). 땅 높이는 `terrain.json`(편집기 지형 탭)에 있다. GPU와 DOM에 의존하지 않는다 */
+/** 작은 행성 씬의 튜닝 값 (docs/content/planet.md). 땅 높이는 `terrain.json`(편집기 지형 도구)에 있다. GPU와 DOM에 의존하지 않는다 */
 export const PLANET_TUNING = defineTuning(
   'planet',
   'src/content/planet/tuning.json',
