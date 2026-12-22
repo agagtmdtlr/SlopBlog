@@ -64,6 +64,8 @@ export interface HitchReport {
   readonly p95Ms: number;
   readonly p99Ms: number;
   readonly maxMs: number;
+  /** 가장 느린 1% 프레임(적어도 하나)의 평균 간격으로 낸 FPS. 평균 FPS가 묻는 끊김이 드러난다 */
+  readonly low1Fps: number;
   /** 간격이 `FRAME_BUDGET_MS`를 넘은 프레임의 몫 (0~1) */
   readonly overBudget: number;
   /** 튄 프레임, 오래된 차례 */
@@ -204,6 +206,9 @@ export class FrameTrace {
       if (v > FRAME_BUDGET_MS) over++;
       span += v;
     }
+    const slowest = Math.max(1, Math.ceil(n * 0.01));
+    let slowSum = 0;
+    for (let i = n - slowest; i < n; i++) slowSum += sorted[i];
     // 간격 중앙값은 이미 정렬한 값에서 꺼낸다 (`median`과 같은 값). 디버그 패널이 기본이라 0.25초마다 모든 방문자에게 돈다
     const baseInterval = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
     this.hitchLine = Math.max(baseInterval * HITCH_RATIO, baseInterval + HITCH_MIN_EXCESS_MS);
@@ -245,6 +250,7 @@ export class FrameTrace {
       p95Ms: pick(0.95),
       p99Ms: pick(0.99),
       maxMs: sorted[n - 1],
+      low1Fps: (1000 * slowest) / slowSum,
       overBudget: over / n,
       hitches,
       groups: groupHitches(hitches),
@@ -304,30 +310,6 @@ export function groupHitches(hitches: readonly Hitch[]): HitchGroup[] {
   return [...groups]
     .map(([name, g]) => ({ name, count: g.count, averageExcessMs: g.excess / g.count }))
     .sort((a, b) => b.count - a.count || b.averageExcessMs - a.averageExcessMs);
-}
-
-/**
- * 자세한 표시 줄. 예:
- * `HITCH 6 in 10s  p50 16.7  p95 33.4  p99 50.1  max 66.8  >33ms 4%`
- * `  winlight x3 +14.1  outside x2 +21.0`
- * `  last 50.1 ms: winlight +14.1  drape +3.2`
- */
-export function formatHitchLines(report: HitchReport | null | undefined): string[] {
-  if (!report) return [];
-  const f = (ms: number) => ms.toFixed(1);
-  const secs = Math.round(report.spanMs / 1000);
-  const lines = [
-    `HITCH ${report.hitches.length} in ${secs}s  p50 ${f(report.p50Ms)}  p95 ${f(report.p95Ms)}  p99 ${f(report.p99Ms)}  max ${f(report.maxMs)}  >${Math.round(FRAME_BUDGET_MS)}ms ${Math.round(report.overBudget * 100)}%`,
-  ];
-  if (report.groups.length > 0) {
-    lines.push(`  ${report.groups.slice(0, 4).map((g) => `${g.name} x${g.count} +${f(g.averageExcessMs)}`).join('  ')}`);
-  }
-  const last = report.hitches[report.hitches.length - 1];
-  if (last) {
-    const causes = last.causes.slice(0, 3).map((c) => `${c.name} +${f(c.excessMs)}`).join('  ');
-    lines.push(`  last ${f(last.intervalMs)} ms: ${causes || '?'}`);
-  }
-  return lines;
 }
 
 /**

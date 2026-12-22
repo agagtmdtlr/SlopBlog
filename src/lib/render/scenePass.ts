@@ -122,6 +122,7 @@ export class ScenePass implements RenderPass {
       execute(context) {
         const [r, g, b] = scene.linearOutput ? scene.drawer.clearColor.map(srgbToLinear) : scene.drawer.clearColor;
         const pass = context.frame.beginRenderPass({
+          label: 'scene (before backdrop)',
           colorAttachments: [{ view: context.view(split.color!), resolveTarget: context.mipView(snapshot, 0), clearValue: { r, g, b, a: 1 }, loadOp: 'clear', storeOp: 'store' }],
           depthStencilAttachment: { view: context.view(split.depth!), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
         });
@@ -157,6 +158,7 @@ export class ScenePass implements RenderPass {
     const target = toCanvasSrgb ? context.srgbCanvasView() : context.view(this.resolved);
     const split = this.split;
     const pass = context.frame.beginRenderPass({
+      label: 'scene',
       colorAttachments: [
         {
           view: this.color ? context.view(this.color) : target,

@@ -8,7 +8,7 @@ const VERTEX_SLOTS = 8;
 /**
  * 렌더 패스 하나 (docs/lib/gpu.md "프레임"). `GPURenderPassEncoder`를 감싸
  * - 같은 파이프라인·바인드 그룹·꼭짓점 버퍼를 다시 꽂으면 건너뛰고 (상태 바꾸기를 줄인다)
- * - 그리기 호출·정점·삼각형 수를 센다 (디버그 패널 DRAW·GEOM, 기본형은 파이프라인이 안다).
+ * - 그리기 호출·정점·삼각형 수를 센다 (디버그 패널 DRAW 묶음, 기본형은 파이프라인이 안다).
  * 파이프라인을 꽂기 전에 그리면 예외를 던진다. 감싸지 않은 일은 `encoder`로 바로 한다.
  */
 export class GpuRenderPass {

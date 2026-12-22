@@ -44,6 +44,7 @@ export class DepthViewPass implements RenderPass {
 
   execute(context: PassContext): void {
     const pass = context.frame.beginRenderPass({
+      label: 'shadow',
       colorAttachments: [],
       depthStencilAttachment: { view: context.view(this.target), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
     });

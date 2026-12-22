@@ -5,7 +5,7 @@
  */
 
 /** 그래프에 그리는 프레임 수 (막대 하나가 CSS 1px) */
-export const GRAPH_FRAMES = 180;
+export const GRAPH_FRAMES = 260;
 /** 그래프 높이(CSS px)와 꼭대기 값 (ms). 넘는 막대는 꼭대기에서 자른다. */
 export const GRAPH_HEIGHT = 40;
 export const GRAPH_MAX_MS = 1000 / 15;
@@ -22,7 +22,7 @@ export function barKind(intervalMs: number, hitchThresholdMs: number, budgetMs =
 
 const COLORS: Record<BarKind, string> = { ok: '#6fbf73', slow: '#e0b040', hitch: '#ff5a5a' };
 
-/** 그래프를 그리는 캔버스. 프레임 표시의 rAF마다 `draw`를 부른다 (막대 180개, 캔버스 2D). */
+/** 그래프를 그리는 캔버스. 프레임 표시의 rAF마다 `draw`를 부른다 (막대 260개, 캔버스 2D). */
 export class FrameGraph {
   readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D | null;
