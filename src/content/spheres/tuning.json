@@ -35,6 +35,14 @@
     "scatterColor": [0.86, 0.86, 0.92],
     "cellSize": 64
   },
+  "burst": {
+    "count": 3000,
+    "reach": 45,
+    "seconds": 2.4,
+    "aimDistance": 80,
+    "aimReach": 160,
+    "capacity": 90000
+  },
   "materials": {
     "toon": 1,
     "plasticGlossy": 1,

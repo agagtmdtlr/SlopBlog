@@ -13,7 +13,7 @@ export interface PointerFrame {
   dragY: number;
   /** 바퀴를 굴린 양 (100이 한 칸쯤, +가 아래) */
   wheel: number;
-  /** 끌지 않고 눌렀다 뗀 자리. 없으면 `null` */
+  /** 끌지 않고 눌렀다 뗀 자리 (포인터가 잠겨 있으면 누르는 순간의 화면 가운데). 없으면 `null` */
   tap: Tap | null;
 }
 
@@ -23,6 +23,7 @@ const TAP_SLOP = 5;
 /**
  * 포인터를 잠그지 않고 끌기·바퀴·누르기를 모으는 조작 모듈 (docs/engine/input.md). 물체를 돌려 보고 누르는 콘텐츠가 쓴다.
  * 플레이 중일 때만 받고, `read()`가 읽으면서 비운다.
+ * 다른 모듈이 포인터를 잠갔으면(`WalkFlyControls`) 커서가 없으니 누르는 순간 화면 가운데를 누른 것으로 친다.
  */
 export class PointerControls {
   private frame: PointerFrame = { dragX: 0, dragY: 0, wheel: 0, tap: null };
@@ -36,6 +37,10 @@ export class PointerControls {
       'pointerdown',
       (event) => {
         if (event.button !== 0 || !session.playing) return;
+        if (document.pointerLockElement === canvas) {
+          this.frame.tap = { x: 0, y: 0 };
+          return;
+        }
         this.active = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0 };
         // 캔버스 밖으로 끌어도 이어 받는다. 이미 사라진 포인터면 던지므로 넘긴다.
         try {
