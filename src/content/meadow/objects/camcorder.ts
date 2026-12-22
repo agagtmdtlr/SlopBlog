@@ -6,7 +6,7 @@ const tuned = TUNED.camcorder;
  * 옛날 캠코더로 찍는 것 같은 화면 (2026-11-29 사용자 요청)의 뷰파인더 HUD(모서리 테, 가운데 조준, 노출 눈금, 녹화 시간, 깜빡이는 REC, 배터리, 4K·HD·RAW).
  * 필름 그레인·주사선·비네트·바랜 색과 렌즈 왜곡·빗방울은 공용 스크린 패스 모듈(`lib/shading/post`의 filmLook, lensDistortion, wetLens)이
  * 그리고, 값은 튜닝(`tuning.ts`의 같은 이름 페이지)에 있다 (`graphics/screenPasses.ts`).
- * 이 파일은 HUD 값과 계산만 둔다. 값은 튜닝(`tuning.ts`의 camcorder)을 읽는다. GPU와 DOM에 의존하지 않는다. 그리기는 `graphics/camcorderLayer.ts`가 맡는다.
+ * 이 파일은 HUD 값과 계산만 둔다. 값은 튜닝(`tuning.ts`의 camcorder)을 읽는다. GPU와 DOM에 의존하지 않는다. 그리기는 `graphics/gpu/camcorderHud.ts`가 맡는다.
  */
 export const CAMCORDER = {
   /** HUD의 기준 화면 크기. 화면이 이보다 크거나 작으면 HUD 단위를 그만큼 키우고 줄인다. */

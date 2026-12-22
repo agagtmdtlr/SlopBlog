@@ -11,11 +11,10 @@ import { GREENS } from '../foliageColors';
 import { shelfShape, toadstoolShape } from './shapes';
 
 /**
- * 게임기에 붙어 자란 것과 잎 인스턴스, three 없는 판 (docs/content/overgrown.md "두 그리기 길"). three 길 `graphics/growth.ts`·`graphics/foliage.ts`와
- * 같은 난수 차례·자리·색이다.
+ * 게임기에 붙어 자란 것과 잎 인스턴스 (docs/content/overgrown.md "그리기 길"). 자리는 `objects/growth.ts`, 잎 색은 `graphics/foliageColors.ts`다.
  */
 
-/** 잎·풀 한 개의 자리 (three 길 `Leaf`) */
+/** 잎·풀 한 개의 자리 */
 export interface SceneLeaf {
   readonly position: Vector3;
   readonly up: Vector3;
@@ -28,7 +27,7 @@ export interface SceneLeaf {
 const UP_TUPLE: Vec3 = [0, 1, 0];
 const UP = new Vector3(0, 1, 0);
 
-/** sRGB 16진 → 선형 (three `Color(hex)`) */
+/** sRGB 16진 → 선형 */
 export const linearOf = (hex: number): Vec3 => [srgbToLinear(((hex >> 16) & 255) / 255), srgbToLinear(((hex >> 8) & 255) / 255), srgbToLinear((hex & 255) / 255)];
 
 /** 잎 하나의 회전 (`forward`가 있으면 그쪽으로 뻗는 틀, 없으면 `up`을 축으로 `spin`) */

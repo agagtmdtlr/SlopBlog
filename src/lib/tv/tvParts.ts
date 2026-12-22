@@ -4,7 +4,7 @@ import { roundedRect, tvDarkBoxes, tvKnobs, tvLegs, tvScreenDepths, tvWoodBoxes,
 type At = readonly [number, number, number];
 
 /**
- * 텔레비전 부품 지오메트리의 three 없는 판 (`lib/geometry`, docs/content/meadow.md "텔레비전 모양"). three판 `tvGraphics.ts`와 같은 도형·자리·차례다:
+ * 텔레비전 부품 지오메트리 (`lib/geometry`, docs/content/meadow.md "텔레비전 모양"):
  * 부품마다 놓고 uv를 지운 뒤 색인 없는 지오메트리로 바꿔 합친다.
  */
 function mergeParts(parts: readonly (readonly [Geometry, At?])[]): Geometry {

@@ -4,9 +4,11 @@ import { loadTerrain, savedTerrain } from './objects/terrain';
 import { surfaceDirection } from '../../lib/editable';
 import { passOrderProblem } from '../../lib/shading/post/passes/modules';
 import { LAYOUT } from './placement';
-import { propMatrix, UNIT } from './graphics/props';
-import { Vector3 } from 'three';
+import { propMatrix } from './graphics/gpu/planetGpuScene';
 import { PLANET_TUNING, TUNED } from './tuning';
+
+/** 소품 한 칸의 월드 크기 (`graphics/gpu/planetGpuScene.ts`의 `UNIT`) */
+const UNIT = 0.012;
 
 describe('작은 행성', () => {
   it('튜닝 파일에 문제가 없다', () => {
@@ -46,13 +48,14 @@ describe('작은 행성', () => {
 
   it('소품 행렬은 모양의 위를 표면 바깥으로, 크기를 칸 단위로 놓는다', () => {
     const field = savedTerrain();
+    // 열 우선 4 × 4: 열 1이 모양의 위(크기 곱한), 열 3이 자리
     const m = propMatrix(field, [20, 40, 0.5, 1, 0], 2);
     const up = surfaceDirection(20, 40);
-    const origin = new Vector3().setFromMatrixPosition(m);
-    expect(origin.length()).toBeCloseTo(1 + field.heightAt(up) - 0.25 * UNIT * 2, 6);
-    const y = new Vector3(0, 1, 0).transformDirection(m);
-    expect(y.dot(new Vector3(...up))).toBeCloseTo(1, 6);
-    expect(new Vector3().setFromMatrixColumn(m, 1).length()).toBeCloseTo(UNIT * 2, 8);
+    expect(Math.hypot(m[12], m[13], m[14])).toBeCloseTo(1 + field.heightAt(up) - 0.25 * UNIT * 2, 6);
+    const y = [m[4], m[5], m[6]];
+    const length = Math.hypot(y[0], y[1], y[2]);
+    expect((y[0] * up[0] + y[1] * up[1] + y[2] * up[2]) / length).toBeCloseTo(1, 6);
+    expect(length).toBeCloseTo(UNIT * 2, 8);
   });
 
   it('후처리 순서는 규칙에 맞는다', () => {

@@ -5,8 +5,8 @@ import { groundHeight, ISLAND, islandEdge } from '../../objects/terrain';
 import type { LogShape, RockShape } from '../../placement';
 
 /**
- * 섬·돌·통나무·버섯·잎·풀 모양, three 없는 판 (docs/content/overgrown.md "두 그리기 길"). three 길 `graphics/shapes.ts`와 같은 식·차례이고
- * `overgrown.test.ts`가 꼭짓점을 견준다. 잎·풀의 바람 거리(`sway`)는 둘째 uv(`uv1`)의 x에 담는다 (gpu 길 꼭짓점 의미에 자유 칸이 없다).
+ * 섬·돌·통나무·버섯·잎·풀 모양 (`lib/geometry`, docs/content/overgrown.md "그리기 길").
+ * 잎·풀의 바람 거리(`sway`)는 둘째 uv(`uv1`)의 x에 담는다 (꼭짓점 의미에 자유 칸이 없다).
  */
 
 const randomDirection = (random: () => number): Vector3 => {

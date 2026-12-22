@@ -11,27 +11,27 @@
 | 바꿀 것 | 자리 (`src/content/planet/`) |
 |---|---|
 | 땅 높낮이 | `terrain.json` (편집기 **지형** 탭, 해상도 128, 높이 한계 ±0.25, 압축한 형식 2. 지금 땅은 씨앗 505로 뽑은 무작위 지형) |
-| 땅 색: 모래·풀·높은 풀·바위·눈, 높이 띠, 바위가 드러나는 기울기 | 튜닝 `terrain` ("땅 색"), 셰이더 `shaders/terrainColor.ts` |
-| 바다: 해수면, 깊은·얕은 물 색, 거품, 물결, 거칠기·불투명도 | 튜닝 `sea`, 셰이더 `shaders/seaColor.ts` |
-| 붓 조각: 켜기, 세기, 조각 크기, 붓 길이, 경계 흐림, 가장자리 흔들림, 칸마다 색 차이(색조·밝기·채도), 붓결 세기·크기·비치는 종이 색 | 튜닝 `brush`, 셰이더 `shaders/paintCells.ts` (아래 "붓 조각") |
-| 산 그림자: 켜기, 가장자리 부드럽기, 치우침 | 튜닝 `shadow`, `graphics/planetShadow.ts` |
+| 땅 색: 모래·풀·높은 풀·바위·눈, 높이 띠, 바위가 드러나는 기울기 | 튜닝 `terrain` ("땅 색"), 재질 `graphics/gpu/planetTypes.ts` (`planet.ground`) |
+| 바다: 해수면, 깊은·얕은 물 색, 거품, 물결, 거칠기·불투명도 | 튜닝 `sea`, 재질 `graphics/gpu/planetTypes.ts` (`planet.sea`) |
+| 붓 조각: 켜기, 세기, 조각 크기, 붓 길이, 경계 흐림, 가장자리 흔들림, 칸마다 색 차이(색조·밝기·채도), 붓결 세기·크기·비치는 종이 색 | 튜닝 `brush`, 재질 `graphics/gpu/planetTypes.ts` (아래 "붓 조각") |
+| 산 그림자: 켜기, 가장자리 부드럽기, 치우침 | 튜닝 `shadow`, `graphics/gpu/planetGpuScene.ts` (공용 `ShadowFeature`) |
 | 수채화 모습 (물감 뭉침·가장자리·종이 결·그림자 물들임·흔들림), 후처리 순서 | 튜닝 `watercolor`·`post` (공용 모듈 [lib/screenPass.md](../lib/screenPass.md) "모듈") |
 | 해·둘레 빛·배경, 시야각, 가만히 두면 도는 빠르기 | 튜닝 `light`·`camera`, 카메라 시작 자리는 `index.ts` (아래 "디오라마 연출") |
-| 구름 띠: 켜기, 씨앗, 수, 크기·색, 높이, 위도 띠, 빠르기, 그림자 다시 그리기 | 튜닝 `clouds`, 규칙 `clouds.ts`, 그리기 `graphics/clouds.ts` (아래 "구름 띠") |
+| 구름 띠: 켜기, 씨앗, 수, 크기·색, 높이, 위도 띠, 빠르기, 그림자 다시 그리기 | 튜닝 `clouds`, 규칙 `clouds.ts`, 그리기 `graphics/gpu/planetGpuScene.ts` (아래 "구름 띠") |
 | 미니어처 흐림: 조리개, 가장 큰 흐림, 초점 여유·깊이 | 튜닝 `depthOfField` (공용 피사계 심도 모듈), 초점은 `index.ts`의 `focus` |
-| 땅·바다 메시와 재질, 렌더 모드 | `graphics/planetLayer.ts` |
+| 땅·바다 메시, 소품·숲·구름, 그림자 (scene 데이터) | `graphics/gpu/planetGpuScene.ts` (`PlanetGpuScene`, 아래 "그리기 길") |
 | 지형 파일 읽기(모듈을 불러올 때 한 번 풀고 `savedTerrain()`이 사본을 준다), 바탕 반지름(`PLANET_RADIUS` = 1) | `objects/terrain.ts` |
-| 손으로 놓는 소품: 집·등대·뾰족한 나무·둥근 나무·바위 (아래 "소품") | `layout.json`(편집기 오브젝트 모드), 종류 `placement.ts`, 모양 공용 소품 [lib/props.md](../lib/props.md), 행성 자리 `graphics/props.ts` |
-| 저절로 자라는 숲: 켜기, 씨앗, 후보 수, 빽빽함, 뭉침, 자라는 높이·기울기, 소품 둘레 빈터, 크기, 잎 색 (아래 "숲") | 튜닝 `forest`, 규칙 `forest.ts`, 그리기 `graphics/forest.ts` |
-| 편집 장면 (지형 붓·무작위 지형·렌더 모드) | `index.ts`의 `editScene` (무작위 지형은 튜닝의 해수면에 맞춘다) |
+| 손으로 놓는 소품: 집·등대·뾰족한 나무·둥근 나무·바위 (아래 "소품") | `layout.json`(편집기 오브젝트 모드), 종류 `placement.ts`, 모양 공용 소품 [lib/props.md](../lib/props.md), 행성 자리 `graphics/gpu/planetGpuScene.ts` (`propMatrix`) |
+| 저절로 자라는 숲: 켜기, 씨앗, 후보 수, 빽빽함, 뭉침, 자라는 높이·기울기, 소품 둘레 빈터, 크기, 잎 색 (아래 "숲") | 튜닝 `forest`, 규칙 `forest.ts`, 그리기 `graphics/gpu/planetGpuScene.ts` |
+| 편집 장면 (지형 붓·무작위 지형·렌더 모드·오브젝트 모드) | `index.ts`의 `editScene`·`gpuEditView` (무작위 지형은 튜닝의 해수면에 맞춘다) |
 
 ## 장면
 
 - 모습은 코지한 수채화다 (2026-12-21 사용자 결정: "사실적인 표면보다 코지한 스타일(water color)"). 파스텔 땅 색, 종이색 밝은 배경, 보랏빛 그늘, 공용 수채화 후처리. `?post=off`면 후처리를 끈다. 편집기 렌더 모드가 실제가 아니면(광원·와이어·노멀) 후처리를 끈다.
 - 행성 가운데가 원점이다. 땅은 바탕 반지름 1에서 높이 마당만큼 오르내린다. 바다는 반지름 1 + 해수면의 반투명 구다. 해수면 기본 -0.02.
-- 바다는 땅 높이 그림(`HeightTexture`, [lib/heightField.md](../lib/heightField.md) "높이 그림")에서 바로 아래 땅까지 깊이를 읽어 얕은 곳은 청록, 깊은 곳은 파랑으로 칠하고, 물가에 거품 띠와 밀려오는 거품 줄을 그린다. 물결은 법선을 흔들지 않고 밝은 무늬만 흐른다. 칠하는 동안 높이 그림은 0.3초마다 다시 굽는다.
+- 바다는 땅 높이 그림(`HeightData`, [lib/heightField.md](../lib/heightField.md) "높이 그림")에서 바로 아래 땅까지 깊이를 읽어 얕은 곳은 청록, 깊은 곳은 파랑으로 칠하고, 물가에 거품 띠와 밀려오는 거품 줄을 그린다. 물결은 법선을 흔들지 않고 밝은 무늬만 흐른다. 칠하는 동안 높이 그림은 0.3초마다 다시 굽는다.
 - 빛은 장면 광원 묶음(`SceneLights`) 하나다: 해, 반구 둘레 빛, 해 그림자. 둘레 빛의 위쪽은 해 쪽이라 낮 쪽은 하늘빛(보라·파랑이라 그늘이 물든다), 밤 쪽은 어두운 빛을 받는다.
-- 해 그림자는 4096² 깊이 그림이고 해 방향이나 땅이 바뀔 때만 다시 그린다 (`PlanetShadow`). 가장자리는 비교 표본 간격(`softness`)으로 번진다. 바다는 그림자를 받지만 드리우지 않는다.
+- 해 그림자는 4096² 깊이 그림이고 해 방향이나 땅이 바뀔 때만 다시 그린다 (공용 `ShadowFeature`, 행성 둘레 반지름 1.32·거리 4, `redraw: 'changed'`). 가장자리는 비교 표본 간격(`softness`)으로 번진다. 바다는 그림자를 받지만 드리우지 않는다.
 - 땅 색은 공용 PBR `coat`가 월드 자리의 높이(띠 경계는 노이즈로 조금 흔든다)와 법선의 기울기로 정한다. 가파른 비탈은 바위, 눈은 평평한 곳에 먼저 앉는다.
 - 카메라는 `OrbitCamera`로 위아래 ±83°까지 돈다. 후처리는 튜닝 `post.chain`(처음 미니어처 흐림 → 수채화, 필름 룩을 더할 수 있다).
 
@@ -39,38 +39,34 @@
 
 땅과 바다를 붓으로 칠한 조각처럼 나눈다 (2026-12-21 사용자 요청: "보르노이 텍스처 노이즈로 페인팅 영역을 나누고 경계를 흐릿하게 처리해서, 붓질한 느낌이 나면 좋겠어", 화면이 아니라 땅에 붙이기로 고름).
 
-- 표면 월드 자리를 3D 보로노이 칸(`lib/shading/node/voronoi.ts`의 `voronoi3`, 둘레 27칸)으로 나누고, 칸마다 칸 점 방향의 땅 높이(높이 그림)로 정한 색 하나로 칠한다. 땅은 높이 띠 색, 바다는 깊이 색이다.
+- 표면 월드 자리를 3D 보로노이 칸(WGSL 조각 `voronoi`의 `voronoi3`, [lib/shading/wgsl.md](../lib/shading/wgsl.md), 둘레 27칸)으로 나누고, 칸마다 칸 점 방향의 땅 높이(높이 그림)로 정한 색 하나로 칠한다. 땅은 높이 띠 색, 바다는 깊이 색이다.
 - 칸은 등고선(`위 × 법선`) 쪽으로 `stretch`배 길쭉해 붓이 산허리를 따라간다. 평지·바다에서는 동서로 눕는다. 자리를 노이즈로 흔들어 칸 가장자리가 구불구불하다.
 - 경계는 첫째·둘째 점 거리 차이(`gap`)가 `soft`보다 작은 곳에서 둘째 칸 색과 반까지 섞는다. 칸 색과 픽셀 높이 색을 `strength`로 섞는다.
-- 칸마다 난수 셋(칸 번호의 정수 해시 `pcg3d`, 두 그리기 길이 같은 값을 낸다)으로 색조(회색 축 둘레로 돌리기)·밝기·채도를 조금씩 흔든다. 같은 바다도 붓칠마다 푸른 기가 다르다 (2026-12-21 사용자 요청: "나눈 붓칠 영역에 색 디테일의 차이가 조금씩 나는거지").
+- 칸마다 난수 셋(칸 번호의 정수 해시 `pcg3d`)으로 색조(회색 축 둘레로 돌리기)·밝기·채도를 조금씩 흔든다. 같은 바다도 붓칠마다 푸른 기가 다르다 (2026-12-21 사용자 요청: "나눈 붓칠 영역에 색 디테일의 차이가 조금씩 나는거지").
 - 칸마다 털 결 붓결 그림(`createBrushStrokeTexture`, 코드로 그린다, [lib/shading/modules.md](../lib/shading/modules.md) "붓결 그림")을 칸이 늘어난 방향에 가로를 맞춰 한 장씩, 칸마다 다른 곳을 씌운다. 짙은 곳은 색을 진하게, 옅은 곳은 종이 색이 비친다 (2026-12-21 사용자 요청: "붓칠한 느낌(선 느낌이 나는) 텍스처 마스크", 보내 준 그림 대신 코드로 그리기로 고름). 칸 경계에서 좌표가 끊겨도 밉맵 단계는 끊기지 않는 좌표의 미분으로 고른다.
 - 표면에 붙어 있어 행성을 돌려도 붓 자국이 땅과 함께 돈다. 그림자·거품·물결은 픽셀 그대로라 붓 조각이 없다.
 - 땅·바다 재질이 픽셀마다 27칸을 보고 높이 그림과 붓결 그림을 두 번씩 더 읽는다 (PC 품질). 무거우면 `brush.enabled`를 끄고 견준다.
 
-## 두 그리기 길
+## 그리기 길
 
-WebGPU 포팅 단계 6 ([plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md) "planet"). 기본은 gpu 길이고 `?engine=three`가 옛 길을 연다 (`engines: ['gpu', 'three']`, 고른 길의 그림 코드만 받는다).
+순수 WebGPU 길로만 그린다 (`engines: ['gpu']`, 그림 코드는 `preload`로 받는다). WebGPU 포팅 단계 6([plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md) "planet")에서 옮겼고, three 길은 단계 8c에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). WebGPU가 없는 브라우저는 안내만 본다.
 
-| 길 | 그림 | 재질 |
-|---|---|---|
-| three | `graphics/planetLayer.ts` 외 (`planetShadow`·`props`·`forest`·`clouds`) | TSL `shaders/terrainColor.ts`·`seaColor.ts`·`paintCells.ts` |
-| gpu | `graphics/gpu/planetGpuScene.ts` (`PlanetGpuScene`, scene 데이터) | WGSL `graphics/gpu/planetTypes.ts` (`planet.ground`·`planet.sea`, 공용 PBR에 콘텐츠 막) |
-
-- 두 길이 함께 쓰는 것: 튜닝, 지형·높이 그림 굽기([lib/heightField.md](../lib/heightField.md) "두 그리기 길"), 소품 모양([lib/props.md](../lib/props.md) "두 그리기 길"), 숲 뿌리기(`forest.ts`), 구름 규칙(`clouds.ts`), 소품 자리(`spawnLayout`).
-- 그림자: gpu 길은 공용 `ShadowFeature`를 행성 둘레(반지름 1.32, 거리 4)와 `redraw: 'changed'`로 쓴다. 숲·구름·지형이 바뀌면 다시 그린다.
-- 편집기(지형 붓·무작위 지형·렌더 모드·오브젝트 모드)는 두 길 모두 연다 (포팅 단계 7, `PlanetEditView`). gpu 길 고르기는 `ScenePicker`, 렌더 모드는 `GpuRenderModes`이고 와이어·노멀에서 땅뿐 아니라 소품·숲·구름도 함께 그린다.
-- 두 길 비교: `tools/gpu/content.gpucheck.ts`의 `planet` (평균 0.064/255, 8 넘는 픽셀 0.02%).
+- 그림: `graphics/gpu/planetGpuScene.ts`(`PlanetGpuScene`, scene 데이터). 재질: WGSL `graphics/gpu/planetTypes.ts`(`planet.ground`·`planet.sea`, 공용 PBR에 콘텐츠 막).
+- 땅 메시·높이 그림은 [lib/heightField.md](../lib/heightField.md) "메시"·"높이 그림", 소품 모양은 [lib/props.md](../lib/props.md) "모양", 숲 뿌리기는 `forest.ts`, 구름 규칙은 `clouds.ts`, 소품 자리는 `spawnLayout`이다.
+- 그림자: 공용 `ShadowFeature`를 행성 둘레(반지름 1.32, 거리 4)와 `redraw: 'changed'`로 쓴다. 숲·구름·지형이 바뀌면 다시 그린다.
+- 편집기(지형 붓·무작위 지형·렌더 모드·오브젝트 모드, 포팅 단계 7, `PlanetEditView`): 고르기는 `ScenePicker`, 렌더 모드는 `GpuRenderModes`다 (아래 "편집기").
+- 확인: `tools/gpu/content.gpucheck.ts`의 `planet`이 gpu 길을 그려 three 길을 지우기 전에 잰 기준값(`tools/gpu/content.reference.json`)과 견준다.
 
 ## 소품
 
 행성 표면에 놓는 집·등대·나무·바위 (3단계, 2026-12-21 사용자 결정: "숲 자동, 건물 손으로"). 이 절은 손으로 놓는 것이고, 숲은 아래 "숲"에서 저절로 자란다.
 
 - **배치 파일** `layout.json`: 놓이는 곳 `surface`는 공용 `sphereSpace`(위도·경도·방향, [lib/sceneObjects.md](../lib/sceneObjects.md))다. 종류와 모양 값은 `placement.ts`의 `KIND_SPECS`: `house`·`lighthouse`·`pine`·`roundTree`는 `size`(0.2~4, 기본 1), `rock`은 `size`와 모양 `seed`. 지금 놓은 것은 카메라 시작 쪽 반도의 작은 마을(집 셋), 바닷가 등대, 나무 둘, 바위 하나다. `planet.test.ts`가 모두 바다 위 땅에 있는지 본다.
-- **모양:** 공용 소품([lib/props.md](../lib/props.md), 그림 파일 없는 낮은 폴리곤, 파스텔 색 PBR)이다. `graphics/props.ts`의 `PlanetProps`가 한 칸 `UNIT` = 0.012로 짓고 `size`로 키운다 (작은 집이 약 3칸 높이). 집 지붕 색은 id로 셋 중에서 고른다. 재질은 색끼리 함께 쓴다.
+- **모양:** 공용 소품([lib/props.md](../lib/props.md), 그림 파일 없는 낮은 폴리곤, 파스텔 색 PBR)이다. `PlanetGpuScene`이 한 칸 `UNIT` = 0.012로 짓고 `size`로 키운다 (작은 집이 약 3칸 높이). 집 지붕 색은 id로 셋 중에서 고른다. 재질은 색끼리 함께 쓴다.
 - **자리** (`propMatrix`): 위도·경도 방향의 땅 높이에 앉히고 비탈에서 뜨지 않게 0.25칸 묻는다. 모양의 위(y)가 표면 바깥, -z가 앞(방향 0이면 북쪽)이다 (`lib/editable`의 `surfaceAxes`). 땅을 고치면(`terrainChanged`) 모두 다시 앉는다.
-- **편집기:** 오브젝트 모드에서 소품을 광선으로 골라(`RayPicker`, 땅이 앞을 가리면 멈춘다) 구 표면을 따라 끌고 돌린다. 끄는 구는 반지름 1.02(`EDIT_SPHERE`)라 가파른 산에서는 끄는 점과 앉는 점이 조금 어긋난다. 옮기면 그림자를 다시 그린다.
+- **편집기:** 오브젝트 모드에서 소품을 광선으로 골라(`ScenePicker`, 땅이 앞을 가리면 멈춘다) 구 표면을 따라 끌고 돌린다. 끄는 구는 반지름 1.02(`EDIT_SPHERE`)라 가파른 산에서는 끄는 점과 앉는 점이 조금 어긋난다. 옮기면 그림자를 다시 그린다.
 - **그림자:** 소품도 해 그림자 깊이 그림에 들어가 땅에 그림자를 드리운다 (반투명 바다만 뺀다).
-- **나무 모양** `treeParts`(공용 소품): 줄기·잎 두 도형이고, 손으로 놓는 나무와 숲이 같은 모양을 쓴다.
+- **나무 모양** `treeShapes`(공용 소품): 줄기·잎 두 도형이고, 손으로 놓는 나무와 숲이 같은 모양을 쓴다.
 
 ## 숲
 
@@ -78,7 +74,7 @@ WebGPU 포팅 단계 6 ([plans/webgpuPort/contentPort.md](../plans/webgpuPort/co
 
 - **뿌리기** (`forest.ts`의 `scatterForest`, GPU·DOM 없음): 구 전체에 피보나치 나선으로 고르게 흩은 후보 자리(`candidates`)를 씨앗으로 조금 흔들고, 자리마다 차례로 본다. 해수면 위 높이가 `shore`~`treeLine` 사이인가, 손으로 놓은 소품에서 `clear`보다 먼가, 뭉치 노이즈(fbm 3겹, `clumpScale`)가 문턱 `clump` 위인가(빽빽함 `density`를 곱한다), 기울기가 `flatness`보다 평평한가. 나무 한계선 끝 4분의 1에서는 성기고 작아진다. `pineLine` 위로 갈수록 뾰족한 나무가 많다 (아래 20%, 위 90%). 같은 땅·규칙·씨앗이면 늘 같은 숲이고, 자리마다 난수를 같은 수만큼 뽑아 규칙을 바꿔도 다른 자리의 운이 밀리지 않는다. 상한 `MAX_TREES` 6000그루.
 - **지금 값:** 저장 지형(씨앗 505)에 약 1,000그루, 그중 3분의 1쯤이 뾰족한 나무다. 한 번 뿌리는 데 10~30ms (`forest.test.ts`가 높이·기울기·빈터·씨앗을 본다).
-- **그리기** (`graphics/forest.ts`의 `PlanetForest`): 나무 종류마다 줄기·잎 두 인스턴스 메시라 그리기 네 번이다. 자리는 소품과 같은 `propMatrix`다. 잎 색은 튜닝 `pine`·`leaf`를 나무마다 `tint`만큼 밝기와 노란 쪽으로 흔든다 (`instanceColor`, 공용 PBR이 바탕색으로 쓴다). 숲 재질은 소품과 따로 둔다. 해 그림자에도 든다.
+- **그리기** (`PlanetGpuScene`): 나무 종류마다 줄기·잎 두 인스턴스 묶음(`InstanceSet`)이라 그리기 네 번이다. 자리는 소품과 같은 `propMatrix`다. 잎 색은 튜닝 `pine`·`leaf`를 나무마다 `tint`만큼 밝기와 노란 쪽으로 흔든다 (인스턴스 색, 공용 PBR이 바탕색으로 쓴다). 숲 재질은 소품과 따로 둔다. 해 그림자에도 든다.
 - **다시 뿌리기:** 튜닝 `forest`나 해수면을 바꾸거나 소품을 옮기면 다시 뿌린다. 땅을 칠하는 동안에는 나무를 곧바로 새 땅 높이에 앉히고(`refit`), 자리 고르기는 300ms마다 한 번만 한다 (`FOREST_GROW_MS`). 뿌리면 그림자를 다시 그린다.
 
 
@@ -86,13 +82,13 @@ WebGPU 포팅 단계 6 ([plans/webgpuPort/contentPort.md](../plans/webgpuPort/co
 
 4단계 (2026-12-21). 받침대는 사용자 결정으로 뺐다 ("받침대는 계획에서 제거해줘"). 행성은 떠 있다.
 
-- **구름 띠** (`clouds.ts`의 `cloudBand`, GPU·DOM 없음): 구름 `count`개를 경도로 고르게 나눠 흔들고, 위도는 적도에서 ±`band`도 안, 높이는 바탕 위 `height`(± `heightJitter`)다. 구름 하나는 옆으로 늘어선 뭉게 3~5개(가운데가 크고 높다)이고, 크기는 `size`의 0.7~1.3배다. 바깥 끝은 해 그림자 상자(반폭 1.32) 안에 들도록 `CLOUD_LIMIT` 1.3에서 멈춘다. 그리기(`graphics/clouds.ts`의 `PlanetClouds`)는 구름마다 한 번 나눈 정이십면체를 아래를 눌러 합친 도형 하나, 재질 하나다. 저마다 `speed`의 0.8~1.2배로 행성 축(+Y) 둘레를 돈다. 불투명이라 해 그림자에 들고, 도는 동안 그림자 깊이 그림을 초당 `shadowRate`번만 다시 그린다 (매 프레임 그리면 땅 전체를 4096²에 다시 그려야 한다). 와이어·노멀 보기에서는 숨긴다. 값을 바꾸면 새로 짓는다 (빠르기·그림자 횟수는 매 프레임 읽는다).
+- **구름 띠** (`clouds.ts`의 `cloudBand`, GPU·DOM 없음): 구름 `count`개를 경도로 고르게 나눠 흔들고, 위도는 적도에서 ±`band`도 안, 높이는 바탕 위 `height`(± `heightJitter`)다. 구름 하나는 옆으로 늘어선 뭉게 3~5개(가운데가 크고 높다)이고, 크기는 `size`의 0.7~1.3배다. 바깥 끝은 해 그림자 상자(반폭 1.32) 안에 들도록 `CLOUD_LIMIT` 1.3에서 멈춘다. 그리기(`PlanetGpuScene`)는 구름마다 한 번 나눈 정이십면체를 아래를 눌러 합친 도형 하나, 재질 하나다. 저마다 `speed`의 0.8~1.2배로 행성 축(+Y) 둘레를 돈다. 불투명이라 해 그림자에 들고, 도는 동안 그림자 깊이 그림을 초당 `shadowRate`번만 다시 그린다 (매 프레임 그리면 땅 전체를 4096²에 다시 그려야 한다). 값을 바꾸면 새로 짓는다 (빠르기·그림자 횟수는 매 프레임 읽는다).
 - **미니어처 흐림:** 공용 피사계 심도 모듈(`depthOfField`)을 수채화 앞에 둔다 (수채화가 화면을 휘므로 깊이 모듈이 앞이다). 초점은 매 프레임 `focus`가 카메라 거리로 정한다: 행성 앞면(거리 − 1)에서 `focusFront`만큼 앞부터 `focusDepth`만큼 안쪽까지 선명하고, 행성 가장자리·뒤쪽과 카메라 가까이 지나는 구름은 흐리다. 행성 값은 조리개 1.6, 가장 큰 흐림 화면 높이의 1.2%, 표본 48.
 - **저절로 돌기:** 끌거나 바퀴를 굴리지 않고 `idleDelay`초가 지나면 2초에 걸쳐 빨라져 `spin` 라디안/초로 돈다 (`OrbitCamera.turn`). 편집기가 열려 있으면 돌지 않는다. 시작 구도는 마을 쪽(좌우 0.5, 위아래 0.45 라디안)이다.
 - **종이 결은 배경에만** (사용자 결정 "종이 질감은 배경에만 적용해줘"): 수채화의 종이 결·물감 가라앉음을 깊이가 지운 값 그대로인 배경에만 입힌다 (`grainBackgroundOnly`, 깊이를 가운데와 둘레 넷에서 읽어 테두리를 부드럽게 한다). 종이 비침(`wash`)과 붓 조각의 붓결은 행성 위에 그대로다.
 ## 편집기
 
-- 개발 서버에서 편집 장면을 올린다: 손으로 놓은 소품(오브젝트 모드, 위 "소품"), 지형 붓(`sculpt`), 렌더 모드(실제·광원·와이어·노멀)를 밝힌다. 광원 보기는 공용 PBR 회색 흙, 와이어·노멀은 땅만 그린다 (바다를 숨긴다).
+- 개발 서버에서 편집 장면을 올린다: 손으로 놓은 소품(오브젝트 모드, 위 "소품"), 지형 붓(`sculpt`), 렌더 모드(실제·광원·와이어·노멀)를 밝힌다. 광원 보기는 공용 PBR 회색 흙이고, 와이어·노멀은 소품·숲·구름까지 장면 전체를 바꿔 그린다 (`GpuRenderModes`, [tools/editor/renderModes.md](../tools/editor/renderModes.md)).
 - 붓 원과 닿는 점은 높이 마당에서 바로 구한다 (`rayHitSurface`). 칠하면 땅 메시를 다시 굽는다.
 - 지형 탭의 **무작위 지형**은 해수면 튜닝 값(`sea.level`)에 맞춰 바다가 절반 남짓 되게 뽑는다.
 

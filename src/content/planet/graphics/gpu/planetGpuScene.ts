@@ -19,10 +19,10 @@ import { KIND_SPECS, LAYOUT, type SizeShape } from '../../placement';
 import { TUNED } from '../../tuning';
 import { PLANET_TYPES } from './planetTypes';
 
-/** 소품 한 칸의 월드 크기와 묻는 깊이 (three 길 `graphics/props.ts`와 같다) */
+/** 소품 한 칸의 월드 크기와 묻는 깊이 */
 const UNIT = 0.012;
 const SINK = 0.25;
-/** 해 그림자: 그림 크기, 상자 반폭, 빛 카메라 거리 (three 길 `PlanetShadow`와 같다) */
+/** 해 그림자: 그림 크기, 상자 반폭, 빛 카메라 거리 */
 const SHADOW_SIZE = 4096;
 const SHADOW_HALF = 1.32;
 const SHADOW_DISTANCE = 4;
@@ -41,7 +41,7 @@ function basis(x: Vec3, y: Vec3, z: Vec3, p: Vec3): number[] {
   return [x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, p[0], p[1], p[2], 1];
 }
 
-/** 소품·나무 자리 (three 길 `propMatrix`): 위도·경도의 땅 높이에 앉히고 크기만큼 키운다 */
+/** 소품·나무 자리: 위도·경도의 땅 높이에 앉히고 크기만큼 키운다 */
 export function propMatrix(field: SphereHeightField, [latitude, longitude, heading]: Spot, size: number): number[] {
   const { up, front, side } = surfaceAxes(latitude, longitude, heading);
   const r = PLANET_RADIUS + field.heightAt(up) - SINK * UNIT * size;
@@ -54,7 +54,7 @@ export function propMatrix(field: SphereHeightField, [latitude, longitude, headi
   );
 }
 
-/** 바꿀 수 있는 한 색 (three 길 `accentColor`) */
+/** 바꿀 수 있는 한 색 */
 const accentColor = (kind: PropKind, id: string): Vec3 => {
   const c = PROP_LINEAR_COLORS;
   if (kind === 'house') return c.roofs[pickIndex(id, c.roofs.length)];
@@ -62,7 +62,7 @@ const accentColor = (kind: PropKind, id: string): Vec3 => {
 };
 const ACCENT_ROUGHNESS: Readonly<Record<PropKind, number>> = { house: 0.8, lighthouse: 0.8, pine: 0.8, roundTree: 0.8, rock: 0.9 };
 
-/** 구름 하나의 도형: 아래를 눌러 합친 뭉게들 (three 길 `cloudGeometry`) */
+/** 구름 하나의 도형: 아래를 눌러 합친 뭉게들 */
 function cloudGeometry(cloud: Cloud): Geometry {
   return mergeGeometries(
     cloud.puffs.map((puff) => icosahedronGeometry({ radius: puff.radius, detail: 1 }).scale(1, 0.72, 1).translate(puff.x, puff.y, puff.z).computeVertexNormals()),
@@ -70,7 +70,7 @@ function cloudGeometry(cloud: Cloud): Geometry {
 }
 
 /**
- * 작은 행성을 순수 WebGPU 길(`?engine=gpu`, docs/plans/webgpuPort.md 단계 6)의 scene 데이터로 둔다. three 길 `PlanetLayer`와 같은 장면이다:
+ * 작은 행성을 순수 WebGPU 길(docs/content/planet.md "그리기 길")의 scene 데이터로 둔다:
  * 높이 마당 땅 메시와 반투명 바다 구(공용 PBR + 콘텐츠 막, `planetTypes.ts`), 손으로 놓은 소품, 저절로 자라는 숲(인스턴싱), 도는 구름 띠, 해 그림자(4096², 바뀔 때만 다시 그린다).
  * 빛은 장면 광원 묶음 하나(`render.lights`)이고 둘레 빛의 위쪽은 해 쪽이다. 편집기(지형 붓·오브젝트 모드·렌더 모드)는 콘텐츠가 `pick`·`propsMoved`·`terrainChanged`로 잇는다 (포팅 단계 7).
  */
@@ -137,13 +137,13 @@ export class PlanetGpuScene {
     this.shadow.invalidate();
   }
 
-  /** 화면 한 점(NDC)에 보이는 소품 id를 앞에서 뒤로 (편집기 오브젝트 모드, three 길 `PlanetLayer.pick`). 땅이 앞을 가리면 거기서 멈춘다 */
+  /** 화면 한 점(NDC)에 보이는 소품 id를 앞에서 뒤로 (편집기 오브젝트 모드). 땅이 앞을 가리면 거기서 멈춘다 */
   pick(ndcX: number, ndcY: number, limit: number, viewProjection: readonly number[] | null): string[] {
     const targets = this.props.map((p) => ({ id: p.id, node: p.instance.node }));
     return this.picker.pick(this.scene, targets, viewProjection, ndcX, ndcY, limit);
   }
 
-  /** 땅 높이가 바뀌었다 (three 길 `terrainChanged`) */
+  /** 땅 높이가 바뀌었다 */
   terrainChanged(): void {
     this.terrain.update();
     for (const prop of this.props) this.propKinds[prop.kind].place(prop.instance, prop.spot);
@@ -296,7 +296,7 @@ export class PlanetGpuScene {
     }
   }
 
-  /** 잎 색: 튜닝 색을 나무마다 밝기와 노란 쪽으로 흔든다 (three 길 `paint`) */
+  /** 잎 색: 튜닝 색을 나무마다 밝기와 노란 쪽으로 흔든다 */
   private paintForest(): void {
     const colors = TUNED.forest;
     const counts: Record<TreeKind, number> = { pine: 0, roundTree: 0 };
@@ -323,7 +323,7 @@ export class PlanetGpuScene {
     return material;
   }
 
-  /** 소품 종류 (three 길 `PlanetProps.kinds`의 gpu판): 조각마다 메시, 자리는 `propMatrix` */
+  /** 소품 종류: 조각마다 메시, 자리는 `propMatrix` */
   private makeKinds(): Kinds {
     const place = (prop: GpuProp, spot: Spot) => {
       prop.node.setLocalMatrix(propMatrix(this.field, spot, prop.size));

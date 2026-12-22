@@ -12,7 +12,7 @@ import { TUNED } from './tuning';
 export const MEADOW_SPAWN: Vec3 = meadowPoint(0, 0, PLAYER_RADIUS, 0);
 
 /**
- * 잔디 아래 땅의 색 (선형 RGB). 멀리 잔디가 사라진 곳도 잔디밭처럼 보이도록 풀빛이다. 땅은 `graphics/groundLayer.ts`가 그린다.
+ * 잔디 아래 땅의 색 (선형 RGB). 멀리 잔디가 사라진 곳도 잔디밭처럼 보이도록 풀빛이다. 땅은 `graphics/gpu/meadowGpuScene.ts`가 그린다.
  * 튜닝 값(`environment.groundAlbedo`) 배열 그 자체라 편집기에서 바꾸면 따라간다.
  */
 export const MEADOW_GROUND_COLOR = TUNED.environment.groundAlbedo as Vec3;

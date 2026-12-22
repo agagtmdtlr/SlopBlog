@@ -11,13 +11,13 @@
 
 | 모듈 | 내보내는 것 | 쓰는 곳 |
 |---|---|---|
-| `node/hash.ts` | `pcg`(uint), `hash`(칸·시드 → 0~1), `pcg2d`, `pcg3d`, `sinHash`(실수 하나), `sinHash2`(2D), `hash3`(3D 곱 해시) | 후처리 잡음(`filmLook`·`retro`), 잔디 칸 난수, 빗줄기 자리, 하늘 텔레비전 방송·잡음 |
+| `node/hash.ts` | `pcg`(uint), `hash`(칸·시드 → 0~1), `pcg2d`, `pcg3d`, `sinHash`(실수 하나), `sinHash2`(2D), `hash3`(3D 곱 해시) | 후처리 잡음(`filmLook`·`retro`) |
 | `node/noise.ts` | `valueNoise2`·`fbm2`(2D, `sinHash2` 격자), `valueNoise3`·`fbm3`(3D, `hash3` 격자, 0~1로 나눈다) | 커피 김, 표면 무늬 |
-| `node/voronoi.ts` | `voronoi3(자리, 흐름, 늘이기, 흩기)`: 3D 보로노이 첫째·둘째 점과 거리 차이(`gap`). 흐름 방향으로 칸을 늘인다. 돌려줄 값이 여럿이라 JS 함수 | 작은 행성 붓 조각 |
-| `node/color.ts` | `srgbToLinear`·`linearToSrgb`·`acesFilm`·`agxFilm`, `luminance`(Rec.709), `adjustSaturation`, `toDisplay`(선형 → ACES → sRGB), `emitSrgb`(sRGB 값을 렌더러에 줄 선형 vec4로) | 모든 스타일, 초원·구체 들판·메인 페이지 셰이더, 제목 카드 |
-| `node/fogFrame.ts` | `distanceFog(범위, 거리)`, `DistanceFogFrame`(카메라 자리·안개 uniform, `update`·`fog`·`display`·`emit`·`finish`) | 초원 `MeadowFrame`(빛 uniform을 더해 물려받는다), 구체 들판 `FieldFrame` |
-| `node/math.ts` | `rotateByQuat`(사원수 회전), `aaStep`(`fwidth`로 부드럽게 끊은 계단) | 하늘 텔레비전·도형 인스턴스 회전, 초원 툰 단계·하이라이트 |
-| `node/toon.ts`, `node/pbr.ts`, `node/surface.ts` | 스타일 음영 함수 ([shading.md](../shading.md) "TSL 구현") | 스타일, 구체 들판 |
+| `node/voronoi.ts` | `voronoi3(자리, 흐름, 늘이기, 흩기)`: 3D 보로노이 첫째·둘째 점과 거리 차이(`gap`). 흐름 방향으로 칸을 늘인다. 돌려줄 값이 여럿이라 JS 함수 | 없음 (작은 행성 붓 조각은 WGSL판 `voronoi`) |
+| `node/color.ts` | `srgbToLinear`·`linearToSrgb`·`acesFilm`·`agxFilm`, `luminance`(Rec.709), `adjustSaturation`, `toDisplay`(선형 → ACES → sRGB), `emitSrgb`(sRGB 값을 렌더러에 줄 선형 vec4로) | 모든 스타일, 메인 페이지 셰이더, 제목 카드 |
+| `node/fogFrame.ts` | `distanceFog(범위, 거리)`, `DistanceFogFrame`(카메라 자리·안개 uniform, `update`·`fog`·`display`·`emit`·`finish`) | 없음 (초원·구체 들판은 같은 식의 WGSL을 쓴다) |
+| `node/math.ts` | `rotateByQuat`(사원수 회전), `aaStep`(`fwidth`로 부드럽게 끊은 계단) | 없음 (초원·구체 들판은 같은 식의 WGSL을 쓴다) |
+| `node/toon.ts`, `node/pbr.ts`, `node/surface.ts` | 스타일 음영 함수 ([shading.md](../shading.md) "TSL 구현") | 스타일 |
 
 같은 입력이면 옮기기 전과 같은 값을 낸다. 2026-12-16 정리 때 바뀐 재질을 GPU 없이 WGSL로 지어 비교했다: 식은 그대로이고 함수 이름, `× 1.0` 제거, 펼침 ↔ 함수 호출만 달라졌다. 셰이더 프로그램 수는 그대로다.
 
@@ -44,7 +44,6 @@
 
 ## 남은 일
 
-- 거인(`content/meadow/shaders/giant.ts`)의 두 겹 안개는 `distanceFog`와 모양이 달라 그대로 두었다.
 - 캔버스로 그리는 텍스처의 설정(`CanvasTexture` + 색 공간·필터·이방성)이 메인 페이지 소품 약 25곳에 되풀이된다. 셰이더가 아니라 이 모듈 밖이고, 책상 장면 파일을 많이 건드려 따로 한다.
 - CPU 쪽 해시·값 노이즈(`cameraShake.ts`, `deskWorldMap.ts`, `deskPaint.ts`)는 식이 서로 달라 하나로 모으면 그림이 바뀐다. 모으려면 화면이 바뀌는 변경으로 한다.
 

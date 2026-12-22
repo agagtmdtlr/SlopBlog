@@ -13,7 +13,7 @@ export interface HudAtlasSource {
 
 const f = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
-/** HUD의 흰 도형들 (three 길 `hudShapes`를 펼친 식): 화면 모서리 테, 가운데 조준, 노출 눈금과 표시, 배터리 */
+/** HUD의 흰 도형들: 화면 모서리 테, 가운데 조준, 노출 눈금과 표시, 배터리 */
 const HUD_SHAPES = (() => {
   const lines: string[] = [];
   const add = (expr: string) => lines.push(`  s = max(s, ${expr});`);
@@ -134,8 +134,7 @@ export interface CamcorderHudPass extends ScreenPass {
 }
 
 /**
- * 옛 캠코더 뷰파인더 HUD의 gpu판 (docs/content/meadow.md "두 그리기 길", three 길 `CamcorderLayer`). three 길은 스크린 패스 뒤에 화면을 덮는
- * 층(`overlay`)으로 그리고, gpu 길은 체인 맨 끝의 덧입히기 모듈(`display`)로 앞 결과를 읽어 그 위에 덮는다. 식은 TSL판 `shaders/camcorder.ts`와 같다.
+ * 옛 캠코더 뷰파인더 HUD (docs/content/meadow.md "그리기 길"). 후처리 체인 맨 끝의 덧입히기 모듈(`display`)로 앞 결과를 읽어 그 위에 덮는다.
  * 글자 아틀라스는 녹화 시간이 바뀔 때만 다시 올린다.
  */
 export function createCamcorderHud(atlas: HudAtlasSource | null): CamcorderHudPass {

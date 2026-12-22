@@ -1,6 +1,6 @@
 # 구 표면 높이 마당 (lib/heightField)
 
-작은 행성처럼 구 모양 땅의 높낮이를 담고, 붓으로 고치고, 파일에 적고, three.js 메시로 굽는 공용 모듈이다. 씬과 따로 두어 다른 구 땅도 같은 붓·파일·편집기 지형 탭을 쓴다 (2026-12-21 사용자 요청: 행성 표면 높낮이를 고치는 편집 환경, 코어는 씬 독립).
+작은 행성처럼 구 모양 땅의 높낮이를 담고, 붓으로 고치고, 파일에 적고, 메시와 높이 그림으로 굽는 공용 모듈이다. 씬과 따로 두어 다른 구 땅도 같은 붓·파일·편집기 지형 탭을 쓴다 (2026-12-21 사용자 요청: 행성 표면 높낮이를 고치는 편집 환경, 코어는 씬 독립).
 
 - **기준:** main `0760f28` (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "구조"(가져오기 규칙), "리소스"
@@ -17,11 +17,9 @@
 | `generate.ts` | 무작위 자연 지형 `generateTerrain`, 다듬기 `smoothHeights`, 통째 바꾸기 `replaceTerrain` |
 | `terrainFile.ts` | 저장 꼴 `TerrainFile`: 형식 2 `packTerrain`·`unpackTerrain`(비동기), 형식 1 `encodeTerrain`·`decodeTerrain`, base64 |
 | `equirect.ts` | 높이를 위도·경도 격자로 펼치기 `equirectHeights`, 방향 → 좌표 `equirectUv` |
-| `graphics/sphereTerrain.ts` | `SphereTerrainGeometry`: 높이를 three.js `BufferGeometry`로 굽고 `update()`로 다시 굽는다 |
-| `graphics/heightTexture.ts` | `HeightTexture`: 셰이더가 읽는 높이 그림, 좌표 노드 `equirectUvNode` |
-| `terrainData.ts` | gpu 길판: 메시 `SphereTerrainMesh`(`lib/geometry`), 높이 그림 `HeightData`(`r16float` 값 그림) (아래 "두 그리기 길") |
+| `terrainData.ts` | 메시 `SphereTerrainMesh`(`lib/geometry`), 높이 그림 `HeightData`(`r16float` 값 그림) (아래 "메시", "높이 그림") |
 
-`graphics/` 밖은 GPU·DOM을 쓰지 않는다 (`layers.test.ts`). 테스트는 `heightField.test.ts`(`shared`).
+모두 GPU·DOM을 쓰지 않는다 (`layers.test.ts`). 그리는 쪽은 scene 데이터(`lib/scene`)다. three.js 짝(메시·높이 그림)은 WebGPU 포팅 단계 8c에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). 테스트는 `heightField.test.ts`(`shared`).
 
 ## 격자
 
@@ -74,24 +72,16 @@
 
 ## 메시
 
-- `SphereTerrainGeometry`는 정점 자리·법선을 CPU에서 굽는다. 실행 중 매 프레임 하는 일은 없고, 높이를 고친 뒤 `update()`가 전부 다시 굽는다 (편집기에서만. Node에서 잰 값: 해상도 64에서 2ms쯤, 128에서 9ms쯤에 GPU 올리기 2.4MB가 더해진다).
+- `SphereTerrainMesh(field, radius)`는 `lib/geometry`의 `Geometry`에 정점 자리·법선·색인을 CPU에서 굽는다. 실행 중 매 프레임 하는 일은 없고, 높이를 고친 뒤 `update(radius?)`가 전부 다시 굽고 버전을 올린다 (편집기에서만. Node에서 잰 값: 해상도 64에서 2ms쯤, 128에서 9ms쯤에 GPU 올리기 2.4MB가 더해진다).
 - 법선은 둘레 삼각형 넓이 무게로 모으고 겹친 정점은 양쪽 면을 다 모은다 (`surfaceMesh`).
 
 ## 높이 그림
 
 셰이더가 표면 자리의 방향으로 땅 높이를 읽어야 할 때(행성 바다의 얕은 곳·해안 거품) 쓴다 (2026-12-21).
 
-- `HeightTexture`는 1024 × 512 등장방형, Half-float 한 채널이다. Half-float라 어느 GPU에서나 선형으로 걸러 읽는다 (Float32 걸러 읽기는 GPU 기능 선택). 높이 0.1 둘레에서 0.00006 단위로 담긴다.
-- 칸 (i, j) 가운데: 경도 `(i + 0.5) / 가로 · 2π - π`, 위도 `((j + 0.5) / 세로 - 0.5) · π`, j = 0이 남극(텍스처 v = 0). 방향 `[cos위도·cos경도, sin위도, cos위도·sin경도]`. 셰이더 `equirectUvNode`(`atan(z, x)`, `asin(y)`)와 CPU `equirectUv`가 같은 식이다. 가로는 반복으로 이어 읽는다.
+- `HeightData(field)`는 `HEIGHT_DATA_SIZE`(1024 × 512) 등장방형, 반정밀도 한 채널 값 그림(`DataTexture`, [texture.md](texture.md) "값 그림")이다. 반정밀도는 `toHalf`로 바꾼다. Half-float라 어느 GPU에서나 선형으로 걸러 읽는다 (Float32 걸러 읽기는 GPU 기능 선택). 높이 0.1 둘레에서 0.00006 단위로 담긴다.
+- 칸 (i, j) 가운데: 경도 `(i + 0.5) / 가로 · 2π - π`, 위도 `((j + 0.5) / 세로 - 0.5) · π`, j = 0이 남극(텍스처 v = 0). 방향 `[cos위도·cos경도, sin위도, cos위도·sin경도]`. 셰이더(행성 재질의 `equirectUv`, `atan2(z, x)`·`asin(y)`)와 CPU `equirectUv`가 같은 식이다. 가로는 반복으로 이어 읽는다.
 - 한 번 굽는 데 70ms쯤 (Node). 칠하는 동안은 콘텐츠가 간격을 두고 다시 굽는다 (행성은 0.3초).
-
-## 두 그리기 길
-
-gpu 길(WebGPU 포팅 단계 6)은 three 없는 짝을 쓴다 (`terrainData.ts`). 굽는 식은 같은 함수(`surfaceMesh`·`equirectHeights`)라 값이 같다.
-
-- `SphereTerrainMesh(field, radius)`: `lib/geometry`의 `Geometry`에 자리·법선·색인을 굽는다. `update(radius?)`가 다시 굽고 버전을 올린다.
-- `HeightData(field)`: `HEIGHT_DATA_SIZE`(1024 × 512) 반정밀도 값 그림(`DataTexture`, [texture.md](texture.md) "값 그림"). `toHalf`가 three `DataUtils.toHalfFloat`과 같은 비트라 두 길의 높이 그림이 같다.
-- 시험: `heightField.test.ts` "두 그리기 길"이 두 길의 자리·법선·색인·높이 그림을 견준다.
 
 ## 함정·한계
 

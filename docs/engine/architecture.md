@@ -154,7 +154,7 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 | 빌보드와 아틀라스 | `engine/render/billboard*.ts`, `shaders/billboard.*` |
 | CPU 스키닝 | `engine/skinning.ts` |
 | 캔버스 구멍과 YouTube 영상 화면 (`#video-layer`) | `engine/render/videoScreenLayer.ts` |
-| 정점 속성 추상화 (`GeometryData`·`VertexLayout`) | `engine/vertex.ts`, `meshData.ts`, `render/geometry.ts` (`mergeParts`만 `lib/tv/tvGraphics.ts`로) |
+| 정점 속성 추상화 (`GeometryData`·`VertexLayout`) | `engine/vertex.ts`, `meshData.ts`, `render/geometry.ts` (`mergeParts`만 `lib/tv`로 옮겼고 지금은 `tvParts.ts`에 있다) |
 | `Graphics`의 `defineMesh`·`defineSkinnedMesh`·`defineShader`·`setBillboardImages`·`loadBillboardImage`·`addVideoScreen`·`moveVideoScreen` | `engine/render/graphics.ts` |
 | `Environment`의 `moonColor`·`nightAmbient`·`shadowRadius`·`shadowCenter`·`worldCenter` | `engine/frame.ts` |
 | 캐릭터·텔레비전·말풍선 그리기 | `content/common/` |

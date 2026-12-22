@@ -2,8 +2,8 @@ import type { MaterialType } from '../../../../lib/render';
 import { pbrCoatMaterial } from '../../../../lib/shading/wgsl';
 
 /**
- * 작은 행성의 gpu 길 재질 타입 (docs/content/planet.md "두 그리기 길", 포팅 단계 6): 공용 PBR에 콘텐츠 막을 단 땅 `planet.ground`와 바다 `planet.sea`.
- * 막 식은 three 길 TSL판 `shaders/terrainColor.ts`·`shaders/seaColor.ts`·`shaders/paintCells.ts`와 같다. 빛·그림자·톤 매핑은 공용 PBR 그대로다.
+ * 작은 행성의 재질 타입 (docs/content/planet.md "그리기 길"): 공용 PBR에 콘텐츠 막을 단 땅 `planet.ground`와 바다 `planet.sea`.
+ * 막은 땅 색(높이 띠·기울기), 바다 색(깊이·물결·거품), 붓 조각이다. 빛·그림자·톤 매핑은 공용 PBR 그대로다.
  * 텍스처 자리: 높이 그림 `heights`(등장방형, 가로 되풀이·세로 늘이기), 붓결 그림 `strokes`(되풀이, 밉).
  */
 
