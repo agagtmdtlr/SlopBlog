@@ -13,7 +13,7 @@ import { ROOM, WINDOW } from './room';
  * 소품을 놓는 셈(`deskPose`)과 편집기 판 행렬(`deskEditing.ts`)이 이 표 하나를 쓴다. three 없음.
  * 판 좌표: x 오른쪽, y 안쪽(벽 쪽), z 위, 책상 윗면 z = `floorZ`. 바탕은 모두 단단한 이동·회전이다 (크기 없음).
  */
-export type DeskSpaceName = 'desk' | 'room' | 'wall' | 'windowWall';
+export type DeskSpaceName = 'desk' | 'room' | 'wall' | 'windowWall' | 'rightWall';
 
 /** 자리 좌표 → 판 좌표 바탕: 원점과 회전 */
 export interface SpaceBasis {
@@ -26,6 +26,8 @@ const IDENTITY: Quat = [0, 0, 0, 1];
 const WALL_TURN = quatFromAxisAngle([1, 0, 0], Math.PI / 2);
 /** 창 벽: 자리 x는 판 +y(창 벽을 볼 때 오른쪽), y는 위(판 z), 높이는 방 쪽(판 +x) */
 const WINDOW_WALL_TURN = quatFromRotationMatrix(new Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1));
+/** 오른쪽 벽: 자리 x는 판 −y(오른쪽 벽을 볼 때 오른쪽, 앞 벽 쪽), y는 위(판 z), 높이는 방 쪽(판 −x) */
+const RIGHT_WALL_TURN = quatFromRotationMatrix(new Matrix4().set(0, 0, -1, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1));
 
 /** 놓이는 곳의 바탕. `floorZ`는 책상 윗면 높이 (판 좌표 z) */
 export function spaceBasis(space: DeskSpaceName, floorZ: number): SpaceBasis {
@@ -40,6 +42,9 @@ export function spaceBasis(space: DeskSpaceName, floorZ: number): SpaceBasis {
     case 'windowWall':
       // 원점은 창 벽 안쪽 면의 책상 윗면 높이
       return { origin: [WINDOW.wallX, 0, floorZ], rotation: WINDOW_WALL_TURN };
+    case 'rightWall':
+      // 원점은 오른쪽 벽 안쪽 면의 책상 윗면 높이 (2026-12-23, 침대 쪽 포스터 무더기부터)
+      return { origin: [ROOM.right, 0, floorZ], rotation: RIGHT_WALL_TURN };
   }
 }
 
@@ -99,6 +104,7 @@ export const DESK_PLACES: Readonly<Record<DeskKind, { readonly space: DeskSpaceN
   mug: { space: 'desk', rest: 'mat' },
   fan: { space: 'room', rest: 'none' },
   bed: { space: 'room', rest: 'none' },
+  posterWall: { space: 'rightWall', rest: 'none' },
   phone: { space: 'desk', rest: 'mat' },
   ringsPoster: { space: 'wall', rest: 'none' },
   heroPoster: { space: 'wall', rest: 'none' },

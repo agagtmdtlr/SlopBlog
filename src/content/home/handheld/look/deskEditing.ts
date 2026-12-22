@@ -2,7 +2,7 @@ import type { Bounds, EditableObject } from '../../../../lib/editable';
 import { Box3, Matrix4, type Ray } from '../../../../lib/math';
 import { intersectMeshes, Mesh, type Node } from '../../../../lib/scene';
 import { editableObjects, followTuning, type Kinds } from '../../../../lib/sceneObjects';
-import { deskSpace, roomSpace, wallSpace, windowWallSpace } from '../deskLayout';
+import { deskSpace, rightWallSpace, roomSpace, wallSpace, windowWallSpace } from '../deskLayout';
 import { HOME_TUNING } from '../tuning';
 import type { DeskSceneNodes } from './deskNodes';
 import { spaceMatrix, type DeskSpaceName } from './deskSpaces';
@@ -34,7 +34,7 @@ export function deskEditing(nodes: DeskSceneNodes): DeskEditing {
       return Array.from(nodes.root.worldMatrix.clone().multiply(basis).elements);
     };
   };
-  const spaces = { desk: deskSpace(frame('desk')), room: roomSpace(frame('room')), wall: wallSpace(frame('wall')), windowWall: windowWallSpace(frame('windowWall')) };
+  const spaces = { desk: deskSpace(frame('desk')), room: roomSpace(frame('room')), wall: wallSpace(frame('wall')), windowWall: windowWallSpace(frame('windowWall')), rightWall: rightWallSpace(frame('rightWall')) };
   const kinds = Object.fromEntries(
     Object.entries(nodes.kinds).map(([kind, def]) => [kind, { ...def, bounds: (object: { node: Node }) => nodeBounds(nodes.root, object.node) }]),
   ) as unknown as Kinds;
