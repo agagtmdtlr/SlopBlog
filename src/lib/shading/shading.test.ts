@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PBR_TONE, TONE_MAPPINGS, MATERIAL_PRESETS, materialLabel, materialOptions, ORIGINAL_MATERIAL, presetLook, SURFACE_KINDS } from '.';
+import { TONE_MAPPINGS, MATERIAL_PRESETS, materialLabel, materialOptions, ORIGINAL_MATERIAL, presetLook, SURFACE_KINDS } from '.';
+import { FRAME_LAYOUT } from '../render/frameUniforms';
 
 describe('재질 프리셋', () => {
   it('처음 재질이 맨 앞이고, 프리셋은 무늬 번호와 선형 색을 준다', () => {
@@ -15,7 +16,8 @@ describe('재질 프리셋', () => {
 });
 
 describe('PBR 톤 매핑', () => {
-  it('모든 PBR 재질이 공유 uniform 하나를 읽고, 기본은 ACES다', () => {
-    expect(PBR_TONE.value.toArray()).toEqual([TONE_MAPPINGS.aces, 1, 1]);
+  it('톤 매핑 번호는 프레임 uniform `tone.x`와 같고, 기본(프레임 uniform 기본값)은 ACES다', () => {
+    expect(TONE_MAPPINGS).toEqual({ aces: 0, agx: 1, none: 2 });
+    expect(FRAME_LAYOUT.fields.find((f) => f.name === 'tone')?.default).toEqual([TONE_MAPPINGS.aces, 1, 1, 1]);
   });
 });

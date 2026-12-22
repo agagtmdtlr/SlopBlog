@@ -2,7 +2,7 @@
 
 손바닥만 한 구 행성 디오라마다. 끌어서 돌려 보고 바퀴로 다가간다. 땅 높낮이는 편집기 지형 탭의 붓으로 고치고, 디테일은 단계를 나눠 더해 간다 (2026-12-21 사용자 요청: "천천히 디테일을 살려가자").
 
-- **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
+- **규칙:** [rules.md](../rules.md)의 "WebGPU", "공용 셰이더"
 - **관련:** [lib/heightField.md](../lib/heightField.md)(높이·붓·저장 파일), [tools/editor/sculpt.md](../tools/editor/sculpt.md)(지형 탭), [lib/sceneLights.md](../lib/sceneLights.md)
 - 메인 페이지 목록(`contents.json`)에는 아직 없다. 모양이 잡히면 넣고 미리 보기를 찍는다 (2026-12-21 사용자 결정). 그때까지 `?content=planet`과 편집기 씬 메뉴로 연다. 지형을 고칠 때는 바로가기 `GameBlog 지형 편집`(또는 `npm run sculpt`)이 지형 탭을 바로 연다. 옛 `?scene=planet`(지운 행성 산책)도 이 씬을 연다.
 
@@ -49,7 +49,7 @@
 
 ## 그리기 길
 
-순수 WebGPU 길로만 그린다 (`engines: ['gpu']`, 그림 코드는 `preload`로 받는다). WebGPU 포팅 단계 6([plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md) "planet")에서 옮겼고, three 길은 단계 8c에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). WebGPU가 없는 브라우저는 안내만 본다.
+순수 WebGPU 길로 그린다 (그림 코드는 `preload`로 받는다). WebGPU 포팅 단계 6([plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md) "planet")에서 옮겼고, three 길은 단계 8c에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). WebGPU가 없는 브라우저는 안내만 본다.
 
 - 그림: `graphics/gpu/planetGpuScene.ts`(`PlanetGpuScene`, scene 데이터). 재질: WGSL `graphics/gpu/planetTypes.ts`(`planet.ground`·`planet.sea`, 공용 PBR에 콘텐츠 막).
 - 땅 메시·높이 그림은 [lib/heightField.md](../lib/heightField.md) "메시"·"높이 그림", 소품 모양은 [lib/props.md](../lib/props.md) "모양", 숲 뿌리기는 `forest.ts`, 구름 규칙은 `clouds.ts`, 소품 자리는 `spawnLayout`이다.

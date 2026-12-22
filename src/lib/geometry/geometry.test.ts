@@ -1,6 +1,3 @@
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries as threeMerge, mergeVertices as threeMergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { describe, expect, it } from 'vitest';
 import type { VertexBufferDesc, VertexSemantic } from '../gpu';
 import { VertexLayout } from '../gpu';
@@ -43,120 +40,132 @@ import {
   edgesGeometry,
   type GeometrySemantic,
 } from '.';
+import REFERENCE from './geometry.reference.json';
 
-/** 같은 입력에서 three판과 속성·색인·재질 칸이 같다 (계획 단계 2의 확인 방법). 값은 Float32 반올림 차이만 허용한다 */
-function expectSame(ours: Geometry, theirs: THREE.BufferGeometry, tolerance = 1e-5): void {
+/**
+ * 예전 three판(r0.187)이 같은 입력으로 낸 지오메트리 (`geometry.reference.json`, WebGPU 포팅 8e에 three를 지우기 전 기록).
+ * 키는 `시험 이름#그 시험 안 차례`라 `expectSame`을 부르는 차례가 기록할 때와 같아야 한다.
+ */
+const BLOB = new Uint8Array(
+  await new Response(new Blob([Uint8Array.from(atob(REFERENCE.blob), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(),
+);
+const COUNTERS = new Map<string, number>();
+interface ThreeGeometry {
+  readonly attributes: Record<string, { readonly itemSize: number; readonly count: number; readonly array: Float32Array }>;
+  readonly index: Uint16Array | Uint32Array | null;
+  readonly groups: readonly (readonly number[])[];
+}
+const bytes = (at: number, length: number) => BLOB.slice(at, at + length).buffer;
+/** 지금 시험에서 다음 차례의 three판 지오메트리 */
+function nextReference(): ThreeGeometry {
+  const test = expect.getState().currentTestName!;
+  const n = COUNTERS.get(test) ?? 0;
+  COUNTERS.set(test, n + 1);
+  const entry = (REFERENCE.entries as unknown as Record<string, { attributes: Record<string, number[]>; index: [string, number, number] | null; groups: number[][] }>)[`${test}#${n}`];
+  if (!entry) throw new Error(`기록값 없음: ${test}#${n}`);
+  const attributes: ThreeGeometry['attributes'] = Object.fromEntries(
+    Object.entries(entry.attributes).map(([name, [itemSize, count, at, length]]) => [name, { itemSize, count, array: new Float32Array(bytes(at, length)) }]),
+  );
+  const index = entry.index ? (entry.index[0] === 'Uint32Array' ? new Uint32Array(bytes(entry.index[1], entry.index[2])) : new Uint16Array(bytes(entry.index[1], entry.index[2]))) : null;
+  return { attributes, index, groups: entry.groups };
+}
+
+/** 같은 입력에서 three판(기록값)과 속성·색인·재질 칸이 같다 (계획 단계 2의 확인 방법). 값은 Float32 반올림 차이만 허용한다 */
+function expectSame(ours: Geometry, tolerance = 1e-5): void {
+  const theirs = nextReference();
   expect([...ours.attributes.keys()].sort()).toEqual(Object.keys(theirs.attributes).sort());
   for (const [name, attribute] of Object.entries(theirs.attributes)) {
     const mine = ours.attribute(name);
     expect(mine.itemSize, name).toBe(attribute.itemSize);
     expect(mine.count, name).toBe(attribute.count);
     const a = mine.array;
-    const b = (attribute as THREE.BufferAttribute).array;
+    const b = attribute.array;
     let worst = 0;
     for (let i = 0; i < b.length; i++) worst = Math.max(worst, Math.abs(a[i] - b[i]) / Math.max(1, Math.abs(b[i])));
     expect(worst, `${name} 최대 차이`).toBeLessThan(tolerance);
   }
   if (theirs.index) {
     expect(ours.index, '색인').not.toBeNull();
-    expect(Array.from(ours.index!)).toEqual(Array.from(theirs.index.array));
-    expect(ours.index!.constructor).toBe(theirs.index.array.constructor);
+    expect(Array.from(ours.index!)).toEqual(Array.from(theirs.index));
+    expect(ours.index!.constructor).toBe(theirs.index.constructor);
   } else expect(ours.index).toBeNull();
-  expect(ours.groups.map((g) => [g.start, g.count, g.material])).toEqual(theirs.groups.map((g) => [g.start, g.count, g.materialIndex]));
+  expect(ours.groups.map((g) => [g.start, g.count, g.material])).toEqual(theirs.groups);
 }
 
 const v3 = (points: readonly [number, number, number][]) => points.map(([x, y, z]) => new Vector3(x, y, z));
-const t3 = (points: readonly [number, number, number][]) => points.map(([x, y, z]) => new THREE.Vector3(x, y, z));
 
 describe('빌더가 three판과 같다', () => {
   it('상자', () => {
-    expectSame(boxGeometry(), new THREE.BoxGeometry());
-    expectSame(boxGeometry({ width: 2, height: 0.5, depth: 3, widthSegments: 3, heightSegments: 2, depthSegments: 4 }), new THREE.BoxGeometry(2, 0.5, 3, 3, 2, 4));
+    expectSame(boxGeometry());
+    expectSame(boxGeometry({ width: 2, height: 0.5, depth: 3, widthSegments: 3, heightSegments: 2, depthSegments: 4 }));
   });
 
   it('판·원판·고리', () => {
-    expectSame(planeGeometry({ width: 4, height: 2, widthSegments: 5, heightSegments: 3 }), new THREE.PlaneGeometry(4, 2, 5, 3));
-    expectSame(circleGeometry(), new THREE.CircleGeometry());
-    expectSame(circleGeometry({ radius: 2, segments: 7, thetaStart: 0.3, thetaLength: 2 }), new THREE.CircleGeometry(2, 7, 0.3, 2));
-    expectSame(ringGeometry({ innerRadius: 0.2, outerRadius: 1.5, thetaSegments: 12, phiSegments: 3 }), new THREE.RingGeometry(0.2, 1.5, 12, 3));
+    expectSame(planeGeometry({ width: 4, height: 2, widthSegments: 5, heightSegments: 3 }));
+    expectSame(circleGeometry());
+    expectSame(circleGeometry({ radius: 2, segments: 7, thetaStart: 0.3, thetaLength: 2 }));
+    expectSame(ringGeometry({ innerRadius: 0.2, outerRadius: 1.5, thetaSegments: 12, phiSegments: 3 }));
   });
 
   it('구', () => {
-    expectSame(sphereGeometry(), new THREE.SphereGeometry());
-    expectSame(sphereGeometry({ radius: 1, widthSegments: 24, heightSegments: 16 }), new THREE.SphereGeometry(1, 24, 16));
-    expectSame(sphereGeometry({ radius: 2, widthSegments: 10, heightSegments: 6, phiStart: 0.5, phiLength: 3, thetaStart: 0.4, thetaLength: 1.5 }), new THREE.SphereGeometry(2, 10, 6, 0.5, 3, 0.4, 1.5));
+    expectSame(sphereGeometry());
+    expectSame(sphereGeometry({ radius: 1, widthSegments: 24, heightSegments: 16 }));
+    expectSame(sphereGeometry({ radius: 2, widthSegments: 10, heightSegments: 6, phiStart: 0.5, phiLength: 3, thetaStart: 0.4, thetaLength: 1.5 }));
   });
 
   it('원기둥·원뿔', () => {
-    expectSame(cylinderGeometry(), new THREE.CylinderGeometry());
-    expectSame(cylinderGeometry({ radiusTop: 0.5, radiusBottom: 1, height: 2, radialSegments: 9, heightSegments: 3, thetaStart: 0.2, thetaLength: 4 }), new THREE.CylinderGeometry(0.5, 1, 2, 9, 3, false, 0.2, 4));
-    expectSame(cylinderGeometry({ radialSegments: 6, openEnded: true }), new THREE.CylinderGeometry(1, 1, 1, 6, 1, true));
-    expectSame(coneGeometry({ radius: 0.7, height: 1.4, radialSegments: 10, heightSegments: 2 }), new THREE.ConeGeometry(0.7, 1.4, 10, 2));
+    expectSame(cylinderGeometry());
+    expectSame(cylinderGeometry({ radiusTop: 0.5, radiusBottom: 1, height: 2, radialSegments: 9, heightSegments: 3, thetaStart: 0.2, thetaLength: 4 }));
+    expectSame(cylinderGeometry({ radialSegments: 6, openEnded: true }));
+    expectSame(coneGeometry({ radius: 0.7, height: 1.4, radialSegments: 10, heightSegments: 2 }));
   });
 
   it('도넛·매듭·캡슐·돌림 모양', () => {
-    expectSame(torusGeometry(), new THREE.TorusGeometry());
-    expectSame(torusGeometry({ radius: 2, tube: 0.3, radialSegments: 8, tubularSegments: 20, arc: 4 }), new THREE.TorusGeometry(2, 0.3, 8, 20, 4));
-    expectSame(torusKnotGeometry({ tubularSegments: 40, radialSegments: 6, p: 3, q: 5 }), new THREE.TorusKnotGeometry(1, 0.4, 40, 6, 3, 5));
-    expectSame(capsuleGeometry({ radius: 0.5, height: 1.2, capSegments: 5, radialSegments: 10, heightSegments: 2 }), new THREE.CapsuleGeometry(0.5, 1.2, 5, 10, 2));
+    expectSame(torusGeometry());
+    expectSame(torusGeometry({ radius: 2, tube: 0.3, radialSegments: 8, tubularSegments: 20, arc: 4 }));
+    expectSame(torusKnotGeometry({ tubularSegments: 40, radialSegments: 6, p: 3, q: 5 }));
+    expectSame(capsuleGeometry({ radius: 0.5, height: 1.2, capSegments: 5, radialSegments: 10, heightSegments: 2 }));
     const profile: [number, number][] = [[0, -1], [0.6, -0.8], [0.8, 0], [0.4, 0.7], [0.1, 1]];
-    expectSame(latheGeometry({ points: profile, segments: 16, phiLength: 5 }), new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 16, 0, 5));
+    expectSame(latheGeometry({ points: profile, segments: 16, phiLength: 5 }));
   });
 
   it('다면체', () => {
-    expectSame(tetrahedronGeometry(), new THREE.TetrahedronGeometry());
-    expectSame(octahedronGeometry({ radius: 2, detail: 1 }), new THREE.OctahedronGeometry(2, 1));
-    expectSame(icosahedronGeometry({ detail: 0 }), new THREE.IcosahedronGeometry(1, 0));
-    expectSame(icosahedronGeometry({ radius: 1.5, detail: 3 }), new THREE.IcosahedronGeometry(1.5, 3));
-    expectSame(dodecahedronGeometry({ detail: 1 }), new THREE.DodecahedronGeometry(1, 1));
+    expectSame(tetrahedronGeometry());
+    expectSame(octahedronGeometry({ radius: 2, detail: 1 }));
+    expectSame(icosahedronGeometry({ detail: 0 }));
+    expectSame(icosahedronGeometry({ radius: 1.5, detail: 3 }));
+    expectSame(dodecahedronGeometry({ detail: 1 }));
   });
 
   it('둥근 상자', () => {
-    expectSame(roundedBoxGeometry(), new RoundedBoxGeometry());
-    expectSame(roundedBoxGeometry({ width: 2, height: 1, depth: 0.6, segments: 4, radius: 0.15 }), new RoundedBoxGeometry(2, 1, 0.6, 4, 0.15));
-    expectSame(roundedBoxGeometry({ segments: 0 }), new RoundedBoxGeometry(1, 1, 1, 0));
+    expectSame(roundedBoxGeometry());
+    expectSame(roundedBoxGeometry({ width: 2, height: 1, depth: 0.6, segments: 4, radius: 0.15 }));
+    expectSame(roundedBoxGeometry({ segments: 0 }));
   });
 
   it('관 (캣멀-롬 구심·닫힌 고리·베지어)', () => {
     const cable: [number, number, number][] = [[0, 0, 0], [0.3, 0.2, 0.1], [0.8, 0.1, -0.2], [1.2, 0.5, 0], [1.5, 0.4, 0.6]];
-    expectSame(
-      tubeGeometry(new CatmullRomCurve3(v3(cable), false, 'centripetal'), { tubularSegments: 60, radius: 0.05, radialSegments: 6 }),
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(t3(cable), false, 'centripetal'), 60, 0.05, 6),
-    );
+    expectSame(tubeGeometry(new CatmullRomCurve3(v3(cable), false, 'centripetal'), { tubularSegments: 60, radius: 0.05, radialSegments: 6 }));
     const loop: [number, number, number][] = [[1, 0, 0], [0, 0.2, 1], [-1, 0, 0], [0, -0.2, -1]];
-    expectSame(
-      tubeGeometry(new CatmullRomCurve3(v3(loop), true, 'centripetal'), { tubularSegments: 40, radius: 0.1, radialSegments: 5, closed: true }),
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(t3(loop), true, 'centripetal'), 40, 0.1, 5, true),
-    );
-    expectSame(
-      tubeGeometry(new CatmullRomCurve3(v3(cable), false, 'catmullrom', 0.3), { tubularSegments: 20, radius: 0.2 }),
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(t3(cable), false, 'catmullrom', 0.3), 20, 0.2),
-    );
+    expectSame(tubeGeometry(new CatmullRomCurve3(v3(loop), true, 'centripetal'), { tubularSegments: 40, radius: 0.1, radialSegments: 5, closed: true }));
+    expectSame(tubeGeometry(new CatmullRomCurve3(v3(cable), false, 'catmullrom', 0.3), { tubularSegments: 20, radius: 0.2 }));
     const [a, b, c, d] = [[0, 0, 0], [1, 2, 0], [2, -1, 1], [3, 0, 0]] as [number, number, number][];
-    expectSame(
-      tubeGeometry(new CubicBezierCurve3(...(v3([a, b, c, d]) as [Vector3, Vector3, Vector3, Vector3])), { tubularSegments: 16, radius: 0.3, radialSegments: 4 }),
-      new THREE.TubeGeometry(new THREE.CubicBezierCurve3(...(t3([a, b, c, d]) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3])), 16, 0.3, 4),
-    );
+    expectSame(tubeGeometry(new CubicBezierCurve3(...(v3([a, b, c, d]) as [Vector3, Vector3, Vector3, Vector3])), { tubularSegments: 16, radius: 0.3, radialSegments: 4 }));
   });
 
-  /** 같은 그리기 명령을 우리 `Shape`와 three `Shape`에 함께 내린다 */
-  function bothShapes(draw: (s: { moveTo(x: number, y: number): unknown; lineTo(x: number, y: number): unknown; quadraticCurveTo(a: number, b: number, x: number, y: number): unknown; bezierCurveTo(a: number, b: number, c: number, d: number, x: number, y: number): unknown; absarc(x: number, y: number, r: number, s: number, e: number, cw?: boolean): unknown; absellipse(x: number, y: number, rx: number, ry: number, s: number, e: number, cw?: boolean, rot?: number): unknown }) => void, hole?: typeof draw): [Shape, THREE.Shape] {
+  /** 그리기 명령으로 우리 `Shape`를 만든다 (기록할 때 three `Shape`에도 같은 명령을 내렸다) */
+  function shapeOf(draw: (s: Path) => void, hole?: (s: Path) => void): Shape {
     const ours = new Shape();
-    const theirs = new THREE.Shape();
     draw(ours);
-    draw(theirs);
     if (hole) {
       const oursHole = new Path();
-      const theirsHole = new THREE.Path();
       hole(oursHole);
-      hole(theirsHole);
       ours.holes.push(oursHole);
-      theirs.holes.push(theirsHole);
     }
-    return [ours, theirs];
+    return ours;
   }
 
-  const roundedRect = (s: Parameters<Parameters<typeof bothShapes>[0]>[0]) => {
+  const roundedRect = (s: Path) => {
     s.moveTo(-1, -0.5);
     s.lineTo(0.8, -0.5);
     s.quadraticCurveTo(1, -0.5, 1, -0.3);
@@ -165,42 +174,36 @@ describe('빌더가 three판과 같다', () => {
     s.lineTo(-1, 0.5);
     s.lineTo(-1, -0.5);
   };
-  const circleHole = (s: Parameters<Parameters<typeof bothShapes>[0]>[0]) => s.absarc(0, 0, 0.25, 0, Math.PI * 2, true);
+  const circleHole = (s: Path) => s.absarc(0, 0, 0.25, 0, Math.PI * 2, true);
 
   it('모서리 선 (색인 있는 상자·색인 없는 면·꺾임 각)', () => {
-    expectSame(edgesGeometry(boxGeometry()), new THREE.EdgesGeometry(new THREE.BoxGeometry()));
-    expectSame(edgesGeometry(sphereGeometry({ widthSegments: 8, heightSegments: 6 }), 30), new THREE.EdgesGeometry(new THREE.SphereGeometry(1, 8, 6), 30));
-    expectSame(edgesGeometry(planeGeometry({ widthSegments: 2 }).toNonIndexed()), new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1, 2).toNonIndexed()));
+    expectSame(edgesGeometry(boxGeometry()));
+    expectSame(edgesGeometry(sphereGeometry({ widthSegments: 8, heightSegments: 6 }), 30));
+    expectSame(edgesGeometry(planeGeometry({ widthSegments: 2 }).toNonIndexed()));
     expect(edgesGeometry(boxGeometry()).topology).toBe('line-list');
   });
 
   it('판 모양 (구멍·곡선·여러 모양)', () => {
-    const [ours, theirs] = bothShapes(roundedRect, circleHole);
-    expectSame(shapeGeometry(ours, { curveSegments: 6 }), new THREE.ShapeGeometry(theirs, 6));
-    const [o2, t2] = bothShapes((s) => s.absellipse(3, 0, 0.5, 0.3, 0, Math.PI * 2, false, 0.4));
-    const [o1, t1] = bothShapes(roundedRect, circleHole);
-    expectSame(shapeGeometry([o1, o2]), new THREE.ShapeGeometry([t1, t2]));
+    const ours = shapeOf(roundedRect, circleHole);
+    expectSame(shapeGeometry(ours, { curveSegments: 6 }));
+    const o2 = shapeOf((s) => s.absellipse(3, 0, 0.5, 0.3, 0, Math.PI * 2, false, 0.4));
+    const o1 = shapeOf(roundedRect, circleHole);
+    expectSame(shapeGeometry([o1, o2]));
   });
 
   it('돌출 (모서리 깎기 켬·끔·칸·길 따라)', () => {
-    const [ours, theirs] = bothShapes(roundedRect, circleHole);
-    expectSame(extrudeGeometry(ours), new THREE.ExtrudeGeometry(theirs));
-    expectSame(
-      extrudeGeometry(ours, { depth: 0.4, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 4, curveSegments: 8, steps: 3 }),
-      new THREE.ExtrudeGeometry(theirs, { depth: 0.4, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 4, curveSegments: 8, steps: 3 }),
-    );
-    expectSame(extrudeGeometry(ours, { depth: 2, bevelEnabled: false }), new THREE.ExtrudeGeometry(theirs, { depth: 2, bevelEnabled: false }));
+    const ours = shapeOf(roundedRect, circleHole);
+    expectSame(extrudeGeometry(ours));
+    expectSame(extrudeGeometry(ours, { depth: 0.4, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 4, curveSegments: 8, steps: 3 }));
+    expectSame(extrudeGeometry(ours, { depth: 2, bevelEnabled: false }));
     const path: [number, number, number][] = [[0, 0, 0], [0, 1, 1], [1, 2, 1.5], [2, 2, 3]];
-    const [square, threeSquare] = bothShapes((s) => {
+    const square = shapeOf((s) => {
       s.moveTo(-0.1, -0.1);
       s.lineTo(0.1, -0.1);
       s.lineTo(0.1, 0.1);
       s.lineTo(-0.1, 0.1);
     });
-    expectSame(
-      extrudeGeometry(square, { steps: 12, extrudePath: new CatmullRomCurve3(v3(path)) }),
-      new THREE.ExtrudeGeometry(threeSquare, { steps: 12, extrudePath: new THREE.CatmullRomCurve3(t3(path)) }),
-    );
+    expectSame(extrudeGeometry(square, { steps: 12, extrudePath: new CatmullRomCurve3(v3(path)) }));
   });
 });
 
@@ -231,36 +234,31 @@ describe('Geometry', () => {
 
   it('합치기·같은 꼭짓점 묶기가 three판과 같다', () => {
     const parts = [boxGeometry({ width: 2 }), sphereGeometry({ widthSegments: 8, heightSegments: 4 }).translate(0, 2, 0), cylinderGeometry({ radialSegments: 5 })];
-    const threeParts = [new THREE.BoxGeometry(2), new THREE.SphereGeometry(1, 8, 4).translate(0, 2, 0), new THREE.CylinderGeometry(1, 1, 1, 5)];
     // three는 useGroups가 거짓이어도 합친 뒤 groups를 비운다
-    expectSame(mergeGeometries(parts.map((p) => p.clone().clearGroups()), true), threeMerge(threeParts.map((p) => (p.clearGroups(), p)), true)!);
-    expectSame(mergeVertices(boxGeometry().deleteAttribute('normal').deleteAttribute('uv')), threeMergeVertices(new THREE.BoxGeometry().deleteAttribute('normal').deleteAttribute('uv')));
+    expectSame(mergeGeometries(parts.map((p) => p.clone().clearGroups()), true));
+    expectSame(mergeVertices(boxGeometry().deleteAttribute('normal').deleteAttribute('uv')));
     expect(() => mergeGeometries([boxGeometry(), boxGeometry().toNonIndexed()])).toThrow(/색인/);
     expect(() => mergeGeometries([boxGeometry(), boxGeometry().deleteAttribute('uv')])).toThrow(/속성/);
   });
 
   it('고치는 도우미가 three판과 같다 (옮기기·돌리기·키우기·법선 다시 계산·색인 풀기)', () => {
     const ours = torusGeometry({ radialSegments: 6, tubularSegments: 10 }).rotateX(-Math.PI / 2).scale(1, 2, 0.5).translate(1, 2, 3).rotateY(0.7);
-    const theirs = new THREE.TorusGeometry(1, 0.4, 6, 10).rotateX(-Math.PI / 2).scale(1, 2, 0.5).translate(1, 2, 3).rotateY(0.7);
-    expectSame(ours, theirs);
-    const recomputed = theirs.clone();
-    recomputed.computeVertexNormals();
-    expectSame(ours.clone().computeVertexNormals(), recomputed);
-    expectSame(ours.toNonIndexed(), theirs.toNonIndexed());
+    expectSame(ours);
+    expectSame(ours.clone().computeVertexNormals());
+    expectSame(ours.toNonIndexed());
   });
 
   it('경계 상자·구가 three판과 같고, 고치면 다시 계산한다', () => {
     const ours = icosahedronGeometry({ radius: 2, detail: 1 }).translate(1, 0, 0);
-    const theirs = new THREE.IcosahedronGeometry(2, 1).translate(1, 0, 0);
-    theirs.computeBoundingBox();
-    theirs.computeBoundingSphere();
-    expect(ours.boundingBox.min.x).toBeCloseTo(theirs.boundingBox!.min.x, 5);
-    expect(ours.boundingBox.max.y).toBeCloseTo(theirs.boundingBox!.max.y, 5);
-    expect(ours.boundingSphere.radius).toBeCloseTo(theirs.boundingSphere!.radius, 5);
+    // three판 `IcosahedronGeometry(2, 1).translate(1, 0, 0)`의 경계 (기록값)
+    const theirs = REFERENCE.bounds;
+    expect(ours.boundingBox.min.x).toBeCloseTo(theirs.minX, 5);
+    expect(ours.boundingBox.max.y).toBeCloseTo(theirs.maxY, 5);
+    expect(ours.boundingSphere.radius).toBeCloseTo(theirs.radius, 5);
     const before = ours.version;
     ours.translate(0, 5, 0);
     expect(ours.version).toBeGreaterThan(before);
-    expect(ours.boundingBox.min.y).toBeCloseTo(theirs.boundingBox!.min.y + 5, 5);
+    expect(ours.boundingBox.min.y).toBeCloseTo(theirs.minY + 5, 5);
   });
 
   it('색인은 65,535를 넘게 가리키면 32비트', () => {
@@ -309,9 +307,9 @@ describe('Geometry', () => {
 
 describe('지오메트리 종류 등록부', () => {
   it('이름과 값으로 만들고, 빠진 값은 three 기본값이다', () => {
-    expectSame(buildGeometry({ kind: 'box', options: { width: 2 } }), new THREE.BoxGeometry(2));
-    expectSame(buildGeometry({ kind: 'sphere' }), new THREE.SphereGeometry());
-    expectSame(buildGeometry({ kind: 'roundedBox', options: { radius: 0.2, segments: 3 } }), new RoundedBoxGeometry(1, 1, 1, 3, 0.2));
+    expectSame(buildGeometry({ kind: 'box', options: { width: 2 } }));
+    expectSame(buildGeometry({ kind: 'sphere' }));
+    expectSame(buildGeometry({ kind: 'roundedBox', options: { radius: 0.2, segments: 3 } }));
     expect(() => buildGeometry({ kind: 'teapot' })).toThrow(/teapot/);
   });
 

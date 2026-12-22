@@ -35,8 +35,8 @@ const make = () => new Tuning('test', 'src/content/test/tuning.json', PAGES, {})
 describe('원문 파일 경로', () => {
   it('튜닝 파일 폴더에 상대 경로를 잇고 ..을 푼다', () => {
     expect(sourcePath('src/content/meadow/tuning.json', 'shaders/grass.ts')).toBe('src/content/meadow/shaders/grass.ts');
-    expect(sourcePath('src/games/snake/tuning.json', '../../lib/shading/styles/toon/toonNodeMaterial.ts')).toBe(
-      'src/lib/shading/styles/toon/toonNodeMaterial.ts',
+    expect(sourcePath('src/games/snake/tuning.json', '../../lib/shading/styles/toon/toonMaterial.ts')).toBe(
+      'src/lib/shading/styles/toon/toonMaterial.ts',
     );
     expect(joinPath('src', './a//b')).toBe('src/a/b');
   });

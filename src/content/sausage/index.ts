@@ -51,7 +51,6 @@ const FAR = 40;
  */
 export const sausageContent: ContentDefinition = {
   id: 'sausage',
-  engines: ['gpu'],
   async preload() {
     gpuGraphics ??= await import('./graphics/gpu/sausageGpuScene');
   },
@@ -78,7 +77,6 @@ class SausageContent implements ContentInstance {
     this.pointer = ctx.own(new PointerControls(ctx));
     this.input = ctx.input;
     this.canvas = ctx.canvas;
-    ctx.graphics.setSkybox(null);
     this.drawCanvas = ctx.graphics.canvas;
     const render = ctx.graphics.renderContext;
     if (!gpuGraphics || !render) throw new Error('sausage: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');

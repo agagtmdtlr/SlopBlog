@@ -3,7 +3,7 @@
 편집기 씬 메뉴의 **＋ 새 씬**으로 만드는 씬이다. 씬 하나가 씬 파일 `src/content/scenes/<id>/scene.json` 하나이고, 코드 없이 씬 실행기가 그 파일을 읽어 그린다 (2026-12-21 사용자 결정: 씬은 데이터 파일 하나). 계획은 Claude Doc "편집기 새 씬·오브젝트 편집 계획서"에 있다.
 
 - **기준:** main `ff94738` (2026-12-21, 1~4단계)
-- **규칙:** [rules.md](../rules.md)의 "구조", "three.js", "공용 셰이더"
+- **규칙:** [rules.md](../rules.md)의 "구조", "WebGPU", "공용 셰이더"
 - **관련:** [tools/editor.md](../tools/editor.md) "씬 바꾸기", [editor/publish.md](../tools/editor/publish.md)(반영), [lib/sceneLights.md](../lib/sceneLights.md)
 
 ## 단계

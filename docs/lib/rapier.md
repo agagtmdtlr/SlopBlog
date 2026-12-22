@@ -7,8 +7,8 @@
 
 ## 한눈에
 
-- three.js 말고 유일하게 허락한 런타임 라이브러리다 (2026-12-14 사용자 결정). `@dimforge/rapier3d`는 `lib/rapier/`에서만 가져온다 (`layers.test.ts`). 판은 `package.json`에 정확히 고정한다 (지금 0.21.0).
-- DOM과 three.js를 쓰지 않는 상태 모듈이다. 쓰는 곳: 상자 쌓기 `content/box-stack/` ([content/boxStack.md](../content/boxStack.md)).
+- 유일하게 허락한 런타임 라이브러리다 (2026-12-14 사용자 결정. 그때 함께 있던 three.js는 2026-12-22 WebGPU 포팅 단계 8에 지웠다). `@dimforge/rapier3d`는 `lib/rapier/`에서만 가져온다 (`layers.test.ts`). 판은 `package.json`에 정확히 고정한다 (지금 0.21.0).
+- DOM과 GPU를 쓰지 않는 상태 모듈이다. 쓰는 곳: 상자 쌓기 `content/box-stack/` ([content/boxStack.md](../content/boxStack.md)).
 - **불러오기:** 비-compat 패키지라 `.wasm`(3.08MB, gzip 약 1.19MB)이 따로 나가고 JS는 약 290KB(gzip 52KB)다. Vite 8은 플러그인 없이 `.wasm`을 최상위 import로 묶는다. 이 모듈을 정적으로 가져온 콘텐츠만 받고, 등록부(`CONTENT_LOADERS`)의 지연 로드가 WASM 준비까지 기다리므로 `create`는 동기로 둔다.
 
 ## 구조

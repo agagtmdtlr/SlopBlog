@@ -3,6 +3,7 @@
 휴대폰 로딩을 5초 이내로 줄이기 위한 계획 (2026-12-15 사용자 목표). **(b) 1단/2단은 구현됨** (아래 "구현 기록"), 나머지는 아직 없다. 결정 P1~P7이 정해지면 단계 순서대로 PR을 낸다. 끝나면 남길 결정만 [content/home.md](../content/home.md)로 옮기고 이 문서는 지운다.
 
 - **기준:** main `bff4f64` (2026-12-15, PR #159 빌드)
+- **WebGPU 포팅 뒤 (2026-12-22):** 이 계획은 three.js 길의 것이다. 점진 공개 2단(`?progressive=`)·정적 묶음(`StaticBatcher`)·우버 셰이더(`?uber`)·노드 빌드 공유는 three 길과 함께 단계 8d·8e에 지웠고 gpu 길에는 없다. 남은 측정은 [lib/loadTrace.md](../lib/loadTrace.md).
 - **규칙:** [rules.md](../rules.md)의 "구조", "문서". 측정은 [lib/loadTrace.md](../lib/loadTrace.md)
 
 ## 지금 어디에 시간이 가나 (휴대폰, `save trace`)

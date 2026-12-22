@@ -34,6 +34,9 @@ function recorder(log: string[]): ContentInstance & { steps: number } {
     update(seconds, alpha) {
       log.push(`update:${seconds}:${alpha.toFixed(3)}`);
     },
+    render() {
+      throw new Error('고리는 그리지 않는다');
+    },
     dispose() {},
   };
 }

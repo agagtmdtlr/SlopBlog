@@ -9,30 +9,14 @@ import { watchCpuPressure, type CpuPressure } from './pressure';
 import { WorkWindow, type WorkStats } from './workWindow';
 
 /**
- * 프로파일러가 읽는 렌더러의 모습. three.js `WebGLRenderer`가 그대로 맞는다
- * (`lib/`은 three.js를 가져오지 않으므로 필요한 것만 적었다).
+ * WebGL 컨텍스트를 가진 렌더러에서 프로파일러가 읽는 것 (그리기 API를 감싸 세고, 타이머 쿼리·동기 표본으로 GPU를 잰다).
+ * 지금 실행 틀은 gpu 층(`GpuLayerProfiledRenderer`)만 붙인다.
  */
 export interface WebGlProfiledRenderer {
   getContext(): WebGLRenderingContext | WebGL2RenderingContext;
   readonly info: {
     readonly memory: { readonly geometries: number; readonly textures: number };
   };
-}
-
-/**
- * `three/webgpu`의 `WebGPURenderer`에서 프로파일러가 읽는 것 (docs/engine/rendering.md).
- * 그리기 세기는 three.js가 센 `info.render`(인스턴스·정점 수는 없다), GPU 시간은 타임스탬프 쿼리(`trackTimestamp`로 만든 렌더러만)다.
- * WebGL 함수를 감싸 재는 것(GPU 대기, WebGL 호출 시간)은 없다.
- */
-export interface WebGpuProfiledRenderer {
-  readonly isWebGPURenderer: true;
-  readonly backend: object;
-  readonly info: {
-    readonly memory: { readonly geometries: number; readonly textures: number };
-    readonly render: { readonly drawCalls: number; readonly triangles: number; readonly lines: number; readonly points: number };
-    reset(): void;
-  };
-  resolveTimestampsAsync(type?: 'render'): Promise<number | undefined>;
 }
 
 /**
@@ -53,17 +37,14 @@ export interface GpuLayerProfiledRenderer {
   readonly gpuTimeState: GpuTimerState;
 }
 
-export type ProfiledRenderer = WebGlProfiledRenderer | WebGpuProfiledRenderer | GpuLayerProfiledRenderer;
-
-const isWebGpu = (renderer: ProfiledRenderer): renderer is WebGpuProfiledRenderer =>
-  (renderer as Partial<WebGpuProfiledRenderer>).isWebGPURenderer === true;
+export type ProfiledRenderer = WebGlProfiledRenderer | GpuLayerProfiledRenderer;
 
 const isGpuLayer = (renderer: ProfiledRenderer): renderer is GpuLayerProfiledRenderer =>
   (renderer as Partial<GpuLayerProfiledRenderer>).isGpuLayer === true;
 
 /**
  * 그리기 세기. 호출·정점·도형 수는 실행 틀 한 프레임의 평균(`DrawTotals`, 인스턴스 수를 곱함),
- * 지오메트리·텍스처는 지금 three.js가 GPU에 올려 둔 수다.
+ * 지오메트리·텍스처는 지금 GPU에 올려 둔 수다.
  */
 export interface RendererStats extends Readonly<DrawTotals> {
   readonly geometries: number;
@@ -91,7 +72,7 @@ export interface CpuSplit {
   readonly gl: WorkStats;
   /**
    * WebGL 호출을 감싸 쟀나 (`GlWaitMeter`, WebGL 렌더러일 때만). false면 `wait`·`gl`은 늘 0이라 표시에서 뺀다.
-   * 지금 실행 틀의 `WebGPURenderer`(WebGL2 대체 백엔드 포함)는 감싸지 않는다. 없으면 true로 읽는다.
+   * gpu 층은 감싸지 않는다. 없으면 true로 읽는다.
    */
   readonly metered?: boolean;
 }
@@ -141,7 +122,7 @@ export interface ProfileStats {
   readonly gpuEstimate: GpuSample | null;
   /** 자바스크립트 힙 (Chromium만, 거친 값) */
   readonly jsHeap: JsHeapStats | null;
-  /** 그리기 호출·정점·폴리곤 수(인스턴싱 포함)와 three.js의 지오메트리·텍스처 수 */
+  /** 그리기 호출·정점·폴리곤 수(인스턴싱 포함)와 지오메트리·텍스처 수 */
   readonly renderer: RendererStats | null;
   /** 콘텐츠가 `note`로 적은 줄 (이름, 내용). 자세히 재기를 켰을 때만 든다 */
   readonly notes?: readonly (readonly [string, string])[];
@@ -157,11 +138,6 @@ export interface ProfileStats {
 export class Profiler {
   private renderer: ProfiledRenderer | null = null;
   private gpuTimer: GpuTimer | null = null;
-  /** WebGPU 렌더러를 타임스탬프로 재는 중이면 true */
-  private webgpuTiming = false;
-  /** 지난 타임스탬프 풀이 뒤 그린 프레임 수 (풀이 하나가 그 프레임들의 합을 낸다) */
-  private webgpuFrames = 0;
-  private webgpuResolving = false;
   private gpuSampler: GpuSampler | null = null;
   private detailed = false;
   private readonly cpu = new WorkWindow();
@@ -206,8 +182,6 @@ export class Profiler {
     if (this.renderer && isGpuLayer(this.renderer)) this.renderer.setGpuTimeListener(null);
     this.gpuTimer?.dispose();
     this.gpuTimer = null;
-    this.webgpuTiming = false;
-    this.webgpuFrames = 0;
     this.gpuSampler = null;
     this.uninstallWaits?.();
     this.uninstallWaits = null;
@@ -236,10 +210,6 @@ export class Profiler {
     if (!renderer) return;
     if (isGpuLayer(renderer)) {
       renderer.setGpuTimeListener((ms) => this.gpu.add(ms));
-      return;
-    }
-    if (isWebGpu(renderer)) {
-      this.webgpuTiming = (renderer.backend as { trackTimestamp?: boolean }).trackTimestamp === true;
       return;
     }
     const gl = renderer.getContext() as Partial<TimerQueryContext>;
@@ -338,8 +308,6 @@ export class Profiler {
     this.windowStart ??= now;
     if (this.detailed) this.trace.startFrame(now);
     this.draws.reset();
-    // WebGPU 렌더러는 애니메이션 고리(`setAnimationLoop`)를 쓸 때만 세기를 저절로 지우므로 프레임마다 지운다
-    if (this.renderer && isWebGpu(this.renderer)) this.renderer.info.reset();
     if (this.renderer && isGpuLayer(this.renderer)) this.renderer.resetFrameStats();
     this.waits.reset();
     this.gpuStart = null;
@@ -358,35 +326,8 @@ export class Profiler {
   /** 그리기 명령을 다 보낸 뒤 */
   endGpu(): void {
     this.gpuTimer?.end();
-    if (this.webgpuTiming) this.resolveWebGpuTime();
     if (this.gpuSampler) this.waits.suspend(() => this.gpuSampler!.end());
     this.gpuEnd = { at: this.clock(), wait: this.waits.waitMs };
-  }
-
-  /**
-   * WebGPU 타임스탬프를 푼다. 풀이는 비동기이고, 하나가 진행 중이면 다음 프레임에 미룬다.
-   * 풀이 하나는 지난 풀이 뒤 그린 모든 패스의 합이라 프레임 수로 나눠 프레임마다 넣는다.
-   */
-  private resolveWebGpuTime(): void {
-    const renderer = this.renderer;
-    if (!renderer || !isWebGpu(renderer)) return;
-    this.webgpuFrames++;
-    if (this.webgpuResolving) return;
-    const frames = this.webgpuFrames;
-    this.webgpuFrames = 0;
-    this.webgpuResolving = true;
-    renderer
-      .resolveTimestampsAsync('render')
-      .then((ms) => {
-        if (typeof ms !== 'number' || !(ms > 0)) return;
-        for (let i = 0; i < frames; i++) this.gpu.add(ms / frames);
-      })
-      .catch(() => {
-        this.webgpuTiming = false;
-      })
-      .finally(() => {
-        this.webgpuResolving = false;
-      });
   }
 
   /** 실행 틀 프레임의 끝 */
@@ -416,7 +357,7 @@ export class Profiler {
       this.updateWork.add(Math.max(0, gs.at - start - gs.wait));
       this.sendWork.add(Math.max(0, ge.at - gs.at - stall - (ge.wait - gs.wait)));
       const sum = this.drawSum as Record<keyof DrawTotals, number>;
-      const frame = (isGpuLayer(renderer) ? renderer.frameTotals : isWebGpu(renderer) ? webgpuTotals(renderer) : this.draws.totals) as Record<keyof DrawTotals, number>;
+      const frame = (isGpuLayer(renderer) ? renderer.frameTotals : this.draws.totals) as Record<keyof DrawTotals, number>;
       for (const key of Object.keys(sum) as (keyof DrawTotals)[]) sum[key] += frame[key];
       this.renderedFrames++;
     }
@@ -509,7 +450,6 @@ export class Profiler {
     if (!this.detailed) return 'off';
     if (!this.renderer) return 'none';
     if (isGpuLayer(this.renderer)) return this.renderer.gpuTimeState;
-    if (isWebGpu(this.renderer)) return this.webgpuTiming ? 'measuring' : 'unsupported';
     if (this.gpuTimer?.state === 'lost') return 'lost';
     if (this.sampling) return 'estimating';
     return this.gpuTimer?.state ?? 'unsupported';
@@ -576,10 +516,4 @@ export function formatProfileLines(stats: ProfileStats): string[] {
     (s) => `  ${s.name.padEnd(8)} ${work(s.total)}${metered ? `  gl ${s.gl.averageMs.toFixed(1)}  wait ${s.wait.averageMs.toFixed(1)}` : ''}${s.on ? '' : '  off'}`,
   );
   return [`CPU  ${cpuParts.join('  ')}`, ...waitLine, ...sectionLines, ...formatHitchLines(stats.hitches), `GPU  ${gpu}`, `MEM  ${mem}`, `DRAW ${draw}`, `GEOM ${geomParts.join('  ')}`, ...notes];
-}
-
-/** WebGPU 렌더러가 이 프레임에 센 그리기 세기. 인스턴싱·정점 수는 three.js가 세지 않아 0이다 */
-function webgpuTotals(renderer: WebGpuProfiledRenderer): DrawTotals {
-  const r = renderer.info.render;
-  return { calls: r.drawCalls, instancedCalls: 0, instances: 0, vertices: 0, triangles: r.triangles, lines: r.lines, points: r.points };
 }

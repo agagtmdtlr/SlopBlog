@@ -22,7 +22,7 @@ description: 새 콘텐츠(씬·놀이)를 src/content/<id>/에 만들어 등록
 | 파일 | 내용 |
 |---|---|
 | `src/content/<id>/index.ts` | `ContentDefinition` (`id` = 주소 값 = 등록부 키) |
-| `src/content/<id>/graphics/` | `RenderLayer`들. three.js는 여기와 `shaders/`에서만 |
+| `src/content/<id>/graphics/gpu/` | scene 데이터로 장면 짓기와 제 WGSL 재질 타입 (`docs/engine/rendering.md "새 재질 만들 때"`) |
 | `src/content/<id>/world.ts`·`objects/` | 놀이 상태 (GPU·DOM 없이, 테스트 대상) |
 | `src/content/<id>/tuning.ts`·`tuning.json` | 보이는 값 페이지와 `look` 목록. `tuning.json`은 `{}`로 시작 |
 | `src/content/<id>/*.test.ts` | 상태 테스트와 `expect(TUNING.problems).toEqual([])` |

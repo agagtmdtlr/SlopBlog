@@ -3,7 +3,7 @@
 glTF 2.0 바이너리(GLB)를 three.js의 `GLTFLoader` 없이 scene 데이터(`lib/scene` 노드, `lib/geometry` 지오메트리)로 짓는 모듈. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md) 단계 6에서 Sponza([content/sponza.md](../content/sponza.md))의 gpu 길을 옮기며 만들었다.
 
 - **기준:** main `09fa6fe` + 소시지 옮기기 (2026-12-21)
-- **규칙:** [rules.md](../rules.md)의 "구조"(DOM과 three.js를 쓰지 않는다), "리소스"
+- **규칙:** [rules.md](../rules.md)의 "구조"(DOM과 GPU를 쓰지 않는다), "리소스"
 
 ## 한눈에
 
@@ -20,7 +20,7 @@ glTF 2.0 바이너리(GLB)를 three.js의 `GLTFLoader` 없이 scene 데이터(`l
 - 그림 풀기는 넘겨받는 함수(`ImageDecoder`)다. 브라우저 기본 `decodeImage`(`createImageBitmap`, 없는 곳에서는 `null`)는 `GLTFLoader`의 `ImageBitmapLoader`처럼 알파를 미리 곱하지 않고 색 공간을 바꾸지 않는다. 텍스처는 `colorSpace: 'linear'`, `flipY: false`다 (공용 PBR이 바탕 그림을 셰이더에서 선형으로 푼다). Sponza와 씬 실행기가 쓴다.
 - 같은 접근자를 쓰는 프리미티브는 배열을 나눠 쓴다. 고쳐 쓸 메시(천)는 제 배열로 떼어 낸다.
 - 지오메트리는 한 흐름에 같은 배열 종류만 끼우므로 뼈 번호(`JOINTS_0`)도 실수로 둔다 (셰이더가 정수로 바꾼다).
-- 시험(`gltf.test.ts`)은 작은 GLB를 `GLTFLoader`와 이 모듈로 함께 읽어 메시 수·월드 행렬·꼭짓점·색인·재질 값이 같은지, 뼈 둘·셰이프 키(성긴 접근자)인 모델을 같은 자세로 두고 옮긴 월드 꼭짓점이 three `SkinnedMesh`와 같은지 본다.
+- 시험(`gltf.test.ts`)은 작은 GLB를 이 모듈로 읽어 three `GLTFLoader`가 낸 값(WebGPU 포팅 단계 8e부터는 지우기 전 기록값)과 견준다: 메시 수·월드 행렬·꼭짓점·색인·재질 값, 뼈 둘·셰이프 키(성긴 접근자)인 모델을 같은 자세로 두고 옮긴 월드 꼭짓점(three `SkinnedMesh`).
 
 ## 쓰기
 

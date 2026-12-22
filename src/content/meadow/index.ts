@@ -12,6 +12,7 @@ import { MeadowScreenPasses } from './graphics/screenPasses';
 import { MEADOW_CENTER } from './objects/meadowTerrain';
 import { TUNED } from './tuning';
 import { MEADOW_GROUND_COLOR, MeadowWorld } from './world';
+import type { ScreenPass } from '../../lib/render';
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: {
@@ -29,7 +30,6 @@ let gpuGraphics: {
  */
 export const meadowContent: ContentDefinition = {
   id: 'meadow',
-  engines: ['gpu'],
   async preload() {
     if (!gpuGraphics) {
       const [scene, hud, atlas, post] = await Promise.all([
@@ -51,7 +51,7 @@ class MeadowContent implements ContentInstance {
   private readonly camera = new FirstPersonCamera(this.world.player.position, MEADOW_CENTER, PLAYER_RADIUS);
   private readonly scene: MeadowGpuScene;
   private readonly hud: CamcorderHudPass;
-  private readonly screen: MeadowScreenPasses<{ readonly name: string; readonly enabled: boolean; dispose(): void }>;
+  private readonly screen: MeadowScreenPasses<ScreenPass>;
   private readonly drawCanvas: HTMLCanvasElement;
   private direction: Vec3 = [0, 0, 0];
   private readonly session: PlaySession;
@@ -66,7 +66,6 @@ class MeadowContent implements ContentInstance {
     // 시작·멈춤 화면과 걷기 조작 (1인칭: 앞뒤·옆·시점만 쓴다)
     ctx.own(new PlayScreen(ctx.session));
     this.controls = ctx.own(new WalkFlyControls(ctx));
-    graphics.setSkybox(null);
     const render = graphics.renderContext;
     if (!gpuGraphics || !render) throw new Error('meadow: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const scene = new gpuGraphics.scene.MeadowGpuScene(render, MEADOW_GROUND_COLOR);
@@ -77,8 +76,8 @@ class MeadowContent implements ContentInstance {
     this.screen = new MeadowScreenPasses(gpuGraphics.post.standaloneGpuPassFactories(TUNED), this.hud);
     // 렌즈 왜곡, 젖은 렌즈, 필름 룩은 스크린 패스로 한다. 순서는 튜닝 `post.chain`이고, 편집기에서 바꾸면 새 순서로 다시 넘긴다 (빠진 모듈은 엔진이 지운다).
     ctx.own(this.screen);
-    graphics.setScreenPasses(this.screen.passes() as never);
-    this.screen.watch((passes) => graphics.setScreenPasses(passes as never));
+    graphics.setScreenPasses(this.screen.passes());
+    this.screen.watch((passes) => graphics.setScreenPasses(passes));
   }
 
   beforeStep(): void {

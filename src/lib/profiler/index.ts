@@ -28,7 +28,6 @@ export { GpuTimer, type GpuTimerState } from './gpuTimer';
 export { GlWaitMeter, WAIT_THRESHOLD_MS } from './glWait';
 export { GpuSampler, SAMPLE_INTERVAL_MS, type GpuSample } from './gpuSampler';
 export { LoadTrace, loadTrace, READY_MARK, type LoadStage, type LoadMark, type LoadTally } from './loadTrace';
-export { nodeBuilderTracer, traceNodeBuilder, NODE_BUILD, type TraceableNodeBuilder } from './nodeBuildTrace';
 export { readJsHeap, type JsHeapStats } from './memory';
 export { watchCpuPressure, type CpuPressure } from './pressure';
 export { WorkWindow, type WorkStats } from './workWindow';

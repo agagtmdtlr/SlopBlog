@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
+import { Vector3 } from '../../../lib/math';
 import type { Geometry, GeometryAttribute } from '../../../lib/geometry';
 import { SASH_VERTICES, shadowTriangles } from './look/windowMask';
 import { WINDOW } from './look/room';
@@ -40,8 +40,9 @@ describe('미닫이 창', () => {
       const p = g.attribute('position');
       const n = g.attribute('normal');
       for (let i = 0; i < p.count; i++) {
-        const out = new Vector3(p.get(i, 0) - 0.5, p.get(i, 1) - 0.5, p.get(i, 2) - 0.5);
-        out.setComponent(along, 0);
+        const d = [p.get(i, 0) - 0.5, p.get(i, 1) - 0.5, p.get(i, 2) - 0.5];
+        d[along] = 0;
+        const out = new Vector3(d[0], d[1], d[2]);
         expect(out.dot(new Vector3(n.get(i, 0), n.get(i, 1), n.get(i, 2)))).toBeGreaterThanOrEqual(0);
       }
     }

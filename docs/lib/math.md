@@ -1,15 +1,15 @@
 # 수학 (lib/math)
 
-벡터·사원수·행렬 튜플 도우미와, 포팅 단계 2([plans/webgpuPort.md](../plans/webgpuPort.md))에서 three.js 수학 대신 쓰려고 넓힌 클래스들. 시뮬레이션·지오메트리·gpu 길이 함께 쓴다.
+벡터·사원수·행렬 튜플 도우미와, 포팅 단계 2([plans/webgpuPort.md](../plans/webgpuPort.md))에서 three.js 수학 대신 쓰려고 넓힌 클래스들. 시뮬레이션·지오메트리·render 층이 함께 쓴다.
 
 - **기준:** main `3ee2aaa` + 단계 2 (2026-12-21)
-- **규칙:** [rules.md](../rules.md)의 "구조"(시뮬레이션 모듈은 DOM과 three.js를 쓰지 않는다)
+- **규칙:** [rules.md](../rules.md)의 "구조"(시뮬레이션 모듈은 DOM과 GPU를 쓰지 않는다)
 
 ## 한눈에
 
 - 값을 주고받는 기본 꼴은 튜플이다: `Vec3 = [x, y, z]`, `Quat = [x, y, z, w]`, `Mat4 = Float32Array`(열 우선 16개). 함수형 도우미(`add`·`quatMultiply`·`mat4Multiply`·`mat4PerspectiveZO`…)는 `math.ts`에 있다.
-- 클래스는 한 값을 여러 번 고치는 계산(빌더·곡선·카메라 행렬)에서 배열을 새로 만들지 않으려고 둔다. 식과 기본값은 three.js와 같다 (결정 N5, 시험 `classes.test.ts`가 three판과 견준다). 옮긴 콘텐츠의 계산이 같은 값을 낸다.
-- DOM·three.js·GPU를 쓰지 않는다 (`src/layers.test.ts`). gpu 층을 가져오지 않는다.
+- 클래스는 한 값을 여러 번 고치는 계산(빌더·곡선·카메라 행렬)에서 배열을 새로 만들지 않으려고 둔다. 식과 기본값은 three.js와 같다 (결정 N5, 시험 `classes.test.ts`가 three판이 낸 값과 견준다. WebGPU 포팅 단계 8e부터는 지우기 전 기록값). 옮긴 콘텐츠의 계산이 같은 값을 낸다.
+- DOM·GPU를 쓰지 않는다 (`src/layers.test.ts`). gpu 층을 가져오지 않는다.
 - 모두 `lib/math`(`index.ts`)에서 가져온다. 예전 경로 `lib/math/math`도 그대로다.
 
 ## 파일
@@ -29,7 +29,7 @@
 ## 규약
 
 - **열 우선:** `Matrix4.elements`는 열 우선이고 `Mat4`·WGSL `mat4x4f`·three `Matrix4.elements`와 같은 차례다. `set(...)`만 손으로 적기 쉽게 행 우선으로 받는다. GPU에 올릴 때 `toArray(float32Array, offset)`.
-- **깊이 범위 `DepthRange`:** `webgpu`는 클립 z가 0~w, `webgl`은 −w~w다. `makePerspective`·`makeOrthographic`의 기본은 `webgpu`(gpu 길). `Frustum.setFromMatrix`의 기본은 `webgl`(지금 three 길의 컬링)이고, gpu 길 행렬이면 `'webgpu'`를 준다. 다르게 주면 가까운 면이 어긋난다.
+- **깊이 범위 `DepthRange`:** `webgpu`는 클립 z가 0~w, `webgl`은 −w~w다. `makePerspective`·`makeOrthographic`의 기본은 `webgpu`. `Frustum.setFromMatrix`의 기본은 `webgl`(옛 three 길 컬링 때 정했다)이라, render 층 카메라 행렬이면 `'webgpu'`를 준다. 다르게 주면 가까운 면이 어긋난다.
 - **뷰 행렬:** `makeView(eye, target, up)`은 카메라 뷰 행렬(`mat4LookAt`과 같다). `lookAt`은 three처럼 회전만 바꾸고 물체의 −Z가 target을 보게 한다.
 - **인스턴스 행렬:** `Matrix4.writeComposed(out, offset, t, q, s)`가 이동·회전·크기 행렬을 배열 자리에 바로 쓴다 (프레임마다 객체를 만들지 않는다).
 - **오일러 각:** 축 순서 이름은 three와 같다 (`XYZ`면 행렬 곱 X·Y·Z). `toQuaternion`·`setFromQuaternion`·`setFromRotationMatrix`.

@@ -189,17 +189,17 @@ export const MEADOW_TUNING = defineTuning(
     },
     lensDistortion: {
       label: '렌즈 왜곡 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/lensDistortion.ts'],
+      files: ['../../lib/shading/post/gpu/lensDistortion.ts'],
       params: LENS_DISTORTION_PARAMS,
     },
     wetLens: {
       label: '젖은 렌즈 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/wetLens.ts'],
+      files: ['../../lib/shading/post/gpu/wetLens.ts'],
       params: WET_LENS_PARAMS,
     },
     filmLook: {
       label: '필름 룩 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/filmLook.ts'],
+      files: ['../../lib/shading/post/gpu/filmLook.ts'],
       params: FILM_LOOK_PARAMS,
     },
   },

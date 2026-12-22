@@ -22,7 +22,6 @@ let gpuGraphics: typeof import('./handheld/graphics/gpu/homeGpuView') | null = n
 export const homeContent: ContentDefinition = {
   id: HOME_CONTENT_ID,
   graphics: { antialias: false, powerPreference: 'default', optional: true },
-  engines: ['gpu'],
   async preload() {
     if (!gpuGraphics) gpuGraphics = await import('./handheld/graphics/gpu/homeGpuView');
   },
@@ -52,7 +51,7 @@ function createGpuHome(ctx: RuntimeContext, root: HTMLElement): ContentInstance 
     showHandheld(root, async (box, resources, options) => {
       await resources;
       if (!render) throw new Error('WebGPU를 쓸 수 없습니다');
-      const gpu = graphics.createGpuHandheldView(render, box, options, (passes) => ctx.graphics.setScreenPasses(passes as never));
+      const gpu = graphics.createGpuHandheldView(render, box, options, (passes) => ctx.graphics.setScreenPasses(passes));
       made = gpu;
       return gpu.view;
     }),

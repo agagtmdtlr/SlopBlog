@@ -1,8 +1,8 @@
 # three.js → 순수 WebGPU 포팅 계획
 
-- **상태:** 진행 중. 결정 N1~N10은 2026-12-21 사용자가 추천대로 정했다 ("추천대로 진행"). 단계 0~7 끝, 단계 8(three 길 걷어내기) 진행 중 ([webgpuPort/finishPort.md](webgpuPort/finishPort.md)). 8a부터 메인 페이지를 뺀 콘텐츠의 기본 길이 gpu다.
+- **상태:** 끝 (2026-12-22). 결정 N1~N10은 2026-12-21 사용자가 추천대로 정했다 ("추천대로 진행"). 단계 0~8을 모두 마쳤다: 8e에 `three`·`@types/three`, TSL, `?engine`을 지워 사이트는 WebGPU 길 하나로 그린다 ([webgpuPort/finishPort.md](webgpuPort/finishPort.md) "8e 결과"). 지금 구조는 [engine/rendering.md](../engine/rendering.md).
 - **원본:** 계획 검토 문서(Claude Doc, 2026-12-21)를 옮겼다. 고칠 때는 이 파일을 고친다.
-- **규칙:** [rules.md](../rules.md)의 "three.js"(공존 기간 예외), 구현은 [lib/gpu.md](../lib/gpu.md)
+- **규칙:** [rules.md](../rules.md)의 "WebGPU", 구현은 [lib/gpu.md](../lib/gpu.md)
 
 추천은 렌더링을 네 층(`gpu` 장치·자원, `render` 그리기 틀, `scene` 데이터, 콘텐츠·도구)으로 새로 세우고, 콘텐츠를 가벼운 것부터 하나씩 옮겨 사이트가 매 단계 돌게 하는 것이다. 단계는 0~8, PR로 약 30개다. 결정 N1~N10은 2026-12-21 추천대로 정해졌고, 단계 0부터 시작한다. 기준은 main `37f1fb9`(2026-12-21, 배포 2026.12.21-27), `three` 0.187이다.
 
@@ -39,6 +39,7 @@
 - **12월 16일에 접은 까닭은 그대로다.** 메인 페이지 컴파일 4.4~4.6초(클라우드) 중 TSL→WGSL JS 변환은 약 0.9~1.0초이고 나머지는 GPU·파이프라인 대기였다 (저장소 docs/lib/loadTrace.md "노드 빌드 시간"). three를 빼도 드라이버 컴파일 시간은 남는다. 그래서 "컴파일 절반"을 계속 조건으로 두지 않는다 (N1).
 - **기대하는 이득:** JS 변환 약 1초(휴대폰은 더 큼)가 없어진다. 파이프라인을 `createRenderPipelineAsync`로 우리가 순서대로 미리 만들고, 구조가 같은 재질은 파이프라인 하나를 나눠 쓴다 (지금은 재질마다 노드 빌드 약 243번). `three/webgpu` 번들이 빠진다 (크기는 단계 0에서 잰다). 그리기 호출·상태 전환을 정렬 키로 줄인다.
 - **치르는 값:** 렌더 경로 약 1만 줄과 three를 쓰는 3.4만 줄을 손댄다. three가 숨겨 둔 함정(꼭짓점 버퍼 8개 한도, 텍스처 원점, 장치 손실, 깊이 좌표계)을 직접 처리한다. 공존 기간에는 번들에 두 길이 다 실린다.
+- **결과 (2026-12-22, 단계 8e):** `three/webgpu`와 TSL이 번들에서 빠졌다. 콘텐츠마다 지우기 전후 번들은 [webgpuPort/finishPort.md](webgpuPort/finishPort.md) "8e 결과"에 있다 (box-stack 417.8KB(단계 0 three 길) → 164.2KB, 메인 페이지 560.4KB(three 길) → 307.2KB).
 - **하지 않는 것:** 화면 모양 바꾸기, 새 콘텐츠, 물리·천·입력 손대기 (이미 three 없음). 이식은 같은 화면을 다른 길로 그리는 일이다.
 
 
@@ -116,7 +117,7 @@ gpu         GpuDevice · GpuBuffer · GpuTexture · PipelineCache   (navigator.g
 | 5 후처리 WGSL | 모듈 12개를 `ScreenPass`로, 체인 순서 규칙·`post.chain` 쓰는 법은 그대로 | 중간. 모듈마다 깊이·MRT 쓰는 법이 다르다 | 모듈별 픽셀 비교 | 큼, PR 3 |
 | 6 콘텐츠 이식 | 아래 순서대로 콘텐츠당 PR 하나(메인은 3~4). 옮길 때 그 콘텐츠의 TSL을 지운다 | 중간~높음. 메인 페이지가 가장 크다 | 콘텐츠의 전후 화면·프로파일러, 휴대폰 30fps | 큼, PR 약 13 |
 | 7 도구 | 편집기 고르기·렌더 모드·추상화 보기(렌더러 둘), GLTF 읽기·스키닝(소시지·Sponza·씬 모델 파일), `lil-gui` | 중간 | `src/editor`·`src/layout`이 three 없이 도는지, 편집기로 씬 저장·다시 열기 | 중간, PR 3 |
-| 8 끝내기 | `three` 의존성·TSL·`?engine` 지우기, 규칙·문서 갱신, 번들 비교 기록 | 낮음 | `package.json`에 `three` 없음 | 작음, PR 1 |
+| 8 끝내기 (끝, 2026-12-22) | `three` 의존성·TSL·`?engine` 지우기, 규칙·문서 갱신, 번들 비교 기록. 실제로는 PR 다섯(8a~8e, [webgpuPort/finishPort.md](webgpuPort/finishPort.md)) | 낮음 | `package.json`에 `three` 없음 | 작음, PR 1 |
 
 단계 2는 1과 같이 간다. 단계 4·5는 이식할 콘텐츠가 쓰는 만큼만 먼저 하고, 나머지는 그 콘텐츠를 옮길 때 더한다. 단계마다 새 작업으로 열어 맥락을 짧게 둔다 (N10).
 
@@ -168,8 +169,8 @@ gpu         GpuDevice · GpuBuffer · GpuTexture · PipelineCache   (navigator.g
 - **편집기가 마지막 병목이 될 수 있다.** 고르기·렌더 모드·추상화 보기·씬 파일이 모두 `Object3D`를 만진다. 단계 3의 `scene` 데이터에 `userData` 자리(지금 47곳)를 처음부터 둔다.
 - **WebGPU 없는 환경이 떨어진다** (N2).
 
-확인은 단계마다 같다: `npm test`·`npm run build`, 바꾼 곳의 픽셀 시험, 프로파일러(CPU·GPU 밀리초, 그리기 호출, 메모리)와 LOAD 줄 전후 비교, 번들 크기 표 한 줄. 배포 뒤에는 PR에 적힌 버전에서 `?engine=three`와 `?engine=gpu`를 번갈아 열어 보시면 된다.
+확인은 단계마다 같다: `npm test`·`npm run build`, 바꾼 곳의 픽셀 시험, 프로파일러(CPU·GPU 밀리초, 그리기 호출, 메모리)와 LOAD 줄 전후 비교, 번들 크기 표 한 줄. 배포 뒤에는 PR에 적힌 버전에서 `?engine=three`와 `?engine=gpu`를 번갈아 열어 보시면 된다 (단계 8e 전까지. 8e에 `?engine`을 지웠다).
 
 ## 단계 결과
 
-단계마다 잰 숫자와 판단은 [webgpuPort/results.md](webgpuPort/results.md)에 둔다 (단계 0 시험·측정, 단계 1 `gpu` 층, 단계 2 수학·지오메트리, 단계 3 `render`·`scene` 틀, 단계 4 공용 셰이더 WGSL, 단계 5 후처리 WGSL). 단계 6 콘텐츠 이식은 [webgpuPort/contentPort.md](webgpuPort/contentPort.md), 그중 메인 페이지는 [webgpuPort/homePort.md](webgpuPort/homePort.md). 단계 7 편집기·도구는 [webgpuPort/toolsPort.md](webgpuPort/toolsPort.md). 단계 8 three 길 걷어내기는 [webgpuPort/finishPort.md](webgpuPort/finishPort.md).
+단계마다 잰 숫자와 판단은 [webgpuPort/results.md](webgpuPort/results.md)에 둔다 (단계 0 시험·측정, 단계 1 `gpu` 층, 단계 2 수학·지오메트리, 단계 3 `render`·`scene` 틀, 단계 4 공용 셰이더 WGSL, 단계 5 후처리 WGSL). 단계 6 콘텐츠 이식은 [webgpuPort/contentPort.md](webgpuPort/contentPort.md), 그중 메인 페이지는 [webgpuPort/homePort.md](webgpuPort/homePort.md). 단계 7 편집기·도구는 [webgpuPort/toolsPort.md](webgpuPort/toolsPort.md). 단계 8 three 길 걷어내기와 마지막 번들 크기(8e)는 [webgpuPort/finishPort.md](webgpuPort/finishPort.md).

@@ -20,7 +20,7 @@
 ```
 
 - 메인 페이지도 콘텐츠 하나다 (결정 R5, [architecture.md](../engine/architecture.md)). 다른 콘텐츠와는 주소로만 이어지고, `src/layers.test.ts`가 서로 가져오지 않는지 본다.
-- `index.ts`: 층 대신 `draw`로 실행 틀의 렌더러(`antialias: false`)에 직접 그리고, 움직인 것이 없으면 그리지 않는다. 놀이 상태는 바로 `playing`, 틀이 덮은 동안 `paused`. 그리기는 WebGPU 길 하나다 (`engines: ['gpu']`, three 길은 WebGPU 포팅 단계 8d에 지웠다). WebGPU가 없어도 열고(`graphics.optional`) 그래픽 없이 액정 그림만 평면으로 보인다 (알림은 띄우지 않는다).
+- `index.ts`: 게임기 보기(gpu 장면)를 render 층 창구에 더하고 `render`에서 카메라·빛을 돌려주면 실행 틀이 그린다 (`graphics: { antialias: false, powerPreference: 'default', optional: true }`). 놀이 상태는 바로 `playing`, 틀이 덮은 동안 `paused`. 그리기는 WebGPU 하나다 (three 길은 WebGPU 포팅 단계 8d에, 직접 그리던 `draw`는 8e에 지웠다). WebGPU가 없어도 열고(`graphics.optional`) 그래픽 없이 액정 그림만 평면으로 보인다 (알림은 띄우지 않는다).
 - 오른쪽 아래 ©가 외부 저작물 목록(`credits.ts`의 `CREDITS`)을 연다. 외부 리소스를 더하거나 빼면 고친다.
 
 ## 파일
@@ -33,7 +33,7 @@
 | `contents.json`, `previewMedia.ts` | 콘텐츠 목록 / 미리 보기 주소 (R2라 CORS로 받아야 픽셀을 읽는다) |
 | `drawnPreviews.ts`, `boxStackPreview.ts`, `planetPreview.ts` | 그림 없이 코드로 그린 미리 보기 ([home/drawnPreview.md](home/drawnPreview.md)) |
 | `lcdDither.ts`, `handheld/lcdPaint.ts` | 미리 보기 → 160 × 144 디더링 → 올리브 초록 액정 텍스처 |
-| `bootCover.ts`, `sunsetSky.ts`, `titleCardStyle.ts`, `staticScreen.ts` | 로딩 화면(노을 표지)과 돌아올 때의 노이즈 전환 / 노을 하늘 그림 / 제목 카드 글·글꼴 (모두 three.js 없이) |
+| `bootCover.ts`, `sunsetSky.ts`, `titleCardStyle.ts`, `staticScreen.ts` | 로딩 화면(노을 표지)과 돌아올 때의 노이즈 전환 / 노을 하늘 그림 / 제목 카드 글·글꼴 (모두 GPU 없이) |
 | `music.ts` | 배경 음악: 스피커로 켜고 끄기, 서서히 키우기·줄이기, 반복 잇기 ([home/sound.md](home/sound.md)) |
 | `clickSounds.ts` | 책상 키보드 키·마우스·게임기·모니터 버튼의 효과음 ([home/sound.md](home/sound.md)) |
 | `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세, 놓이는 곳(책상 판 `desk`, 방 바닥 `room`, 뒤 벽 `wall`, 창 벽 `windowWall`) ([sceneObjects.md](../lib/sceneObjects.md)) |
@@ -42,7 +42,7 @@
 | `handheld/view.ts` | 페이지 흐름과 3D 보기 사이의 타입 (`HandheldView`·`HandheldControl`·`MonitorSource`) |
 | `handheld/look/deskNodes.ts`, `look/deskEditing.ts`, `graphics/objects.ts` | 책상 장면 트리 / 편집 대상·놓이는 곳 / 추상화 보기 등록부 ([abstractView.md](../tools/abstractView.md)) |
 | `handheld/look/deskRoom.ts`, `look/outside.ts`, `look/window.ts`, `look/curtain.ts`·`look/curtainWeave.ts`, `look/room.ts`, `look/windowMask.ts`, `look/homeLights.ts`, `look/screenShadow.ts`, `look/ceilingLight.ts` | 방(벽), 창밖 풍경([outside.md](home/outside.md)), 미닫이 창, 커튼 자락과 천 시뮬레이션(공용 `lib/cloth`)·면 결, 방 치수, 창빛 가림 그림의 그늘 삼각형, 해 방향·빛 이름표, 모니터 화면 빛 그림자 카메라([screenShadow.md](home/screenShadow.md)), 천장 등([ceilingLight.md](home/ceilingLight.md)) |
-| `handheld/graphics/gpu/` | WebGPU 길 (three 없음): `homeGpuView.ts`가 페이지(`handheldPage.ts`)의 보기, `homeGpuScene.ts`가 방 장면·빛·그림자·모델·움직임, `homeCamera.ts` 카메라, `homeModels.ts` 모델(게임기·CRT·이어폰·가디건), `homeTouch.ts`·`homeInput.ts` 장면 누르기·끌기(문턱 값 `touchGestures.ts`), `homePost.ts` 후처리, `homeOutside.ts` 창밖, `homeScreens.ts` 모니터 화면, `duskEnvironment.ts` 환경 맵, `windowMaskFeature.ts`·`curtainMask.ts` 창빛 가림 그림, `screenShadow.ts` 화면 빛 그림자, `titleMaskFeature.ts` 제목 가림, `homeTypes.ts` 재질 WGSL ([plans/webgpuPort/homePort.md](../plans/webgpuPort/homePort.md)) |
+| `handheld/graphics/gpu/` | WebGPU 보기: `homeGpuView.ts`가 페이지(`handheldPage.ts`)의 보기, `homeGpuScene.ts`가 방 장면·빛·그림자·모델·움직임, `homeCamera.ts` 카메라, `homeModels.ts` 모델(게임기·CRT·이어폰·가디건), `homeTouch.ts`·`homeInput.ts` 장면 누르기·끌기(문턱 값 `touchGestures.ts`), `homePost.ts` 후처리, `homeOutside.ts` 창밖, `homeScreens.ts` 모니터 화면, `duskEnvironment.ts` 환경 맵, `windowMaskFeature.ts`·`curtainMask.ts` 창빛 가림 그림, `screenShadow.ts` 화면 빛 그림자, `titleMaskFeature.ts` 제목 가림, `homeTypes.ts` 재질 WGSL ([plans/webgpuPort/homePort.md](../plans/webgpuPort/homePort.md)) |
 | 그 밖의 `handheld/look/*`, `graphics/lofiLoop.ts` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [radio.md](home/radio.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md), [fan.md](home/fan.md)) |
 
 ## 콘텐츠 목록 (`contents.json`)
@@ -94,7 +94,7 @@
 - **톤 매핑:** PBR 재질은 AgX (튜닝 `toneMapping`, 2026-12-13 사용자 선택, [shading.md](../lib/shading.md)). 화면·그림 같은 내장 재질은 하지 않는다.
 - **스크린 패스:** 튜닝 `post.chain`(처음 `[ssao, lightShafts, titleCard, retro, filmLook]`, [screenPass.md](../lib/screenPass.md)). 끝 둘은 레트로 느낌(2026-12-13 사용자 요청)이고 `?retro=off`면 뺀다. `?post=off`면 제목 카드만 남기고 모두 뺀다(2026-12-14 성능 비교). 피사계 심도는 2026-12-12에 사용자 요청으로 뺐다. 내부 해상도 `post.renderScale`(편집기 "후처리 순서 → 내부 해상도")을 1보다 작게 하면 장면·SSAO·빛줄기를 작게 그리고 제목 카드 앞에서 키운다(`post.sharpness`). 2026-12-14 GPU 줄이기로 0.75, SSAO 해상도 0.5였으나 2026-12-18 사용자 요청으로 둘 다 1(기본 품질)로 되돌렸다. 먼지 점 크기도 그 크기에 맞춘다. 편집기에서 순서에 `depthOfField`를 다시 넣으면 초점은 오른쪽 모니터 화면이고 모니터가 걸친 깊이를 `focusSpread`만큼 선명하게 두며, 시계 숫자 창은 늘 선명하다(`keepSharp`).
 - **먼지:** 2026-12-18 사용자 요청으로 꺼 두었다 (`DUST_MOTES.enabled = false`, 나중에 다듬어 다시 넣는다). 끄면 만들지 않아 그리기·갱신 비용이 없다. 켜면 4000알이 창 빛줄기와 모니터 빛(`screenLight.dustGlow`) 안에서 반짝이고, 상자는 `fit`이 메인 카메라 시야의 초점(모니터) 깊이 구간에 맞추며, 움직임 줄이기가 아니면 늘 다시 그린다.
-- **그리기 호출:** gpu 길은 멈춘 소품 메시를 묶지 않는다. 묶음(2026-12-14, [batching.md](../lib/batching.md))은 three 길에만 있었고 단계 8d에 함께 지웠다.
+- **그리기 호출:** 멈춘 소품 메시를 묶지 않는다. 묶음(2026-12-14, `lib/shading/batching`)은 three 길에만 있었고 단계 8d·8e에 지웠다.
 
 ## 소리
 
@@ -112,7 +112,7 @@
 - **모습:** 창밖과 같은 노을 하늘(`drawSunsetSky`, 반 해상도로 그려 키움)에 움직이는 필름 알갱이와 가장자리 그늘. 장면 제목 카드와 같은 자리(`bootTitleBox`: 4:3 틀 안, 튜닝 `titleCard`의 `width`·`top`·`offsetX`)·같은 그림(`drawTitleCard`)으로 블로그 제목. 아래 지붕 그늘에 가는 크림색 진행 줄과 손글씨 `loading…`. 색과 크기는 `style.css`의 `.home-boot*`.
 - **글꼴:** 로딩 화면이 제목 글꼴을 먼저 부르고 장면 제목이 같은 것을 쓴다 (`loadTitleCardFonts`가 한 번만 받는다). 글꼴이 오기 전에는 제목과 글을 숨겨 대체 글꼴이 번쩍이지 않게 한다. `loading…`에는 페이드를 걸지 않는다 ([LCP](../lib/loadTrace.md)).
 - **진행:** 3D 0.45, 지금 그림 0.35, 제목 글꼴 0.1(늦으면 3초 뒤 채움), 최소 시간(1.2초) 0.1 몫(`bootTarget`). 다 차면 0.95초 동안 진행 줄, 하늘, 제목 순으로 빠지며(`revealOpacity`) 장면이 드러난다. 제목은 밑의 장면 제목과 같은 자리라 그대로 남는 것처럼 보인다. 움직임 줄이기면 바로 걷고 알갱이도 멈춘다. 끝날 때까지 입력을 받지 않는다.
-- 실행 틀을 받기 전에 `main.ts`가 `showBootCover`로 띄우고 게임기 보기가 `takeBootCover`로 잇는다. 그래서 `bootCover.ts`와 가져오는 것(`sunsetSky.ts`, `titleCardStyle.ts`, `lib/titleCard`, 제목 카드 `params.ts`)은 three.js를 쓰지 않는다 (첫 화면 번들).
+- 실행 틀을 받기 전에 `main.ts`가 `showBootCover`로 띄우고 게임기 보기가 `takeBootCover`로 잇는다. 그래서 `bootCover.ts`와 가져오는 것(`sunsetSky.ts`, `titleCardStyle.ts`, `lib/titleCard`, 제목 카드 `params.ts`)은 GPU 코드를 가져오지 않는다 (첫 화면 번들).
 - **돌아올 때:** 콘텐츠에서 돌아오면 로딩 대신 짧은 노이즈 전환(`StaticVeil`, `staticScreen.ts`, 2026-12-08 사용자 결정)이 0.95초 동안 알갱이째 걷힌다.
 - **함정:** 장면 제목은 뒤 장면 밝기를 조금 따른다(튜닝 `sceneLight`). 그래서 걷힐 때 로딩 화면 제목과 색이 살짝 다를 수 있다. 제목 자리 튜닝을 바꾸면 로딩 화면은 저장된 `tuning.json` 값을 따른다.
 - **함정:** 로딩 화면이 가린 동안 3D는 첫 장면 한 장만 그리고 멈춘다(`setPaused`). GPU 없는 브라우저(swiftshader 같은 소프트웨어 렌더러)는 가려진 장면을 계속 그리면 프레임이 넘어가지 않아 덮개가 남는다.

@@ -20,7 +20,7 @@ SPLIT upd 1.1 ms (max 2.0)  send 2.0 ms (max 3.1)
 …
 CULL culling ON  0.12 ms  [C]          ← 콘텐츠가 note로 적은 줄 (여러 줄이면 들여 적는다)
 ▁▂▁▁▇▁▁                                ← 프레임 간격 그래프
-sec   [prep] [scene] [post]            ← 구간 끄고 켜기 (바로)
+sec   [prep] [scene]                   ← 구간 끄고 켜기 (바로)
 scene [culling]                        ← 씬 값 끄고 켜기 (바로)
 url   [post] [cloth] [cache]           ← 주소 쿼리 값 (누르면 바꿔 다시 불러온다)
 ```
@@ -29,7 +29,7 @@ url   [post] [cloth] [cache]           ← 주소 쿼리 값 (누르면 바꿔 �
 - **접기:** `▾ fold`를 누르면 첫 줄과 `▸ debug` 단추만 남는다. 이 브라우저가 `localStorage` `gameblog.profile.collapsed`로 기억하고 콘텐츠 틀(iframe)도 같은 값을 읽는다. 접은 동안은 측정 글·그래프·단추를 고치지 않는다.
 - **끄기:** 주소에 `?profile=0`(또는 `off`)을 붙이면 첫 줄만 남고 자세히 재기도 하지 않는다 (WebGPU 타임스탬프 쿼리도 만들지 않음). `localStorage` `gameblog.profile`에 `'0'`으로 기억하므로 쿼리를 지워도 꺼진 채다. `?profile`(또는 `=1`)로 다시 켜고 그 기억을 지운다. 옛 값 `'1'`은 켬으로 읽는다.
 - **단추 줄:** 단추가 없는 줄은 숨는다. 글은 누르기를 막지 않고(`pointer-events: none`), 단추와 단추 줄만 누를 수 있다.
-- **`sec` 줄:** `profiler.time`으로 잰 구간마다 하나 ([profiler.md](../profiler.md) "구간 시간"). 실행 틀이 `prep`·`scene`·`post`를 모든 `content.render` 콘텐츠에서 재고, 메인 페이지는 제 구간을 잰다.
+- **`sec` 줄:** `profiler.time`으로 잰 구간마다 하나 ([profiler.md](../profiler.md) "구간 시간"). render 층이 `prep`·`scene`을 모든 콘텐츠에서 재고, 콘텐츠는 제 구간을 더 잴 수 있다 (`profiler.time`).
 - **`scene` 줄:** 콘텐츠가 `debugControls.toggle(이름, 읽기, 쓰기)`로 올린 값. 다시 불러오지 않고 바로 바뀐다. 지금은 구체 들판 `culling`(`C` 키와 같다).
 - **`url` 줄:** 그 페이지가 읽은 주소 쿼리 값. 누르면 그 쿼리만 바꾼 주소로 다시 불러온다(다른 쿼리·해시는 그대로, `flagHref`). 콘텐츠 틀 안이면 틀만 다시 불러온다. 지금 단추:
 
@@ -37,11 +37,8 @@ url   [post] [cloth] [cache]           ← 주소 쿼리 값 (누르면 바꿔 �
 |---|---|---|---|
 | `post` | `?post=off` | 메인 페이지 후처리(제목 카드만 남김), Sponza 후처리 | [content/home.md](../../content/home.md), [content/sponza.md](../../content/sponza.md) |
 | `retro` | `?retro=off` | 메인 페이지 레트로 모듈 | [content/home.md](../../content/home.md) |
-| `batch` | `?batch=off` | 메인 페이지 멈춘 메시 묶기 | [batching.md](../batching.md) |
-| `progressive` | `?progressive=off` | 메인 페이지 점진 공개 | [plans/progressiveLoad.md](../../plans/progressiveLoad.md) |
 | `cloth` | `?cloth=off` | Sponza 천 | [content/sponza.md](../../content/sponza.md) |
 | `cache` | `?cache=off` (켤 때 `?cache=on`) | 코드로 만드는 리소스 캐시를 여는 콘텐츠 | [resourceCache.md](../resourceCache.md) |
-| `uber` | (켤 때 `?uber=1`) | PBR 우버 셰이더 | [shading.md](../shading.md) |
 
 ## 단추 더하기
 
@@ -54,11 +51,11 @@ url   [post] [cloth] [cache]           ← 주소 쿼리 값 (누르면 바꿔 �
 
 모든 방문자에게 기본으로 켜지므로 휴대폰(목표 30fps)에서 프레임마다 드는 일을 작게 둔다.
 
-- **프레임마다:** 구간마다 시계 두 번(`performance.now`), 최근 프레임 고리 버퍼에 수 몇 개(새 객체 없음), WebGPU 렌더러 `info.reset`과 그리기 세기 읽기, 실행 틀 구간 셋의 함수 셋.
+- **프레임마다:** 구간마다 시계 두 번(`performance.now`), 최근 프레임 고리 버퍼에 수 몇 개(새 객체 없음), gpu 층 그리기 세기 지우기(`resetFrameStats`)와 읽기, render 층 구간 둘(`prep`·`scene`).
 - **0.25초마다:** 측정 글 한 번 바꾸기(DOM 글 하나). 단추 줄은 목록이나 값이 바뀔 때만 다시 만든다.
 - **1초마다:** 튄 프레임 보고(`HITCH` 줄, 최근 10초 프레임 분포, `HITCH_REPORT_MS`). 전에는 0.25초마다 구간 수만큼 다 정렬했다. 이제 간격은 한 번만 정렬하고, 일·구간의 중앙값은 튄 프레임이 있을 때만 다 정렬하지 않고 고른다(`selectNth`).
 - **잰 값 (2026-12-21, 클라우드 PC의 Node, 브라우저·휴대폰 아님):** 구간 13개, 60fps 시계를 흉내 낸 3만 프레임에서 프레임마다 일 약 1 µs, 모으기를 프레임에 나누면 1.5 µs(튄 프레임 없음)~3.9 µs(2초에 한 번 튐), 1초마다 새로 내는 보고 하나가 상위 1%에서 0.2~0.35 ms. 휴대폰 CPU는 몇 배 느리다고 어림한다. DOM 글 바꾸기·그래프·합성 비용은 재지 못했다.
 - **그래프:** 0.1초(`GRAPH_REFRESH_MS`)마다 막대 180개를 캔버스 2D에 그린다 (전에는 매 프레임). 접으면 그리지 않는다.
-- **GPU 시간:** WebGPU 렌더러는 만들 때 `trackTimestamp`를 켜 패스마다 타임스탬프 쿼리를 쓰고, 프레임마다 결과를 비동기로 푼다(하나가 풀리는 동안은 미룬다). 장치가 `timestamp-query`를 주지 않으면(많은 휴대폰) 켜지지 않아 비용도 없다. `?profile=0`이면 만들지 않는다.
-- **WebGL 감싸기:** `GlWaitMeter`·`DrawCounter`·`GpuSampler`(1초에 한 번 GPU를 비움)는 three.js `WebGLRenderer`일 때만 붙는다. 지금 실행 틀은 `WebGPURenderer` 하나라(WebGL2 대체 백엔드 포함) 붙지 않는다. 그래서 `WAIT` 대신 `SPLIT`(갱신·보내기) 줄이 뜨고 구간 줄에 `gl`·`wait`가 없다.
+- **GPU 시간:** gpu 층은 장치에 `timestamp-query`가 있으면 패스마다 타임스탬프 쿼리를 쓰고(`GpuTimestamps`), 프레임마다 결과를 비동기로 푼다(하나가 풀리는 동안은 미룬다). 장치가 `timestamp-query`를 주지 않으면(많은 휴대폰) 켜지지 않아 비용도 없다. `?profile=0`이면 재지 않는다.
+- **WebGL 감싸기:** `GlWaitMeter`·`DrawCounter`·`GpuSampler`(1초에 한 번 GPU를 비움)는 WebGL 렌더러를 붙일 때만 돈다. 지금 실행 틀은 gpu 층만 붙여 돌지 않는다. 그래서 `WAIT` 대신 `SPLIT`(갱신·보내기) 줄이 뜨고 구간 줄에 `gl`·`wait`가 없다.
 - **확인:** 실기기에서 켠 것과 `?profile=0`을 견줘 본 적은 없다 (2026-12-21). 휴대폰에서 둘의 FPS·`SPLIT`을 견주면 패널 몫이 보인다.

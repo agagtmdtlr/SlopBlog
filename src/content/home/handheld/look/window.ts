@@ -17,7 +17,7 @@ import { DESK, drawSpeckle, finishMaterial, textureOf } from './studentDesk';
  * 창은 닫혀 있다가 (2026-12-14 사용자 요청, `WINDOW.sash.open`) 바깥 홈의 오른쪽(뒤) 짝을 끌어 앞 짝 뒤로 밀어 연다
  * (마우스로 끌어 창문을 열고 닫는다. 터치도 된다, `DeskWindow`). 끝까지 열면 창 뒤 절반이 트인다.
  * 칠에는 결 따라 옅은 붓 자국·나뭇결과 작은 얼룩이 있다. 단면을 곧게 밀어 낸 막대를 재질별로 한 메시에 모아 그리기 호출은 셋(칠·유리·쇠)이고,
- * 움직이는 오른쪽 짝은 칠·유리 둘을 따로 그린다 (멈춰 있으면 칠은 묶음이 창틀과 다시 잇는다, docs/lib/batching.md).
+ * 움직이는 오른쪽 짝은 칠·유리 둘을 따로 그린다.
  * 판 좌표(x 오른쪽, y 안쪽, z 위)이고 치수는 `look/room.ts`의 `WINDOW`, 창짝 자리는 `look/sash.ts`다. 창짝 막대가 만드는 빛 무늬도 같은 값으로 그린다.
  */
 export const WINDOW_TRIM = {

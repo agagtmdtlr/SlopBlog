@@ -31,7 +31,7 @@
 
 | 자리 | 하는 일 |
 |---|---|
-| `editor.html`, `src/editorMain.ts` | 개발 서버 전용 입구. 목록·제목·미리 보기를 모아 편집기에 넘긴다. 콘텐츠 코드와 three.js는 받지 않는다 |
+| `editor.html`, `src/editorMain.ts` | 개발 서버 전용 입구. 목록·제목·미리 보기를 모아 편집기에 넘긴다. 콘텐츠 코드와 그림 코드(gpu 층)는 받지 않는다 |
 | `src/editor/sceneList.ts`, `sceneList.css` | 화면, 찾기, 화살표 키, 반영 대기 |
 | `src/editor/recent.ts` | 최근 씬 기록. 편집기를 열 때(`index.ts`) 적는다 |
 | `src/content/sceneTitles.ts` | 편집기에서 만든 씬의 제목 (`scene.json`의 `title`) |

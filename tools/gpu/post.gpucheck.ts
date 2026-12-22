@@ -4,11 +4,6 @@ import { FILM_LOOK_PARAMS } from '../../src/lib/shading/post/passes/filmLook/par
 import { RETRO_PARAMS } from '../../src/lib/shading/post/passes/retro/params';
 import { DEPTH_OF_FIELD_PARAMS } from '../../src/lib/shading/post/passes/depthOfField/params';
 import { WATERCOLOR_PARAMS } from '../../src/lib/shading/post/passes/watercolor/params';
-import { createLensDistortionNode } from '../../src/lib/shading/post/node/passes/lensDistortion';
-import { createFilmLookNode } from '../../src/lib/shading/post/node/passes/filmLook';
-import { createRetroNode } from '../../src/lib/shading/post/node/passes/retro';
-import { createDepthOfFieldNode } from '../../src/lib/shading/post/node/passes/depthOfField';
-import { createWatercolorNode } from '../../src/lib/shading/post/node/passes/watercolor';
 import { createLensDistortionGpu } from '../../src/lib/shading/post/gpu/lensDistortion';
 import { createFilmLookGpu } from '../../src/lib/shading/post/gpu/filmLook';
 import { createRetroGpu } from '../../src/lib/shading/post/gpu/retro';
@@ -16,18 +11,12 @@ import { createDepthOfFieldGpu } from '../../src/lib/shading/post/gpu/depthOfFie
 import { createWatercolorGpu } from '../../src/lib/shading/post/gpu/watercolor';
 import { BLOOM_PARAMS } from '../../src/lib/shading/post/passes/bloom/params';
 import { LENS_FLARE_PARAMS } from '../../src/lib/shading/post/passes/lensFlare/params';
-import { createBloomNode } from '../../src/lib/shading/post/node/passes/bloom';
-import { createLensFlareNode } from '../../src/lib/shading/post/node/passes/lensFlare';
 import { createBloomGpu } from '../../src/lib/shading/post/gpu/bloom';
 import { createLensFlareGpu } from '../../src/lib/shading/post/gpu/lensFlare';
 import { SSAO_PARAMS } from '../../src/lib/shading/post/passes/ssao/params';
 import { HDR_CAMERA_PARAMS } from '../../src/lib/shading/post/passes/hdrCamera/params';
 import { WET_LENS_PARAMS } from '../../src/lib/shading/post/passes/wetLens/params';
 import { LIGHT_SHAFTS_PARAMS } from '../../src/lib/shading/post/passes/lightShafts/params';
-import { createSsaoNode } from '../../src/lib/shading/post/node/passes/ssao';
-import { createHdrCameraNode } from '../../src/lib/shading/post/node/passes/hdrCamera';
-import { createWetLensNode } from '../../src/lib/shading/post/node/passes/wetLens';
-import { createLightShaftsNode } from '../../src/lib/shading/post/node/passes/lightShafts';
 import { createSsaoGpu } from '../../src/lib/shading/post/gpu/ssao';
 import { createHdrCameraGpu } from '../../src/lib/shading/post/gpu/hdrCamera';
 import { createWetLensGpu } from '../../src/lib/shading/post/gpu/wetLens';
@@ -66,9 +55,9 @@ const results: Record<string, CompareResult> = {};
 /** 시험 중인 gpu 길 장치 (모듈이 지키는 텍스처를 만들 때) */
 let currentGpu: import('../../src/lib/gpu').GpuContext | null = null;
 
-/** 견주고 결과를 남긴다. 기준(결정 N8): 평균 차이 1/255 아래, 8/255를 넘는 픽셀 1% 아래 */
+/** 기록값(`post.reference.json`의 `name`)과 견주고 결과를 남긴다. 기준(결정 N8): 평균 차이 1/255 아래, 8/255를 넘는 픽셀 1% 아래 */
 async function check(name: string, test: CompareCase, limits = { mean: 1, over: 0.01 }): Promise<void> {
-  const r = await comparePass({ ...test, onGpu: (gpu) => (currentGpu = gpu) });
+  const r = await comparePass(name, { ...test, onGpu: (gpu) => (currentGpu = gpu) });
   results[name] = r;
   console.log(`${name}: 평균 ${r.mean.toFixed(3)}, 최대 ${r.max}, 8 넘는 픽셀 ${(r.over * 100).toFixed(2)}%, 밝기 ${r.level.toFixed(1)}`);
   expect(r.errors).toEqual([]);
@@ -77,21 +66,19 @@ async function check(name: string, test: CompareCase, limits = { mean: 1, over: 
   expect(r.over).toBeLessThan(limits.over);
 }
 
-describe.skipIf(!dawn)('후처리 모듈: three 길과 gpu 길의 픽셀 (결정 N8)', () => {
+describe.skipIf(!dawn)('후처리 모듈: 예전 three 길 기록값과 gpu 길의 픽셀 (결정 N8)', () => {
   it('렌즈 왜곡', async () => {
     const values = { ...defaults(LENS_DISTORTION_PARAMS), edge: 0.3, chroma: 0.03 };
-    await check('lensDistortion', { three: () => createLensDistortionNode(values), gpu: () => createLensDistortionGpu(values) });
+    await check('lensDistortion', { gpu: () => createLensDistortionGpu(values) });
   });
 
   it('필름 룩 (시각 둘)', async () => {
     const values = defaults(FILM_LOOK_PARAMS);
     for (const clock of [0.37, 5.2]) {
       await check(`filmLook@${clock}`, {
-        three: () => createFilmLookNode(values),
         gpu: () => createFilmLookGpu(values),
         tick: (_f, p) => {
-          (p.three as unknown as { setClock(s: number): void }).setClock(clock);
-          (p.gpu as unknown as { setClock(s: number): void }).setClock(clock);
+          (p as unknown as { setClock(s: number): void }).setClock(clock);
         },
       });
     }
@@ -100,11 +87,9 @@ describe.skipIf(!dawn)('후처리 모듈: three 길과 gpu 길의 픽셀 (결정
   it('레트로 열화', async () => {
     const values = { ...defaults(RETRO_PARAMS), jitter: 2 };
     await check('retro', {
-      three: () => createRetroNode(values),
       gpu: () => createRetroGpu(values),
       tick: (_f, p) => {
-        (p.three as unknown as { setClock(s: number): void }).setClock(1.7);
-        (p.gpu as unknown as { setClock(s: number): void }).setClock(1.7);
+        (p as unknown as { setClock(s: number): void }).setClock(1.7);
       },
     });
   });
@@ -113,11 +98,9 @@ describe.skipIf(!dawn)('후처리 모듈: three 길과 gpu 길의 픽셀 (결정
     const values = { ...defaults(DEPTH_OF_FIELD_PARAMS), samples: 32 };
     const focus = (p: { setFocus(n: number, f: number): void }) => p.setFocus(2.5, 4);
     await check('depthOfField', {
-      three: () => createDepthOfFieldNode(values),
       gpu: () => createDepthOfFieldGpu(values),
       tick: (_f, p) => {
-        focus(p.three as unknown as { setFocus(n: number, f: number): void });
-        focus(p.gpu as unknown as { setFocus(n: number, f: number): void });
+        focus(p as unknown as { setFocus(n: number, f: number): void });
       },
     });
   });
@@ -125,23 +108,23 @@ describe.skipIf(!dawn)('후처리 모듈: three 길과 gpu 길의 픽셀 (결정
   it('수채화 (종이 결은 배경에만, 모든 곳)', async () => {
     for (const grainBackgroundOnly of [true, false]) {
       const values = { ...defaults(WATERCOLOR_PARAMS), grainBackgroundOnly };
-      await check(`watercolor bg=${grainBackgroundOnly}`, { three: () => createWatercolorNode(values), gpu: () => createWatercolorGpu(values) });
+      await check(`watercolor bg=${grainBackgroundOnly}`, { gpu: () => createWatercolorGpu(values) });
     }
   });
 
   it('블룸', async () => {
     const values = { ...defaults(BLOOM_PARAMS), threshold: 0.8 };
-    await check('bloom', { three: () => createBloomNode(values), gpu: () => createBloomGpu(values) });
+    await check('bloom', { gpu: () => createBloomGpu(values) });
   });
 
   it('렌즈 플레어', async () => {
     const values = { ...defaults(LENS_FLARE_PARAMS), threshold: 0.9 };
-    await check('lensFlare', { three: () => createLensFlareNode(values), gpu: () => createLensFlareGpu(values) });
+    await check('lensFlare', { gpu: () => createLensFlareGpu(values) });
   });
 
   it('SSAO', async () => {
     const values = { ...defaults(SSAO_PARAMS), radius: 0.4, samples: 16 };
-    await check('ssao', { three: () => createSsaoNode(values), gpu: () => createSsaoGpu(values) });
+    await check('ssao', { gpu: () => createSsaoGpu(values) });
   });
 
   it('HDR 카메라 (자동 노출 세 프레임, 끈 것, ACES)', async () => {
@@ -152,12 +135,10 @@ describe.skipIf(!dawn)('후처리 모듈: three 길과 gpu 길의 픽셀 (결정
     ];
     for (const c of cases) {
       await check(`hdrCamera ${c.name}`, {
-        three: () => createHdrCameraNode(c.values),
         gpu: () => createHdrCameraGpu(c.values),
         frames: 3,
         tick: (f, p) => {
-          (p.three as unknown as { setClock(s: number): void }).setClock(f * 0.1);
-          (p.gpu as unknown as { setClock(s: number): void }).setClock(f * 0.1);
+          (p as unknown as { setClock(s: number): void }).setClock(f * 0.1);
         },
       });
     }
@@ -166,12 +147,10 @@ describe.skipIf(!dawn)('후처리 모듈: three 길과 gpu 길의 픽셀 (결정
   it('젖은 렌즈 (입력 밉맵)', async () => {
     const values = { ...defaults(WET_LENS_PARAMS), density: 0.04, chance: 0.2 };
     await check('wetLens', {
-      three: () => createWetLensNode(values),
       gpu: () => createWetLensGpu(values),
       inputMips: true,
       tick: (_f, p) => {
-        (p.three as unknown as { setTime(s: number): void }).setTime(1.3);
-        (p.gpu as unknown as { setTime(s: number): void }).setTime(1.3);
+        (p as unknown as { setTime(s: number): void }).setTime(1.3);
       },
     });
   });
@@ -185,14 +164,6 @@ describe.skipIf(!dawn)('후처리 모듈: three 길과 gpu 길의 픽셀 (결정
     const boxMax: [number, number, number] = [3, 2, -1];
     const maskMatrix = new Matrix4().set(1 / 6, 0, 0, 0.5, 0, 0, 1 / 7, 8 / 7, 0, 1, 0, 0, 0, 0, 0, 1);
     await check('lightShafts', {
-      three: (THREE) => {
-        const mask = new THREE.DataTexture(maskData, 64, 64, THREE.RGBAFormat, THREE.UnsignedByteType);
-        mask.minFilter = THREE.LinearFilter;
-        mask.magFilter = THREE.LinearFilter;
-        mask.needsUpdate = true;
-        const m = new THREE.Matrix4().fromArray(maskMatrix.elements);
-        return createLightShaftsNode(values, { box: new THREE.Object3D(), min: new THREE.Vector3(...boxMin), max: new THREE.Vector3(...boxMax), mask: { texture: mask, matrix: m }, color: [1, 0.8, 0.6] });
-      },
       gpu: () => {
         let texture: import('../../src/lib/gpu').GpuTexture | null = null;
         return createLightShaftsGpu(values, {

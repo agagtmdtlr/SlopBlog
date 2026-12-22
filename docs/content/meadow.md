@@ -3,7 +3,7 @@
 비 오는 흐린 날 언덕진 분지를 1인칭 캠코더 화면으로 걷는 씬 `meadow`(`src/content/meadow/`, `?content=meadow`)와, 하늘 텔레비전의 모양 모듈 `lib/tv`를 다룬다.
 
 - **기준:** main `e391414` (2026-12-11)
-- **규칙:** [rules.md](../rules.md)의 "컨셉", "구조", "three.js"
+- **규칙:** [rules.md](../rules.md)의 "컨셉", "구조", "WebGPU"
 
 ## 놀이
 
@@ -55,7 +55,7 @@
 
 ## 그리기 길
 
-순수 WebGPU 길로만 그린다 (`engines: ['gpu']`, 그림 코드는 `preload`로 받는다). WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md))에서 옮겼고, three 길은 단계 8c에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). WebGPU가 없는 브라우저는 안내만 본다. 편집 장면(오브젝트·렌더 모드)은 없고, 그림은 튜닝 값을 프레임마다 읽는다.
+순수 WebGPU 길로 그린다 (그림 코드는 `preload`로 받는다). WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md))에서 옮겼고, three 길은 단계 8c에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). WebGPU가 없는 브라우저는 안내만 본다. 편집 장면(오브젝트·렌더 모드)은 없고, 그림은 튜닝 값을 프레임마다 읽는다.
 
 | 자리 | 하는 일 |
 |---|---|

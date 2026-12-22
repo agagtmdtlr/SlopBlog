@@ -1,7 +1,7 @@
-import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GpuImageTexture, type GpuImageSource } from '../gpu';
 import { ImageTexture, type TextureImage } from '.';
+import REFERENCE from './texture.reference.json';
 
 /** 크기만 있는 가짜 그림 (시험에는 캔버스가 없다) */
 const fakeImage = (width: number, height: number) => ({ width, height }) as unknown as TextureImage;
@@ -72,7 +72,11 @@ describe('값 그림 (DataTexture)', () => {
       seed = (seed * 16807) % 2147483647;
       values.push(((seed / 2147483647) - 0.5) * 2 ** ((i % 40) - 20));
     }
-    for (const v of values) expect(toHalf(v), String(v)).toBe(THREE.DataUtils.toHalfFloat(v));
+    // three 값은 지우기 전에 같은 차례로 떠 둔 비트다 (`texture.reference.json`, WebGPU 포팅 8e)
+    const theirs = new Uint16Array(Uint8Array.from(atob(REFERENCE.halfBits), (c) => c.charCodeAt(0)).buffer);
+    expect(theirs.length).toBe(values.length);
+    expect(REFERENCE.count).toBe(values.length);
+    values.forEach((v, i) => expect(toHalf(v), String(v)).toBe(theirs[i]));
   });
 
   it('배열 길이가 크기와 맞아야 하고, 밉은 rgba8unorm만 켜진다. 고치면 version이 오른다', async () => {

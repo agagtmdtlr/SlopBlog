@@ -50,10 +50,6 @@ async function main(): Promise<void> {
     startHomeResources();
     void prefetchHome();
   }
-  // three 길의 렌더러 모듈(three.js)을 실행 틀과 함께 받기 시작한다. 실행 틀은 길을 고른 뒤에 받으므로 차례로 기다리지 않게 한다.
-  // 콘텐츠는 기본이 순수 WebGPU 길(docs/plans/webgpuPort.md)이라 `?engine=three`일 때만 받는다 (메인 페이지는 단계 8d부터 three 길이 없다).
-  // WebGPU가 없어 three 길로 가는 브라우저는 실행 틀이 길을 고른 뒤에 받는다
-  if (new URLSearchParams(window.location.search).get('engine') === 'three') void import('./runtime/render/renderer').catch(() => undefined);
   const [{ loadContent }, { App }] = await loadTrace.time('boot:modules', () => Promise.all([import('./content'), import('./runtime/app')]));
   // 배포 사이트: 룩 패널(lib/lookPanel)을 콘텐츠와 함께 받고, 이 브라우저에 기억한 룩 값을 콘텐츠가 값을 읽기 전에 넣는다.
   // 개발 서버는 편집기가 값을 다룬다

@@ -13,6 +13,7 @@ import { createRansomCanvas } from '../../lib/ransomText';
 import type { OvergrownGpuScene } from './graphics/gpu/overgrownGpuScene';
 import { createLcdCanvas, paintLcd } from './graphics/lcd';
 import { OVERGROWN_PASS_OPTIONS, OVERGROWN_TUNING, TUNED } from './tuning';
+import type { ScreenPass } from '../../lib/render';
 
 const SCREEN_TEXT: PlayScreenText = {
   ready: ['이끼 낀 게임기', '풀밭에 묻힌 게임기를 돌려 보고, 버튼으로 화분을 키워 보세요.', '시작하기'],
@@ -46,10 +47,7 @@ const FAR = 30;
 let gpuGraphics: { scene: typeof import('./graphics/gpu/overgrownGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
 /** 후처리 모듈 하나 */
-interface OvergrownPass {
-  readonly name: string;
-  dispose(): void;
-}
+type OvergrownPass = ScreenPass;
 
 /**
  * 돌·통나무·식물과 한 몸이 된 게임기의 작은 풀밭 섬 (docs/content/overgrown.md).
@@ -57,7 +55,6 @@ interface OvergrownPass {
  */
 export const overgrownContent: ContentDefinition = {
   id: 'overgrown',
-  engines: ['gpu'],
   async preload() {
     if (!gpuGraphics) {
       const [scene, post] = await Promise.all([import('./graphics/gpu/overgrownGpuScene'), import('../../lib/shading/post/gpu')]);
@@ -86,7 +83,6 @@ class OvergrownContent implements ContentInstance {
   constructor(ctx: RuntimeContext) {
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT, CONTROLS));
     this.pointer = ctx.own(new PointerControls(ctx));
-    ctx.graphics.setSkybox(null);
     this.input = ctx.input;
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('overgrown: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const lcd = createLcdCanvas();
@@ -114,8 +110,8 @@ class OvergrownContent implements ContentInstance {
       for (const name of OVERGROWN_PASS_OPTIONS) OVERGROWN_TUNING.setActive(name, names.includes(name));
       return this.passes.update(names);
     };
-    ctx.graphics.setScreenPasses(chain() as never);
-    ctx.own(OVERGROWN_TUNING.onChange(() => ctx.graphics.setScreenPasses(chain() as never), 'post', 'chain'));
+    ctx.graphics.setScreenPasses(chain());
+    ctx.own(OVERGROWN_TUNING.onChange(() => ctx.graphics.setScreenPasses(chain()), 'post', 'chain'));
     this.debug = { camera: this.camera, layer: this.layer };
   }
 

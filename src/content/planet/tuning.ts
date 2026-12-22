@@ -99,7 +99,7 @@ export const PLANET_TUNING = defineTuning(
     // 4단계 디오라마 연출: 행성 앞면만 선명하고 뒤쪽·가까운 구름은 흐려 장난감처럼 보인다. 초점은 카메라 거리에서 매 프레임 구한다 (index.ts)
     depthOfField: {
       label: '미니어처 흐림 (피사계 심도, 스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/depthOfField.ts'],
+      files: ['../../lib/shading/post/gpu/depthOfField.ts'],
       params: {
         ...DEPTH_OF_FIELD_PARAMS,
         focusFront: { type: 'number', default: 0.08, min: 0, max: 1, step: 0.01, label: '앞쪽 선명 여유', help: '행성 앞면보다 이만큼 (바탕 반지름 몫) 카메라 쪽까지 선명하다', group: '초점' },
@@ -108,12 +108,12 @@ export const PLANET_TUNING = defineTuning(
     },
     watercolor: {
       label: '수채화 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/watercolor.ts'],
+      files: ['../../lib/shading/post/gpu/watercolor.ts'],
       params: WATERCOLOR_PARAMS,
     },
     filmLook: {
       label: '필름 룩 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/filmLook.ts'],
+      files: ['../../lib/shading/post/gpu/filmLook.ts'],
       params: FILM_LOOK_PARAMS,
     },
     objects: layoutPage({ file: LAYOUT_FILE, layout: LAYOUT, kinds: KIND_SPECS, spaces: SPACES, label: '소품 배치', help: '위도·경도·방향. 높이는 그 자리 땅을 따른다' }),
