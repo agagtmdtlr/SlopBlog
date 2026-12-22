@@ -82,6 +82,8 @@ class GroupView {
   private readonly cells = element('div', 'profile-cells', this.body);
   private readonly rows = element('div', 'profile-rows', this.body);
   private readonly text = element('div', 'profile-text', this.body);
+  private readonly lines = element('div', 'profile-text', this.body);
+  private readonly lineViews: { readonly element: HTMLElement }[] = [];
   private readonly cellViews: CellView[] = [];
   private readonly rowViews: RowView[] = [];
   private open: boolean;
@@ -109,13 +111,15 @@ class GroupView {
     setText(this.summary, group.summary);
     setHelp(this.head, group.help);
     setHelp(this.text, group.textHelp);
+    setHelp(this.lines, group.textHelp);
     setLevel(this.element, group.level);
     this.budget.hidden = group.budget === undefined;
     if (group.budget !== undefined) setBar(this.budget, group.budget);
     const cells = group.cells ?? [];
     const rows = group.rows ?? [];
+    const lines = group.lines ?? [];
     // 펼칠 것이 없으면 누를 수 없는 제목만 둔다
-    setInert(this.head, cells.length === 0 && rows.length === 0 && !group.text);
+    setInert(this.head, cells.length === 0 && rows.length === 0 && lines.length === 0 && !group.text);
     if (!this.open) return;
     fit(this.cellViews, cells.length, () => new CellView(this.cells));
     cells.forEach((cell, i) => this.cellViews[i].render(cell));
@@ -125,6 +129,9 @@ class GroupView {
     this.rows.hidden = rows.length === 0;
     this.text.hidden = !group.text;
     setText(this.text, group.text ?? '');
+    fit(this.lineViews, lines.length, () => ({ element: element('div', 'profile-line', this.lines) }));
+    lines.forEach((line, i) => setText(this.lineViews[i].element, line));
+    this.lines.hidden = lines.length === 0;
   }
 
   private applyOpen(): void {
@@ -183,6 +190,7 @@ class RowView {
     this.section = isSection ? row.name : '';
     setInert(this.element, !isSection);
     setHelp(this.element, row.help);
+    this.element.classList.toggle('is-idle', row.idle === true);
     if (isSection) this.element.setAttribute('aria-pressed', String(row.section));
     else this.element.removeAttribute('aria-pressed');
     setText(this.name, row.name);

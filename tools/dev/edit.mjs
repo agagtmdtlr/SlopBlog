@@ -1,4 +1,4 @@
-// 편집 환경 한 줄 실행기: npm run edit -- [콘텐츠] [--mode objects|sculpt] [--topic <주제>] [--tab] [--no-open]
+// 편집 환경 한 줄 실행기: npm run edit -- [콘텐츠] [--mode objects|sculpt|play] [--topic <주제>] [--tab] [--no-open]
 // (docs/tools/editor.md "실행하기", docs/dev/environments.md)
 // 콘텐츠를 주지 않으면 편집기 시작 화면(씬 목록, `editor.html`)을 연다 (docs/tools/editor/sceneList.md).
 // 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 콘텐츠 편집기 주소(`?content=<id>&edit`)를 전용 창으로 연다 (`appWindow.mjs`, `--tab`이면 평소 브라우저의 탭으로).
@@ -33,10 +33,10 @@ const fail = (message) => {
   throw new EditError(message);
 };
 
-/** 편집기를 열 때 고를 수 있는 탭 (`&mode=`, src/editor/state.ts) */
-export const EDIT_MODES = ['objects', 'split', 'sculpt'];
+/** 편집기를 열 때 고를 수 있는 씬 화면 도구: 고르기(기본)·지형·조작 (`&mode=`, src/editor/state.ts) */
+export const EDIT_MODES = ['objects', 'sculpt', 'play'];
 
-/** 명령 인자: { id, topic, open, mode, tab }. 콘텐츠를 안 주면 id는 null (씬 목록). `mode`는 처음 열 편집기 탭, `tab`이면 전용 창 대신 평소 브라우저 */
+/** 명령 인자: { id, topic, open, mode, tab }. 콘텐츠를 안 주면 id는 null (씬 목록). `mode`는 처음 쓸 씬 화면 도구, `tab`이면 전용 창 대신 평소 브라우저 */
 export function parseArgs(argv) {
   const options = { id: null, topic: null, open: true, mode: null, tab: false };
   for (let i = 0; i < argv.length; i++) {
@@ -44,8 +44,8 @@ export function parseArgs(argv) {
     if (arg === '--no-open') options.open = false;
     else if (arg === '--tab') options.tab = true;
     else if (arg === '--mode') {
-      options.mode = argv[++i] ?? fail(`--mode 뒤에 탭을 씁니다 (${EDIT_MODES.join(', ')})`);
-      if (!EDIT_MODES.includes(options.mode)) fail(`모르는 탭: ${options.mode}. 고를 수 있는 탭: ${EDIT_MODES.join(', ')}`);
+      options.mode = argv[++i] ?? fail(`--mode 뒤에 도구를 씁니다 (${EDIT_MODES.join(', ')})`);
+      if (!EDIT_MODES.includes(options.mode)) fail(`모르는 도구: ${options.mode}. 고를 수 있는 도구: ${EDIT_MODES.join(', ')}`);
     }
     else if (arg === '--topic') options.topic = argv[++i] ?? fail('--topic 뒤에 주제를 씁니다 (예: --topic meadow-grass)');
     else if (arg.startsWith('--')) fail(`모르는 옵션: ${arg}`);
@@ -56,7 +56,7 @@ export function parseArgs(argv) {
 
 /**
  * 편집기 주소의 쿼리를 만든다. 이름은 contents.json의 `open.content`나, 아직 목록에 없는 등록 콘텐츠(`registered`, 작은 행성 같은 것)다.
- * `mode`를 주면 그 탭으로 연다 (`&mode=sculpt`는 지형 탭). id가 없으면 고를 수 있는 이름과 함께 멈춘다
+ * `mode`를 주면 그 도구로 연다 (`&mode=sculpt`는 지형 붓). id가 없으면 고를 수 있는 이름과 함께 멈춘다
  */
 export function editQuery(contents, id, { registered = [], mode = null } = {}) {
   const tab = mode ? `&mode=${mode}` : '';
@@ -75,7 +75,7 @@ export function registeredContents(source) {
   return [...block.matchAll(/^\s*'?([a-z0-9-]+)'?\s*:\s*\(\)\s*=>/gm)].map((match) => match[1]);
 }
 
-/** 이름 없이 열 때의 주소. `mode`를 줬으면 메인 페이지의 그 탭, `root`에 씬 목록이 없으면(그 전에 갈라진 브랜치) 메인 페이지 편집기 */
+/** 이름 없이 열 때의 주소. `mode`를 줬으면 메인 페이지의 그 도구, `root`에 씬 목록이 없으면(그 전에 갈라진 브랜치) 메인 페이지 편집기 */
 export const startPage = (root, mode = null) => (mode || !existsSync(join(root, SCENE_LIST_PAGE)) ? editQuery([], HOME_ID, { mode }) : SCENE_LIST_PAGE);
 
 export const editUrl = (port, query) => `http://localhost:${port}/${query}`;

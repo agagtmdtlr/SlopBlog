@@ -61,14 +61,15 @@ describe('편집기 주소 상태', () => {
     expect(writeEditorState(base, { open: true, shader: null })).toBe('http://localhost:5173/?content=meadow&edit#x');
   });
 
-  it('오브젝트 모드와 고른 오브젝트를 주소에 남긴다', () => {
+  it('씬 화면의 도구와 고른 오브젝트를 주소에 남긴다', () => {
     expect(readEditorState('?edit&mode=objects&object=magazine')).toEqual({ open: true, shader: null, mode: 'objects', object: 'magazine' });
     expect(readEditorState('?edit&mode=other')).toEqual({ open: true, shader: null });
-    expect(readEditorState('?edit&mode=split&object=magazine')).toEqual({ open: true, shader: null, mode: 'split', object: 'magazine' });
+    expect(readEditorState('?edit&mode=play')).toEqual({ open: true, shader: null, mode: 'play' });
     expect(readEditorState('?content=planet&edit&mode=sculpt')).toEqual({ open: true, shader: null, mode: 'sculpt' });
     const base = 'http://localhost:5173/';
-    const url = writeEditorState(base, { open: true, shader: 'post', mode: 'objects', object: 'magazine' });
-    expect(url).toBe('http://localhost:5173/?edit&shader=post&mode=objects&object=magazine');
+    const url = writeEditorState(base, { open: true, shader: 'post', mode: 'play', object: 'magazine' });
+    expect(url).toBe('http://localhost:5173/?edit&shader=post&mode=play&object=magazine');
+    expect(writeEditorState(url, { open: true, shader: 'post', mode: 'objects' })).toBe('http://localhost:5173/?edit&shader=post');
     expect(writeEditorState(url, { open: true, shader: 'post' })).toBe('http://localhost:5173/?edit&shader=post');
     expect(writeEditorState(url, { open: false, shader: null })).toBe(base);
   });
@@ -122,13 +123,12 @@ describe('패널 값', () => {
 
   it('두 창을 합쳐 화면의 60%를 넘으면 패널을 줄이되 최소 폭은 지킨다', () => {
     const open = (width: number) => ({ width, collapsed: false });
-    expect(editorWidths(open(360), null, 1600)).toEqual({ left: 0, right: 360 });
     expect(editorWidths(open(360), open(220), 1600)).toEqual({ left: 220, right: 360 });
     expect(editorWidths(open(960), open(220), 1600)).toEqual({ left: 220, right: 740 });
     expect(editorWidths(open(360), open(220), 700)).toEqual({ left: 220, right: 280 });
   });
 
-  it('함께 탭의 위 칸은 처음 40%이고 20~80% 안에 있다', () => {
+  it('오브젝트 창의 몫은 처음 40%이고 20~80% 안에 있다', () => {
     expect(clampSplitRatio(Number.NaN)).toBe(0.4);
     expect(clampSplitRatio(0.55)).toBe(0.55);
     expect(clampSplitRatio(-1)).toBe(0.2);

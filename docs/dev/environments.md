@@ -47,7 +47,7 @@
 
 - **만들기:** 원래 폴더에서 한 번 `npm run launch:shortcut`. 바탕화면과 시작 메뉴에 `GameBlog 편집`, `GameBlog 지형 편집`, `GameBlog PR 보기`, `GameBlog 빌드 보기`(아래) 바로가기가 생긴다. 바로가기가 새로 늘면 한 번 더 돌린다 (있던 것은 덮어 쓴다). 편집 바로가기는 원래 폴더에서 `node tools/dev/launch.mjs`를 부른다 (npm을 거치지 않는다). node 경로가 바뀌면 다시 만든다.
 - **쓰기:** 더블클릭 → 편집기 시작 화면(씬 목록)이 열린다. 고칠 씬을 누르거나, 마지막에 고친 씬이면 Enter를 누른다 ([../tools/editor/sceneList.md](../tools/editor/sceneList.md), 2026-12-22 사용자 결정). 자리만 볼 때는 패널 맨 위에서 **추상화**로 바꾼다. 다른 콘텐츠는 패널 맨 위 **☰**(씬 목록)나 **씬** 메뉴에서 바꾼다 ([../tools/editor.md](../tools/editor.md) "씬 바꾸기"). `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠로 연다. 원래 폴더 서버로 열리니 저장한 뒤 편집기의 **main에 반영**을 누른다. 터미널에서는 `npm run launch`.
-- **지형 편집:** `GameBlog 지형 편집`을 더블클릭하면 작은 행성(`planet`)의 편집기가 **지형** 탭으로 바로 열린다 (`launch.mjs planet --mode sculpt`, 터미널에서는 `npm run sculpt`, 2026-12-21 사용자 요청 "원클릭으로 하나 만들어줘"). 붓 쓰는 법은 [../tools/editor/sculpt.md](../tools/editor/sculpt.md). `npm run edit`·`launch`는 메인 페이지 목록에 아직 없는 등록 콘텐츠도 id로 열고, `--mode objects|sculpt`로 처음 탭을 고른다.
+- **지형 편집:** `GameBlog 지형 편집`을 더블클릭하면 작은 행성(`planet`)의 편집기가 **지형** 도구로 바로 열린다 (`launch.mjs planet --mode sculpt`, 터미널에서는 `npm run sculpt`, 2026-12-21 사용자 요청 "원클릭으로 하나 만들어줘"). 붓 쓰는 법은 [../tools/editor/sculpt.md](../tools/editor/sculpt.md). `npm run edit`·`launch`는 메인 페이지 목록에 아직 없는 등록 콘텐츠도 id로 열고, `--mode objects|sculpt|play`로 처음 도구를 고른다.
 - **전용 창:** 주소창·탭이 없는 창으로 뜬다 (아래 "전용 창"). 평소 브라우저로 열려면 `npm run launch -- --tab`.
 - **끄기:** 서버가 도는 검은 창(터미널)을 닫으면 서버가 꺼지고 미리 보기 자리도 돌려준다 (`edit.mjs`·`slot.mjs`가 SIGHUP을 받아 정리). Ctrl+C도 같다. 편집기 전용 창만 닫으면 서버는 그대로 돈다.
 - **의존성:** 없거나 바뀌었으면 저절로 설치한 뒤 연다 (아래 "의존성 자동 설치"). 새로 받은 폴더에서도 `npm ci`를 먼저 칠 필요가 없다.

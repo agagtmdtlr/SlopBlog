@@ -116,13 +116,15 @@
     "leaf": [0.262, 0.539, 0.195],
     "tint": 0.18
   },
-  "boats": {
+  "village": {
     "enabled": true,
-    "seed": 1,
-    "count": 10,
-    "size": 1.8,
-    "speed": 0.02,
-    "wake": 9
+    "shore": 0.003,
+    "flatness": 0.88,
+    "spacing": 0.036,
+    "clear": 0.026,
+    "sizeMin": 0.8,
+    "sizeMax": 1.1,
+    "popSeconds": 0.45
   },
   "clouds": {
     "enabled": true,
@@ -140,5 +142,13 @@
     "fovDegrees": 30,
     "spin": 0.06,
     "idleDelay": 4
+  },
+  "boats": {
+    "enabled": true,
+    "seed": 1,
+    "count": 10,
+    "size": 1.8,
+    "speed": 0.02,
+    "wake": 9
   }
 }

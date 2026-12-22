@@ -26,7 +26,7 @@ export const isSceneId = (id: unknown): id is string => typeof id === 'string' &
 /** 씬 파일의 저장소 기준 경로 */
 export const sceneFilePath = (id: string): string => `${SCENES_FOLDER}/${id}/scene.json`;
 
-/** 씬 파일 안의 묶음 하나 = 편집기 셰이더 탭의 한 페이지 (값은 그 묶음에 저장) */
+/** 씬 파일 안의 묶음 하나 = 편집기 셰이더 창의 한 페이지 (값은 그 묶음에 저장) */
 const SECTIONS = {
   camera: {
     label: '카메라',
@@ -502,7 +502,7 @@ export function newSceneFile(title: string): SceneFile {
 }
 
 /**
- * 편집기 셰이더 탭에 올릴 페이지 (카메라·하늘과 빛·바닥). 값은 `tuning.json`이 아니라 씬 파일의 그 묶음에 저장되고,
+ * 편집기 셰이더 창에 올릴 페이지 (카메라·하늘과 빛·바닥). 값은 `tuning.json`이 아니라 씬 파일의 그 묶음에 저장되고,
  * 저장한 페이지는 제 파일에 둔다 (`store`, 배치 파일과 같다. 편집기의 저장 단추로 쓴다). 다른 묶음과 키는 그대로 둔다.
  */
 export function scenePages(scene: SceneFile, file: string, book: SceneObjectBook = new SceneObjectBook(scene.objects)): ScenePages {

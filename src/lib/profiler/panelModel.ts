@@ -23,6 +23,8 @@ export interface PanelCell {
 /** 시간 표의 한 줄: 이름, 평균, 최대, CPU 프레임에서 차지한 몫 */
 export interface PanelRow {
   readonly name: string;
+  /** 평균 (ms, 반올림 전) */
+  readonly ms: number;
   readonly average: string;
   readonly worst: string;
   /** CPU 한 프레임 평균에서 차지한 몫 (0~1, 줄 뒤 막대) */
@@ -31,6 +33,8 @@ export interface PanelRow {
   readonly extra?: string;
   /** `profiler.time` 구간이면 켜짐 여부. 이 줄을 누르면 그 구간을 끄고 켠다 */
   readonly section?: boolean;
+  /** 이번에는 재지 못했거나 돌지 않아 자리만 지키는 줄 (`panelLayout.ts`) */
+  readonly idle?: boolean;
   readonly help?: string;
 }
 
@@ -46,6 +50,8 @@ export interface PanelGroup {
   readonly rows?: readonly PanelRow[];
   /** 줄을 그대로 보일 글 */
   readonly text?: string;
+  /** 늘 같은 수로 내는 글. 한 줄이 두 줄 높이를 차지하고 넘치면 자른다 */
+  readonly lines?: readonly string[];
   /** 제목과 본문 글에 띄울 설명 */
   readonly help?: string;
   readonly textHelp?: string;
@@ -80,8 +86,7 @@ export function formatBytes(bytes: number): string {
 
 /** 측정 값과 로딩 줄(`loadTrace.formatLines`)로 패널의 묶음을 보일 차례대로 낸다. 잴 수 없는 값은 `n/a`, 아직 없으면 `--` */
 export function panelGroups(stats: ProfileStats, loadLines: readonly string[] = []): PanelGroup[] {
-  const groups = [cpuGroup(stats), gpuGroup(stats)];
-  if (stats.hitches) groups.push(hitchGroup(stats.hitches));
+  const groups = [cpuGroup(stats), gpuGroup(stats), hitchGroup(stats.hitches ?? null)];
   groups.push(drawGroup(stats), memoryGroup(stats));
   for (const [label, text] of stats.notes ?? []) groups.push(noteGroup(label, text));
   if (loadLines.length > 0) groups.push(loadGroup(loadLines));
@@ -106,17 +111,16 @@ function withHelp(group: PanelGroup, described?: ReadonlyMap<string, string>): P
 
 function cpuGroup(stats: ProfileStats): PanelGroup {
   const { cpu, cpuSplit: split } = stats;
-  const cells: PanelCell[] = [];
-  if (stats.cpuBusy !== null) cells.push({ name: 'busy', value: `${Math.round(stats.cpuBusy * 100)}%` });
-  if (stats.cpuPressure) {
-    const level = stats.cpuPressure === 'critical' ? 'bad' : stats.cpuPressure === 'serious' ? 'warn' : 'ok';
-    cells.push({ name: 'device', value: stats.cpuPressure, level });
-  }
+  const cells: PanelCell[] = [
+    { name: 'busy', value: stats.cpuBusy === null ? '--' : `${Math.round(stats.cpuBusy * 100)}%` },
+    { name: 'device', value: stats.cpuPressure ?? '--', level: stats.cpuPressure === 'critical' ? 'bad' : stats.cpuPressure === 'serious' ? 'warn' : 'ok' },
+  ];
   const metered = split?.metered ?? true;
   if (split && metered) cells.push({ name: 'gl', value: `${fixed(split.gl.averageMs)} ms` });
   const whole = cpu?.averageMs ?? 0;
   const row = (name: string, work: WorkStats): PanelRow => ({
     name,
+    ms: work.averageMs,
     average: fixed(work.averageMs),
     worst: fixed(work.worstMs),
     share: share(work.averageMs, whole),
@@ -126,18 +130,18 @@ function cpuGroup(stats: ProfileStats): PanelGroup {
     if (metered) rows.push(row('wait', split.wait));
     rows.push(row('upd', split.update), row('send', split.send));
   }
+  // 어느 구간에도 들지 않은 시간. 구간을 달지 않은 새 일이 늘면 여기서 드러난다. 구간은 나중에 늘 수 있어 그 앞에 둔다
+  if (cpu && stats.sections?.length) {
+    const measured = stats.sections.reduce((sum, s) => sum + s.total.averageMs, 0);
+    const other = Math.max(0, cpu.averageMs - measured);
+    rows.push({ name: 'other', ms: other, average: fixed(other), worst: '', share: share(other, whole) });
+  }
   for (const s of stats.sections ?? []) {
     rows.push({
       ...row(s.name, s.total),
       section: s.on,
       ...(metered ? { extra: `gl ${fixed(s.gl.averageMs)} wait ${fixed(s.wait.averageMs)}` } : {}),
     });
-  }
-  // 어느 구간에도 들지 않은 시간. 구간을 달지 않은 새 일이 늘면 여기서 드러난다
-  if (cpu && stats.sections?.length) {
-    const measured = stats.sections.reduce((sum, s) => sum + s.total.averageMs, 0);
-    const other = Math.max(0, cpu.averageMs - measured);
-    rows.push({ name: 'other', average: fixed(other), worst: '', share: share(other, whole) });
   }
   return { id: 'cpu', title: 'CPU', ...workSummary(cpu), cells, rows, open: true };
 }
@@ -163,23 +167,26 @@ function gpuGroup(stats: ProfileStats): PanelGroup {
 
 /** GPU 묶음의 칸과 패스 표: 해상도, 올린 양, 늦은 셰이더, 패스별 시간 */
 function gpuDetails(stats: ProfileStats): Pick<PanelGroup, 'cells' | 'rows'> {
-  const cells: PanelCell[] = [];
   const { resolution, device } = stats;
-  if (resolution) {
-    cells.push({ name: 'canvas', value: `${resolution.width}x${resolution.height}` });
-    cells.push({ name: 'pixels', value: `${((resolution.width * resolution.height) / 1e6).toFixed(1)}M` });
-  }
-  if (device) {
-    cells.push({ name: 'upload', value: formatBytes(device.uploadAverageBytes) }, { name: 'upload max', value: formatBytes(device.uploadWorstBytes) });
-    const late = device.latePipelines;
-    cells.push({ name: 'late shaders', value: late === null ? '--' : `${late}`, level: late ? 'warn' : 'ok' });
-    if (late && device.lastLatePipeline) cells.push({ name: 'last', value: device.lastLatePipeline });
-  }
-  // 재지 못한 패스가 있으면 GPU 시간이 실제보다 작으므로 숨기지 않는다
-  if (stats.untimedPasses) cells.push({ name: 'untimed', value: `${stats.untimedPasses} pass`, level: 'bad' });
+  const late = device?.latePipelines ?? null;
+  const timed = stats.gpuState === 'measuring';
+  // 값이 없어도 칸을 빼지 않는다 (docs/lib/profiler/debugPanel.md "자리")
+  const cells: PanelCell[] = [
+    { name: 'canvas', value: resolution ? `${resolution.width}x${resolution.height}` : '--' },
+    { name: 'pixels', value: resolution ? `${((resolution.width * resolution.height) / 1e6).toFixed(1)}M` : '--' },
+    { name: 'upload', value: device ? formatBytes(device.uploadAverageBytes) : '--' },
+    { name: 'upload max', value: device ? formatBytes(device.uploadWorstBytes) : '--' },
+    { name: 'late shaders', value: late === null ? '--' : `${late}`, level: late ? 'warn' : 'ok' },
+    { name: 'last', value: (late && device?.lastLatePipeline) || '--' },
+    // 꾸준하지 않은 패스의 합. 값은 `PanelLayout`이 채운다
+    { name: 'rare', value: '--' },
+    // 재지 못한 패스가 있으면 GPU 시간이 실제보다 작으므로 숨기지 않는다
+    { name: 'untimed', value: timed ? `${stats.untimedPasses ?? 0} pass` : '--', level: stats.untimedPasses ? 'bad' : 'ok' },
+  ];
   const whole = stats.gpu?.averageMs ?? 0;
   const rows = (stats.gpuPasses ?? []).map(({ name, total }) => ({
     name,
+    ms: total.averageMs,
     average: fixed(total.averageMs),
     worst: fixed(total.worstMs),
     share: share(total.averageMs, whole),
@@ -187,31 +194,26 @@ function gpuDetails(stats: ProfileStats): Pick<PanelGroup, 'cells' | 'rows'> {
   return { cells, rows };
 }
 
-function hitchGroup(report: HitchReport): PanelGroup {
-  const n = report.hitches.length;
-  const lines: string[] = [];
-  if (report.groups.length > 0) {
-    lines.push(report.groups.slice(0, 4).map((g) => `${g.name} x${g.count} +${fixed(g.averageExcessMs)}`).join('  '));
-  }
-  const last = report.hitches[n - 1];
-  if (last) {
-    const causes = last.causes.slice(0, 3).map((c) => `${c.name} +${fixed(c.excessMs)}`).join('  ');
-    lines.push(`last ${fixed(last.intervalMs)} ms: ${causes || '?'}`);
-  }
-  const interval = (name: string, ms: number): PanelCell => ({ name, value: fixed(ms), level: timeLevel(ms) });
+function hitchGroup(report: HitchReport | null): PanelGroup {
+  const n = report?.hitches.length ?? 0;
+  const last = report?.hitches[n - 1];
+  const causes = report?.groups.slice(0, 4).map((g) => `${g.name} x${g.count} +${fixed(g.averageExcessMs)}`).join('  ');
+  const lastCauses = last?.causes.slice(0, 3).map((c) => `${c.name} +${fixed(c.excessMs)}`).join('  ');
+  const interval = (name: string, ms: number | undefined): PanelCell => (ms === undefined ? { name, value: '--' } : { name, value: fixed(ms), level: timeLevel(ms) });
   return {
     id: 'hitch',
     title: 'HITCH',
-    summary: `${n} in ${Math.round(report.spanMs / 1000)}s  1% low ${Math.round(report.low1Fps)} FPS`,
+    summary: report ? `${n} in ${Math.round(report.spanMs / 1000)}s  1% low ${Math.round(report.low1Fps)} FPS` : '--',
     level: n > 0 ? 'warn' : 'ok',
     cells: [
-      interval('p50', report.p50Ms),
-      interval('p95', report.p95Ms),
-      interval('p99', report.p99Ms),
-      interval('max', report.maxMs),
-      { name: `>${Math.round(BUDGET_MS)}ms`, value: `${Math.round(report.overBudget * 100)}%` },
+      interval('p50', report?.p50Ms),
+      interval('p95', report?.p95Ms),
+      interval('p99', report?.p99Ms),
+      interval('max', report?.maxMs),
+      { name: `>${Math.round(BUDGET_MS)}ms`, value: report ? `${Math.round(report.overBudget * 100)}%` : '--' },
     ],
-    ...(lines.length > 0 ? { text: lines.join('\n') } : {}),
+    // 튄 프레임이 있든 없든 두 줄이다
+    lines: [`causes ${causes || '--'}`, last ? `last ${fixed(last.intervalMs)} ms: ${lastCauses || '?'}` : 'last --'],
     open: true,
   };
 }
@@ -226,9 +228,9 @@ function drawGroup(stats: ProfileStats): PanelGroup {
     { name: 'instances', value: formatCount(r.instances) },
     { name: 'vertices', value: formatCount(r.vertices) },
     { name: 'triangles', value: formatCount(r.triangles) },
+    { name: 'lines', value: formatCount(r.lines) },
+    { name: 'points', value: formatCount(r.points) },
   ];
-  if (r.lines >= 0.5) cells.push({ name: 'lines', value: formatCount(r.lines) });
-  if (r.points >= 0.5) cells.push({ name: 'points', value: formatCount(r.points) });
   return { ...base, summary: `${formatCount(r.calls)} calls  ${formatCount(r.triangles)} tri`, cells };
 }
 

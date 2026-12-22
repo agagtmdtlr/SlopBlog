@@ -138,7 +138,7 @@ export function nextMaterialId(taken: Iterable<string>): string {
 }
 
 /**
- * 재질 페이지 (편집기 오브젝트 탭에서 고친다, `kind: 'objects'`). 씬 파일의 `materials` 목록을 칸 값으로 다시 쓴다.
+ * 재질 페이지 (편집기 오브젝트 창에서 고친다, `kind: 'objects'`). 씬 파일의 `materials` 목록을 칸 값으로 다시 쓴다.
  * `check`는 쓴 내용 전체를 검사한다 (`readSceneFile`)
  */
 export function materialsPage(materials: readonly SceneMaterial[], file: string, fallback: unknown, check: (data: unknown) => void): Omit<ShaderPage, 'params'> & { params: Record<string, Param> } {

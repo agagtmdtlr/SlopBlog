@@ -59,7 +59,7 @@ export interface EditableObject {
    */
   readonly pose?: { readonly page: string; readonly key: string };
   /**
-   * 오브젝트 탭에서 고칠 속성 칸 (편집기에서 만든 씬의 이름·색·거칠기·금속성·모양 값, docs/content/scenes.md "속성"):
+   * 오브젝트 창에서 고칠 속성 칸 (편집기에서 만든 씬의 이름·색·거칠기·금속성·모양 값, docs/content/scenes.md "속성"):
    * 값이 있는 튜닝(페이지·키)과 이름. 칸의 꼴(글·색·수·정수·참거짓·고르기)은 그 튜닝 칸을 따른다. 콘텐츠가 값 바뀜을 받아 그림을 고친다
    */
   readonly properties?: readonly EditableProperty[];
@@ -75,7 +75,7 @@ export interface EditableObject {
 
 /**
  * 장면의 재질 목록 (편집기에서 만든 씬, docs/content/scenes.md "재질"). 여러 메쉬가 한 재질을 함께 쓰고,
- * 편집기 오브젝트 탭이 고른 메쉬의 재질을 고르고 값을 고치고 새 재질을 만든다. 만들기·지우기는 되돌릴 수 있는 편집(`EditAction`)을 돌려준다
+ * 편집기 오브젝트 창이 고른 메쉬의 재질을 고르고 값을 고치고 새 재질을 만든다. 만들기·지우기는 되돌릴 수 있는 편집(`EditAction`)을 돌려준다
  */
 export interface EditMaterials {
   /** 새 재질을 시작할 프리셋 (공용 재질 프리셋) */
@@ -106,7 +106,7 @@ export interface EditAction {
 }
 
 /**
- * 오브젝트를 더하고 빼는 창구 (편집기에서 만든 씬, docs/content/scenes.md). 편집기 오브젝트 탭의 "＋ 추가"·복제·삭제가 부른다.
+ * 오브젝트를 더하고 빼는 창구 (편집기에서 만든 씬, docs/content/scenes.md). 편집기 오브젝트 창의 "＋ 추가"·복제·삭제가 부른다.
  * 저마다 이미 한 일을 되돌리는 `EditAction`을 돌려주고(못 하면 `null`), 고를 새 오브젝트 id가 있으면 함께 준다.
  */
 export interface EditObjectList {
@@ -173,9 +173,9 @@ export interface EditScene {
   readonly camera?: EditCamera;
   /** 그래픽스 화면을 다른 렌더 모드(광원·와이어프레임·노멀)로 그릴 수 있으면 (docs/tools/editor.md "렌더 모드"). 없으면 단추가 숨는다 */
   readonly renderModes?: EditRenderModes;
-  /** 붓으로 높낮이를 고칠 땅이 있으면 (편집기의 지형 탭, docs/tools/editor/sculpt.md). 없으면 탭이 꺼진다 */
+  /** 붓으로 높낮이를 고칠 땅이 있으면 (편집기의 지형 도구, docs/tools/editor/sculpt.md). 없으면 단추가 없다 */
   readonly sculpt?: EditSculpt;
-  /** 오브젝트를 더하고 뺄 수 있으면 (편집기에서 만든 씬). 없으면 오브젝트 탭에 추가·복제·삭제가 없다 */
+  /** 오브젝트를 더하고 뺄 수 있으면 (편집기에서 만든 씬). 없으면 오브젝트 창에 추가·복제·삭제가 없다 */
   readonly objectList?: EditObjectList;
   /** 메쉬와 나뉜 재질 목록이 있으면 (편집기에서 만든 씬). 고른 것의 `material` 칸과 함께 쓴다 */
   readonly materials?: EditMaterials;
