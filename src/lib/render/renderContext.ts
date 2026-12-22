@@ -1,5 +1,5 @@
-import type { GpuContext, GpuTexture } from '../gpu';
-import type { Scene, SceneLights, TextureRef } from '../scene';
+import type { GpuBuffer, GpuContext, GpuTexture } from '../gpu';
+import type { BufferRef, Scene, SceneLights, TextureRef } from '../scene';
 import type { FrameView } from '../../runtime/frame';
 import { MaterialRegistry } from './materialType';
 import type { DrawOverride } from './drawOverride';
@@ -36,6 +36,8 @@ export class RenderContext {
   override: DrawOverride | null = null;
   /** 기능이 만든 텍스처 (scene 층 이름표 `TextureRef` → GPU 텍스처). 재질 텍스처 자리에 이름표를 꽂으면 이것으로 묶는다 */
   readonly textures = new Map<TextureRef, GpuTexture>();
+  /** 기능이 GPU에서 채우는 저장 버퍼 (scene 층 이름표 `BufferRef` → GPU 버퍼). 재질 버퍼 자리에 이름표를 꽂으면 이것으로 묶는다 */
+  readonly buffers = new Map<BufferRef, GpuBuffer>();
   /** 후처리 체인 기능 (`setScreenPasses`가 켜고 끈다) */
   readonly post: ScreenPassChain;
   private screenPasses: ScreenPass[] = [];
@@ -163,6 +165,7 @@ export class RenderContext {
     this.tone = DEFAULT_TONE;
     this.override = null;
     this.textures.clear();
+    this.buffers.clear();
     for (const pass of this.screenPasses) pass.dispose();
     this.screenPasses = [];
     this.post.setPasses([]);
@@ -183,7 +186,7 @@ export class RenderContext {
 
   private makeRenderer(gpu: GpuContext): SceneRenderer {
     const renderer = new SceneRenderer(gpu, this.materials, this.shaders, this.options.timer ?? NO_TIMER, this.options.onError);
-    renderer.materials.useProvided(this.textures);
+    renderer.materials.useProvided(this.textures, this.buffers);
     return renderer;
   }
 }

@@ -5,6 +5,7 @@ import { GpuBuffer } from './buffer';
 import { GpuFrame, type GpuFrameHost } from './frame';
 import { GpuMemory, type GpuMemoryTotals } from './memory';
 import { PipelineCache } from './pipeline';
+import { ComputePipelineCache } from './computePipeline';
 import { SamplerCache } from './sampler';
 import { ShaderModuleCache } from './shader';
 import { GpuDrawStats } from './stats';
@@ -28,6 +29,7 @@ export class GpuContext implements GpuFrameHost {
   readonly shaders: ShaderModuleCache;
   readonly bindGroupLayouts: BindGroupLayoutCache;
   readonly pipelines: PipelineCache;
+  readonly computePipelines: ComputePipelineCache;
   readonly timestamps: GpuTimestamps;
   private readonly stopLost: () => void;
 
@@ -40,6 +42,7 @@ export class GpuContext implements GpuFrameHost {
     this.shaders = new ShaderModuleCache(device, onShaderError);
     this.bindGroupLayouts = new BindGroupLayoutCache(device);
     this.pipelines = new PipelineCache(device, this.shaders, this.bindGroupLayouts);
+    this.computePipelines = new ComputePipelineCache(device, this.shaders, this.bindGroupLayouts);
     this.timestamps = new GpuTimestamps(device, backend.features.has('timestamp-query'));
     this.stopLost = backend.onLost(() => this.forget());
   }
@@ -138,6 +141,7 @@ export class GpuContext implements GpuFrameHost {
   private forget(): void {
     this.timestamps.markLost();
     this.pipelines.clear();
+    this.computePipelines.clear();
     this.bindGroupLayouts.clear();
     this.shaders.clear();
     this.samplers.clear();

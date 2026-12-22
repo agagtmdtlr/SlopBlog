@@ -11,7 +11,7 @@ const SOURCES = import.meta.glob<string>('./**/*.ts', { query: '?raw', import: '
 const GATES: readonly { readonly call: RegExp; readonly allowed: readonly string[]; readonly metric: string }[] = [
   { call: /\brequestDevice\s*\(/, allowed: ['./lib/gpu/device.ts'], metric: '장치 (모든 GPU 지표)' },
   { call: /\bcreateCommandEncoder\s*\(|\bqueue\s*\.\s*submit\s*\(/, allowed: ['./lib/gpu/frame.ts'], metric: 'GPU 시간·패스' },
-  { call: /\bbeginComputePass\s*\(/, allowed: [], metric: 'GPU 시간 (계산 패스는 아직 재지 않는다)' },
+  { call: /\bencoder\s*\.\s*beginComputePass\s*\(/, allowed: ['./lib/gpu/frame.ts'], metric: 'GPU 시간 (계산 패스는 `GpuFrame.beginComputePass`로 연다)' },
   { call: /\bcreateRenderBundleEncoder\s*\(|\bexecuteBundles\s*\(|\bdraw(Indexed)?Indirect\s*\(/, allowed: [], metric: 'DRAW (그린 수를 셀 수 없다)' },
   { call: /\bencoder\s*\.\s*draw(Indexed)?\s*\(/, allowed: ['./lib/gpu/renderPass.ts'], metric: 'DRAW' },
   { call: /\bdevice\s*\.\s*createTexture\s*\(/, allowed: ['./lib/gpu/texture.ts'], metric: 'MEM gpu' },

@@ -25,7 +25,7 @@
 
 ## 새 길이 필요할 때
 
-계산 셰이더나 간접 그리기처럼 `src/measured.test.ts`가 막는 기능을 쓰게 되면, 테스트에서 빼기만 하지 말고 먼저 gpu 층에 그 길을 만들고 재게 한 뒤 허락 목록에 더한다. 계산 패스는 `GpuTimestamps.passWrites`를 그대로 쓸 수 있다.
+간접 그리기처럼 `src/measured.test.ts`가 막는 기능을 쓰게 되면, 테스트에서 빼기만 하지 말고 먼저 gpu 층에 그 길을 만들고 재게 한 뒤 허락 목록에 더한다. 계산 패스는 `GpuFrame.beginComputePass`가 이름표와 타임스탬프를 넣어 연다 (2026-12-22, 첫 쓰임 [particles.md](../particles.md)).
 
 ## 아직 못 지키는 것
 

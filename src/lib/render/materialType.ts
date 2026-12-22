@@ -55,6 +55,8 @@ export interface MaterialType {
   /** 값 스키마. 셰이더에서 `material.<이름>`으로 읽는다 */
   readonly params: readonly UniformField[];
   readonly textures?: readonly TextureSlot[];
+  /** 저장 버퍼 자리의 이름. 셰이더에서 `<이름>Buffer`(`array<vec4f>`, 읽기 전용)로 읽는다. 꽂는 것은 `BufferRef` (기능이 GPU에서 채운다) */
+  readonly buffers?: readonly string[];
   /** 셰이더가 늘 읽는 지오메트리 속성. 지오메트리에 없으면 그리지 않고 알린다 */
   readonly vertex: readonly VertexSemantic[];
   /** 있으면 읽는 지오메트리 속성 (없으면 읽기 함수가 기본값을 준다) */
@@ -76,7 +78,7 @@ export interface MaterialType {
 export interface MaterialTypeEntry {
   readonly type: MaterialType;
   readonly layout: UniformLayout;
-  /** 바인드 그룹 2(재질)의 레이아웃: uniform 하나 + 텍스처 자리마다 텍스처·샘플러 */
+  /** 바인드 그룹 2(재질)의 레이아웃: uniform 하나 + 텍스처 자리마다 텍스처·샘플러 + 저장 버퍼 자리 */
   readonly groupLayout: BindGroupLayoutDesc;
   /** 콘텐츠를 바꿀 때 지우지 않는 타입 (render 층 기본 타입) */
   readonly builtIn: boolean;
@@ -117,6 +119,7 @@ export class MaterialRegistry {
     const layout = new UniformLayout('MaterialParams', type.params.length > 0 ? type.params : EMPTY_PARAMS);
     const groupLayout: BindingDesc[] = [{ kind: 'uniform' }];
     for (const slot of type.textures ?? []) groupLayout.push({ kind: slot.dimension === 'cube' ? 'texture-cube' : 'texture' }, { kind: 'sampler' });
+    for (const _ of type.buffers ?? []) groupLayout.push({ kind: 'read-only-storage' });
     const entry: MaterialTypeEntry = { type, layout, groupLayout, builtIn };
     this.entries.set(type.name, entry);
     return entry;
@@ -147,6 +150,7 @@ function validate(type: MaterialType): void {
   if (!NAME.test(type.name)) throw new Error(`재질 타입 이름은 소문자로 시작하고 '<콘텐츠>.<이름>' 꼴입니다: ${type.name}`);
   for (const define of type.defines ?? []) if (!DEFINE.test(define)) throw new Error(`${type.name}: 변형 이름은 대문자입니다: ${define}`);
   for (const slot of type.textures ?? []) if (!IDENT.test(slot.name)) throw new Error(`${type.name}: 텍스처 자리 이름이 셰이더 이름이 될 수 없습니다: ${slot.name}`);
+  for (const name of type.buffers ?? []) if (!IDENT.test(name)) throw new Error(`${type.name}: 버퍼 자리 이름이 셰이더 이름이 될 수 없습니다: ${name}`);
   if (!/@vertex\s+fn\s+vs\s*\(/.test(type.shader)) throw new Error(`${type.name}: 템플릿에 @vertex fn vs(…)가 없습니다`);
   if (!/@fragment\s+fn\s+fs\s*\(/.test(type.shader)) throw new Error(`${type.name}: 템플릿에 @fragment fn fs(…)가 없습니다`);
 }

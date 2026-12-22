@@ -11,11 +11,15 @@ export interface GpuBufferOwner {
 export const resourceKindOf = (usage: GPUBufferUsageFlags): GpuResourceKind =>
   usage & (BufferUsage.VERTEX | BufferUsage.INDEX) ? 'geometry' : 'buffer';
 
+let nextBufferId = 1;
+
 /**
  * GPU 버퍼 하나와 그 크기 (docs/lib/gpu.md "자원"). 모자라면 두 배씩 늘려 새로 만든다 (그때 바인드 그룹을 다시 만들어야 하므로 `version`이 오른다).
  * 만든 크기는 `GpuMemory`에 적는다. 쓰기는 늘 `COPY_DST`로 대기열에 올린다 (`writeBuffer`).
  */
 export class GpuBuffer {
+  /** 바인드 그룹 키에 넣는 번호 (만들 때 하나) */
+  readonly id = nextBufferId++;
   private buffer: GPUBuffer;
   private bytes: number;
   private release: () => void = () => {};
