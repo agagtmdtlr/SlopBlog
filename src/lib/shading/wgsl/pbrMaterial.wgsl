@@ -2,7 +2,7 @@
 // 금속성·거칠기 직사광(해, 그림자 받기) + 판 광원 + 하늘·땅 반구 앰비언트 + 스스로 내는 빛, 노출, 프레임 톤 매핑.
 // 변형: MAP(바탕색 그림, sRGB), NORMAL_MAP, METAL_ROUGH_MAP(초록 거칠기·파랑 금속), SURFACE(절차 무늬, `material.surface` 번호),
 // WEAR(해진 느낌, 그림 `wear`), SHEEN(천 광택), TRANSLUCENCY(뒤에서 비침), ALPHA_TEST(바탕색 그림 알파로 버리기), MAP_BUMP(그림 밝기 요철).
-// 콘텐츠 막(`pbrCoatMaterial`)이 바탕색·거칠기·금속성을, 꼭짓점 막(`pbrWorld`)이 월드 자리(바람 같은 흔들림)를 고칠 수 있다.
+// 콘텐츠 막(`pbrCoatMaterial`)이 바탕색·거칠기·금속성·음영 법선을, 꼭짓점 막(`pbrWorld`)이 월드 자리(바람 같은 흔들림)를 고칠 수 있다.
 // 하늘 가림(`SkyOcclusionFeature`, 머리의 `skyVisibility`)이 앰비언트를 줄인다. 깊이 보기에서 ALPHA_TEST 재질은 `fsDepth`로 자른다.
 // 화면에는 톤 매핑한 선형 색을 sRGB로 바꿔 낸다 (gpu 길 캔버스는 sRGB 형식이 아니다).
 #import tone, pbr, surface, wear
@@ -53,6 +53,8 @@ struct CoatSurface {
   base: vec3f,
   roughness: f32,
   metallic: f32,
+  /// 음영에 쓰는 법선 (그림·무늬 요철까지 넣은 것). 막이 요철을 더할 수 있다
+  normal: vec3f,
 }
 
 //#coat
@@ -112,11 +114,12 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     let edge = wearEdge(geometryNormal, world, material.metersPerUnit, wearSample);
     roughness = wearRoughness(roughness, wearSample, material.wearWeights, material.wearEdge, edge, material.wearStrength);
   }
-  // 콘텐츠 막: 바탕색·거칠기·금속성을 월드 자리와 면 법선으로 고친다 (막 없는 공용 PBR은 그대로 돌려준다)
-  let coat = pbrCoat(CoatSurface(base, roughness, metallic), input, world, geometryNormal);
+  // 콘텐츠 막: 바탕색·거칠기·금속성·음영 법선을 월드 자리와 면 법선으로 고친다 (막 없는 공용 PBR은 그대로 돌려준다)
+  let coat = pbrCoat(CoatSurface(base, roughness, metallic, n), input, world, geometryNormal);
   base = coat.base;
   roughness = coat.roughness;
   metallic = coat.metallic;
+  n = coat.normal;
   // 편집기의 광원 보기: 받은 빛만 보이게 같은 회색 흙으로 바꾼다 (three 길 `PBR_CLAY`, render 층 `DrawOverride.clay`)
   if (frame.clay > 0.5) {
     base = vec3f(0.6);

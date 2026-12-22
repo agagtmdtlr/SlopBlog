@@ -38,7 +38,7 @@ const wood = new Material(PBR_MATERIAL.name, { baseColor: [0.4, 0.25, 0.1], roug
 
 ## 콘텐츠 막
 
-`pbrCoatMaterial({ name, coat, params, textures })`는 공용 PBR에 콘텐츠 막을 단 재질 타입을 만든다. 빛·그림자·톤 매핑·변형은 PBR 그대로이고, 막 함수 `fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface`가 빛을 받기 전 바탕색·거칠기·금속성을 고친다 (`normal`은 요철 전 면 법선). 막 값·텍스처 자리는 PBR 것 뒤에 붙는다. 템플릿의 `//#coat` 자리에 들어가고, 막 없는 PBR은 그대로 돌려주는 막을 쓴다. 작은 행성 땅·바다가 쓴다 ([../../content/planet.md](../../content/planet.md) "그리기 길").
+`pbrCoatMaterial({ name, coat, params, textures })`는 공용 PBR에 콘텐츠 막을 단 재질 타입을 만든다. 빛·그림자·톤 매핑·변형은 PBR 그대로이고, 막 함수 `fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface`가 빛을 받기 전 바탕색·거칠기·금속성·음영 법선(`surface.normal`, 고치지 않으면 그대로 넘긴다)을 고친다 (인자 `normal`은 요철 전 면 법선, 그림자는 늘 이것으로 받는다). 막 값·텍스처 자리는 PBR 것 뒤에 붙는다. 템플릿의 `//#coat` 자리에 들어가고, 막 없는 PBR은 그대로 돌려주는 막을 쓴다. 작은 행성 땅·바다가 쓴다 ([../../content/planet.md](../../content/planet.md) "그리기 길").
 
 꼭짓점 막(`world` 옵션)은 `fn pbrWorld(v: VertexIn) -> vec4f`로 꼭짓점의 월드 자리를 낸다 (템플릿의 `//#world` 자리). 인스턴스 행렬은 `instanceTransform(v)`, 객체 행렬은 `object.world`로 읽고, 깊이 맛(`DEPTH_PASS`)에서도 불린다. 막 없는 PBR은 `modelMatrix(v)`를 곱한다. 이끼 낀 게임기의 잎·풀 바람이 쓴다 ([../../content/overgrown.md](../../content/overgrown.md) "그리기 길").
 
