@@ -39,6 +39,19 @@ export interface StripFrame {
   readonly color: readonly number[];
 }
 
+/** 반사띠 방향을 구할 때 쓰는 카메라 거리 (가로로 넓은 화면에서의 거리. 화면 비율이 바뀌어도 반사 방향은 거의 같다) */
+const NOMINAL_CAMERA_DISTANCE = 4.6;
+
+/**
+ * 게임기 액정 가운데(`center`, 월드)에서 카메라 시선이 반사되는 방향 (`normal`은 액정 앞쪽 월드 방향). 두 길이 반사띠 판을 이 방향에 놓는다.
+ * 카메라는 정면 거리 `NOMINAL_CAMERA_DISTANCE`의 눈으로 본다 (실제 구도가 바뀌어도 띠는 한 번 굽는다)
+ */
+export function reflectionDirection(center: Vec3, normal: Vec3): Vec3 {
+  const n = unit(normal);
+  const toEye = unit([0 - center[0], -0.06 - center[1], NOMINAL_CAMERA_DISTANCE - center[2]]);
+  return add(scale(n, 2 * dot(n, toEye)), scale(toEye, -1));
+}
+
 /**
  * 화면 렌즈에 사선 반사띠를 만드는 밝은 판의 자리. 판의 한 가장자리가 화면 가운데의 반사 방향 `direction`(월드)을 사선으로 지나게 놓아,
  * 렌즈의 한쪽은 밝게 비치고 다른 쪽은 액정이 그대로 보인다.

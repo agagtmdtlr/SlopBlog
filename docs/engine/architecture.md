@@ -42,7 +42,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 - `runtime/`은 `content/`를 가져오지 않는다.
 - 콘텐츠끼리 가져오지 않는다. 등록부 `content/index.ts`만 모두를 가져온다. 메인 페이지는 등록부와 `main.ts`(로딩 화면 `bootCover.ts`), 추상화 보기만 가져온다.
 - `lib/`(테스트 포함)은 `runtime/`·`content/`를 가져오지 않는다. 예외는 약속 타입의 `import type`뿐이다.
-- three.js는 `runtime/render/`, `runtime/app.ts`, `lib/shading/`, 경로에 `/graphics/`가 든 파일, `*Graphics.ts`에서만 가져온다 (편집기는 `lil-gui`만).
+- three.js는 `runtime/render/`, `runtime/app.ts`, `lib/shading/`, 경로에 `/graphics/`가 든 파일, `*Graphics.ts`에서만 가져온다 (편집기와 추상화 보기는 three.js를 가져오지 않는다, WebGPU 포팅 단계 7).
 - DOM·three.js를 쓰지 않는 상태 코드: `runtime/session.ts`, `loop.ts`, `controls/walkFly.ts`, `runtime/physics/`, `lib/math|physics|rapier|character|camera/`, `lib/tv/tvShape.ts`.
 - Rapier(`@dimforge/rapier3d`)는 `lib/rapier/`에서만 가져온다.
 - 편집기(`editor/`)와 추상화 보기(`layout/`)의 규칙은 [tools/editor.md](../tools/editor.md), [tools/abstractView.md](../tools/abstractView.md).

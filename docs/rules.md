@@ -17,7 +17,7 @@
 - 메인 페이지의 콘텐츠 순서는 최신화한 때(`contents.json`의 `updated`) 순이다. 최신화는 보이는 모습이나 놀이가 바뀐 것이고, 화면이 그대로인 내부 정리는 넣지 않는다 (2026-11-29 사용자 요청).
 - 미리 보기와 카드에는 제목 글을 쓰지 않고 그림으로만 보여 준다. 오림 글자(`lib/ransomText/`)는 영어만 지원한다 (2026-11-24 사용자 결정).
 - 지금 콘텐츠는 바람 부는 초원, 구체 들판, 홀로그램 들판, Sponza, 초원의 기차(`?content=train`, 메인 페이지에는 아직 없다), 거인의 손(`?content=giant-hand`, 구도 잡는 중, 메인 페이지에는 아직 없다), 상자 쌓기(`?content=box-stack`, Rapier 시험, 메인 페이지에는 아직 없다), 소시지(`?content=sausage`, 캐릭터 보기)이다. 각 콘텐츠의 놀이와 사용자가 정한 모습은 그 콘텐츠 문서에 있다. 숨겨 두었던 행성 산책과 미니 게임 다섯은 2026-12-09에 코드째 지웠다 (사용자 요청, [content/removed.md](content/removed.md)).
-- 렌더링은 three.js로 한다. 그 밖의 런타임 라이브러리는 더하지 않는다 (lil-gui는 three.js 패키지에 들어 있다). 예외는 물리 엔진 Rapier(`@dimforge/rapier3d`, WASM) 하나로, `lib/rapier/`에서만 가져오고 쓰는 콘텐츠만 내려받는다 (2026-12-14 사용자 결정, [lib/rapier.md](lib/rapier.md)).
+- 렌더링은 three.js로 한다. 그 밖의 런타임 라이브러리는 더하지 않는다 (편집기 패널 UI lil-gui는 개발 서버에서만 쓰는 개발 의존성이다, WebGPU 포팅 결정 N9). 예외는 물리 엔진 Rapier(`@dimforge/rapier3d`, WASM) 하나로, `lib/rapier/`에서만 가져오고 쓰는 콘텐츠만 내려받는다 (2026-12-14 사용자 결정, [lib/rapier.md](lib/rapier.md)).
 
 ## 구조
 
@@ -32,7 +32,7 @@
 - 실행 틀의 상태 코드(놀이 상태, 프레임 고리, 조작 읽기, 고정 간격)와 시뮬레이션 모듈(`lib/math`, `lib/physics`, `lib/rapier`, `lib/character`, `lib/camera`, `lib/tv/tvShape.ts`)은 DOM과 three.js를 쓰지 않는다.
 - three.js는 `runtime/render/`, `runtime/app.ts`, `lib/shading/`, `graphics/`·`shaders/` 폴더(콘텐츠의 TSL 셰이더, W1), `*Graphics.ts` 파일에서만 가져온다. 콘텐츠 안에서 상태(`objects/`)·모양(`shapes/`) 코드는 GPU와 DOM에 의존하지 않는다.
 - 렌더러에 게임 상태를 두지 않는다. 프레임마다 카메라·빛(`FrameView`)만 받고, 나머지는 콘텐츠 층(`RenderLayer`)이 제 상태로 그린다.
-- 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고(three.js 패키지에서는 `lil-gui`만), `main.ts`만 편집기를 가져온다. 편집기의 추상화 보기(`layout/`, 개발 전용)는 `lib/`와 콘텐츠의 등록부 파일(`…/objects.ts`)만 가져오고 `main.ts`만 이것을 가져온다 (결정 L7, [tools/abstractView.md](tools/abstractView.md)).
+- 편집기(`editor/`, 개발 전용)는 `lib/`와 패널 UI `lil-gui`만 가져오고(three.js는 가져오지 않는다), `main.ts`만 편집기를 가져온다. 편집기의 추상화 보기(`layout/`, 개발 전용)는 `lib/`와 콘텐츠의 등록부 파일(`…/objects.ts`)만 가져오고 `main.ts`만 이것을 가져온다 (결정 L7, [tools/abstractView.md](tools/abstractView.md)).
 - 콘텐츠의 보이는 모습을 정하는 값(셰이더 값과 그것을 만드는 색·크기·개수·시야. 게임 규칙 수치는 빼고)은 튜닝(`lib/tuning/`)에 둔다. 종류·범위는 콘텐츠의 `tuning.ts`에 셰이더 페이지별로, 값은 콘텐츠 폴더의 `tuning.json`에 둔다 (2026-12-04 사용자 결정, [tools/editor.md](tools/editor.md)).
 - 정적인 오브젝트의 기준 자리·회전·크기는 배치 파일(`layout.json`, `lib/sceneObjects/`)에, 재질 슬롯은 튜닝에 두고 편집기 오브젝트 모드에서 바꾼다. 시뮬레이션이 정하는 자리와 게임 규칙 배치는 넣지 않는다 (결정 C2·C3·C8, [lib/sceneObjects.md](lib/sceneObjects.md)).
 

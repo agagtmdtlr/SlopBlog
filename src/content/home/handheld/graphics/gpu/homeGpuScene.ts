@@ -11,7 +11,7 @@ import type { FrameView } from '../../../../../runtime/frame';
 import { drawSunsetSky } from '../../../sunsetSky';
 import type { MainCamera } from '../../cameraLayout';
 import { CEILING_LIGHT_AREA, CEILING_LIGHT_CENTER } from '../../look/ceilingLight';
-import { DUSK_SKY_SIZE } from '../../look/duskEnvironment';
+import { DUSK_SKY_SIZE, reflectionDirection, reflectionStripFrame } from '../../look/duskEnvironment';
 import { deskSceneNodes, type DeskSceneNodes } from '../../look/deskNodes';
 import { HOME_LIGHT_MASK, HOME_ROOM, SUN_ON_DESK } from '../../look/homeLights';
 import { HOME_WEAR_REF, syncHomeSceneMaterial } from '../../look/homeSceneMaterial';
@@ -139,8 +139,8 @@ export class HomeGpuScene {
     this.titleMask = new TitleMaskFeature(this.nodes.objects.flatMap(({ instance }) => instance.titleMask ?? []));
     render.enable(this.titleMask);
 
-    // 노을 방 환경 큐브 맵 (반사띠 판은 게임기 액정 자리를 쓰므로 모델을 잇는 H5b에서 더한다)
-    enableDuskEnvironment(render, drawSunsetSky(DUSK_SKY_SIZE, DUSK_SKY_SIZE), null);
+    // 노을 방 환경 큐브 맵과 화면 렌즈의 사선 반사띠: 게임기 액정 가운데에서 시선이 반사되는 방향으로 판을 놓는다 (three 길 `handheldView.ts`와 같은 셈)
+    enableDuskEnvironment(render, drawSunsetSky(DUSK_SKY_SIZE, DUSK_SKY_SIZE), reflectionStripFrame(this.lcdReflection()));
     this.screenShadow = enableScreenShadow(render);
     this.curtainMask = enableCurtainMask(render);
     this.wear = wearTexture(render.gpu);
@@ -281,6 +281,17 @@ export class HomeGpuScene {
     }
     this.cameraPosition = camera.position as Vec3;
     return { camera, environment: ENVIRONMENT };
+  }
+
+  /** 게임기 액정 가운데에서 본 반사 방향 (월드, 반사띠 판 자리) */
+  private lcdReflection(): Vec3 {
+    this.nodes.root.updateWorld();
+    let display: Node | null = null;
+    this.handheld.root.traverse((node) => {
+      if (!display && node.name === 'display') display = node;
+    });
+    const world = (display ?? this.handheld.root).worldMatrix;
+    return reflectionDirection(world.transformPoint([0, 0, 0]), world.transformDirection([0, 0, 1]));
   }
 
   /**

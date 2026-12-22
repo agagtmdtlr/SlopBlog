@@ -1,3 +1,4 @@
+import { reflectionDirection } from '../look/duskEnvironment';
 import { Euler, Matrix4, Mesh, type Object3D, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { MAIN_CAMERA, type MainCamera } from '../cameraLayout';
@@ -109,8 +110,6 @@ const FIRST_DRAWS = 3;
 const FAR = 400;
 /** 편집기 자유 카메라의 가장 먼 거리: 책상에서 멀리 날아가도 장면이 잘리지 않게 늘린다 */
 const EDITOR_FAR = 600;
-/** 반사띠 방향을 구할 때 쓰는 카메라 거리 (가로로 넓은 화면에서의 거리. 화면 비율이 바뀌어도 반사 방향은 거의 같다) */
-const NOMINAL_CAMERA_DISTANCE = 4.6;
 
 /**
  * 게임기 3D 모델을 책상 위에 비스듬히 눕혀 그린다. 바닥에는 그림자만 받는 판을 깔고, 바탕은 투명해 페이지 색이 비친다.
@@ -230,8 +229,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   const display = model.root.getObjectByName('display');
   const lcdCenter = display ? display.getWorldPosition(new Vector3()) : new Vector3();
   const screenNormal = display ? new Vector3(0, 0, 1).transformDirection(display.matrixWorld) : new Vector3(0, 0, 1);
-  const toEye = new Vector3(0, -0.06, NOMINAL_CAMERA_DISTANCE).sub(lcdCenter).normalize();
-  const reflected = screenNormal.clone().multiplyScalar(2 * screenNormal.dot(toEye)).sub(toEye);
+  const reflected = new Vector3(...reflectionDirection(lcdCenter.toArray(), screenNormal.toArray()));
   const room = createDuskRoom([createReflectionStrip({ direction: reflected, ...REFLECTION_STRIP })]);
   const environment = pbrNodeModule().createNodeSceneEnvironment(renderer, room);
   disposeRoom(room);
