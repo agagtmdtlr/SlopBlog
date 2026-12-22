@@ -32,8 +32,8 @@
 
 ```bash
 npm run dev                     # 개발 서버. 인자 없이 치면 vite 기본 포트 5173 (편집기 주소는 &edit 또는 ` 키)
-npm run edit                    # 번호 메뉴로 콘텐츠를 골라 편집기를 서버(25173)와 함께 연다
-npm run launch                  # 묻지 않고 메인 페이지 편집기를 전용 창으로 열기 (launch:shortcut은 편집·PR 보기·빌드 보기 바로가기를 만든다)
+npm run edit                    # 편집기 시작 화면(씬 목록)을 서버(25173)와 함께 연다. 이름을 주면 그 콘텐츠
+npm run launch                  # 바로가기가 부르는 것. 편집기 씬 목록을 전용 창으로 열기 (launch:shortcut은 편집·PR 보기·빌드 보기 바로가기를 만든다)
 npm run view                    # 이 폴더를 배포본과 같은 빌드로 띄우기 (localhost:4173)
 npm run demo -- [PR 번호]       # 열린 PR을 빌드해 편집기 없이 보기 (4173, 번호가 없으면 가장 최근 PR)
 npm test                        # 테스트 전부
@@ -55,6 +55,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 | `src/runtime/` | 실행 틀: 프레임 고리, 놀이 상태, 원시 입력, 고정 간격, 렌더러, 조작·화면 모듈. 어떤 콘텐츠가 있는지 모른다 ([engine/architecture.md](engine/architecture.md)) |
 | `src/content/` | 콘텐츠: `home/`(메인 페이지), `meadow/`, `spheres/`(`holo/` 포함), `sponza/`, `box-stack/`, `sausage/`, `materials/`, `overgrown/`, `planet/`, `scenes/`(편집기에서 만든 씬 파일과 씬 실행기). 등록부 `index.ts` |
 | `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `heightField/`, `profiler/`, `culling/`, `cloth/`, `assets/`, `save/`, `storage/`, `resourceCache/`, `ransomText/`, `titleCard/`, `character/`, `camera/`, `physics/`, `rapier/`, `math/`, `tv/`, `linkMap/`, `contentFrame/`, `handheld/`, `gpu/`(순수 WebGPU 길, 포팅 중), `geometry/`·`texture/`(포팅의 scene 층 데이터) |
+| `src/editorMain.ts`, `editor.html` | 편집기 시작 화면(씬 목록)의 입구, 개발 전용 ([tools/editor/sceneList.md](tools/editor/sceneList.md)) |
 | `src/editor/` | 셰이더·오브젝트 편집기, 개발 전용 ([tools/editor.md](tools/editor.md)) |
 | `src/layout/` | 편집기의 추상화 보기, 개발 전용 ([tools/abstractView.md](tools/abstractView.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 ([rules.md](rules.md)의 "구조") |

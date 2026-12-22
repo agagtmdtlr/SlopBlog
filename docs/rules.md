@@ -32,7 +32,7 @@
 - 실행 틀의 상태 코드(놀이 상태, 프레임 고리, 조작 읽기, 고정 간격)와 시뮬레이션 모듈(`lib/math`, `lib/physics`, `lib/rapier`, `lib/character`, `lib/camera`, `lib/tv/tvShape.ts`)은 DOM과 three.js를 쓰지 않는다.
 - three.js는 `runtime/render/`, `runtime/app.ts`, `lib/shading/`, `graphics/`·`shaders/` 폴더(콘텐츠의 TSL 셰이더, W1), `*Graphics.ts` 파일에서만 가져온다. 콘텐츠 안에서 상태(`objects/`)·모양(`shapes/`) 코드는 GPU와 DOM에 의존하지 않는다.
 - 렌더러에 게임 상태를 두지 않는다. 프레임마다 카메라·빛(`FrameView`)만 받고, 나머지는 콘텐츠 층(`RenderLayer`)이 제 상태로 그린다.
-- 편집기(`editor/`, 개발 전용)는 `lib/`와 패널 UI `lil-gui`만 가져오고(three.js는 가져오지 않는다), `main.ts`만 편집기를 가져온다. 편집기의 추상화 보기(`layout/`, 개발 전용)는 `lib/`와 콘텐츠의 등록부 파일(`…/objects.ts`)만 가져오고 `main.ts`만 이것을 가져온다 (결정 L7, [tools/abstractView.md](tools/abstractView.md)).
+- 편집기(`editor/`, 개발 전용)는 `lib/`와 패널 UI `lil-gui`만 가져오고(three.js는 가져오지 않는다), `main.ts`와 씬 목록 입구 `editorMain.ts`만 편집기를 가져온다. 편집기의 추상화 보기(`layout/`, 개발 전용)는 `lib/`와 콘텐츠의 등록부 파일(`…/objects.ts`)만 가져오고 `main.ts`만 이것을 가져온다 (결정 L7, [tools/abstractView.md](tools/abstractView.md)).
 - 콘텐츠의 보이는 모습을 정하는 값(셰이더 값과 그것을 만드는 색·크기·개수·시야. 게임 규칙 수치는 빼고)은 튜닝(`lib/tuning/`)에 둔다. 종류·범위는 콘텐츠의 `tuning.ts`에 셰이더 페이지별로, 값은 콘텐츠 폴더의 `tuning.json`에 둔다 (2026-12-04 사용자 결정, [tools/editor.md](tools/editor.md)).
 - 정적인 오브젝트의 기준 자리·회전·크기는 배치 파일(`layout.json`, `lib/sceneObjects/`)에, 재질 슬롯은 튜닝에 두고 편집기 오브젝트 모드에서 바꾼다. 시뮬레이션이 정하는 자리와 게임 규칙 배치는 넣지 않는다 (결정 C2·C3·C8, [lib/sceneObjects.md](lib/sceneObjects.md)).
 

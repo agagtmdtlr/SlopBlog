@@ -30,6 +30,7 @@ describe('씬 메뉴', () => {
       { id: 'meadow', title: '초원' },
       { id: 'materials', title: 'materials', unlisted: true },
     ]);
+    expect(sceneChoices(['tiny-garden'], [], { 'tiny-garden': '작은 정원' })[1]).toEqual({ id: 'tiny-garden', title: '작은 정원', unlisted: true });
   });
 
   it('고른 씬의 편집기 주소를 만든다', () => {

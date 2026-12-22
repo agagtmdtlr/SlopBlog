@@ -1,6 +1,6 @@
 // 편집 환경 한 줄 실행기: npm run edit -- [콘텐츠] [--mode objects|sculpt] [--topic <주제>] [--tab] [--no-open]
 // (docs/tools/editor.md "실행하기", docs/dev/environments.md)
-// 콘텐츠를 주지 않고 터미널에서 돌리면 번호 메뉴(`menu.mjs`)로 콘텐츠를 고른다.
+// 콘텐츠를 주지 않으면 편집기 시작 화면(씬 목록, `editor.html`)을 연다 (docs/tools/editor/sceneList.md).
 // 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 콘텐츠 편집기 주소(`?content=<id>&edit`)를 전용 창으로 연다 (`appWindow.mjs`, `--tab`이면 평소 브라우저의 탭으로).
 // 셰이더·재질과 자리·카메라를 그 편집기 하나에서 고친다 (2026-12-15 배치 앱을 합침, docs/tools/abstractView.md).
 //   - 원래 폴더에서(기본): 원래 폴더 서버(포트 25173). 값 파일을 저장하고 편집기의 "main에 반영"으로 바로 반영한다 (M22).
@@ -17,7 +17,6 @@ import { findPr, runGh } from '../git/pr.mjs';
 import { TaskError, context, mainServerPort, portInUse, startTask } from '../git/task.mjs';
 import { BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, claimPreview, releasePreview, touchPreview, worktreesHome } from '../git/state.mjs';
 import { openAppWindow } from './appWindow.mjs';
-import { askChoice, contentChoices } from './menu.mjs';
 import { ensureModules } from './modules.mjs';
 import { catchUpView, followBranch, resumeSync } from './resume.mjs';
 import { SlotError, slotCommand } from './slot.mjs';
@@ -26,6 +25,8 @@ import { SlotError, slotCommand } from './slot.mjs';
 export const MAIN_PORT = 25173;
 /** 메인 페이지(게임기 보기)를 고르는 이름 */
 export const HOME_ID = 'home';
+/** 편집기 시작 화면(씬 목록) */
+export const SCENE_LIST_PAGE = 'editor.html';
 
 export class EditError extends Error {}
 const fail = (message) => {
@@ -35,7 +36,7 @@ const fail = (message) => {
 /** 편집기를 열 때 고를 수 있는 탭 (`&mode=`, src/editor/state.ts) */
 export const EDIT_MODES = ['objects', 'sculpt'];
 
-/** 명령 인자: { id, topic, open, mode, tab }. 콘텐츠를 안 주면 id는 null (메뉴로 고르거나 메인 페이지). `mode`는 처음 열 편집기 탭, `tab`이면 전용 창 대신 평소 브라우저 */
+/** 명령 인자: { id, topic, open, mode, tab }. 콘텐츠를 안 주면 id는 null (씬 목록). `mode`는 처음 열 편집기 탭, `tab`이면 전용 창 대신 평소 브라우저 */
 export function parseArgs(argv) {
   const options = { id: null, topic: null, open: true, mode: null, tab: false };
   for (let i = 0; i < argv.length; i++) {
@@ -73,6 +74,9 @@ export function registeredContents(source) {
   const block = /(?:BUILT_IN_LOADERS|CONTENT_LOADERS)[^{]*\{([\s\S]*?)\n\};/.exec(source)?.[1] ?? '';
   return [...block.matchAll(/^\s*'?([a-z0-9-]+)'?\s*:\s*\(\)\s*=>/gm)].map((match) => match[1]);
 }
+
+/** 이름 없이 열 때의 주소. `mode`를 줬으면 메인 페이지의 그 탭, `root`에 씬 목록이 없으면(그 전에 갈라진 브랜치) 메인 페이지 편집기 */
+export const startPage = (root, mode = null) => (mode || !existsSync(join(root, SCENE_LIST_PAGE)) ? editQuery([], HOME_ID, { mode }) : SCENE_LIST_PAGE);
 
 export const editUrl = (port, query) => `http://localhost:${port}/${query}`;
 
@@ -196,20 +200,8 @@ async function plan(options, log) {
   };
 }
 
-/** 콘텐츠를 안 줬으면 번호 메뉴로 고른다. 터미널이 아니면 묻지 않고 메인 페이지 */
-async function chooseMissing(options, interactive) {
-  if (options.id !== null) return;
-  if (!interactive) {
-    options.id = HOME_ID;
-    return;
-  }
-  const items = contentChoices(context(process.cwd()).top).map((item) => ({ ...item, label: `${item.label}  (${item.id})` }));
-  const picked = await askChoice('무엇을 열까요?', items);
-  options.id = picked.id;
-}
-
 /** 편집기를 연다 */
-export async function editTask({ argv = [], log = console.log, interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY) } = {}) {
+export async function editTask({ argv = [], log = console.log } = {}) {
   const options = parseArgs(argv);
   // 원래 폴더가 PR 브랜치에 있으면 그 PR을 PR 보기 전용 폴더에서 편집기로 연다: main을 합치지 않고 원래 폴더도 건드리지 않는다
   const prNumber = prToDemo(context(process.cwd()), options);
@@ -219,9 +211,11 @@ export async function editTask({ argv = [], log = console.log, interactive = Boo
     await demo({ argv: [String(prNumber), '--edit', ...(options.tab ? ['--tab'] : []), ...(options.open ? [] : ['--no-open'])], log });
     return;
   }
-  await chooseMissing(options, interactive);
   const server = await plan(options, log);
-  const url = editUrl(server.port, editQuery(readContents(server.root), options.id, { registered: readRegistered(server.root), mode: options.mode }));
+  const url = editUrl(
+    server.port,
+    options.id === null ? startPage(server.root, options.mode) : editQuery(readContents(server.root), options.id, { registered: readRegistered(server.root), mode: options.mode }),
+  );
   const open = () => {
     log(`편집기 → ${url}`);
     if (options.open) openEditor(url, { tab: options.tab, log });

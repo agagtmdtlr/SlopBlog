@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
  *   메인 페이지(`content/home/`, 진입 콘텐츠 `home`)도 콘텐츠 하나다: 다른 콘텐츠는 id로만 가리킨다. 등록부(`content/index.ts`)만 모두를 가져온다.
  * - 여러 곳이 함께 쓰는 기능과 모듈(`lib/`)은 실행 틀, 콘텐츠, 메인 페이지를 가져오지 않는다. 실행 틀에서는 실행 틀과의 약속 타입
  *   (`runtime/frame.ts`, `runtime/content.ts`)만 `import type`으로 가져올 수 있다. 누구나 `lib/`을 가져올 수 있다.
- * - 셰이더 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고, `main.ts` 말고는 아무도 편집기를 가져오지 않는다.
+ * - 셰이더 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고, `main.ts`와 씬 목록 입구 `editorMain.ts` 말고는 아무도 편집기를 가져오지 않는다.
  *   패널 UI `lil-gui`(npm 패키지, 결정 N9)는 편집기만 가져오고, 편집기는 three.js를 가져오지 않는다 (WebGPU 포팅 단계 7).
  * - 순수 WebGPU 길(포팅 계획 docs/plans/webgpuPort.md): `navigator.gpu`는 gpu 층(`lib/gpu/`)만 만지고, gpu 층은 three.js를 가져오지 않는다.
  *   scene 데이터(`lib/math`·`lib/geometry`·`lib/texture`·`lib/scene`)와 gpu 층은 서로 가져오지 않고, render 층(`lib/render`)만 둘을 잇는다.
@@ -161,7 +161,7 @@ describe('계층 규칙', () => {
     for (const [file, source] of files.filter(([f]) => !f.startsWith('./content/home/') && f !== './content/index.ts')) {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
         // 추상화 보기는 콘텐츠 등록부 파일(objects.ts)을 가져온다 (아래 규칙)
-        if (file.startsWith('./layout/') || file === './main.ts') continue;
+        if (file.startsWith('./layout/') || file === './main.ts' || file === './editorMain.ts') continue;
         expect(resolve(file, spec), `${file} → ${spec}`).not.toMatch(/^\.\/content\/home(\/|$)/);
       }
     }
@@ -187,13 +187,13 @@ describe('계층 규칙', () => {
     }
   });
 
-  it('편집기는 lib/만 가져오고, main.ts만 편집기를 가져온다', () => {
+  it('편집기는 lib/만 가져오고, main.ts와 씬 목록 입구 editorMain.ts만 편집기를 가져온다', () => {
     for (const [file, source] of files) {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
         const target = resolve(file, spec);
         if (file.startsWith('./editor/')) {
           expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/(runtime|content|layout)(\/|$)/);
-        } else if (file !== './main.ts') {
+        } else if (file !== './main.ts' && file !== './editorMain.ts') {
           expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/editor(\/|$)/);
         }
       }
