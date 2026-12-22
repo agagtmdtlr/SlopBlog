@@ -24,6 +24,11 @@
   width: calc(100% - var(--te-width) - var(--te-left)) !important;
 }
 
+/* 고르기·지형 도구로 씬 화면을 누르는 동안은 시작·멈춤 카드가 가리지 않게 숨긴다. 조작 도구에서 다시 나온다 */
+.is-editing:has(.te-overlay) #screen {
+  display: none;
+}
+
 /* 프레임 표시·디버그 패널(lib/profiler)은 하이라키 창 옆으로 옮긴다 */
 .is-editing .frame-counter {
   left: calc(env(safe-area-inset-left) + var(--te-left));

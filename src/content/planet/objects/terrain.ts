@@ -1,7 +1,7 @@
 import { SphereHeightField, unpackTerrain } from '../../../lib/heightField';
 import saved from '../terrain.json';
 
-/** 행성 땅 높이 파일 (편집기 지형 도구이 저장한다, docs/content/planet.md). 저장소 기준 경로 */
+/** 행성 땅 높이 파일 (편집기 지형 도구가 저장한다, docs/content/planet.md). 저장소 기준 경로 */
 export const TERRAIN_FILE = 'src/content/planet/terrain.json';
 
 /** 바탕 반지름 (월드 단위). 높이·해수면·붓 반지름이 이 단위로 적힌다 */

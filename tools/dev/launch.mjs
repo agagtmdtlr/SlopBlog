@@ -4,7 +4,7 @@
 // `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠의 편집기를 바로 연다.
 // 바로가기 창에서 돌기 때문에, 멈출 일이 생기면 까닭을 보인 채 Enter를 기다려 창이 바로 닫히지 않게 한다.
 // `--shortcut`: 바탕화면과 시작 메뉴에 바로가기 넷(편집, 지형 편집, PR 보기 `demo.mjs`, 빌드 보기 `buildView.mjs`)을 만든다 (Windows만, 원래 폴더의 파일을 node로 부른다).
-// 지형 편집 바로가기는 작은 행성의 지형 도구을 바로 연다 (2026-12-21 사용자 요청 "원클릭으로 하나 만들어줘").
+// 지형 편집 바로가기는 작은 행성의 지형 도구를 바로 연다 (2026-12-21 사용자 요청 "원클릭으로 하나 만들어줘").
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -17,7 +17,7 @@ import { SlotError } from './slot.mjs';
 
 /** 바로가기 이름 (파일 이름은 `<이름>.lnk`) */
 export const SHORTCUT_NAME = 'GameBlog 편집';
-/** 작은 행성의 지형 도구을 바로 여는 바로가기 이름 */
+/** 작은 행성의 지형 도구를 바로 여는 바로가기 이름 */
 export const SCULPT_SHORTCUT_NAME = 'GameBlog 지형 편집';
 /** 지형 편집 바로가기가 넘기는 인자 (`npm run sculpt`도 같다) */
 export const SCULPT_ARGS = ['planet', '--mode', 'sculpt'];

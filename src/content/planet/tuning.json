@@ -115,6 +115,16 @@
     "leaf": [0.262, 0.539, 0.195],
     "tint": 0.18
   },
+  "village": {
+    "enabled": true,
+    "shore": 0.003,
+    "flatness": 0.88,
+    "spacing": 0.036,
+    "clear": 0.026,
+    "sizeMin": 0.8,
+    "sizeMax": 1.1,
+    "popSeconds": 0.45
+  },
   "clouds": {
     "enabled": true,
     "seed": 1,
