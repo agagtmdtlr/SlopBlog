@@ -1,4 +1,7 @@
+import type { MainCamera } from '../../cameraLayout';
+import { CAMERA_LOOK, dragLook, horizontalFov } from '../../cameraLook';
 import { createHoverHint, type HintTarget, type HoverHint } from '../../hoverHint';
+import { TUNED } from '../../tuning';
 import { MOUSE_DRAG_THRESHOLD, startWindowDrag, SWIPE_THRESHOLD, WINDOW_DRAG_START, windowDragTarget, type WindowDrag } from '../../touchGestures';
 import type { HandheldViewOptions } from '../../view';
 import type { HomeGpuScene } from './homeGpuScene';
@@ -17,6 +20,7 @@ export interface HomeInput {
 /**
  * gpu 길 장면 누르기·끌기 (docs/plans/webgpuPort/homePort.md H7b).
  * 버튼은 누르는 순간 움직이고 동작하며, 화면은 뗄 때 밀었는지 눌렀는지 가린다. 마우스·의자·창은 끌고, 옆 모니터 화면은 포인터와 머그를 움직인다.
+ * 누를 물건이 아닌 빈 곳을 끌면 카메라가 제자리에서 고개를 돌린다 (둘러보기, `../../cameraLook.ts`).
  * 고르기와 물건 움직임은 `homeTouch.ts`, 문턱 값은 `../../touchGestures.ts`에 있다.
  */
 export function connectHomeInput(
@@ -56,6 +60,8 @@ export function connectHomeInput(
   let down: { id: number; target: HomeTarget; x: number; y: number; drag: WindowDrag | null } | null = null;
   let mouseDrag: { clientX: number; clientY: number; moving: boolean } | null = null;
   let chairDrag: { start: number; pixelsPerRadian: number } | null = null;
+  /** 빈 곳을 끌어 카메라를 둘러보는 중 (누를 때의 목표 각, 라디안당 픽셀, 문턱을 넘었는지) */
+  let lookDrag: { id: number; x: number; y: number; start: { yaw: number; pitch: number }; pixelsPerRadian: number; moving: boolean } | null = null;
   /** 옆 모니터 화면의 머그를 바로 집어 끄는 중 */
   let screenGrab: { event: PointerEvent | null; frame: number } | null = null;
   const lofi = scene.lofi;
@@ -100,10 +106,42 @@ export function connectHomeInput(
     down = null;
   };
 
+  /** 빈 곳을 눌렀다: 끌면 둘러본다. 편집기 자유 카메라로 보는 동안에는 하지 않는다 */
+  const startLook = (event: PointerEvent) => {
+    if (paused || scene.editorPose) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const fovY = ((TUNED.camera as unknown as MainCamera).fovY * Math.PI) / 180;
+    const look = scene.camera.look;
+    lookDrag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      start: { yaw: look.yaw.goal, pitch: look.pitch.goal },
+      pixelsPerRadian: rect.width / horizontalFov(fovY, rect.width / rect.height),
+      moving: false,
+    };
+    event.preventDefault();
+    try {
+      canvas.setPointerCapture(event.pointerId);
+    } catch {
+      // 붙잡지 못해도 캔버스 안에서는 끌린다.
+    }
+  };
+  const endLook = (event: PointerEvent): boolean => {
+    if (!lookDrag || event.pointerId !== lookDrag.id) return false;
+    lookDrag = null;
+    setCursor('');
+    return true;
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return;
     const hit = pickAt(event);
-    if (!hit) return;
+    if (!hit) {
+      startLook(event);
+      return;
+    }
     const { target } = hit;
     event.preventDefault();
     // 터치는 올려 둘 포인터가 없으니 누른 곳의 안내를 잠깐 보인다. 화면을 누르면 밀 수도 있으니 마우스는 숨긴다.
@@ -173,6 +211,7 @@ export function connectHomeInput(
   };
 
   const onPointerUp = (event: PointerEvent) => {
+    if (endLook(event)) return;
     if (!down || event.pointerId !== down.id) return;
     const { target, x, y } = down;
     const grabbed = screenGrab !== null;
@@ -206,12 +245,25 @@ export function connectHomeInput(
     // 실제 포인터를 옆 모니터 화면에 올리면 화면 속 포인터가 따라오고 책상 마우스도 맞는 자리로 옮긴다
     if (hit && isSideScreen(target) && hit.screenUv) touch.pointLofi(hit.screenUv);
     const dragOnly = target?.kind === 'monitor' && !target.side && target.control === 'screen';
-    setCursor(!target ? '' : dragOnly || target.kind === 'chair' || target.kind === 'window' || (target.kind === 'mouse' && !target.button) ? 'grab' : 'pointer');
+    // 빈 곳은 끌어 둘러본다
+    setCursor(!target ? (paused || scene.editorPose ? '' : 'grab') : dragOnly || target.kind === 'chair' || target.kind === 'window' || (target.kind === 'mouse' && !target.button) ? 'grab' : 'pointer');
     const at = inFrame(event);
     hint.hover(hintTarget(target), at.x, at.y);
   };
 
   const onPointerMove = (event: PointerEvent) => {
+    if (lookDrag && event.pointerId === lookDrag.id) {
+      const dx = event.clientX - lookDrag.x;
+      const dy = event.clientY - lookDrag.y;
+      if (!lookDrag.moving) {
+        if (dx * dx + dy * dy < CAMERA_LOOK.dragStart * CAMERA_LOOK.dragStart) return;
+        lookDrag.moving = true;
+        hint.hide();
+        setCursor('grabbing');
+      }
+      scene.camera.lookAt(dragLook(lookDrag.start, dx, dy, lookDrag.pixelsPerRadian));
+      return;
+    }
     if (down && mouseDrag && event.pointerId === down.id && down.target.kind === 'mouse') {
       mouseDrag.clientX = event.clientX;
       mouseDrag.clientY = event.clientY;
@@ -256,16 +308,19 @@ export function connectHomeInput(
     hoverEvent = null;
     hint.hide();
   };
-  // 터치로 마우스·의자·창을 끄는 동안 브라우저가 그 손짓을 화면 밀기·확대로 가져가 끌기가 끊기지 않게 막는다
+  // 터치로 마우스·의자·창을 끌거나 둘러보는 동안 브라우저가 그 손짓을 화면 밀기·확대로 가져가 끌기가 끊기지 않게 막는다
   const onTouchStart = (event: TouchEvent) => {
     if (mouseDrag && event.cancelable) event.preventDefault();
   };
   const onTouchMove = (event: TouchEvent) => {
-    if ((mouseDrag || chairDrag || down?.drag || screenGrab) && event.cancelable) event.preventDefault();
+    if ((mouseDrag || chairDrag || down?.drag || screenGrab || lookDrag) && event.cancelable) event.preventDefault();
   };
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointerup', onPointerUp);
-  canvas.addEventListener('pointercancel', release);
+  const onPointerCancel = (event: PointerEvent) => {
+    if (!endLook(event)) release();
+  };
+  canvas.addEventListener('pointercancel', onPointerCancel);
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerleave', onPointerLeave);
   canvas.addEventListener('touchstart', onTouchStart, { passive: false });
@@ -296,7 +351,7 @@ export function connectHomeInput(
       if (screenGrab?.frame) cancelAnimationFrame(screenGrab.frame);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointerup', onPointerUp);
-      canvas.removeEventListener('pointercancel', release);
+      canvas.removeEventListener('pointercancel', onPointerCancel);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('touchstart', onTouchStart);
