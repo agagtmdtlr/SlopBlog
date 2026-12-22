@@ -1,4 +1,3 @@
-import type { Engine } from './engine';
 import type { FrameView } from './frame';
 import type { Input } from './input';
 import type { Owned } from './owned';
@@ -23,14 +22,11 @@ export interface Clock {
 export interface RuntimeContext {
   /** 그리는 캔버스. 포인터 잠금, 터치를 받는 곳이다 */
   readonly canvas: HTMLCanvasElement;
-  /** 배경·셰이더 층·후처리를 등록한다. 등록한 것은 콘텐츠를 바꿀 때 실행 틀이 지운다 */
-  readonly graphics: Graphics;
   /**
-   * 이번에 그리는 길 (`ContentDefinition.engines`와 주소 `?engine=`으로 실행 틀이 고른다, docs/plans/webgpuPort.md N6).
-   * `gpu`면 three 층·후처리 등록은 쓰지 않고, render 층 창구 `graphics.renderContext`에 장면을 더한 뒤 `render`에서 카메라·빛을 돌려준다
-   * (단계 3, docs/lib/render.md). 직접 그리려면 `graphics.gpu`와 `draw`를 쓰지만, 그때는 장치를 잃으면 이어 그리지 못한다.
+   * 그래픽 창구 (docs/lib/render.md): render 층 창구 `renderContext`에 장면을 더하고 `render`에서 카메라·빛을 돌려준다. 후처리는 `setScreenPasses`.
+   * 등록한 것은 콘텐츠를 바꿀 때 실행 틀이 지운다.
    */
-  readonly engine: Engine;
+  readonly graphics: Graphics;
   /** 원시 입력 (키·포인터·터치). 조작 모듈이 읽는다 */
   readonly input: Input;
   readonly clock: Clock;
@@ -56,16 +52,8 @@ export interface ContentInstance {
    * 카메라 따라가기, 소리처럼 프레임 단위로 바뀌는 것을 여기서 한다.
    */
   update(seconds: number, alpha: number): void;
-  /**
-   * 4. 이번 프레임을 그릴 카메라와 빛. 실행 틀이 등록된 층(`RenderLayer.update`)에 넘기고 그린다.
-   * 없으면 실행 틀은 층을 그리지 않고 `draw`를 부른다.
-   */
-  render?(alpha: number): FrameView;
-  /**
-   * 4. `render`가 없는 콘텐츠: 프레임마다 부른다 (멈춘 동안에도). 콘텐츠가 제 장면을 `graphics.webgpu`로 직접 그린다 (메인 페이지).
-   * 움직인 것이 없으면 그리지 않아도 된다: 캔버스에는 마지막 그림이 남는다 (docs/engine/architecture.md "실행 틀", 결정 R3).
-   */
-  draw?(): void;
+  /** 4. 이번 프레임을 그릴 카메라와 빛. 실행 틀이 render 층 창구(`graphics.renderContext`)로 장면을 그린다 */
+  render(alpha: number): FrameView;
   /**
    * 콘텐츠를 떠날 때 부른다. `ctx.own`에 맡기지 않은 것만 여기서 끊는다 (맡긴 것은 이 다음에 실행 틀이 끊는다).
    * `graphics`에 등록한 것은 실행 틀이 지운다.
@@ -79,17 +67,9 @@ export interface ContentInstance {
 export interface ContentDefinition {
   /** 콘텐츠 이름. 주소의 `?content=` 값이고, 등록부(`content/index.ts`)에서 겹치지 않는다 (테스트) */
   readonly id: string;
-  /** 바라는 렌더러 (없으면 기본값). 실행 틀이 처음 콘텐츠를 열 때 렌더러를 만들며 읽는다 */
+  /** 바라는 그래픽 (없으면 기본값). 실행 틀이 처음 콘텐츠를 열 때 장치를 얻으며 읽는다 */
   readonly graphics?: GraphicsOptions;
-  /**
-   * 그릴 수 있는 길 (WebGPU 포팅 공존 기간, docs/plans/webgpuPort.md N6). 첫 값이 기본이고 주소 `?engine=`으로 다른 길을 고른다.
-   * 없으면 `['three']`. 실행 틀은 처음 연 콘텐츠의 것으로 렌더러를 만든다.
-   */
-  readonly engines?: readonly Engine[];
-  /**
-   * `create` 전에 한 번 부른다. 고른 길의 그림 코드만 내려받을 때 쓴다 (다른 길의 코드는 받지 않는다).
-   * 실행 틀이 기다린 뒤 `create`를 부른다.
-   */
-  preload?(engine: Engine): Promise<void>;
+  /** `create` 전에 한 번 부른다. 그림 코드를 따로 내려받을 때 쓴다. 실행 틀이 기다린 뒤 `create`를 부른다 */
+  preload?(): Promise<void>;
   create(ctx: RuntimeContext): ContentInstance;
 }

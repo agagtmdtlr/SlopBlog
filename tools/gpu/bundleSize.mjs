@@ -1,4 +1,4 @@
-// WebGPU 포팅의 번들 크기 표 (docs/plans/webgpuPort.md "확인"): 한 콘텐츠를 두 길(three·gpu)로 열 때 받는 JS·CSS·WASM 크기.
+// WebGPU 포팅의 번들 크기 표 (docs/plans/webgpuPort.md "확인"): 한 콘텐츠를 열 때 받는 JS·CSS·WASM 크기 (포팅 8에 three 길을 지워 gpu 길만 남았다).
 // 빌드의 manifest에서 길마다 실제로 부르는 모듈(뿌리)의 정적 가져오기를 모두 따라가 더한다. 크기는 원본과 gzip(9단계, Pages 전송과 비슷).
 //   npx vite build --manifest --outDir <폴더> --emptyOutDir
 //   node tools/gpu/bundleSize.mjs <폴더> [--json]
@@ -8,10 +8,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-/** 두 길이 같이 받는 뿌리 (진입 + 실행 틀 + 등록부 + 배포의 룩 패널) */
+/** 모든 콘텐츠가 같이 받는 뿌리 (진입 + 실행 틀 + 등록부 + 배포의 룩 패널) */
 const COMMON = ['index.html', 'src/content/index.ts', 'src/runtime/app.ts', 'src/lib/lookPanel/index.ts'];
 
-/** 콘텐츠별 길의 뿌리. 단계마다 옮긴 콘텐츠를 더하고, three 길을 지운 콘텐츠는 gpu 길만 둔다 (단계 8) */
+/** 콘텐츠별 길의 뿌리 (gpu 길만, 단계 8에 three 길을 지웠다) */
 export const PATHS = {
   home: {
     gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/home/index.ts', 'src/content/home/handheld/graphics/gpu/homeGpuView.ts'],
@@ -110,7 +110,7 @@ export function closure(manifest, roots) {
   return [...files].sort();
 }
 
-/** 파일 목록의 크기 (바이트): JS·CSS와 WASM(물리 엔진, 두 길이 같다)을 나눠 원본·gzip */
+/** 파일 목록의 크기 (바이트): JS·CSS와 WASM(물리 엔진)을 나눠 원본·gzip */
 export function measure(dir, files) {
   const size = { raw: 0, gzip: 0, wasmRaw: 0, wasmGzip: 0, files: files.length };
   for (const file of files) {

@@ -3,16 +3,16 @@
 scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리는 층과, 콘텐츠에 여는 창구 `RenderContext`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3에 단계 4(조각 조립·빛 묶음·그림자)와 단계 5(후처리 체인, 나눈 문서 [render/post.md](render/post.md))와 단계 6(그리는 순서 값·뒷배경 읽기·환경 큐브 맵, 나눈 문서 [render/sceneReads.md](render/sceneReads.md))을 더한 판이다. 공용 WGSL 조각과 재질 타입은 [shading/wgsl.md](shading/wgsl.md).
 
 - **기준:** main `5070a0b` + 단계 5 (2026-12-21)
-- **규칙:** [rules.md](../rules.md)의 "구조", "three.js"(포팅 공존 기간의 예외)
+- **규칙:** [rules.md](../rules.md)의 "구조", "WebGPU"
 
 ## 한눈에
 
-- 콘텐츠는 GPU를 만지지 않는다. 공용 조각·재질 타입을 넣고(`installShading(renderContext)`, 자기 것은 `shaders.register`·`materials.register`), scene 데이터(`Scene`·`Mesh`·`InstanceSet`·`Material`)를 만들어 `addScene`으로 더한 뒤, `render(alpha)`에서 값을 쓰고 카메라·빛(`FrameView`)을 돌려준다. 실행 틀이 `renderContext.render(view)`로 그린다 (three 길의 `addLayer` + `render`와 같은 꼴).
+- 콘텐츠는 GPU를 만지지 않는다. 공용 조각·재질 타입을 넣고(`installShading(renderContext)`, 자기 것은 `shaders.register`·`materials.register`), scene 데이터(`Scene`·`Mesh`·`InstanceSet`·`Material`)를 만들어 `addScene`으로 더한 뒤, `render(alpha)`에서 값을 쓰고 카메라·빛(`FrameView`)을 돌려준다. 실행 틀이 `renderContext.render(view)`로 그린다 (옛 three 길의 `addLayer` + `render` 자리, 단계 8e에 지웠다).
 - 확장은 등록으로 한다: 새 재질 = `MaterialType` 하나, 새 패스 = `RenderPass` 하나, 여러 콘텐츠가 켜는 기능 = `RenderFeature` 하나. 코어(`SceneRenderer`)는 고치지 않는다.
 - 데이터와 GPU 자원이 나뉘어 있다: scene 객체는 `version`만 올리고, render 층이 그 수를 보고 GPU 짝을 만들거나 다시 올린다. 그래서 장치를 잃었다 다시 얻어도 장면은 그대로 이어 그린다 ("장치 손실").
 - 빛은 프레임 묶음 하나(`frame`)로 모든 재질이 같이 읽는다: 해·하늘·땅·판 광원·톤 매핑 ("빛 묶음"). 해 그림자는 기능 하나(`ShadowFeature`)가 깊이 그림을 그려 패스 묶음(그룹 1)으로 넘긴다 ("그림자").
 - 후처리는 기능 하나(`ScreenPassChain`, `setScreenPasses`로 켠다)가 메인 패스를 선형 Half-float 타깃에 그리게 하고 모듈을 그래프에 잇는다 ([render/post.md](render/post.md) "후처리").
-- 지금 이 층으로 그리는 콘텐츠: box-stack (`?content=box-stack&engine=gpu`, 공용 툰. `&shading=pbr`이면 공용 PBR과 그림자).
+- 모든 콘텐츠가 이 층으로 그린다 (단계 6에 옮기고 단계 8에 three 길을 지웠다). 가장 작은 본보기는 box-stack (`?content=box-stack`, 공용 툰. `&shading=pbr`이면 공용 PBR과 그림자).
 
 ## 층과 객체
 
@@ -69,7 +69,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 - `frame`(그룹 0: 투영·뷰, 카메라 자리, 시간, 빛 묶음, 배경 색, 안개, 해상도, 톤 매핑), `passData`·`shadowMap`·`shadowSampler`(그룹 1), `object`(그룹 3: `world`·`normalMatrix`·`flags`), `material`(그룹 2 자리 0)과 텍스처 자리.
 - 변형 `const` (타입의 `defines` 모두, 그리고 `INSTANCED`·`INSTANCE_COLOR`(인스턴스 색이 있다)·`DEPTH_PASS`(깊이만 그리는 보기)).
 - 해 그림자 읽기 `sunShadow(world, normal)`·`receivedShadow(world, normal)` (노드의 `receiveShadow`가 거짓이면 1), 하늘 가림 `skyVisibility(world, normal)`.
-- 꼭짓점에 `skinIndex`·`skinWeight`가 있으면(뼈로 움직이는 메시) 그룹 3 자리 1의 뼈 행렬과 `skinMatrix(v)`를 넣고 `modelMatrix(v)`가 스킨 행렬, `normalMatrix(v)`가 three와 같은 스킨 법선 행렬이 된다 ([scene.md](scene.md) "뼈와 셰이프 키").
+- 꼭짓점에 `skinIndex`·`skinWeight`가 있으면(뼈로 움직이는 메시) 그룹 3 자리 1의 뼈 행렬과 `skinMatrix(v)`를 넣고 `modelMatrix(v)`가 스킨 행렬, `normalMatrix(v)`가 스킨 법선 행렬(three.js와 같은 식)이 된다 ([scene.md](scene.md) "뼈와 셰이프 키").
 - 꼭짓점 레이아웃에서 만든 `struct VertexIn` (자리는 gpu 층 의미 표, 인스턴스 행렬은 `instanceMatrix0`~`3`, `instanceIndex`).
 - 읽기 함수: `modelMatrix(v)`(객체 × 인스턴스 행렬), `instanceTransform(v)`(인스턴스 행렬만, 아니면 단위), `normalMatrix(v)`, `instanceColor(v)`(없으면 1), `instanceData(v)`·`instanceData1(v)`(vec4)·`instanceTag(v)`(vec2, 없으면 0), `vertexNormal`·`vertexUv`·`vertexUv1`·`vertexTangent`·`vertexColor` (없으면 기본값). 그래서 템플릿 하나가 인스턴싱 여부와 지오메트리 속성에 상관없이 컴파일된다.
 
@@ -125,7 +125,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 모든 재질이 같은 프레임 묶음(`frame`)으로 빛을 읽는다. 재질마다 빛을 넣지 않는다.
 
 - `RenderContext.lights`(scene 층 `SceneLights`, [scene.md](scene.md) "빛 묶음")가 있으면 그 해·하늘·땅·위쪽·판 광원(최대 3)·방 빛 세기를, 없으면 `FrameView.environment`의 해·하늘·땅을 쓴다.
-- `RenderContext.tone`: 톤 매핑 `{ kind: 0 ACES | 1 AgX | 2 없음, exposure, saturation, contrast }` (three 길 `PBR_TONE`·`PBR_TONE_CONTRAST`). 공용 PBR의 `toneMap`이 읽는다.
+- `RenderContext.tone`: 톤 매핑 `{ kind: 0 ACES | 1 AgX | 2 없음, exposure, saturation, contrast }` (옛 three 길 `PBR_TONE`·`PBR_TONE_CONTRAST`). 공용 PBR의 `toneMap`이 읽는다.
 - 판 광원은 uniform 배열(`array<vec4f, 3>`, gpu 층 `UniformField.count`)이다.
 
 ## 그림자
@@ -140,7 +140,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 - 깊이 그림은 기능이 지키는 텍스처라 장치를 잃으면 `detach` → `attach`로 새로 만든다.
 - 둘레 값: `distance`를 주면 그 거리에 카메라를 두고 앞뒤를 둘레 반지름만큼 자른다 (작은 행성). `softness`는 3×3 비교 간격(칸 수)이다. `range: [near, far]`는 앞뒤 자르는 거리를, `fromOrigin`은 원점에서 해 쪽으로 물러난 카메라 자리를 따로 준다 (이끼 낀 게임기).
 - 그림자 캐시 (`redraw: 'changed'`, 단계 6 작은 행성): 빛 행렬이 그대로이고 `invalidate()`가 없으면 깊이 그림을 다시 그리지 않고 지난 그림을 읽는다. 드리우는 것이 움직이거나 바뀌면 쓰는 곳이 `invalidate()`를 부른다. 파이프라인이 덜 준비돼 빠진 그리기가 있으면(`DrawView.pending`) 다음 프레임에 다시 그리고, 그 수를 `pending()`으로 `RenderStats.pending`에 더한다 (첫 프레임 판정·확인 도구가 다 그린 그림을 기다린다).
-- 기능의 `cull` 옵션은 깊이 보기의 면 고르기다 (Sponza는 `none`, three 길의 `DoubleSide` 깊이 재질).
+- 기능의 `cull` 옵션은 깊이 보기의 면 고르기다 (Sponza는 `none`).
 - 하늘 가림(방향 여럿의 깊이 그림으로 둘레 빛 줄이기)은 [render/sceneReads.md](render/sceneReads.md) "하늘 가림", 판 광원 그림자(판마다 원근 깊이 그림)는 같은 문서 "판 광원 그림자".
 - 아직 없는 것: 화면 빛(판 광원) 그림자, 그림자 둘레를 칸에 맞춰 떨림 줄이기. 메인 페이지를 옮길 때(단계 6) 더한다.
 
@@ -155,21 +155,20 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 파이프라인은 변형 키(타입·변형·꼭짓점 흐름·상태·기본형)마다 한 번 맡긴다 (`PipelineCache.ready`). 준비되기 전 그리기는 건너뛰고(그 프레임은 배경색만), 컴파일 실패는 한 번 알리고 그 변형을 더 맡기지 않는다 (같은 오류로 프레임마다 다시 컴파일하지 않게). 구간 시간은 실행 틀이 넣은 `RenderTimer`(공용 프로파일러)로 잰다. render 층은 프로파일러를 가져오지 않는다.
 
-실행 틀(`runtime/app.ts`): gpu 길이고 콘텐츠에 `render`가 있으면 이 창구로 그린다. 기다리는 파이프라인 없이 무언가 그린 첫 프레임을 GPU가 끝내면 LOAD 줄 `ready`, 그때까지가 `gpu:pipeline`이다. 오류(`onError`)는 실패 안내를 띄우고 고리를 멈춘다.
+실행 틀(`runtime/app.ts`): 프레임마다 콘텐츠의 `render`가 돌려준 값으로 이 창구에 그린다 (그래픽 없이 연 콘텐츠는 그리지 않는다). 기다리는 파이프라인 없이 무언가 그린 첫 프레임을 GPU가 끝내면 LOAD 줄 `ready`, 그때까지가 `gpu:pipeline`이다. 오류(`onError`)는 실패 안내를 띄우고 고리를 멈춘다.
 
 ## 장치 손실
 
 장치를 잃으면(드라이버 재시작, 탭이 오래 가려짐, GPU를 너무 오래 붙잡음) 실행 틀이 `GpuGraphics.recover()`를 부른다: 옛 장치를 놓고 같은 캔버스에 새 장치를 얻어 `RenderContext.attach(새 gpu)`. 장치 쪽(`SceneRenderer`: 버퍼·바인드 그룹·파이프라인·그래프 풀)만 새로 만들고, 기능은 `detach` → `attach`. 장면·재질 타입은 GPU 핸들이 없어 다음 프레임에 다시 올라간다 (파이프라인 몇 프레임 동안 배경색만). LOAD 정보 줄 `gpu`에 "장치를 다시 얻음 (n번째)"를 적고 프로파일러를 새 장치에 다시 붙인다.
 
 - 60초 안에 세 번을 넘으면 그만두고 "그래픽 장치와 연결이 끊겼습니다" 안내를 띄운다 (새 장치를 얻지 못해도 같다).
-- 직접 그리는 콘텐츠(`draw` + `graphics.gpu`)는 옛 장치를 붙잡고 있어 옮길 수 없어 안내만 띄운다.
 
 ## 함정·한계
 
-- 단위 시험은 가짜 장치로 차례·올리기·키만 본다. 실제 컴파일과 그리기는 Dawn으로 Node에서 돌리는 `npm run test:gpu`가 본다 ([render/post.md](render/post.md) "확인", 단계 5부터). 실화면·성능은 배포 버전에서 `?engine=gpu`로 로컬에서 본다.
+- 단위 시험은 가짜 장치로 차례·올리기·키만 본다. 실제 컴파일과 그리기는 Dawn으로 Node에서 돌리는 `npm run test:gpu`가 본다 ([render/post.md](render/post.md) "확인", 단계 5부터). 실화면·성능은 배포 버전을 로컬에서 본다.
 - 조립한 WGSL은 `testing/wgslLint.ts`가 GPU 없이도 훑는다 (`npm test`): 괄호 짝, 펼치지 않은 `#import`, 겹친 이름, 예약어(`pass`·`filter`·`target`·`set` 따위)를 이름으로 씀, 모르는 함수·이름, 선언한 함수의 인자 수, `let`에 다시 넣기. 형 검사와 uniformity(미분·`textureSample`은 고른 흐름에서)는 보지 않아 `npm run test:gpu`(실제 Tint 컴파일)가 본다. 공용 재질은 변형·흐름·맛 조합마다 이 검사를 돈다 (`lib/shading/wgsl/wgsl.test.ts`).
 - 인스턴스 행렬의 법선은 고른 크기로 본다 (위 3×3을 그대로 곱하고 조각에서 정규화). 고르지 않은 크기 인스턴스는 단계 4에서 본다.
 - 지오메트리 재질 칸(`groups`)은 아직 읽지 않는다: 메시 하나 = 재질 하나 (여러 재질은 콘텐츠 이식 때).
-- 하늘 상자는 아직 없다 (단계 6). 환경 큐브 맵은 [render/sceneReads.md](render/sceneReads.md) "환경 큐브 맵".
+- 하늘 상자(옛 `setSkybox`)는 render 층에 없다. 환경 큐브 맵은 [render/sceneReads.md](render/sceneReads.md) "환경 큐브 맵".
 - 깊이 보기는 재질의 알파 자르기를 모른다 (잘라내기 통도 꽉 찬 모양으로 그림자를 드리운다). 잎처럼 구멍 난 그림자가 필요한 콘텐츠를 옮길 때 깊이 맛에 조각 단계를 더한다.
 - `prep` 구간을 디버그 패널에서 끄면 지난 그리기 목록을 그대로 그린다.

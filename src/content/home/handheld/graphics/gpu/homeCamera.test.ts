@@ -1,21 +1,18 @@
-import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import type { Vec3 } from '../../../../../lib/math';
+import { Vector3, type Vec3 } from '../../../../../lib/math';
 import { HomeCamera, shakeCamera, type HandheldCameraParams } from './homeCamera';
 
 const PARAMS: HandheldCameraParams = { amount: 1, speed: 1, roll: 1, breath: 1, drift: 1, follow: 1, overscan: 0.04 };
 
-/** three 길 `handheldView`의 `holdCamera`: rest.quaternion × Euler(pitch, yaw, roll, 'YXZ'), 자리는 보는 쪽으로 push */
-function threeShake(position: Vec3, target: Vec3, up: Vec3, pose: { yaw: number; pitch: number; roll: number; push: number }) {
-  const rest = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(new Vector3(...position), new Vector3(...target), new Vector3(...up)));
-  const turned = rest.clone().multiply(new Quaternion().setFromEuler(new Euler(pose.pitch, pose.yaw, pose.roll, 'YXZ')));
-  const forward = new Vector3(0, 0, -1).applyQuaternion(rest);
-  return {
-    position: new Vector3(...position).addScaledVector(forward, pose.push),
-    look: new Vector3(0, 0, -1).applyQuaternion(turned),
-    up: new Vector3(0, 1, 0).applyQuaternion(turned),
-  };
-}
+/**
+ * 예전 three 길 `handheldView`의 `holdCamera`(rest.quaternion × Euler(pitch, yaw, roll, 'YXZ'), 자리는 보는 쪽으로 push)가
+ * 아래 시험의 자리·바라보는 점·위쪽·자세로 낸 값 (WebGPU 포팅 8e에 three를 지우기 전 기록)
+ */
+const THREE_SHAKE = {
+  position: [0.3997724979373755, -3.097421643290256, 2.1984833195825035],
+  look: [-0.09552299736003789, 0.8511489553679759, -0.5161596775721228],
+  up: [-0.02458567984993206, 0.516355292545619, 0.8560214694775155],
+} as const;
 
 describe('gpu 길 손에 든 카메라', () => {
   it('구도 돌림이 three 길(Euler YXZ)과 같다', () => {
@@ -24,7 +21,7 @@ describe('gpu 길 손에 든 카메라', () => {
     const up: Vec3 = [0, 0.3, 0.95];
     const pose = { yaw: 0.02, pitch: -0.013, roll: 0.006, push: 0.003 };
     const ours = shakeCamera(position, target, up, pose);
-    const three = threeShake(position, target, up, pose);
+    const three = { position: new Vector3(...THREE_SHAKE.position), look: new Vector3(...THREE_SHAKE.look), up: new Vector3(...THREE_SHAKE.up) };
     const look = new Vector3(...ours.target).sub(new Vector3(...ours.position)).normalize();
     expect(new Vector3(...ours.position).distanceTo(three.position)).toBeLessThan(1e-9);
     expect(look.distanceTo(three.look)).toBeLessThan(1e-9);

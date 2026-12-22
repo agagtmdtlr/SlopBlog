@@ -3,7 +3,7 @@
 수십만 개의 구와 도형 사이를 날아다니는 씬 `spheres`(`src/content/spheres/`, `?content=spheres`)와, 같은 배치를 무지개빛 크롬으로 그리는 파생 씬 `holo`(`spheres/holo/`, `?content=holo`)를 다룬다.
 
 - **기준:** main `e391414` (2026-12-11)
-- **규칙:** [rules.md](../rules.md)의 "컨셉"(디버그 패널 예외), "three.js", "공용 셰이더"
+- **규칙:** [rules.md](../rules.md)의 "컨셉"(디버그 패널 예외), "WebGPU", "공용 셰이더"
 
 ## 놀이
 

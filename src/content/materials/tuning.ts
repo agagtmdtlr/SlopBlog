@@ -29,7 +29,7 @@ export const MATERIALS_TUNING = defineTuning(
     },
     bloom: {
       label: '블룸 (스크린 패스)',
-      files: ['../../lib/shading/post/node/passes/bloom.ts'],
+      files: ['../../lib/shading/post/gpu/bloom.ts'],
       params: BLOOM_PARAMS,
     },
   },

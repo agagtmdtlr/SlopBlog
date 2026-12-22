@@ -1467,7 +1467,8 @@ describe('모니터 위 태엽 양철 로봇', () => {
   });
 
   it('메인 카메라에서 머리와 안테나가 제목 그림 가운데(글자 덩이)보다 위, 제목 그림과 화면 안에 들어 글자를 가린다 (2026-12-13 사용자 요청)', async () => {
-    const { PerspectiveCamera, Vector3, Matrix4 } = await import('three');
+    const { Matrix4 } = await import('../../../lib/math');
+    const { Camera } = await import('../../../lib/scene');
     const { ROBOT, robotLevels } = await import('./look/robot');
     const { titleCardRect } = await import('../../../lib/shading/post/passes/titleCard/params');
     const { TITLE_CARD_LOOK } = await import('../../../lib/titleCard/drawTitleCard');
@@ -1475,19 +1476,21 @@ describe('모니터 위 태엽 양철 로봇', () => {
     const tuning = (await import('./tuning.json')).default as { titleCard: { width: number; top: number; offsetX: number } };
     const layout = (await import('./layout.json')).default as { camera: { fovY: number; position: number[]; target: number[] } };
     const tilt = new Matrix4().makeRotationX(-POSE.tiltX);
-    const camera = new PerspectiveCamera(layout.camera.fovY, 4 / 3, 0.1, 100);
-    camera.up.set(0, 0, 1).applyMatrix4(tilt);
-    camera.position.set(layout.camera.position[0], layout.camera.position[1], layout.camera.position[2]);
-    camera.lookAt(layout.camera.target[0], layout.camera.target[1], layout.camera.target[2]);
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
+    const camera = new Camera();
+    camera.fovY = (layout.camera.fovY * Math.PI) / 180;
+    camera.near = 0.1;
+    camera.far = 100;
+    camera.up = tilt.transformDirection([0, 0, 1]);
+    camera.position = [layout.camera.position[0], layout.camera.position[1], layout.camera.position[2]];
+    camera.target = [layout.camera.target[0], layout.camera.target[1], layout.camera.target[2]];
+    camera.update(4 / 3);
     const floorZ = -BODY.depth * MODEL_SCALE - 0.002;
     const [sx, sy, sturn, sscale, slift] = DESK_LAYOUT.objects.find((o) => o.kind === 'robot')!.spot;
     const k = ROBOT.scale * sscale;
     /** 로봇 제 좌표 점 (모델 미터) → 화면 uv (아래 왼쪽 원점) */
     const screen = (x: number, z: number) => {
-      const p = new Vector3(sx + x * k * Math.cos(sturn), sy + x * k * Math.sin(sturn), floorZ + slift + z * k).applyMatrix4(tilt).project(camera);
-      return [(p.x + 1) / 2, (p.y + 1) / 2];
+      const p = camera.viewProjection.transformPoint(tilt.transformPoint([sx + x * k * Math.cos(sturn), sy + x * k * Math.sin(sturn), floorZ + slift + z * k]));
+      return [(p[0] + 1) / 2, (p[1] + 1) / 2];
     };
     const [left, bottom, width, height] = titleCardRect(tuning.titleCard, 4 / 3, TITLE_CARD_LOOK.width / TITLE_CARD_LOOK.height);
     const { headBottom, headTop, top } = robotLevels();
@@ -1818,24 +1821,26 @@ describe('포스트잇 더미', () => {
   });
 
   it('메인 카메라 화면 안에 보인다', async () => {
-    const { PerspectiveCamera, Vector3: V } = await import('three');
+    const { Camera } = await import('../../../lib/scene');
     const { POSE } = await import('./layout');
     const { stickyPadLayers } = await import('./look/stickyPads');
     const { camera: c } = LAYOUT_DATA as { camera: { fovY: number; position: number[]; target: number[] } };
-    const camera = new PerspectiveCamera(c.fovY, 16 / 9, 0.1, 200);
-    camera.position.set(c.position[0], c.position[1], c.position[2]);
-    camera.lookAt(c.target[0], c.target[1], c.target[2]);
-    camera.updateMatrixWorld();
+    const camera = new Camera();
+    camera.fovY = (c.fovY * Math.PI) / 180;
+    camera.near = 0.1;
+    camera.far = 200;
+    camera.position = [c.position[0], c.position[1], c.position[2]];
+    camera.target = [c.target[0], c.target[1], c.target[2]];
+    camera.update(16 / 9);
     const floorZ = -BODY.depth * MODEL_SCALE - 0.002;
     const top = stickyPadLayers().at(-1)!;
     for (const corner of top.corners) {
       const d = toDesk(corner);
       // 책상 판 → 월드 (뿌리는 x축으로 −tiltX 돌았다)
       const z = floorZ + top.top;
-      const world = new V(d.x, d.y * Math.cos(POSE.tiltX) + z * Math.sin(POSE.tiltX), -d.y * Math.sin(POSE.tiltX) + z * Math.cos(POSE.tiltX));
-      const ndc = world.project(camera);
-      expect(Math.abs(ndc.x), `x ${ndc.x.toFixed(2)}`).toBeLessThan(0.95);
-      expect(Math.abs(ndc.y), `y ${ndc.y.toFixed(2)}`).toBeLessThan(0.95);
+      const [x, y] = camera.viewProjection.transformPoint([d.x, d.y * Math.cos(POSE.tiltX) + z * Math.sin(POSE.tiltX), -d.y * Math.sin(POSE.tiltX) + z * Math.cos(POSE.tiltX)]);
+      expect(Math.abs(x), `x ${x.toFixed(2)}`).toBeLessThan(0.95);
+      expect(Math.abs(y), `y ${y.toFixed(2)}`).toBeLessThan(0.95);
     }
   });
 });

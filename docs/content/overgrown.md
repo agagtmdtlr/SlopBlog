@@ -2,7 +2,7 @@
 
 메인 페이지의 게임기가 돌·통나무·풀·덩굴·버섯과 한 몸이 된 작은 풀밭 섬이다. 끌어서 돌려 보고 바퀴로 다가가며, 게임기 버튼을 누르면 액정의 화분이 자란다 (2026-12-16 사용자 요청: 픽셀 그림보다 오브제의 결합과 구도가 핵심).
 
-- **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
+- **규칙:** [rules.md](../rules.md)의 "WebGPU", "공용 셰이더"
 - **관련:** [lib/handheld.md](../lib/handheld.md)(게임기 모델), [lib/sceneObjects.md](../lib/sceneObjects.md)(배치 파일), [lib/sceneLights.md](../lib/sceneLights.md)
 
 ## 고칠 곳
@@ -71,7 +71,7 @@
 
 ## 그리기 길
 
-순수 WebGPU 길로만 그린다 (`engines: ['gpu']`, 그림 코드는 `preload`로 받는다). WebGPU 포팅 단계 6([plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md) "overgrown")에서 옮겼고, three 길은 단계 8c에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). WebGPU가 없는 브라우저는 안내만 본다.
+순수 WebGPU 길로 그린다 (그림 코드는 `preload`로 받는다). WebGPU 포팅 단계 6([plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md) "overgrown")에서 옮겼고, three 길은 단계 8c에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). WebGPU가 없는 브라우저는 안내만 본다.
 
 - 그림: `graphics/gpu/overgrownGpuScene.ts`(`OvergrownGpuScene`, 모양 `gpu/shapes.ts`, 잎·붙어 자란 것 `gpu/growth.ts`). 재질: WGSL `graphics/gpu/overgrownTypes.ts`.
 - 재질 타입: 게임기 플라스틱 `overgrown.device`(이끼·녹물·흙때 막, 월드 → 게임기 행렬 `toDevice`), 돌·통나무 `overgrown.nature`, 잎·풀 `overgrown.foliage`(꼭짓점 막 `pbrWorld`로 바람, 흔들리는 거리는 둘째 uv `uv1.x`), 액정·제목 그림 `overgrown.picture`.

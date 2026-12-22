@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Vector3 } from 'three';
+import { Vector3 } from '../../../lib/math';
 import { DESK_LAYOUT } from './deskLayout';
 import { BODY, MODEL_SCALE, POSE } from './layout';
 import LAYOUT_DATA from './layout.json';

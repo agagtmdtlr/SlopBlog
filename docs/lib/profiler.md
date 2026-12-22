@@ -16,7 +16,7 @@
 - **실행 틀:** `runtime/app.ts`가 렌더러를 만든 뒤 `profiler.attach(webgl)`(렌더러 없는 콘텐츠는 `null`)을 부르고, 프레임마다 `beginFrame` → (콘텐츠 갱신) → `beginGpu` → (그리기) → `endGpu` → `endFrame`을 부른다. 콘텐츠가 예외를 던져도 `finally`로 닫는다. 콘텐츠는 이것을 부르지 않는다.
 - **표시:** `main.ts`가 `main()` 맨 앞에서 `showFrameCounter()`를 불러 메인 페이지·씬 모두에 붙인다.
 - **구간:** 콘텐츠는 한 프레임 일을 `profiler.time(이름, 일)`로 나눠 잴 수 있다 (아래 "구간 시간").
-- **콘텐츠 줄:** 콘텐츠는 `profiler.note(이름, 내용)`으로 제 이름의 묶음을 올릴 수 있다(`null`이면 지운다, `\n`이면 첫 줄이 제목 옆 요약, 나머지가 본문). 값이 바뀔 때만 부른다. 예: 메인 페이지 묶음 수 `BATCH 23  mesh 206  saved 183` ([batching.md](batching.md)).
+- **콘텐츠 줄:** 콘텐츠는 `profiler.note(이름, 내용)`으로 제 이름의 묶음을 올릴 수 있다(`null`이면 지운다, `\n`이면 첫 줄이 제목 옆 요약, 나머지가 본문). 값이 바뀔 때만 부른다.
 
 첫 줄은 `60 FPS  16.7 ms  2026.12.14-3`이고, 디버그 패널이 켜져 있으면(기본) 그 밑에 그래프와 접을 수 있는 묶음 `CPU`·`GPU`·`HITCH`·`DRAW`·`MEM`, 콘텐츠가 적은 묶음(`CULL`, `BATCH`), `LOAD`가 차례로 뜬다. 모습과 배치는 [profiler/debugPanel.md](profiler/debugPanel.md) "묶음"에 있다. `n/a`는 이 브라우저·기기에서 잴 수 없음, `--`는 아직 결과 없음, GPU `lost`는 장치를 잃은 동안이다. GPU가 `est 4.2-7.9 ms`처럼 나오면 측정 확장이 없는 브라우저에서 어림한 범위다 ([profiler/webgl.md](profiler/webgl.md) "GPU 어림값").
 
@@ -32,14 +32,14 @@
 | CPU `%` | 간격 동안 그 일이 메인 스레드를 차지한 몫 | CPU ms 합 ÷ 간격 길이 | 추정. 기기 CPU 사용률이 아니다 | 모두 |
 | CPU 단계 | `nominal`·`fair`·`serious`·`critical` | Compute Pressure API (`PressureObserver`, 1초마다) | 기기 전체의 거친 단계 | Chromium 데스크톱(125 이후)만. 없으면 줄에서 빠진다 |
 | GPU | 한 프레임 그리기 명령을 GPU가 처리한 평균·최대 ms | WebGL2 `EXT_disjoint_timer_query_webgl2` (`beginGpu`~`endGpu`). 결과는 몇 프레임 늦게 온다 | 가장 믿을 만하다. 그리기 사이 메인 스레드를 기다린 틈이 들 수 있고 브라우저가 정밀도를 낮출 수 있다. 끊김(disjoint) 결과는 버린다 | Chromium 데스크톱 대개. Firefox·Safari·많은 모바일은 확장이 없어 아래 어림으로 넘어간다 |
-| GPU 패스 표 | 렌더 패스 이름마다의 평균·최대 ms | 같은 타임스탬프를 패스마다 나눈다 (`GpuTimestamps`). 이름은 `beginRenderPass`의 `label`, 같은 이름은 더한다 | GPU 줄과 같다. 128패스를 넘으면 `untimed`가 뜬다. 간격 동안 돌지 않은 패스는 빠진다 | gpu 층 콘텐츠에 `timestamp-query`가 있을 때만. three.js 길은 합만 나온다 |
+| GPU 패스 표 | 렌더 패스 이름마다의 평균·최대 ms | 같은 타임스탬프를 패스마다 나눈다 (`GpuTimestamps`). 이름은 `beginRenderPass`의 `label`, 같은 이름은 더한다 | GPU 줄과 같다. 128패스를 넘으면 `untimed`가 뜬다. 간격 동안 돌지 않은 패스는 빠진다 | gpu 층 콘텐츠에 `timestamp-query`가 있을 때만 |
 | GPU `canvas`·`pixels` | 그리는 캔버스 버퍼의 크기와 픽셀 수 | 캔버스 `width`·`height` | 정확. 중간 렌더 타깃의 크기는 아니다 | 모두 |
 | GPU `upload`·`upload max` | 한 프레임에 GPU로 올린 바이트의 평균·최대 | 장치 대기열의 `writeBuffer`·`writeTexture`·`copyExternalImageToTexture`를 감싼다 (`DeviceMeter`, 아래 "GPU로 보낸 것") | 버퍼·바이트 텍스처는 정확, 그림은 rgba8로 어림 | WebGPU 장치 (WebGL2 대체는 칸이 빠진다) |
 | GPU `late shaders` | 로딩이 끝난 뒤 만들기 시작한 파이프라인 수, 마지막 이름(`last`) | 장치의 파이프라인 만들기 함수를 감싼다 | 수는 정확. 걸린 시간은 재지 않는다 | 위와 같다. 로딩 끝 표시 전에는 `--` |
 | HITCH `1% low` | 최근 10초에서 가장 느린 1% 프레임(적어도 하나) 평균 간격의 FPS | `FrameTrace.report` | 정확. 100프레임이 안 되면 가장 느린 한 프레임이다 | 모두 |
 | GPU `est` | 확장이 없을 때 GPU 시간의 아래-위 어림 (ms) | 1초에 한 프레임, 그리기 앞뒤로 GPU를 비우고 시각을 잰다 (`GpuSampler`, [profiler/webgl.md](profiler/webgl.md) "GPU 어림값") | 추정. 범위 안 어디인지는 모른다. 재는 프레임이 조금 늦는다 | WebGL 렌더러가 있는 콘텐츠 모두 (확장이 없을 때만) |
 | MEM `JS` | 자바스크립트 힙 쓰는 양 / 상한 (MB) | 비표준 `performance.memory` | 추정. 거칠게 묶고 늦게 바뀐다. GPU 메모리가 아니다 | Chromium만 |
-| MEM `geometry`·`textures` | GPU에 올린 지오메트리·텍스처 수 | three.js `renderer.info.memory` | 정확한 개수. 바이트가 아니다 | WebGL2 렌더러가 있는 콘텐츠 |
+| MEM `geometry`·`textures` | GPU에 올린 지오메트리·텍스처 수 | gpu 층 메모리 표 (WebGL 렌더러면 `renderer.info.memory`) | 정확한 개수. gpu 층은 바이트 합도 더한다 | 모든 콘텐츠 |
 | DRAW `calls` | 한 프레임 그리기 호출 수, 그중 인스턴싱 호출과 그 인스턴스 수 | WebGL 그리기 함수를 감싸 센다 (`DrawCounter`, [profiler/webgl.md](profiler/webgl.md) "그리기 세기") | 정확 | WebGL2 렌더러가 있는 콘텐츠 |
 | DRAW `vertices`·`triangles` | 한 프레임에 보낸 정점·삼각형(·선·점) 수 | 같은 자리에서 호출의 정점 수와 모드로 세고 인스턴스 수를 곱한다 | 보낸 수로는 정확. GPU가 화면 밖·뒷면을 버리기 전이고, 정점은 인덱스 수라 같은 정점을 다시 쓰면 실제로 셰이딩한 정점은 더 적을 수 있다 | WebGL2 렌더러가 있는 콘텐츠 |
 
@@ -50,7 +50,7 @@
 | 자리 | 하는 일 |
 |---|---|
 | `meter.ts` | `FrameMeter`: 프레임 시각으로 0.25초마다 FPS·평균·최대를 낸다. 1초보다 긴 틈(탭을 가렸다 돌아옴)은 버린다. `formatFrameStats` |
-| `profiler.ts` | `Profiler`: 실행 틀이 넣는 시간과 렌더러 세기를 모아 `collect(frame)`로 `ProfileStats`를 낸다. 시계·CPU 부담·힙 읽기를 생성자로 받는다(테스트가 가짜를 넣음). `ProfiledRenderer`는 `WebGLRenderer`·`WebGPURenderer`·gpu 층(`GpuLayerProfiledRenderer`, 순수 WebGPU 길 [gpu.md](gpu.md) "재기")에서 쓰는 것만 적은 모습이다 (three.js도 gpu 층도 가져오지 않는다). |
+| `profiler.ts` | `Profiler`: 실행 틀이 넣는 시간과 렌더러 세기를 모아 `collect(frame)`로 `ProfileStats`를 낸다. 시계·CPU 부담·힙 읽기를 생성자로 받는다(테스트가 가짜를 넣음). `ProfiledRenderer`는 gpu 층(`GpuLayerProfiledRenderer`, [gpu.md](gpu.md) "재기")과 WebGL 렌더러(지금 붙이는 곳은 없다)에서 쓰는 것만 적은 모습이다 (gpu 층을 가져오지 않는다). |
 | `deviceMeter.ts` | `DeviceMeter`: WebGPU 장치 함수를 감싸 올린 바이트와 파이프라인 만들기를 센다 |
 | `panelModel.ts`, `panelView.ts`, `panelHelp.ts`, `panelTip.ts` | `ProfileStats`를 패널 묶음(`PanelGroup`)으로 바꾸는 순수 함수 `panelGroups`와 그것을 그리는 DOM, 설명 글과 풍선 |
 | `gpuSampler.ts` | `GpuSampler`: 확장이 없을 때 1초(`SAMPLE_INTERVAL_MS`)에 한 프레임 GPU를 비워 아래·위 어림(`GpuSample`)을 낸다. 마지막 표본 넷의 평균. 기다린 시간은 `takeStall()`로 꺼내 CPU 시간에서 뺀다 |
@@ -72,7 +72,7 @@
 
 ## GPU로 보낸 것
 
-씬을 고치지 않고 모든 WebGPU 콘텐츠에서 재는 공용 지표다 (2026-12-22 사용자 결정: 렌더 해상도, 패스별 GPU 시간, 업로드량, 플레이 중 셰이더 만들기, 1% 최저 FPS). gpu 층과 three.js가 같은 `GPUDevice`를 부르므로 `Profiler.attach`가 장치 함수를 감싸 한곳에서 센다.
+씬을 고치지 않고 모든 WebGPU 콘텐츠에서 재는 공용 지표다 (2026-12-22 사용자 결정: 렌더 해상도, 패스별 GPU 시간, 업로드량, 플레이 중 셰이더 만들기, 1% 최저 FPS). `Profiler.attach`가 gpu 층의 `GPUDevice` 함수를 감싸 한곳에서 센다.
 
 - **업로드가 크면:** 매 프레임 텍스처나 큰 버퍼를 다시 올린다 ([profiler/bottlenecks.md](profiler/bottlenecks.md) "숨은 비용"). 평균은 작은데 `max`만 크면 가끔 다시 올리는 것이다.
 - **`late shaders`가 오르면:** 로딩 때 미리 만들지 않은 재질 변형이 플레이 중 처음 보인 것이다. 로딩 끝은 `loadTrace`의 `ready`다. 장치를 다시 얻으면 새로 센다.
@@ -85,11 +85,11 @@
 
 - **대기(`wait`):** WebGL 호출은 보통 명령을 버퍼에 넣기만 해 몇 마이크로초다. 브라우저의 명령 버퍼가 차거나(GPU 프로세스가 밀림) 결과를 받아야 하는 호출(읽기, 상태·셰이더 묻기, 큰 업로드)이면 앞선 일이 처리될 때까지 멈춘다. `GlWaitMeter`가 모든 WebGL 함수를 감싸 0.5 ms 넘게 걸린 호출을 그 프레임의 대기로 더한다.
 - **갱신(`upd`):** `beginFrame`부터 `beginGpu`까지 빼기 그 사이 대기. 콘텐츠의 자바스크립트 일이다.
-- **보내기(`send`):** `beginGpu`부터 `endGpu`까지 빼기 그 사이 대기와 GPU 어림 표본이 일부러 기다린 시간. three.js가 그리기 명령을 만드는 일이다.
+- **보내기(`send`):** `beginGpu`부터 `endGpu`까지 빼기 그 사이 대기와 GPU 어림 표본이 일부러 기다린 시간. render 층이 그리기 명령을 만드는 일이다.
 - **읽는 법:** 처음 몇 초(셰이더 준비·업로드)가 지난 뒤 `wait`가 계속 크면 GPU가 병목이라 GPU 일(해상도, 후처리, 셰이더)을 줄여야 한다. `upd`·`send`가 크면 CPU 일(갱신 코드, 그리기 호출 수)을 줄인다. FPS가 화면 갱신보다 낮은데 셋이 모두 작으면, 브라우저가 GPU가 밀려 다음 프레임을 늦게 주는 것이라 CPU 줄에 드러나지 않는다 (역시 GPU 병목).
 - **한계:** 문턱보다 짧은 대기 여럿은 갱신·보내기에 섞인다. 휴대폰 브라우저 시계는 0.1 ms 안팎으로 거칠다. 모든 WebGL 호출마다 시계를 두 번 읽어 자세히 재면 CPU가 조금(호출 수천에 0.1~0.5 ms 어림, 재 보지 않음) 늘어난다.
-- **WebGPU 렌더러:** 지금 실행 틀은 `WebGPURenderer` 하나라 감싸기가 붙지 않는다 (`CpuSplit.metered` 거짓). 대기·`gl`은 잴 수 없어 빼고 `upd`·`send`만 적는다. 대기는 `send`나 다음 프레임에 섞인다.
-- **`gl`:** 프레임 동안 WebGL 호출 안에서 보낸 시간을 짧은 호출까지 모두 더한 것(대기 포함). `send`에서 `gl`을 빼면 대략 three.js 자바스크립트(장면 훑기, 행렬, 재질 고르기)다.
+- **WebGPU:** 지금 실행 틀은 gpu 층 하나라 WebGL 감싸기가 붙지 않는다 (`CpuSplit.metered` 거짓). 대기·`gl`은 잴 수 없어 빼고 `upd`·`send`만 적는다. 대기는 `send`나 다음 프레임에 섞인다.
+- **`gl`:** 프레임 동안 WebGL 호출 안에서 보낸 시간을 짧은 호출까지 모두 더한 것(대기 포함). `send`에서 `gl`을 빼면 대략 렌더러 자바스크립트(장면 훑기, 행렬, 재질 고르기)다.
 - **외부 도구:** 더 자세히는 USB로 이은 휴대폰을 크롬 원격 디버깅(`chrome://inspect`) 성능 탭, Perfetto, Android GPU Inspector·Snapdragon Profiler·Arm Performance Studio로 본다 (아직 안 씀).
 
 ## 구간 시간
@@ -97,8 +97,8 @@
 `send`가 큰 까닭을 찾으려고 더했다 (2026-12-14 사용자 요청: 쪼개서 호출 시간을 보여 주고, 주소를 바꾸지 않고 프로파일러에서 끄고 켜기). 콘텐츠와 실행 틀이 `profiler.time('cloth', () => …)`로 감싼 구간마다 `CPU` 묶음에 한 줄을 적는다: 구간 시간(평균·최대), 그 안 WebGL 호출 시간(`gl`), 그중 GPU 대기(`wait`). 그 프레임에 돌지 않은 구간은 0으로 센다. 구간 안의 구간은 바깥 것만 센다.
 
 - **끄고 켜기:** 디버그 패널의 구간 줄(테두리가 있는 줄)이 곧 단추다. 누르면 그 구간 일을 건너뛰고(줄이 붉어지고 취소선) 다시 누르면 돌린다. 끄면 그 그림이 앞 장에 멈추고(`scene`·`post`를 끄면 화면 전체), FPS·`wait`·`GPU`가 얼마나 주는지로 그 구간의 몫을 본다. 다시 불러오면 모두 켜진다.
-- **실행 틀 구간:** `content.render`로 그리는 모든 콘텐츠(메인 페이지 말고 모두)는 `runtime/render/renderer.ts`가 `prep`(층 `update`·`prepare`), `scene`(지우기·하늘·층 그리기), `post`(스크린 패스와 덧그리는 층, 패스가 있을 때만)를 잰다. `scene`을 끄면 화면이 앞 장에 멈추고(체인이 있으면 앞 장면을 다시 옮긴다), `post`를 끄면 화면 출력이 멈춘다. 셋 다 `send`에 든다.
-- **메인 페이지 구간 (three 길, WebGPU 포팅 단계 8d에 지웠다):** `handheldView.ts` tick이 `anim`(모형·키보드·마우스·스피커·카메라·먼지, 먼지는 2026-12-18부터 꺼 둠), `branch`(창밖 나뭇가지 흔들림 값 넘기기와 잎 그늘 테두리 점 옮기기, `outsideView.ts`. 정점은 셰이더가 옮긴다), `cloth`(커튼 성긴 천 풀기), `drape`(커튼 고운 격자 자리·법선 다시 짓기, `look/curtain.ts`), `winlight`(커튼·잎 그늘이 바뀌었으면 창빛 가림 그림을 GPU 렌더 타깃에 다시 그리기: 삼각형 만들기와 그리기·흐림 세 번, 초당 12번까지, `windowLight.ts`·`windowMaskGpu.ts`), `batch`(묶음 갱신), `lofi`, `monitor`(CRT 화면), `shadow`(햇빛 그림자), `screenPasses.ts`가 `scene`(장면 그리기), `mask`(제목 가림), `post`(후처리 체인과 화면 출력)를 잰다. `anim`부터 `batch`까지는 `upd`가 아니라 `send`에 든다 (실행 틀이 `content.draw` 전체를 `beginGpu`·`endGpu` 사이에서 부른다).
+- **실행 틀 구간:** 모든 콘텐츠에서 render 층이 `prep`(기능 준비)·`scene`(장면 그리기)을 잰다 ([gpu.md](gpu.md) "재기"). 둘 다 `send`에 든다. three 렌더러의 `prep`·`scene`·`post` 구간(`runtime/render/renderer.ts`)은 단계 8e에 지웠다.
+- **메인 페이지 구간:** three 길의 `anim`·`branch`·`cloth`·`drape`·`winlight`·`batch`·`lofi`·`monitor`·`shadow`·`mask`·`post` 구간은 단계 8d에 지웠다. gpu 장면은 실행 틀 구간만 잰다.
 - **한계:** `gl`은 짧은 호출을 거친 시계로 더해 호출이 적은 구간에서는 0이나 한 눈금으로 튄다. `wait`는 앞 구간이 쌓은 GPU 일을 뒤 구간이 대신 기다린 것일 수 있다. 실기기에서 맞춰 본 적은 없다 (2026-12-14).
 
 ## 튄 프레임
@@ -125,7 +125,7 @@
 - 프레임 수는 콘텐츠 그리기 고리와 따로 rAF를 돌려 화면 갱신 빠르기를 잰다 (콘텐츠가 그리기를 건너뛰어도 그대로). CPU·GPU 시간은 실행 틀 프레임에서 잰다.
 - 페이지마다 프로파일러가 하나다. 메인 페이지가 연 콘텐츠는 콘텐츠 틀 안에서 `main.ts`가 다시 돌아 제 표시를 갖고, 그동안 메인 페이지 표시는 숨는다 (`.has-content-frame`).
 - 기본 표시(한 줄, 버전 포함)는 콘텐츠의 왼쪽 위 버튼과 겹치지 않는다. 자세한 표시는 그 버튼과 디버그 패널을 덮지만 누르기는 막지 않는다.
-- 그리기 세기는 실행 틀 프레임 처음에 지우고 끝에 모은다 (여러 번 그려도 전체). WebGL은 `renderer.info`를 건드리지 않고 WebGPU는 `info`를 읽는다 ([engine/rendering.md](../engine/rendering.md) "렌더러 설정"). gpu 층은 `resetFrameStats`로 지우고 `frameTotals`를 읽으며, `MEM`에 바이트 합(`gpu`)을 더한다.
+- 그리기 세기는 실행 틀 프레임 처음에 지우고 끝에 모은다 (여러 번 그려도 전체). WebGL은 `renderer.info`를 건드리지 않는다. gpu 층은 `resetFrameStats`로 지우고 `frameTotals`를 읽으며, `MEM`에 바이트 합(`gpu`)을 더한다.
 - GPU 시간 쿼리(TIME_ELAPSED)는 한 번에 하나만 열 수 있다. 콘텐츠나 다른 모듈이 같은 쿼리를 쓰면 안 된다. 필요하면 이 모듈의 `GpuTimer`를 같이 쓰도록 키운다.
 - DOM 요소라 캔버스 `toDataURL`로 찍는 미리 보기 그림([content/home.md](../content/home.md) "미리 보기 최신화")에는 들지 않는다.
 - 작업 브랜치 개발 서버에서는 기억 열쇠에 브랜치 이름 공간이 붙는다 ([save.md](save.md) "저장소 이름 공간").

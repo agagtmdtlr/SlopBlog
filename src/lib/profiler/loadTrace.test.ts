@@ -92,4 +92,13 @@ describe('LoadTrace', () => {
     expect(lines[1]).toContain('+20.0MB');
     expect(lines.join('\n')).not.toContain('fast');
   });
+
+  it('합계(`tally`)는 LOAD 줄과 트레이스 표시에 든다 (예전 노드 빌드 시간 시험에서 옮겼다)', () => {
+    const trace = new LoadTrace({ now: () => 0, heap: () => null, resources: () => [], sampleEveryMs: 0 });
+    trace.tally('pipeline', 12.4);
+    trace.tally('pipeline', 7);
+    expect(trace.formatLines().some((l) => l.includes('pipeline') && l.includes('2번') && l.includes('19ms'))).toBe(true);
+    const events = trace.toTraceEvents() as { name: string; args?: Record<string, string> }[];
+    expect(events.find((e) => e.name === 'tally')?.args?.['pipeline']).toContain('2번');
+  });
 });

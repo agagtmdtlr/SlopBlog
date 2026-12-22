@@ -182,7 +182,7 @@ kbd {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
-/* 휴대용 게임기 보기 (src/content/home/handheldPage.ts). 게임기는 three.js 3D 모델(src/content/home/handheld/graphics/)로 그린다. */
+/* 휴대용 게임기 보기 (src/content/home/handheldPage.ts). 게임기는 WebGPU 3D 장면(src/content/home/handheld/graphics/gpu/)으로 그린다. */
 .handheld-stage {
   position: absolute;
   inset: 0;

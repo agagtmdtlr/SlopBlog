@@ -30,7 +30,6 @@ let gpuGraphics: typeof import('./graphics/gpu/boxStackGpuScene') | null = null;
  */
 export const boxStackContent: ContentDefinition = {
   id: 'box-stack',
-  engines: ['gpu'],
   async preload() {
     gpuGraphics ??= await import('./graphics/gpu/boxStackGpuScene');
   },
@@ -79,7 +78,7 @@ class BoxStackPlay {
     this.camera.pitch = -0.12;
     this.world = new BoxStackWorld(TUNED.stack);
     ctx.own(() => this.world.dispose());
-    this.debug = { camera: this.camera, world: () => this.world, engine: ctx.engine };
+    this.debug = { camera: this.camera, world: () => this.world };
   }
 
   beforeStep(): void {

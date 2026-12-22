@@ -7,7 +7,7 @@
 
 ## 한눈에
 
-- 상태 코드만 있다. three.js를 쓰지 않고 뼈의 위치와 축만 계산한다 (`src/layers.test.ts`의 상태 모듈).
+- 상태 코드만 있다. GPU를 쓰지 않고 뼈의 위치와 축만 계산한다 (`src/layers.test.ts`의 상태 모듈).
 - **지금 쓰는 곳:** 초원(`content/meadow/world.ts`, `index.ts`)이 물리 몸체 `Player`와 `PLAYER_RADIUS`만 쓴다. 초원은 1인칭이라 캐릭터를 그리지 않는다. `Walker`, 클립, NPC(`npc.ts`)는 테스트만 쓴다.
 - **그리기는 지웠다 (2026-12-10):** 다리 스킨 메시를 불러와 CPU 스키닝으로 그리던 코드는 엔진 그리기 경로와 함께 지웠다. 되살릴 때는 지우기 직전 커밋 `7cad6c5`를 본다. 다리 모델 리소스 `character`(glb, R2)는 남아 있다.
 
@@ -58,9 +58,8 @@ Blender는 Windows 기본 설치 자리에서 찾고 환경 변수 `BLENDER`로 
 
 ## 다시 그릴 때
 
-- `RenderLayer`로 그리고 glTF는 그래픽 모듈(`graphics/`)에서만 불러온다.
+- scene 데이터로 그리고(`lib/scene`의 `SkinnedMesh`) glTF는 그래픽 모듈(`graphics/`)에서 three 없는 glTF 읽기([gltf.md](gltf.md))로 불러온다.
 - 다리 항목은 뼈마다 `지금 뼈 × 기본 자세 뼈의 역행렬`로 스키닝한다. 정점이 674개라 CPU 선형 블렌드 스키닝으로 충분했고, 결과가 월드 좌표라 `frustumCulled`를 끈다.
-- 개발 서버에서 three.js가 두 번 불러와질 수 있어 불러온 메시는 `instanceof` 대신 `isSkinnedMesh`로 확인한다.
 - 몸 구는 대칭이라 돌리지 않는다. 방향은 다리로만 보인다.
 
 ## 남은 일

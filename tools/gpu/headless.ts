@@ -6,7 +6,8 @@
  *   npm install --no-save webgpu        # 저장소 의존성에 넣지 않는다 (확인 도구)
  *   sudo apt-get install mesa-vulkan-drivers   # 리눅스: 소프트웨어 Vulkan (GPU가 있으면 없어도 된다)
  *
- * three 길(WebGPURenderer)과 gpu 길(`lib/gpu`·`lib/render`)을 같은 장치 종류에 그려 견준다 (결정 N8: 같은 입력에서 픽셀이 허용 오차 안).
+ * gpu 길(`lib/gpu`·`lib/render`)을 그려, 예전 three 길(WebGPURenderer, 포팅 8에 지웠다)을 같은 장치 종류로 떠 둔 기록값(`*.reference.json`)과 견준다
+ * (결정 N8: 같은 입력에서 픽셀이 허용 오차 안).
  */
 import { existsSync } from 'node:fs';
 import { GpuContext, srgbVariant, type GpuBackend } from '../../src/lib/gpu';
@@ -151,25 +152,4 @@ export function compareImages(a: Uint8Array, b: Uint8Array, tolerance = 8): { me
     if (worst > tolerance) over++;
   }
   return { mean: sum / (pixels * 3), max, over: over / pixels, level: level / (pixels * 3) };
-}
-
-/** three 길 렌더러를 화면 없는 장치로 (캔버스 컨텍스트 자리를 흉내 낸다). `canvasTexture()`가 마지막으로 그린 캔버스 */
-export async function headlessThree(width: number, height: number, options: { antialias?: boolean } = {}) {
-  await loadDawn();
-  const THREE = await import('three/webgpu');
-  let texture: GPUTexture | null = null;
-  const context = {
-    configure(config: GPUCanvasConfiguration) {
-      texture?.destroy();
-      texture = config.device.createTexture({ size: [width, height], format: config.format, usage: (config.usage ?? GPUTextureUsage.RENDER_ATTACHMENT) | GPUTextureUsage.COPY_SRC });
-    },
-    getCurrentTexture: () => texture!,
-    unconfigure() {},
-  };
-  const canvas = { width, height, style: {}, getContext: () => context, addEventListener() {}, removeEventListener() {} };
-  const renderer = new THREE.WebGPURenderer({ canvas: canvas as unknown as HTMLCanvasElement, antialias: options.antialias ?? false });
-  await renderer.init();
-  renderer.setSize(width, height, false);
-  const backend = renderer.backend as unknown as { device: GPUDevice };
-  return { THREE, renderer, device: backend.device, canvasTexture: () => texture! };
 }

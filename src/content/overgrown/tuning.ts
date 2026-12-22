@@ -44,8 +44,8 @@ export const OVERGROWN_TUNING = defineTuning(
     },
     objects: layoutPage({ file: LAYOUT_FILE, layout: LAYOUT, kinds: KIND_SPECS, spaces: SPACES, label: '오브젝트 배치' }),
     post: { label: '후처리 순서 (스크린 패스)', params: { chain: passChainParam(OVERGROWN_PASS_OPTIONS, ['ssao', 'bloom']) } },
-    ssao: { label: '둘레 빛 가림 (스크린 패스)', files: ['../../lib/shading/post/node/passes/ssao.ts'], params: SSAO_PARAMS },
-    bloom: { label: '블룸 (스크린 패스)', files: ['../../lib/shading/post/node/passes/bloom.ts'], params: BLOOM_PARAMS },
+    ssao: { label: '둘레 빛 가림 (스크린 패스)', files: ['../../lib/shading/post/gpu/ssao.ts'], params: SSAO_PARAMS },
+    bloom: { label: '블룸 (스크린 패스)', files: ['../../lib/shading/post/gpu/bloom.ts'], params: BLOOM_PARAMS },
   },
   saved,
   {

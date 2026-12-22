@@ -8,7 +8,7 @@
 ## 한눈에
 
 - GPU 핸들은 없다. 그림을 다시 그리면 `needsUpdate()`(또는 `CanvasTexture.redraw`)로 `version`을 올리고, 올리는 쪽이 그 수를 보고 다시 올린다.
-- gpu 길은 gpu 층 `GpuImageTexture`가 올린다 ([gpu.md](gpu.md) "그림 텍스처"). gpu 층은 이 폴더를 가져오지 않고, `ImageTexture`가 gpu 층의 `GpuImageSource` 꼴을 그대로 갖는다.
+- gpu 층 `GpuImageTexture`가 올린다 ([gpu.md](gpu.md) "그림 텍스처"). gpu 층은 이 폴더를 가져오지 않고, `ImageTexture`가 gpu 층의 `GpuImageSource` 꼴을 그대로 갖는다.
 - three 짝(`graphics/three.ts`)은 WebGPU 포팅 단계 8d에 지웠다.
 - 메인 페이지 소품은 캔버스 그림을 `content/home/handheld/look/canvasImage.ts`로 이 텍스처로 바꾼다.
 
@@ -34,17 +34,17 @@
 
 `sampling`은 gpu 층 `SamplerDesc`와 같은 꼴(`wrap`·`filter`·`mipmapFilter`·`maxAnisotropy`)이라 샘플러 캐시에 그대로 넣는다.
 
-- `ImageTexture.onUpdate(함수)`는 다시 그릴 때 부를 함수를 단다 (떼는 함수를 돌려준다). gpu 길은 `version`을 견주므로 쓰지 않는다.
+- `ImageTexture.onUpdate(함수)`는 다시 그릴 때 부를 함수를 단다 (떼는 함수를 돌려준다). render 층은 `version`을 견주므로 쓰지 않는다.
 
 ## 값 그림
 
 `DataTexture(data, width, height, format, { mipmaps, label, repeat, anisotropy, colorSpace })`는 코드로 채운 배열 한 장이다 (그림 파일·캔버스 없이, 워커·Node에서도 만든다). 색 공간이 없는 값이라 셰이더가 그대로 읽는다.
 
 - 형식: `r16float`(높이 그림, `Uint16Array` 반정밀도 비트), `r32float`(`Float32Array`), `rgba8unorm`(붓결 그림, `Uint8Array`). 배열 길이가 크기와 다르면 만들 때 막는다.
-- 반정밀도는 `toHalf(수)`로 바꾼다. three `DataUtils.toHalfFloat`과 같은 비트다 (가수를 잘라 버린다, 두 길의 높이가 같다).
+- 반정밀도는 `toHalf(수)`로 바꾼다. three `DataUtils.toHalfFloat`과 같은 비트다 (가수를 잘라 버린다, 옮길 때 두 길의 높이가 같았다).
 - 밉은 `rgba8unorm`만, 2 × 2 평균이다 (gpu 층 `GpuDataTexture`, [gpu.md](gpu.md) "그림 텍스처"). 거르기·되풀이는 재질 타입의 텍스처 자리가 정한다.
 - 배열을 고치면 `needsUpdate()`로 `version`을 올린다. 재질에는 `ImageTexture`처럼 `setTexture`로 꽂는다.
-- `repeat`·`anisotropy`·`colorSpace`(`rgba8unorm`만 `srgb`, 기본 `linear`)는 단계 8d에 지운 three 짝이 읽던 설정이다 (메인 페이지 니트 노멀 맵·마우스 손때). gpu 길은 재질 타입의 텍스처 자리 설정을 쓴다.
+- `repeat`·`anisotropy`·`colorSpace`(`rgba8unorm`만 `srgb`, 기본 `linear`)는 단계 8d에 지운 three 짝이 읽던 설정이다 (메인 페이지 니트 노멀 맵·마우스 손때). 지금은 재질 타입의 텍스처 자리 설정을 쓴다.
 
 ## 함정·한계
 

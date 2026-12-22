@@ -9,6 +9,7 @@ import { fieldSpec, splitField } from '../field';
 import { buildSphereField } from '../objects/sphereField';
 import { HOLO_PASS_OPTIONS, HOLO_TUNING, TUNED } from './tuning';
 import { TUNED as FIELD_TUNED } from '../tuning';
+import type { ScreenPass } from '../../../lib/render';
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: {
@@ -18,10 +19,8 @@ let gpuGraphics: {
 } | null = null;
 
 /** 후처리 모듈 하나 */
-interface HoloPass {
-  readonly name: string;
+interface HoloPass extends ScreenPass {
   tick?(time: { clock: number; scene: number }): void;
-  dispose(): void;
 }
 
 /**
@@ -31,7 +30,6 @@ interface HoloPass {
  */
 export const holoContent: ContentDefinition = {
   id: 'holo',
-  engines: ['gpu'],
   async preload() {
     if (!gpuGraphics) {
       const [scene, holo, post] = await Promise.all([import('../graphics/gpu/spheresGpuScene'), import('./graphics/gpu/holoTypes'), import('../../../lib/shading/post/gpu')]);
@@ -69,7 +67,6 @@ class HoloContent implements ContentInstance {
     // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
     ctx.own(new PlayScreen(ctx.session));
     this.controls = ctx.own(new WalkFlyControls(ctx));
-    graphics.setSkybox(null);
     const render = graphics.renderContext;
     if (!gpuGraphics || !render) throw new Error('holo: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const { HOLO_TYPES, applyHoloLook } = gpuGraphics.holo;
@@ -81,8 +78,8 @@ class HoloContent implements ContentInstance {
       for (const name of HOLO_PASS_OPTIONS) HOLO_TUNING.setActive(name, names.includes(name));
       return this.passes.update(names);
     };
-    graphics.setScreenPasses(chain() as never);
-    ctx.own(HOLO_TUNING.onChange(() => graphics.setScreenPasses(chain() as never), 'post', 'chain'));
+    graphics.setScreenPasses(chain());
+    ctx.own(HOLO_TUNING.onChange(() => graphics.setScreenPasses(chain()), 'post', 'chain'));
     this.debug = { camera: this.camera, spheres: this.scene.spheres, shapes: this.scene.shapes };
   }
 

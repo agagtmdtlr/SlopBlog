@@ -1,20 +1,19 @@
-# 순수 WebGPU 길 (`lib/gpu/`)
+# gpu 층 (`lib/gpu/`)
 
-three.js 없이 WebGPU를 직접 부르는 gpu 층과, 그것으로 그리는 길(`?engine=gpu`). 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 1판이다 (단계 0은 시험 씬만 그렸다).
+WebGPU를 직접 부르는 gpu 층. 사이트의 유일한 그리는 길이 이 위에 선다 ([engine/rendering.md](../engine/rendering.md)). 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 1판이다 (단계 0은 시험 씬만 그렸다).
 
 - **기준:** main `d43b664` + 단계 1 (2026-12-21)
-- **규칙:** [rules.md](../rules.md)의 "three.js"(포팅 공존 기간의 예외), "구조"
+- **규칙:** [rules.md](../rules.md)의 "WebGPU", "구조"
 
 ## 한눈에
 
-- 길은 콘텐츠 단위로 고른다 (결정 N6). 콘텐츠가 `ContentDefinition.engines`에 그릴 수 있는 길을 적고(첫 값이 기본), 주소 `?engine=three|gpu`가 고른다 (`runtime/engine.ts`의 `chooseEngine`). WebGPU가 없거나 장치를 얻지 못하면 three 길로 간다 (N2).
-- gpu 길이면 실행 틀(`runtime/app.ts`)이 `GpuDevice`를 만들고 그 위에 gpu 층 창구 `GpuContext`를 세워 `GpuGraphics.gpu`로 연다. three.js는 받지 않는다. 단계 3부터 콘텐츠는 이 위의 render 층 창구 `graphics.renderContext`에 장면을 더하고 실행 틀이 그린다 ([render.md](render.md)). 직접 그리려면 `draw`에서 `graphics.gpu`를 쓴다 (그때는 장치를 잃으면 이어 그리지 못한다).
-- 콘텐츠는 `preload(engine)`으로 고른 길의 그림 코드만 받는다. 단계 8c부터 두 길이 다 있는 것은 메인 페이지뿐이고, gpu 길만 있는 콘텐츠는 `graphics/gpu/`만 받는다.
-- 포팅 단계 8a부터 메인 페이지와 holo를 뺀 콘텐츠는 gpu 길이 기본이다. 단계 8b부터 box-stack·materials·sponza·sausage·씬 실행기, 8b2부터 spheres·holo, 8c부터 planet·overgrown·meadow는 gpu 길만 있다 (`engines: ['gpu']`, [plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)).
+- 실행 틀(`runtime/app.ts`)이 `GpuDevice`를 만들고 그 위에 gpu 층 창구 `GpuContext`를 세워 `GpuGraphics.gpu`로 연다. 콘텐츠는 이 위의 render 층 창구 `graphics.renderContext`에 장면을 더하고 실행 틀이 그린다 ([render.md](render.md)). WebGPU가 없으면 안내만 띄운다 (N2, [engine/rendering.md](../engine/rendering.md) "장치 얻기").
+- 콘텐츠는 `preload`로 그림 코드(`graphics/gpu/`)를 받는다.
+- 단계 8까지 있던 길 고르기(결정 N6: `ContentDefinition.engines`, 주소 `?engine=three|gpu`, `runtime/engine.ts`의 `chooseEngine`, WebGPU가 없으면 three 길)와 직접 그리기(`draw` + `graphics.gpu`)는 단계 8e에 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)).
 
 ## 층과 객체
 
-`navigator.gpu`는 `device.ts`(와 `available.ts`)만 만지고, 이 폴더는 three.js도 프로파일러도, scene·render 층도 가져오지 않는다 (`src/layers.test.ts`). 위 층(render 층 [render.md](render.md))은 `GpuContext` 하나만 받는다.
+`navigator.gpu`는 `device.ts`(와 `available.ts`)만 만지고, 이 폴더는 프로파일러도, scene·render 층도 가져오지 않는다 (`src/layers.test.ts`). 위 층(render 층 [render.md](render.md))은 `GpuContext` 하나만 받는다.
 
 ```
 GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 세기, 타임스탬프, beginFrame
@@ -49,7 +48,7 @@ GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 �
 
 - 처음에 올리고, `update()`가 `version`이 바뀐 것만 다시 올린다 (프레임마다 불러도 된다). 크기가 바뀌면 새로 만들고 제 `version`을 올린다 (바인드 그룹을 다시 만들 신호).
 - 형식: sRGB 그림은 `rgba8unorm-srgb`(셰이더가 선형으로 읽는다), 값 그림은 `rgba8unorm`.
-- 값 그림(scene 층 `DataTexture`, [texture.md](texture.md) "값 그림")은 `GpuDataTexture(owner, source)`가 둔다: 형식 `r16float`·`r32float`·`rgba8unorm`, 배열을 그대로 올리고 `version`이 바뀌면 다시 올린다. `rgba8unorm` 밉은 CPU에서 2 × 2 평균(반올림, `halveRgba8`)으로 줄여 층마다 올린다 (three 길 GPU 밉 패스와 같은 값).
+- 값 그림(scene 층 `DataTexture`, [texture.md](texture.md) "값 그림")은 `GpuDataTexture(owner, source)`가 둔다: 형식 `r16float`·`r32float`·`rgba8unorm`, 배열을 그대로 올리고 `version`이 바뀌면 다시 올린다. `rgba8unorm` 밉은 CPU에서 2 × 2 평균(반올림, `halveRgba8`)으로 줄여 층마다 올린다 (옛 three 길 GPU 밉 패스와 같은 값).
 - 밉은 CPU에서 2D 캔버스로 한 단계씩 줄여 층마다 올린다 (`canvasDownscale`, 시험은 줄이기를 바꿔 끼운다). GPU로 밉을 만드는 패스는 렌더 그래프([render.md](render.md)) 위에서 단계 4에 볼 수 있다.
 
 ## 캐시
@@ -81,27 +80,27 @@ GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 �
 
 ## 색과 깊이
 
-- 캔버스 형식(`bgra8unorm` 등)은 sRGB가 아니다. 장치는 캔버스를 sRGB 짝(`srgbVariant`, `bgra8unorm-srgb`)으로도 볼 수 있게 연다 (`configure`의 `viewFormats`, `GpuContext.canvasSrgbFormat`). render 층 메인 패스는 그 보기로 그려 MSAA 풀기·섞기를 선형 값으로 하고(재질은 `outputLinear`로 선형을 낸다), 쓸 때 sRGB로 바뀐다. three 길(W2: 선형 버퍼에서 풀고 렌더러가 sRGB로)과 가장자리까지 같은 화면이다 (단계 6 콘텐츠 픽셀 비교에서 찾음: sRGB 값끼리 풀면 대비가 큰 가장자리가 최대 40/255쯤 달랐다).
+- 캔버스 형식(`bgra8unorm` 등)은 sRGB가 아니다. 장치는 캔버스를 sRGB 짝(`srgbVariant`, `bgra8unorm-srgb`)으로도 볼 수 있게 연다 (`configure`의 `viewFormats`, `GpuContext.canvasSrgbFormat`). render 층 메인 패스는 그 보기로 그려 MSAA 풀기·섞기를 선형 값으로 하고(재질은 `outputLinear`로 선형을 낸다), 쓸 때 sRGB로 바뀐다. 옛 three 길(W2: 선형 버퍼에서 풀고 렌더러가 sRGB로)과 가장자리까지 같은 화면이었다 (단계 6 콘텐츠 픽셀 비교에서 찾음: sRGB 값끼리 풀면 대비가 큰 가장자리가 최대 40/255쯤 달랐다).
 - sRGB 보기가 없는 캔버스 형식이면 sRGB로 계산하는 셰이더(툰)는 값을 그대로 내고, 지우기 색 `Environment.background`(sRGB)도 그대로 넣는다.
-- 투영은 깊이 0~1(`lib/math`의 `mat4PerspectiveZO`). 앞면은 반시계, `cullMode: 'back'` (three `FrontSide`와 같다).
+- 투영은 깊이 0~1(`lib/math`의 `mat4PerspectiveZO`). 앞면은 반시계, `cullMode: 'back'`.
 
 ## 재기
 
-`GpuContext`는 프로파일러의 `GpuLayerProfiledRenderer` 모양이라 실행 틀이 `profiler.attach(graphics.gpu)`로 붙인다 ([profiler.md](profiler.md)). 디버그 패널 묶음이 three 길과 같은 꼴로 나온다:
+`GpuContext`는 프로파일러의 `GpuLayerProfiledRenderer` 모양이라 실행 틀이 `profiler.attach(graphics.gpu)`로 붙인다 ([profiler.md](profiler.md)). 디버그 패널 줄:
 
-| 줄 | gpu 길에서 |
+| 줄 | 값 |
 |---|---|
 | GPU | 타임스탬프 쿼리로 잰 패스 시간의 합과 이름(`label`)별 시간 (`GpuTimestamps`). 장치에 `timestamp-query`가 없으면 `n/a`, 잃으면 `lost`. 한 번 보내기 128패스까지(넘으면 `untimed`로 알린다), 결과는 몇 프레임 늦게 오고 읽기가 4프레임 밀리면 그 프레임은 건너뛴다. Chrome은 100µs 단위로 거칠게 준다 |
-| DRAW | `GpuRenderPass`가 센 값. 인스턴싱 호출·인스턴스·정점 수까지 정확하다 (three WebGPU 길은 인스턴스·정점을 세지 않는다) |
+| DRAW·GEOM | `GpuRenderPass`가 센 값. 인스턴싱 호출·인스턴스·정점 수까지 정확하다 |
 | MEM | `geometry`(꼭짓점·인덱스 버퍼 수)·`textures`에 `gpu`(만든 버퍼·텍스처 바이트 합)를 더한다 |
-| CPU·구간 | 두 길이 같다 (`prep`·`scene`) |
+| CPU·구간 | 프레임 CPU 시간과 render 층 구간 (`prep`·`scene`) |
 
 - LOAD 줄: `gpu:device`, `gpu:pipeline`, `content:preload(id)`, 처음 다 그린 프레임을 GPU가 끝내면 `ready` ([loadTrace.md](loadTrace.md)). `backend` 정보에 타임스탬프가 없으면 적는다.
 - 번들 표: `npx vite build --manifest --outDir <폴더> --emptyOutDir` 뒤 `node tools/gpu/bundleSize.mjs <폴더>`. 콘텐츠를 옮길 때마다 `PATHS`에 길의 뿌리를 더한다.
 
 ## 장치 손실
 
-장치를 잃으면(드라이버 재시작, 탭이 오래 가려짐, GPU를 너무 오래 붙잡음) `GpuDevice`가 듣는 곳에 알리고, `GpuContext`는 캐시를 비우고 `isLost`가 된다. 단계 3부터 장면으로 그리는 콘텐츠는 실행 틀이 같은 캔버스에 장치를 다시 얻어 render 층을 옮겨 이어 그린다 ([render.md](render.md) "장치 손실"). 직접 그리는 콘텐츠이거나 짧은 사이에 되풀이되면 고리를 멈추고 "그래픽 장치와 연결이 끊겼습니다" 안내를 띄운다 (새로 고침, 되풀이되면 `engine=three`).
+장치를 잃으면(드라이버 재시작, 탭이 오래 가려짐, GPU를 너무 오래 붙잡음) `GpuDevice`가 듣는 곳에 알리고, `GpuContext`는 캐시를 비우고 `isLost`가 된다. 실행 틀이 같은 캔버스에 장치를 다시 얻어 render 층을 옮겨 이어 그린다 ([render.md](render.md) "장치 손실"). 다시 얻지 못하거나 짧은 사이에 되풀이되면 고리를 멈추고 "그래픽 장치와 연결이 끊겼습니다" 안내를 띄운다 (새로 고침, 되풀이되면 브라우저를 다시 열기).
 
 ## 함정·한계
 
@@ -109,4 +108,3 @@ GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 �
 - 헤드리스 Chromium(클라우드)은 몇 초 뒤 장치를 잃는다. 실제 화면·성능·WGSL 컴파일은 로컬과 휴대폰에서 본다. 단위 시험은 가짜 장치로 GPU 없이 돈다 (`gpu.test.ts`).
 - GPU 시간은 `GpuFrame` 하나를 보낼 때마다 한 값이다. 한 프레임에 여러 번 보내면 프레임 값이 나뉘어 들어간다.
 - 재질 등록·그리기 목록·렌더 그래프는 render 층에 있다 ([render.md](render.md)).
-- 편집기의 고르기·렌더 모드·추상화 보기는 three 길만 된다 (단계 7).

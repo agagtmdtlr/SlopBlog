@@ -1,6 +1,6 @@
 # scene 층 (`lib/scene/`)
 
-무엇을 그릴지 담는 데이터: 노드 트리, 메시, 인스턴스 묶음, 재질 값, 카메라, 빛 묶음. GPU·DOM·three.js를 모른다. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3판이고, 모양([geometry.md](geometry.md))·수학([math.md](math.md))·그림([texture.md](texture.md))과 함께 scene 층이다. 그리는 쪽은 [render.md](render.md).
+무엇을 그릴지 담는 데이터: 노드 트리, 메시, 인스턴스 묶음, 재질 값, 카메라, 빛 묶음. GPU·DOM을 모른다. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3판이고, 모양([geometry.md](geometry.md))·수학([math.md](math.md))·그림([texture.md](texture.md))과 함께 scene 층이다. 그리는 쪽은 [render.md](render.md).
 
 - **기준:** main `4ac0294` + 단계 4 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "구조" (계층 규칙 `src/layers.test.ts`: scene 층은 gpu·render 층을 가져오지 않는다)
@@ -35,9 +35,9 @@
 
 - 해: `setSun(방향, 색)` (방향은 표면에서 빛 쪽, 길이 상관없음, 색은 선형 RGB), 그림자 둘레 `setShadow({ center, radius, bias?, normalBias? })`.
 - 앰비언트: `setAmbient(하늘, 땅, 위쪽?)`. 방 빛 세기 `setRoom(n)` (환경 큐브 맵을 옮기는 단계 6에서 쓴다).
-- 판 광원: `setPanels([{ position, normal, color }], 크기)`, 최대 `MAX_PANEL_LIGHTS`(3, three 길 `PBR_SCREEN_LIGHTS`). 넘으면 예외.
+- 판 광원: `setPanels([{ position, normal, color }], 크기)`, 최대 `MAX_PANEL_LIGHTS`(3, `PBR_SCREEN_LIGHTS`와 같다). 넘으면 예외.
 - `SceneLights.fromEnvironment(environment)`: 실행 틀의 `Environment`에서 해·하늘·땅을 옮겨 담는다. 묶음이 없으면 render 층이 이것으로 채운다.
-- 값이 바뀔 때만 `version`이 오른다. three 길의 `lib/shading/sceneLights.ts`(텍스처·공유 uniform이 three 객체)는 단계 8까지 그대로다.
+- 값이 바뀔 때만 `version`이 오른다. three 길의 `lib/shading/sceneLights.ts`(텍스처·공유 uniform이 three 객체)는 단계 8e에 지웠다 ([sceneLights.md](sceneLights.md)).
 
 ## 뼈와 셰이프 키
 

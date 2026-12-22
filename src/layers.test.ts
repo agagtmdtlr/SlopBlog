@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
  * - `runtime/`은 `content/`를 가져오지 않는다.
  * - 실행 틀의 상태 코드(놀이 상태, 프레임 진행, 조작 읽기, 고정 간격·박자)와 시뮬레이션 모듈(`lib/`의 수학·충돌·캐릭터·카메라·텔레비전 모양)은
  *   DOM과 three.js를 쓰지 않는다 (테스트에서 그대로 돈다).
- * - three.js는 `runtime/render/`, `runtime/app.ts`, 공용 셰이더 엔진(`lib/shading/`), 콘텐츠의 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 가져온다.
+ * - three.js는 아무 데서도 가져오지 않는다 (시험 파일도. WebGPU 포팅 8e에 의존성에서 뺐다).
  * - 콘텐츠끼리는 서로 가져오지 않는다. 함께 쓰는 것은 모듈(`lib/`)로 올린다 (`content/common/`은 2026-12-10에 없앴다).
  *   메인 페이지(`content/home/`, 진입 콘텐츠 `home`)도 콘텐츠 하나다: 다른 콘텐츠는 id로만 가리킨다. 등록부(`content/index.ts`)만 모두를 가져온다.
  * - 여러 곳이 함께 쓰는 기능과 모듈(`lib/`)은 실행 틀, 콘텐츠, 메인 페이지를 가져오지 않는다. 실행 틀에서는 실행 틀과의 약속 타입
@@ -15,7 +15,6 @@ import { describe, expect, it } from 'vitest';
  * - 순수 WebGPU 길(포팅 계획 docs/plans/webgpuPort.md): `navigator.gpu`는 gpu 층(`lib/gpu/`)만 만지고, gpu 층은 three.js를 가져오지 않는다.
  *   scene 데이터(`lib/math`·`lib/geometry`·`lib/texture`·`lib/scene`)와 gpu 층은 서로 가져오지 않고, render 층(`lib/render`)만 둘을 잇는다.
  *   scene 데이터는 render 층도 가져오지 않는다. `lib/geometry`·`lib/scene`(graphics/ 밖)은 DOM과 three.js를 쓰지 않고, render 층은 three.js를 쓰지 않는다.
- *   three 길의 `runtime/render/renderer.ts`(WebGPU가 있는지 보기)는 단계 8에 지울 때까지 예외다.
  *   gpu 길의 공용 셰이더(`lib/shading/wgsl/`)와 후처리 모듈(`lib/shading/post/gpu/`)은 three.js와 three 길 TSL 조각을 가져오지 않는다.
  * - 물리 엔진 Rapier(`@dimforge/rapier3d`)는 `lib/rapier/`에서만 가져온다 (`docs/rules.md` "컨셉"의 런타임 라이브러리 예외).
  * - 편집기의 추상화 보기(`layout/`, 개발 전용)는 `lib/`와 콘텐츠의 등록부 파일(`.../objects.ts`)만 가져오고 (결정 L7), `main.ts`만 추상화 보기를 가져온다.
@@ -34,9 +33,6 @@ function resolve(file: string, spec: string): string {
   }
   return parts.join('/');
 }
-
-const THREE_ALLOWED = (file: string) =>
-  file.startsWith('./runtime/render/') || file === './runtime/app.ts' || file.startsWith('./lib/shading/') || /\/(graphics|shaders)\//.test(file) || /Graphics\.ts$/.test(file);
 
 /** `lib/`이 타입만 가져올 수 있는 실행 틀의 약속 파일 */
 const CONTRACT_TYPES = ['./runtime/frame', './runtime/content'];
@@ -82,16 +78,16 @@ describe('계층 규칙', () => {
     }
   });
 
-  it('three.js는 정해진 그래픽 파일에서만 가져온다', () => {
-    for (const [file, source] of files) {
-      for (const spec of imports(source).filter((s) => s === 'three' || s.startsWith('three/'))) {
-        expect(THREE_ALLOWED(file), `${file} → ${spec}`).toBe(true);
+  it('three.js는 아무 데서도 가져오지 않는다 (시험 파일도)', () => {
+    for (const [file, source] of Object.entries(SOURCES)) {
+      for (const spec of imports(source).filter((s) => s === 'three' || s.startsWith('three/') || s === '@types/three')) {
+        expect.fail(`${file} → ${spec}`);
       }
     }
   });
 
   it('navigator.gpu는 gpu 층(lib/gpu/)만 만지고, gpu 층은 three.js를 가져오지 않는다', () => {
-    const GPU_ALLOWED = (file: string) => file.startsWith('./lib/gpu/') || file === './runtime/render/renderer.ts';
+    const GPU_ALLOWED = (file: string) => file.startsWith('./lib/gpu/');
     for (const [file, source] of files) {
       const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
       if (/navigator\.gpu|'gpu'\s+in\s+navigator/.test(code)) expect(GPU_ALLOWED(file), `${file}: navigator.gpu`).toBe(true);
