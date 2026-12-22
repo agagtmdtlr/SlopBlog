@@ -104,6 +104,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 - 세션은 main에 push하지 않는다. 로컬·원격 main은 git 훅이 지킨다 ([workflow/internals.md](workflow/internals.md) "훅").
 - `task:pr`은 백그라운드로 돌리고 다른 명령을 `&&`·`;`로 잇지 않는다.
 - 옛 브랜치 워크트리에서는 그 브랜치의 옛 도구가 돈다. `task:sync`로 새 도구를 받은 뒤 쓴다.
+- Windows에서 받은 문서는 줄 끝이 CRLF다(`core.autocrlf`). 문서를 읽는 도구는 `\r?\n`으로 나눈다 (`npm run doc`이 절을 하나도 못 찾던 원인, 2026-12-22).
 
 ## 결정
 

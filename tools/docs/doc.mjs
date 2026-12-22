@@ -23,7 +23,7 @@ export function withSplits(file) {
 
 /** 제목 목록: { line(1부터), level, title, bytes(절 전체) } */
 export function headings(text) {
-  const lines = text.split('\n');
+  const lines = text.split(/\r?\n/);
   const found = [];
   let fence = false;
   lines.forEach((line, index) => {
@@ -40,7 +40,7 @@ export function headings(text) {
 
 /** 절 하나의 글. 제목이 없으면 굵은 글씨로 시작하는 문단(`**이름**`, `- **이름:**`)을 찾는다. 못 찾으면 undefined */
 export function section(text, name) {
-  const lines = text.split('\n');
+  const lines = text.split(/\r?\n/);
   const all = headings(text);
   const heading = all.find((h) => h.title === name) ?? all.find((h) => h.title.includes(name));
   if (heading) {

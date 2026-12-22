@@ -5,7 +5,7 @@ description: 로컬 세션에서 작업 워크트리 브랜치를 PR(npm run tas
 
 # land
 
-로컬 세션은 작업 브랜치를 push해 main으로 PR을 열고, CI(`.github/workflows/pr.yml`)가 main과 합친 꼴로 검사해 병합·배포한다 ([docs/dev/workflow.md](../../../docs/dev/workflow.md)의 "PR로 반영", M28). `git merge`·main으로의 `git push`를 손으로 하지 않는다 (훅이 막는다). 명령은 모두 작업 워크트리(`../GameBlog-wt/<주제>`)에서 돌린다. 클라우드 세션(`CLAUDE_CODE_REMOTE=true`)이면 이 스킬 대신 [/pr](../pr/SKILL.md)을 쓴다.
+로컬 세션은 작업 브랜치를 push해 main으로 PR을 열고, CI(`.github/workflows/pr.yml`)가 main과 합친 꼴로 검사해 병합·배포한다 ([docs/dev/workflow.md](../../../docs/dev/workflow.md)의 "PR로 반영", M28). `git merge`·main으로의 `git push`를 손으로 하지 않는다 (훅이 막는다). 명령은 모두 작업 워크트리(기본은 `.claude/worktrees/<이름>`, 옛 `task:start`는 `../GameBlog-wt/<주제>`)에서 돌린다. 클라우드 세션(`CLAUDE_CODE_REMOTE=true`)이면 이 스킬 대신 [/pr](../pr/SKILL.md)을 쓴다.
 
 1. **커밋 확인.** `git status`로 이 작업에서 바꾼 파일만 경로로 골라 커밋됐는지 본다. 모르는 변경이 보이면 커밋하지 말고 멈춰 사용자에게 알린다.
 2. **시각 변경 확인.** 메인 페이지나 콘텐츠의 보이는 모습이 바뀌었으면, 이 세션에서 브라우저 미리 보기로 기본 시점을 PC 화면 크기(예: 1280 × 800)에서 확인했는지 본다. 사이트는 PC 전용이라 모바일 크기는 보지 않는다. 안 했으면 지금 한다 (`task:preview` → `preview_start {name: "preview"}` → 끝나면 `preview_stop`). 확인할 수 없으면 보고에 그렇다고 적는다. `src/content/home/contents.json`의 `updated`와 메인 페이지 미리 보기 그림 최신화도 CLAUDE.md "콘텐츠·리소스"대로 했는지 본다.
