@@ -765,6 +765,17 @@ kbd {
   white-space: pre-wrap;
 }
 
+/* 줄 수가 정해진 글: 내용이 짧아도 길어도 두 줄 높이 (panelLayout.ts) */
+.profile-line {
+  height: 24px;
+  overflow: hidden;
+}
+
+/* 이번에는 돌지 않아 자리만 지키는 줄 */
+.profile-row.is-idle {
+  opacity: 0.45;
+}
+
 .profile-group [hidden] {
   display: none;
 }

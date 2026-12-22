@@ -3,7 +3,8 @@ import { debugControls, flagHref } from './debugControls';
 import { FrameGraph } from './frameGraph';
 import { FrameMeter, formatFrameStats, type FrameStats } from './meter';
 import { loadTrace } from './loadTrace';
-import { panelGroups } from './panelModel';
+import { PanelLayout } from './panelLayout';
+import { panelGroups, type PanelGroup } from './panelModel';
 import { attachTips } from './panelTip';
 import { PanelView } from './panelView';
 import { Profiler, type ProfileStats } from './profiler';
@@ -215,11 +216,9 @@ function createPanel(label: HTMLElement, version: BuildVersion | null): Panel {
   const body = document.createElement('div');
   body.className = 'profile-groups';
   label.append(body);
-  let last: ProfileStats | null = null;
+  const layout = new PanelLayout();
+  let shown: readonly PanelGroup[] = [];
   const opened = readGroups();
-  const render = () => {
-    if (last) view.render(panelGroups(last, loadTrace.formatLines()));
-  };
   // 좁은 화면(휴대폰)은 측정 묶음을 접어 시작해 화면을 덜 덮는다. 콘텐츠가 적은 묶음(`note:`)은 그대로 펼친다
   const narrow = window.innerWidth < NARROW_WIDTH;
   const view = new PanelView(body, {
@@ -227,7 +226,7 @@ function createPanel(label: HTMLElement, version: BuildVersion | null): Panel {
     onToggle: (id, open) => {
       opened[id] = open;
       writeGroups(opened);
-      render();
+      view.render(shown);
     },
     // 구간을 끄고 켠다 (주소를 바꾸지 않고 비교, 2026-12-14 사용자 요청). 줄 모습은 다음 모음에서 바뀐다
     onSection: (name) => profiler.setSection(name, !profiler.sectionOn(name)),
@@ -244,8 +243,8 @@ function createPanel(label: HTMLElement, version: BuildVersion | null): Panel {
       return collapsed;
     },
     refresh(stats) {
-      last = stats;
-      render();
+      shown = layout.settle(panelGroups(stats, loadTrace.formatLines()));
+      view.render(shown);
       controls.refresh();
     },
   };
