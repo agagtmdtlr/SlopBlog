@@ -49,6 +49,8 @@ export class SponzaGpuScene {
   private bounds: { center: Vec3; radius: number } | null = null;
   private camera: CameraView | null = null;
   private clothShadowAt = Number.NEGATIVE_INFINITY;
+  /** `advance`로 흐른 시간의 합 (초) */
+  private elapsed = 0;
   private disposed = false;
 
   constructor(
@@ -153,9 +155,15 @@ export class SponzaGpuScene {
     this.cloth!.add({ positions, normals, world: mesh.worldMatrix.elements, written: () => geometry.markChanged() }, kind);
   }
 
-  /** 시각(초)까지 천을 바람에 움직인다 (콘텐츠 `update`가 부른다) */
-  advance(seconds: number): void {
-    if (this.bounds) this.cloth?.update(seconds, this.camera);
+  /** 장면 시각 (초): `advance`로 흐른 시간의 합 */
+  get seconds(): number {
+    return this.elapsed;
+  }
+
+  /** `dt`초만큼 장면 시각을 흘려 천을 바람에 움직인다 (콘텐츠 `update`가 프레임 시간을 넘긴다. 천은 누적 시각을 받는다) */
+  advance(dt: number): void {
+    this.elapsed += dt;
+    if (this.bounds) this.cloth?.update(this.elapsed, this.camera);
   }
 
   /** 튜닝 값을 빛·재질·하늘에 쓴다. 그리기 전에 부른다 (`hdr`: HDR 카메라로 볼지) */

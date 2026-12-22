@@ -81,6 +81,52 @@ describe('Sponza gpu 길', () => {
     );
   }
 
+  /** 1층 커튼 재질(17)을 입힌 2×3m 평평한 천 하나짜리 GLB (z = -3) */
+  function curtainGlb(): ArrayBuffer {
+    const columns = 10;
+    const rows = 15;
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const indices: number[] = [];
+    for (let j = 0; j <= rows; j++) {
+      for (let i = 0; i <= columns; i++) {
+        positions.push((i / columns) * 2, (j / rows) * 3, -3);
+        normals.push(0, 0, 1);
+        if (i === columns || j === rows) continue;
+        const a = j * (columns + 1) + i;
+        indices.push(a, a + 1, a + columns + 1, a + 1, a + columns + 2, a + columns + 1);
+      }
+    }
+    const vertices = new Float32Array([...positions, ...normals]);
+    const index = new Uint32Array(indices);
+    const bytes = new Uint8Array(vertices.byteLength + index.byteLength);
+    bytes.set(new Uint8Array(vertices.buffer), 0);
+    bytes.set(new Uint8Array(index.buffer), vertices.byteLength);
+    const half = vertices.byteLength / 2;
+    const count = positions.length / 3;
+    return writeGlb(
+      {
+        asset: { version: '2.0' },
+        scenes: [{ nodes: [0] }],
+        nodes: [{ mesh: 0 }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 17 }] }],
+        accessors: [
+          { bufferView: 0, componentType: 5126, count, type: 'VEC3' },
+          { bufferView: 1, componentType: 5126, count, type: 'VEC3' },
+          { bufferView: 2, componentType: 5125, count: index.length, type: 'SCALAR' },
+        ],
+        bufferViews: [
+          { buffer: 0, byteOffset: 0, byteLength: half },
+          { buffer: 0, byteOffset: half, byteLength: half },
+          { buffer: 0, byteOffset: vertices.byteLength, byteLength: index.byteLength },
+        ],
+        buffers: [{ byteLength: bytes.byteLength }],
+        materials: Array.from({ length: 18 }, () => ({ doubleSided: true })),
+      },
+      bytes,
+    );
+  }
+
   it('glTF 재질을 공용 PBR로 바꾸고, 모델 둘레로 그림자·하늘 가림을 잡는다', async () => {
     const fake = fakeGpu();
     const errors: unknown[] = [];
@@ -110,6 +156,31 @@ describe('Sponza gpu 길', () => {
     render.render(view);
     await flush();
     expect(render.render(view).draws).toBeGreaterThan(0);
+    scene.dispose();
+  });
+
+  it('프레임 시간을 넘기면 천이 바람에 계속 움직인다', async () => {
+    const errors: unknown[] = [];
+    const render = new RenderContext(fakeGpu().gpu, { onError: (e) => errors.push(e) });
+    const scene = new SponzaGpuScene(render, { source: async () => curtainGlb(), decode: null, cloth: true, onError: (e) => errors.push(e) });
+    await scene.ready;
+    expect(errors).toEqual([]);
+    expect(scene.cloth!.stats.pieces).toBe(1);
+    let updated = 0;
+    for (let frame = 0; frame < 120; frame++) {
+      scene.advance(1 / 60);
+      updated += scene.cloth!.stats.updated;
+    }
+    expect(scene.seconds).toBeCloseTo(2);
+    // 한 걸음이 1/30초라 2초면 약 60걸음이다
+    expect(updated).toBeGreaterThan(50);
+    let moved = 0;
+    scene.scene.traverse((n) => {
+      if (!(n instanceof Mesh) || n.name === 'sponza sky') return;
+      const position = n.geometry.getAttribute('position')!;
+      for (let k = 0; k < position.count; k++) moved = Math.max(moved, Math.abs(position.get(k, 2) + 3));
+    });
+    expect(moved).toBeGreaterThan(0.02);
     scene.dispose();
   });
 });

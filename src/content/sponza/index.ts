@@ -142,7 +142,7 @@ class SponzaContent implements ContentInstance {
   update(seconds: number): void {
     this.sponza.advance(seconds);
     // 자동 노출 적응·필름 그레인은 일시 정지해도 흐르는 실제 시계를 따른다.
-    this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: seconds });
+    this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: this.sponza.seconds });
   }
 
   render(alpha: number): FrameView {

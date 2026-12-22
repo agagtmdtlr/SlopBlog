@@ -2,6 +2,7 @@ import { showBootCover } from './content/home/bootCover';
 import { startHomeResources } from './content/home/homeResources';
 import { HOME_CONTENT_ID, contentIdOf, isInContentFrame, modernizeContentUrl, routeHomeLinksToParent } from './lib/contentFrame';
 import { loadTrace, showFrameCounter } from './lib/profiler';
+import type { App } from './runtime/app';
 import './style.css';
 
 /** 메인 페이지 첫 화면에 필요한 모듈을 미리 받는다 (실패해도 나중에 다시 받는다) */
@@ -12,11 +13,11 @@ const prefetchHome = (): Promise<unknown> =>
   ]).catch(() => undefined);
 
 /** 편집기를 붙인다. 배포 빌드에서는 이 갈래가 빠져 편집기 코드가 번들에 들지 않는다. */
-const installEditor = (contentId: string): void => {
+const installEditor = (contentId: string, app: App): void => {
   if (import.meta.env.DEV)
     void Promise.all([import('./editor'), import('./layout'), import('./editor/state'), import('./content'), import('./content/home/contents.json'), import('./content/sceneTitles')]).then(
       ([editor, layout, { sceneChoices }, { CONTENT_IDS }, { default: list }, { SCENE_TITLES }]) =>
-        editor.installEditor(contentId, { abstract: layout.abstractScreenOf(contentId), scenes: sceneChoices(CONTENT_IDS, list.contents, SCENE_TITLES) }),
+        editor.installEditor(contentId, { abstract: layout.abstractScreenOf(contentId), scenes: sceneChoices(CONTENT_IDS, list.contents, SCENE_TITLES), render: () => app.renderContext }),
     );
 };
 
@@ -50,7 +51,7 @@ async function main(): Promise<void> {
     startHomeResources();
     void prefetchHome();
   }
-  const [{ loadContent }, { App }] = await loadTrace.time('boot:modules', () => Promise.all([import('./content'), import('./runtime/app')]));
+  const [{ loadContent }, { App: AppRuntime }] = await loadTrace.time('boot:modules', () => Promise.all([import('./content'), import('./runtime/app')]));
   // 배포 사이트: 룩 패널(lib/lookPanel)을 콘텐츠와 함께 받고, 이 브라우저에 기억한 룩 값을 콘텐츠가 값을 읽기 전에 넣는다.
   // 개발 서버는 편집기가 값을 다룬다
   const lookModule = import.meta.env.DEV ? null : import('./lib/lookPanel').catch(() => null);
@@ -59,11 +60,11 @@ async function main(): Promise<void> {
   look?.restoreLook(definition.id);
   // 메인 페이지는 게임기 무대 안에 제 캔버스를 둔다 (`handheld-canvas`). 씬은 페이지 전체를 덮는 `#game`에 그린다.
   const canvas = isHome ? document.createElement('canvas') : (document.getElementById('game') as HTMLCanvasElement);
-  const app = await loadTrace.time('boot:App.create', () => App.create(canvas, definition));
+  const app = await loadTrace.time('boot:App.create', () => AppRuntime.create(canvas, definition));
   if (!app) return;
   app.start();
   loadTrace.mark('app:start');
-  installEditor(definition.id);
+  installEditor(definition.id, app);
   look?.installLookPanel(definition.id);
 }
 

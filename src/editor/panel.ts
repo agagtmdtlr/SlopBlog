@@ -140,6 +140,12 @@ interface Row {
   refresh(): void;
 }
 
+/** 원점 그리드를 다루는 창구 (`index.ts`) */
+export interface GridHost {
+  toggle(): void;
+  pause(paused: boolean): void;
+}
+
 /** 씬 대신 씬 목록으로 옮길 때 쓰는 표시 (씬 id는 빈 글이 될 수 없다) */
 const LIST_TARGET = '';
 
@@ -317,6 +323,8 @@ export class EditorPanel {
     private readonly onList: () => void = () => {},
     /** 하이라키 창이 나오고 들어갈 때, 그 창을 접거나 펼 때 (`index.ts`가 폭을 맞춘다) */
     hierarchy: HierarchyHost = { shown: () => {}, collapse: () => {} },
+    /** 원점 그리드를 켜고 끄는 일과, 화면을 찍는 동안 잠깐 걷는 일 */
+    private readonly grid: GridHost = { toggle: () => {}, pause: () => {} },
   ) {
     this.root.setAttribute('aria-label', '편집기');
     this.buildScenes(scenes);
@@ -332,7 +340,7 @@ export class EditorPanel {
     this.autoPlay.checked = true;
     this.soundRow.hidden = true;
     this.stopPreviews = onSoundPreviewsChanged(() => this.renderSound());
-    this.viewBar = new ViewBar(onView, (mode) => this.setRenderMode(mode));
+    this.viewBar = new ViewBar(onView, (mode) => this.setRenderMode(mode), () => this.grid.toggle());
     this.collapseButton = button('te-collapse', '⇥', '패널 접기 (Shift+`)', () => this.onCollapse?.());
     this.collapseButton.hidden = !this.onCollapse;
     this.bar.append(this.sceneRow, this.collapseButton);
@@ -1645,6 +1653,8 @@ export class EditorPanel {
     // 지금 미리 보기가 JPEG면 그 크기를 따른다.
     const size = image && /\.jpe?g$/i.test(assetEntryOf(image)?.file ?? '') ? await imageSize(findAssetUrl(image)) : null;
     const { width, height } = size ?? DEFAULT_SHOT;
+    // 미리 보기 그림에 안내선이 찍히지 않게 이 프레임만 그리드를 걷는다
+    this.grid.pause(true);
     // three.js 캔버스는 그린 직후에만 읽을 수 있다. 지금 건 프레임 요청은 콘텐츠가 그린 뒤에 돈다.
     const blob = await new Promise<Blob | null>((resolve) =>
       requestAnimationFrame(() => {
@@ -1657,7 +1667,7 @@ export class EditorPanel {
         context.drawImage(canvas, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, width, height);
         out.toBlob(resolve, 'image/jpeg', 0.85);
       }),
-    );
+    ).finally(() => this.grid.pause(false));
     if (!blob) {
       this.setStatus('화면을 찍지 못했다.', true);
       return;
