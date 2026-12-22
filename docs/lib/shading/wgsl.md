@@ -1,5 +1,7 @@
 # 공용 셰이더 WGSL판 (`lib/shading/wgsl/`)
 
+<!-- 색인: 공용 셰이더 WGSL판 | `lib/shading/wgsl/`, `installShading`, 조각 `*.wgsl`, 재질 타입 `toon`·`outline`·`pbr`, GPU 없는 WGSL 검사 -->
+
 공용 셰이더: 조각(`*.wgsl`)과 공용 재질 타입 `toon`·`outline`·`pbr`. 값·그림·프리셋은 허브 [../shading.md](../shading.md). 포팅 계획 [plans/webgpuPort.md](../../plans/webgpuPort.md)의 단계 4에 만들었고, 그때의 three 길 TSL판(이름·식이 같았다)은 단계 8e에 지웠다. 조립하는 쪽은 [../render.md](../render.md) "셰이더 조립".
 
 - **기준:** main `4ac0294` + 단계 4 (2026-12-21)

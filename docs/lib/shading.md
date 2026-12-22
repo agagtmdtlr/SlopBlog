@@ -1,5 +1,7 @@
 # 공용 셰이더 (lib/shading)
 
+<!-- 색인: 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR 옵션·기본값, 톤 매핑, 표면 무늬, 재질 프리셋, 해진 느낌 `wear`, 붓결 그림 -->
+
 게임·씬이 함께 쓰는 셰이더 스타일(툰, 외곽선, PBR)의 값과 그림, 재질 프리셋을 모은 `src/lib/shading/`의 구조와 쓰는 법을 다룬다. 셰이더 자체(WGSL 조각과 재질 타입)는 [shading/wgsl.md](shading/wgsl.md)에 있다.
 
 - **기준:** main (2026-12-22, WebGPU 포팅 단계 8e: TSL판을 지운 뒤)

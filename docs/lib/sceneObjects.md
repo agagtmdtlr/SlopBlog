@@ -1,5 +1,7 @@
 # 오브젝트 배치 데이터 (lib/sceneObjects)
 
+<!-- 색인: 오브젝트 배치 데이터 | `lib/sceneObjects/`, `layout.json`, 종류·놓이는 곳, `spawnLayout` -->
+
 정적인 오브젝트의 배치를 콘텐츠마다 배치 파일(`layout.json`)로 두고, 그 파일을 읽어 오브젝트를 만들고 편집기에 올리는 공용 구조(`src/lib/sceneObjects/`)를 다룬다.
 
 - **기준:** main `e391414` (2026-12-11)

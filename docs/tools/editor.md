@@ -1,5 +1,7 @@
 # 편집기와 튜닝
 
+<!-- 색인: 편집기와 튜닝 | `src/editor/`, `lib/tuning/`, `lib/editable/`, `tuning.json`, `&edit`, 오브젝트 모드, 지형 도구, 렌더 모드, main에 반영, 결정 C·D -->
+
 개발 서버에서 콘텐츠의 보이는 값(셰이더 uniform과 그 값을 만드는 색·세기·크기)과 정적인 오브젝트의 자리·재질을 실시간으로 바꾸고 파일에 저장하는 편집기(`src/editor/`), 값을 모은 튜닝(`src/lib/tuning/`), 저장 경로(`tools/tuning/`)를 다룬다.
 
 - **기준:** main `88aea2a` (2026-12-12, 픽셀 고르기)

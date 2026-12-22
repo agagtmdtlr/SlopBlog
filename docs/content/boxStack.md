@@ -1,5 +1,7 @@
 # 상자 쌓기 (`?content=box-stack`)
 
+<!-- 색인: 상자 쌓기 | `content/box-stack/`, `?content=box-stack`, Rapier 시험, 공 던지기·다시 쌓기, 인스턴싱 -->
+
 쌓인 상자를 공으로 무너뜨리는 씬. 물리 엔진 Rapier([lib/rapier.md](../lib/rapier.md))의 첫 시험 콘텐츠다.
 
 - **기준:** main `2d86df0` (2026-12-14)

@@ -1,5 +1,7 @@
 # 클라우드 세션: PR로 반영하기
 
+<!-- 색인: 클라우드 세션 | `CLAUDE_CODE_REMOTE`, `claude/` 브랜치, PR 검사·자동 병합(`pr.yml`), 스킬 `/pr` -->
+
 Claude Code 클라우드 세션이 `task:*` 도구 대신 `claude/` 브랜치 PR로 main에 반영하는 절차와 워크플로 (M20).
 
 - **기준:** main `c64a952` (2026-12-16)

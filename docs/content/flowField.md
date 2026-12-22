@@ -1,5 +1,7 @@
 # 벡터 필드 파티클 (`?content=flow-field`)
 
+<!-- 색인: 벡터 필드 파티클 씬 | `content/flow-field/`, `?content=flow-field`, 흐름 모양 넷 바꾸기, 필드 화살표 -->
+
 3D 벡터 필드를 타고 흐르는 빛 파티클 16만 개를 날아다니며 보는 씬. 필드는 [lib/vectorField.md](../lib/vectorField.md), 시뮬레이션은 [lib/particles.md](../lib/particles.md).
 
 - **기준:** main `e3a737f` 위 (2026-12-22)

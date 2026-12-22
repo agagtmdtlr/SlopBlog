@@ -4,7 +4,7 @@ WebGPU로 그래픽스 작업을 플레이하는 공간으로 보여 주는 개�
 
 ## 작업 전 문서 확인
 
-[docs/README.md](docs/README.md) 색인에서 작업할 기능의 행을 찾아 그 문서와 [docs/rules.md](docs/rules.md)의 해당 절만 읽는다. 맞는 스킬이 있으면 그 스킬이 읽을 절을 알려 준다. 색인에 없는 기능이면 코드를 분석해 색인의 "문서 관리"대로 문서로 남긴다. 코드와 문서가 다르면 코드가 기준이며, 같은 변경에서 문서를 고친다.
+`npm run doc -- --find <기능>`(또는 [docs/README.md](docs/README.md) 색인)으로 문서를 찾아 그 문서와 [docs/rules.md](docs/rules.md)의 해당 절만 읽는다. 맞는 스킬이 있으면 그 스킬이 읽을 절을 알려 준다. 색인에 없는 기능이면 코드를 분석해 docs/README.md "문서 관리"대로 문서로 남긴다. 코드와 문서가 다르면 코드가 기준이며, 같은 변경에서 문서를 고친다.
 
 요청마다 맥락 전체를 다시 읽으니 읽는 양보다 요청 수를 줄인다 ([docs/dev/reading.md](docs/dev/reading.md)).
 

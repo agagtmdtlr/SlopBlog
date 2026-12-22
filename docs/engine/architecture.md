@@ -1,5 +1,7 @@
 # 엔진·콘텐츠 계층
 
+<!-- 색인: 실행 틀과 콘텐츠 | `runtime/`·`content/`, `ContentDefinition`, 놀이 상태, `?content=`, 새 콘텐츠, 결정 R -->
+
 실행 틀(`src/runtime/`)과 콘텐츠(`src/content/`)·모듈(`src/lib/`)의 계층, 둘이 만나는 약속, 새 콘텐츠를 더하는 절차와 실행 구조 결정 R.
 
 - **기준:** main `e391414` (2026-12-11)

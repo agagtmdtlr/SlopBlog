@@ -1,5 +1,7 @@
 # three.js → 순수 WebGPU 포팅 계획
 
+<!-- 색인: 끝난 계획: 순수 WebGPU 포팅의 네 층 구조, 결정 N1~N10, 단계별 결과 -->
+
 - **상태:** 끝 (2026-12-22). 결정 N1~N10은 2026-12-21 사용자가 추천대로 정했다 ("추천대로 진행"). 단계 0~8을 모두 마쳤다: 8e에 `three`·`@types/three`, TSL, `?engine`을 지워 사이트는 WebGPU 길 하나로 그린다 ([webgpuPort/finishPort.md](webgpuPort/finishPort.md) "8e 결과"). 지금 구조는 [engine/rendering.md](../engine/rendering.md).
 - **원본:** 계획 검토 문서(Claude Doc, 2026-12-21)를 옮겼다. 고칠 때는 이 파일을 고친다.
 - **규칙:** [rules.md](../rules.md)의 "WebGPU", 구현은 [lib/gpu.md](../lib/gpu.md)

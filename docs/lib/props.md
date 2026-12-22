@@ -1,5 +1,7 @@
 # 공용 소품 (`lib/props/`)
 
+<!-- 색인: 공용 소품 | `lib/props/`, 집·등대·나무·바위, `propParts`, `treeShapes`, 바꿀 색 `accent`, 칸 단위 -->
+
 작은 집·등대·뾰족한 나무·둥근 나무·바위를 그림 파일 없이 기본 도형(`lib/geometry`)으로 짓는 낮은 폴리곤 소품이다. 작은 행성([content/planet.md](../content/planet.md) "소품")과 편집기에서 만든 씬([content/scenes.md](../content/scenes.md) "공용 소품")이 함께 쓴다 (2026-12-21 사용자 결정: 행성 소품을 어느 씬에서나 쓰게 옮긴다).
 
 - **기준:** main `ff94738` (2026-12-21)

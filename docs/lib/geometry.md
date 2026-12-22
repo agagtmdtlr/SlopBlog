@@ -1,5 +1,7 @@
 # 지오메트리 (lib/geometry)
 
+<!-- 색인: 지오메트리 | `lib/geometry/`, `Geometry`·`vertexStreams`, 빌더 18종, 곡선·`Shape`, `mergeGeometries`, 종류 등록부 -->
+
 꼭짓점 속성·색인·재질 칸을 가진 순수 데이터 `Geometry`와, three.js와 같은 꼴을 내는 빌더·곡선·합치기·광선 닿기·종류 등록부. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 2이고, 네 층 중 scene 층이다.
 
 - **기준:** main `3ee2aaa` + 단계 2 (2026-12-21)

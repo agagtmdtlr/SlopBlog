@@ -1,5 +1,7 @@
 # 정적 묶음 그리기 (`lib/render/batching/`)
 
+<!-- 색인: render 층 정적 묶음 | `lib/render/batching/`, `StaticBatches`, `addScene`의 `batch`, `MaterialType.batch`, `?batch=off` -->
+
 오래 멈춘 메시 중 같은 재질·그림자 표시·그리는 순서인 것을 월드 좌표로 이은 메시 하나로 그려 그리기 호출을 줄인다 (2026-12-23 사용자 요청: "정적 묶음 그리기도 진행해줘"). three 길의 정적 묶음(단계 8e에 지움)을 gpu 길에 다시 만든 것이다. 계획과 단계는 [plans/staticBatch.md](../../plans/staticBatch.md).
 
 - **기준:** main `dc6608b` (2026-12-23)

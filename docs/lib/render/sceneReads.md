@@ -1,5 +1,7 @@
 # render 층 그리는 순서 값·뒷배경 읽기·환경 큐브 맵·하늘 가림·판 광원 그림자
 
+<!-- 색인: render 층 그리는 순서 값·뒷배경 읽기·환경 큐브 맵 | `renderOrder`, `readsScene`·`sceneColorAt`, `EnvironmentCubeFeature`·`TextureRef`·큐브 자리 -->
+
 [render.md](../render.md)에서 나눈 문서. 콘텐츠를 옮기며(포팅 단계 6, [plans/webgpuPort.md](../../plans/webgpuPort.md)) 재질 격자([content/materials.md](../../content/materials.md))가 처음 쓴 세 기능과 Sponza([content/sponza.md](../../content/sponza.md))가 처음 쓴 하늘 가림, 메인 페이지가 처음 쓴 판 광원 그림자다. three 길의 `renderOrder`, `viewportMipTexture`, `CubeCamera` + 밉, PBR `occlusion`, 화면 빛 그림자(`screenLights.shadow`)에 해당한다.
 
 - **기준:** main `0565ce7` + 재질 격자 옮기기 (2026-12-21)

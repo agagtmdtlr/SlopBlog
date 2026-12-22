@@ -1,5 +1,7 @@
 # render 층 (`lib/render/`)
 
+<!-- 색인: render 층 | `lib/render/`, `RenderContext`·`MaterialType`·`#import` 조립·`RenderGraph`·`RenderFeature`·`ShadowFeature`, 장치 손실 -->
+
 scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리는 층과, 콘텐츠에 여는 창구 `RenderContext`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md) 단계 3~6의 판이다. 나눈 문서: 후처리 [render/post.md](render/post.md), 그리는 순서·뒷배경·환경 [render/sceneReads.md](render/sceneReads.md), 정적 묶음 [render/batching.md](render/batching.md). 공용 WGSL 조각과 재질 타입은 [shading/wgsl.md](shading/wgsl.md).
 
 - **기준:** main `5070a0b` + 단계 5 (2026-12-21)

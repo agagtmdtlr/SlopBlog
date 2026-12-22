@@ -1,5 +1,7 @@
 # 소시지 (`?content=sausage`)
 
+<!-- 색인: 소시지 | `content/sausage/`, `?content=sausage`, 캐릭터 돌려 보기·찌르기·몸짓·표정, Blender 원본 -->
+
 접시 위 게이밍 의자에 앉은 소시지 캐릭터를 돌려 보고, 찌르고, 몸짓과 표정을 시키는 공간. 캐릭터는 사용자의 캐릭터 시트로 만든 Blender 모델이다.
 
 - **기준:** main `09fa6fe` + gpu 길 (2026-12-21)

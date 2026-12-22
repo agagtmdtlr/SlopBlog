@@ -1,5 +1,7 @@
 # 플레이 기록과 브라우저 저장소 (lib/save, lib/storage)
 
+<!-- 색인: 플레이 기록과 저장소 | `lib/save/`, `lib/storage/`, IndexedDB, 이름 공간 -->
+
 콘텐츠의 플레이 기록을 이 기기의 브라우저(IndexedDB)에 오래 남기는 공용 기록장(`src/lib/save/`)과, 브라우저 저장소 열쇠의 이름 공간(`src/lib/storage/`)을 다룬다.
 
 - **기준:** main `e391414` (2026-12-11)
