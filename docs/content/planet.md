@@ -58,7 +58,7 @@ WebGPU 포팅 단계 6 ([plans/webgpuPort/contentPort.md](../plans/webgpuPort/co
 
 - 두 길이 함께 쓰는 것: 튜닝, 지형·높이 그림 굽기([lib/heightField.md](../lib/heightField.md) "두 그리기 길"), 소품 모양([lib/props.md](../lib/props.md) "두 그리기 길"), 숲 뿌리기(`forest.ts`), 구름 규칙(`clouds.ts`), 소품 자리(`spawnLayout`).
 - 그림자: gpu 길은 공용 `ShadowFeature`를 행성 둘레(반지름 1.32, 거리 4)와 `redraw: 'changed'`로 쓴다. 숲·구름·지형이 바뀌면 다시 그린다.
-- 편집기(지형 붓·무작위 지형·렌더 모드·오브젝트 모드)는 아직 three 길뿐이다. gpu 길은 튜닝·`layout.json`·`terrain.json` 반영을 따른다.
+- 편집기(지형 붓·무작위 지형·렌더 모드·오브젝트 모드)는 두 길 모두 연다 (포팅 단계 7, `PlanetEditView`). gpu 길 고르기는 `ScenePicker`, 렌더 모드는 `GpuRenderModes`이고 와이어·노멀에서 땅뿐 아니라 소품·숲·구름도 함께 그린다.
 - 두 길 비교: `tools/gpu/content.gpucheck.ts`의 `planet` (평균 0.064/255, 8 넘는 픽셀 0.02%).
 
 ## 소품

@@ -65,9 +65,9 @@ export class HomePost {
     debugControls.flag({ param: 'retro', on: query.get('retro') !== 'off' });
   }
 
-  /** 지금 넣을 스크린 패스 (튜닝 순서에서 꺼 둔 것을 뺀다). 편집기에서 순서를 바꾸면 다시 부른다 */
-  passes(): ScreenPass[] {
-    const order = withoutPost(withoutRetro(TUNED.post.chain, this.search), this.search);
+  /** 지금 넣을 스크린 패스 (튜닝 순서에서 꺼 둔 것을 뺀다). 편집기에서 순서를 바꾸면 다시 부른다. `enabled`가 거짓이면 비운다 (편집기 렌더 모드) */
+  passes(enabled = true): ScreenPass[] {
+    const order = enabled ? withoutPost(withoutRetro(TUNED.post.chain, this.search), this.search) : [];
     for (const name of HOME_PASS_OPTIONS) HOME_TUNING.setActive(name, order.includes(name));
     return this.list.update(order);
   }
@@ -97,16 +97,28 @@ export class HomePost {
 
 /**
  * 후처리를 실행 틀에 잇는다: 지금 순서를 넘기고, 편집기에서 순서·내부 해상도를 바꾸면 따라간다 (빠진 모듈은 실행 틀 `setScreenPasses`가 지운다).
- * 돌려준 `tick`을 프레임마다 부르고 `dispose`로 뗀다.
+ * 돌려준 `tick`을 프레임마다 부르고 `dispose`로 뗀다. `setEnabled(false)`면 체인을 비운다 (편집기 렌더 모드).
  */
-export function connectHomePost(render: RenderContext, source: HomePostSource, title: string, setPasses: (passes: ScreenPass[]) => void): { tick(): void; dispose(): void } {
+export function connectHomePost(
+  render: RenderContext,
+  source: HomePostSource,
+  title: string,
+  setPasses: (passes: ScreenPass[]) => void,
+): { tick(): void; setEnabled(on: boolean): void; dispose(): void } {
   const post = new HomePost(render.gpu, source, title);
   const scale = () => (render.post.renderScale = TUNED.post.renderScale);
+  let enabled = true;
   scale();
   setPasses(post.passes());
-  const stops = [HOME_TUNING.onChange(() => setPasses(post.passes()), 'post', 'chain'), HOME_TUNING.onChange(scale, 'post', 'renderScale')];
+  const stops = [HOME_TUNING.onChange(() => setPasses(post.passes(enabled)), 'post', 'chain'), HOME_TUNING.onChange(scale, 'post', 'renderScale')];
   return {
     tick: () => post.tick(),
+    // 편집기 렌더 모드는 three 길처럼 후처리 없이 그린다
+    setEnabled: (on) => {
+      if (on === enabled) return;
+      enabled = on;
+      setPasses(post.passes(on));
+    },
     dispose: () => {
       for (const stop of stops) stop();
       post.dispose();

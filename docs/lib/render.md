@@ -109,6 +109,7 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 - `prepare`: 그리기 목록을 모으기 전. `FeaturePrepare.addView`로 보기를 부탁한다 (아래 "보기").
 - `beforeScene`·`afterScene`: 메인 패스 앞·뒤. 받는 `FeatureFrame`은 gpu 창구·그래프·장면들·카메라·`FrameView`·빛 묶음·메인 패스·`drawer`(보기 그리기)·`passInputs`(메인 패스 묶음에 넘길 것)다. 앞 패스의 결과를 메인 패스가 읽게 하려면 `scenePass.read(handle)` (그래프가 차례를 맞춘다).
 - GPU 자원은 `attach`에서 만들고 `detach`에서 놓는다. `pending()`이 있으면 그래프를 돌린 뒤 기다린 파이프라인 수를 `RenderStats.pending`에 더한다. 그림자(단계 4)·후처리 체인(단계 5)에 이어 렌더 모드·고르기가 단계 7에서 기능이 된다.
+- 바꿔 그리기 (`RenderContext.override`, `DrawOverride`, 단계 7): 메인 패스의 그리기마다 `material(node, material, state)`가 대신 그릴 재질을 고르고(`null`이면 숨김), `lines`면 바꾼 그리기를 삼각형의 변(`line-list`, `GeometryBuffers.geometry(…, lines)`)으로, `clay`면 프레임 uniform `clay`로 공용 PBR이 회색 흙이 된다. 깊이 보기는 원래대로다. 편집기 렌더 모드가 쓴다 ([../tools/editor/renderModes.md](../tools/editor/renderModes.md) "gpu 길").
 - `FeaturePrepare.setSceneTarget(target)`: 메인 패스를 캔버스 대신 그릴 타깃 (후처리). 색 형식이 파이프라인 변형을 가르므로 그리기 목록을 모으기 전에 정한다.
 
 ## 보기

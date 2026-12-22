@@ -6,6 +6,7 @@ export { RenderContext, type RenderContextOptions } from './renderContext';
 export { SceneRenderer, NO_TIMER, DEFAULT_TONE, vertexSemantics, sceneSize, type RenderStats, type RenderTimer, type ToneMapping } from './sceneRenderer';
 export { ShaderLibrary, type ShaderChunk } from './shaderLibrary';
 export { DrawView, type DrawViewDesc } from './drawView';
+export type { DrawOverride } from './drawOverride';
 export { ShadowFeature, DepthViewPass, SHADOW_DEFAULTS, shadowCamera, type ShadowFeatureOptions } from './features/shadowFeature';
 export { SkyOcclusionFeature, LayeredDepthPass, type SkyOcclusionArea, type SkyOcclusionOptions } from './features/skyOcclusionFeature';
 export { PanelShadowFeature, type PanelShadowOptions, type PanelShadowPose } from './features/panelShadowFeature';

@@ -20,6 +20,7 @@ import { Frustum, Matrix4, normalize, type Sphere } from '../math';
 import { Camera, MAX_PANEL_LIGHTS, SceneLights, SkinnedMesh, type InstanceSet, type Material, type Mesh, type Node, type Scene } from '../scene';
 import type { Vec3 } from '../math/math';
 import type { FrameView } from '../../runtime/frame';
+import type { DrawOverride } from './drawOverride';
 import { DrawView, type DrawViewDesc } from './drawView';
 import { FRAME_LAYOUT, OBJECT_LAYOUT, OBJECT_STRIDE, OCCLUSION_LAYOUT, PANEL_SHADOW_LAYOUT, PASS_GROUP, PASS_LAYOUT, SHADOW_DEPTH_FORMAT } from './frameUniforms';
 import { GeometryBuffers, EVICT_AFTER_FRAMES } from './geometryBuffers';
@@ -164,6 +165,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
   private readonly matrix = new Float32Array(16);
   private readonly reported = new Set<string>();
   private frameNumber = 0;
+  /** 이번 프레임의 바꿔 그리기 (편집기 렌더 모드, `DrawOverride`) */
+  private override: DrawOverride | null = null;
   private stats = { draws: 0, culled: 0, pending: 0, failed: 0 };
 
   constructor(
@@ -201,6 +204,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     seconds: number,
     lights: SceneLights | null = null,
     tone: ToneMapping = DEFAULT_TONE,
+    override: DrawOverride | null = null,
   ): RenderStats {
     if (this.gpu.isLost) return { draws: 0, culled: 0, pending: 0, failed: 0 };
     this.gpu.resizeToDisplay();
@@ -208,6 +212,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     this.buffers.beginFrame(this.frameNumber);
     this.materials.beginFrame(this.frameNumber);
     this.stats = { draws: 0, culled: 0, pending: 0, failed: 0 };
+    this.override = override;
     const frameLights = lights ?? SceneLights.fromEnvironment(view.environment, this.ownLights);
     this.timer.time('prep', () => {
       const camera = this.camera.setFromView(view.camera).update(this.gpu.aspect);
@@ -244,6 +249,7 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
       // 메인 패스 타깃이 정해진 뒤에 출력 변환과 그리는 크기를 적는다
       const target = this.scenePass.target as SceneTarget | null;
       this.frameBlock.set('outputLinear', this.scenePass.linearOutput ? 1 : 0);
+      this.frameBlock.set('clay', override?.clay ? 1 : 0);
       this.frameBlock.set('resolution', sceneSize(target, this.gpu.canvas.width, this.gpu.canvas.height));
       this.frameBlock.flush(this.frameBuffer);
       for (const [name, v] of this.views) {
@@ -510,11 +516,22 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
   private push(queue: RenderQueue, node: Node, geometry: Geometry, material: Material, set: InstanceSet | null, flavor: ShaderFlavor, view: DrawView | null): boolean {
     const main = flavor === 'color';
     try {
-      const entry = this.registry.entry(material.type);
+      let entry = this.registry.entry(material.type);
+      let binding = this.materials.get(material, entry);
+      let lines = false;
+      const swap = main ? this.override?.material : undefined;
+      if (swap) {
+        const replaced = swap(node, material, binding.state);
+        if (!replaced) return false;
+        if (replaced !== material) {
+          entry = this.registry.entry(replaced.type);
+          binding = this.materials.get(replaced, entry);
+          lines = this.override!.lines === true;
+        }
+      }
       const type = entry.type;
-      const binding = this.materials.get(material, entry);
       if (!main && !binding.state.castShadow && !view!.desc.only) return false;
-      const geo = this.buffers.geometry(geometry, vertexSemantics(type, geometry, node instanceof SkinnedMesh));
+      const geo = this.buffers.geometry(geometry, vertexSemantics(type, geometry, node instanceof SkinnedMesh), lines);
       const instances = set ? this.buffers.instanceSet(set) : null;
       const depthFragment = !main && type.depthFragment && binding.defines.some(([name, on]) => name === type.depthFragment!.when && on !== false) ? type.depthFragment.entry : null;
       const cull = main ? binding.state.cull : (view!.desc.cull ?? binding.state.cull);

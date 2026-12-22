@@ -36,7 +36,8 @@ import type { PlanetGpuScene } from './graphics/gpu/planetGpuScene';
 import { PLANET_RADIUS, TERRAIN_FILE, savedTerrain } from './objects/terrain';
 import { PLANET_PASS_OPTIONS, PLANET_TUNING, TUNED } from './tuning';
 import { SPACES } from './placement';
-import { editableObjects } from '../../lib/sceneObjects';
+import { editableObjects, followTuning, type Kinds, type SpawnedObject } from '../../lib/sceneObjects';
+import type { GpuRenderModes } from '../../lib/editable/gpu/renderModes';
 
 const SCREEN_TEXT: PlayScreenText = {
   ready: ['작은 행성', '손바닥만 한 행성을 이리저리 돌려 봅니다.', '시작하기'],
@@ -60,6 +61,26 @@ const OUTLINE_LIFT = 0.004;
 let threeGraphics: { layer: typeof import('./graphics/planetLayer'); post: typeof import('../../lib/shading/post/node') } | null = null;
 let gpuGraphics: { scene: typeof import('./graphics/gpu/planetGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
+/** 편집기가 그리는 쪽에 바라는 것 (두 길이 같은 꼴, `editScene`) */
+interface PlanetEditView {
+  readonly props: readonly SpawnedObject<unknown>[];
+  readonly kinds: Kinds;
+  /** 땅 높이가 바뀌었다 (붓·새 지형·되돌리기) */
+  terrainChanged(): void;
+  /** 화면 한 점(NDC)에 보이는 소품 id를 앞에서 뒤로. `aspect`는 캔버스 너비/높이 */
+  pick(ndcX: number, ndcY: number, limit: number, aspect: number): string[];
+  setRenderMode(mode: RenderMode): void;
+}
+
+/** three 길 층의 편집기 창구 */
+const threeEditView = (layer: PlanetLayer): PlanetEditView => ({
+  props: layer.props,
+  kinds: layer.propKinds.kinds,
+  terrainChanged: () => layer.terrainChanged(),
+  pick: (x, y, limit, aspect) => layer.pick(x, y, limit, aspect),
+  setRenderMode: (mode) => layer.setRenderMode(mode),
+});
+
 /** 후처리 모듈 하나 (두 길이 같은 꼴): 미니어처 흐림은 초점을 받는다 */
 interface PlanetPass {
   readonly name: string;
@@ -69,7 +90,8 @@ interface PlanetPass {
 
 /**
  * 손바닥만 한 구 행성 디오라마 (docs/content/planet.md). 편집기 지형 탭으로 땅 높낮이를 고친다.
- * 두 길로 그린다 (WebGPU 포팅 단계 6, docs/plans/webgpuPort.md): 기본은 three 길(`PlanetLayer`), `?engine=gpu`면 순수 WebGPU 길(`PlanetGpuScene`, 편집기 없음).
+ * 두 길로 그린다 (WebGPU 포팅 단계 6, docs/plans/webgpuPort.md): 기본은 three 길(`PlanetLayer`), `?engine=gpu`면 순수 WebGPU 길(`PlanetGpuScene`).
+ * 편집기는 두 길 모두 연다 (단계 7).
  */
 export const planetContent: ContentDefinition = {
   id: 'planet',
@@ -134,8 +156,8 @@ class PlanetContent implements ContentInstance {
     ctx.own(this.passes);
     ctx.graphics.setScreenPasses(this.chain() as never);
     ctx.own(PLANET_TUNING.onChange(() => ctx.graphics.setScreenPasses(this.chain() as never), 'post', 'chain'));
-    // 편집기(지형 붓·오브젝트 모드·렌더 모드)는 three 길에서만 연다
-    if (import.meta.env.DEV && this.layer) ctx.own(this.editScene(ctx.graphics, this.layer));
+    // 편집기(지형 붓·오브젝트 모드·렌더 모드, 개발 서버에서만). 두 길이 같은 창구(`PlanetEditView`)로 받는다
+    if (import.meta.env.DEV) ctx.own(this.editScene(ctx.graphics, this.layer ? threeEditView(this.layer) : this.gpuEditView(ctx.graphics, this.gpuScene!)));
     this.debug = { camera: this.camera, layer: this.layer ?? this.gpuScene, field: this.field };
   }
 
@@ -146,8 +168,41 @@ class PlanetContent implements ContentInstance {
     return this.passes.update(names);
   }
 
+  /**
+   * gpu 길의 편집기 창구 (WebGPU 포팅 단계 7): 고르기는 scene 노드 광선(`ScenePicker`), 렌더 모드는 render 층 바꿔 그리기(`GpuRenderModes`,
+   * 처음 켤 때 내려받는다). 소품을 옮기면 숲·그림자를 다시 한다 (three 길은 `PlanetLayer`가 스스로 따라간다)
+   */
+  private gpuEditView(graphics: Graphics, scene: PlanetGpuScene): PlanetEditView & { dispose(): void } {
+    const render = graphics.renderContext!;
+    const stopFollow = followTuning(PLANET_TUNING, 'objects', scene.props, scene.propKinds, () => scene.propsMoved());
+    let modes: GpuRenderModes | null = null;
+    let mode: RenderMode = 'lit';
+    let disposed = false;
+    return {
+      props: scene.props,
+      kinds: scene.propKinds,
+      terrainChanged: () => scene.terrainChanged(),
+      pick: (x, y, limit) => scene.pick(x, y, limit, graphics.viewProjection()),
+      setRenderMode: (next) => {
+        mode = next;
+        if (modes) modes.set(next);
+        else if (import.meta.env.DEV && next !== 'lit')
+          void import('../../lib/editable/gpu/renderModes').then(({ GpuRenderModes }) => {
+            if (disposed) return;
+            modes ??= new GpuRenderModes(render);
+            modes.set(mode);
+          });
+      },
+      dispose: () => {
+        disposed = true;
+        modes?.dispose();
+        stopFollow();
+      },
+    };
+  }
+
   /** 편집기 장면: 손으로 놓은 소품(오브젝트 모드, 구 표면 끌기), 지형 탭의 붓, 렌더 모드를 밝힌다 (개발 서버에서만) */
-  private editScene(graphics: Graphics, layer: PlanetLayer): () => void {
+  private editScene(graphics: Graphics, view: PlanetEditView & { dispose?(): void }): () => void {
     const field = this.field;
     let stroke: BrushStroke | null = null;
     const angleOf = (brush: SculptBrush) => brush.radius / PLANET_RADIUS;
@@ -155,11 +210,11 @@ class PlanetContent implements ContentInstance {
     const sculptEdit = (edit: HeightEdit) => ({
       undo: () => {
         edit.undo();
-        layer.terrainChanged();
+        view.terrainChanged();
       },
       redo: () => {
         edit.redo();
-        layer.terrainChanged();
+        view.terrainChanged();
       },
     });
     const toolBrush = (brush: SculptBrush) => ({ tool: brush.tool, angle: angleOf(brush), strength: brush.strength, hardness: brush.hardness });
@@ -186,7 +241,7 @@ class PlanetContent implements ContentInstance {
         sculpt.paint(hit, brush, 0);
       },
       paint: (hit, brush, seconds) => {
-        if (stroke?.apply(toolBrush(brush), directionOf(hit), seconds)) layer.terrainChanged();
+        if (stroke?.apply(toolBrush(brush), directionOf(hit), seconds)) view.terrainChanged();
       },
       end: () => {
         const edit = stroke?.finish() ?? null;
@@ -195,34 +250,38 @@ class PlanetContent implements ContentInstance {
       },
       generate: (seed) => {
         const edit = replaceTerrain(field, () => generateTerrain(field, { seed, seaLevel: TUNED.sea.level }));
-        layer.terrainChanged();
+        view.terrainChanged();
         return sculptEdit(edit);
       },
       file: async () => ({ file: TERRAIN_FILE, values: await packTerrain(field) }),
       orbit: (dx, dy) => this.camera.drag(dx, dy),
       zoom: (wheel) => this.camera.zoom(wheel),
     };
-    const editables = editableObjects(layer.props, { kinds: layer.propKinds.kinds, spaces: SPACES, page: 'objects', group: '소품' });
-    return defineEditScene({
+    const editables = editableObjects(view.props, { kinds: view.kinds, spaces: SPACES, page: 'objects', group: '소품' });
+    const stop = defineEditScene({
       content: 'planet',
       canvas: () => (graphics.canvas.isConnected ? graphics.canvas : null),
       viewProjection: () => graphics.viewProjection(),
       pick: (x, y, limit) => {
         const { clientWidth, clientHeight } = graphics.canvas;
-        return layer.pick(x, y, limit, clientWidth / Math.max(1, clientHeight));
+        return view.pick(x, y, limit, clientWidth / Math.max(1, clientHeight));
       },
       objects: () => editables,
       renderModes: {
         supported: RENDER_MODES,
         lightPages: ['light'],
         set: (mode: RenderMode) => {
-          layer.setRenderMode(mode);
+          view.setRenderMode(mode);
           this.renderMode = mode;
           graphics.setScreenPasses(this.chain() as never);
         },
       },
       sculpt,
     });
+    return () => {
+      stop();
+      view.dispose?.();
+    };
   }
 
   beforeStep(): void {

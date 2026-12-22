@@ -1,6 +1,6 @@
 import { TextureUsage, type GpuContext, type GpuTexture } from '../../../../../lib/gpu';
 import { Matrix4, type Vec3 } from '../../../../../lib/math';
-import type { CameraPose } from '../../../../../lib/editable';
+import type { CameraPose, DebugLight } from '../../../../../lib/editable';
 import { ShadowFeature, type RenderContext } from '../../../../../lib/render';
 import { Material, Mesh, Scene, SceneLights, type Node } from '../../../../../lib/scene';
 import { installShading } from '../../../../../lib/shading/wgsl';
@@ -281,6 +281,27 @@ export class HomeGpuScene {
     }
     this.cameraPosition = camera.position as Vec3;
     return { camera, environment: ENVIRONMENT };
+  }
+
+  /**
+   * 편집기 광원 보기의 광원 표시 (three 길 `handheldView.ts`의 `debugLights`): 판 광원(모니터 화면 빛·천장 등, 앞쪽으로 퍼지는 면)과
+   * 창 가운데에서 방으로 드는 노을 창빛. 창빛 공은 커튼에 가리지 않게 창에서 조금 방 안으로 들인다
+   */
+  debugLights(): DebugLight[] {
+    const lights: DebugLight[] = this.lights.panels.map((p) => ({ position: p.position, direction: normalized(p.normal), color: p.color, radius: 0.4, length: 4 }));
+    const [y0, y1] = WINDOW.y;
+    const [z0, z1] = WINDOW.z;
+    this.nodes.root.updateWorld();
+    const center = this.nodes.root.worldMatrix.transformPoint([WINDOW.wallX, (y0 + y1) / 2, (z0 + z1) / 2 + this.nodes.floorZ]);
+    const sun = TUNED.windowSun;
+    lights.push({
+      position: [center[0] - SUN_WORLD[0] * 2, center[1] - SUN_WORLD[1] * 2, center[2] - SUN_WORLD[2] * 2],
+      direction: [-SUN_WORLD[0], -SUN_WORLD[1], -SUN_WORLD[2]],
+      color: [sun.color[0] * sun.intensity, sun.color[1] * sun.intensity, sun.color[2] * sun.intensity],
+      radius: 0.8,
+      length: 14,
+    });
+    return lights;
   }
 
   /** 이번 프레임의 창빛 가림 그림 (후처리 빛줄기가 읽는다, 아직 안 그렸으면 null) */

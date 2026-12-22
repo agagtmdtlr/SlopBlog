@@ -187,6 +187,8 @@ export class HomeOutside {
     // 흔들려도 잘리지 않게
     tree.frustumCulled = false;
     for (const mesh of [solid, tree]) mesh.castShadow = false;
+    // 창밖 풍경은 추상화에서 숨고, 와이어·노멀 보기에서는 집·나뭇가지·잎을 보인다 (three 길 `deskRoom.ts`와 같다, docs/tools/editor/renderModes.md)
+    for (const mesh of [solid, tree]) Object.assign(mesh.userData, { layoutHidden: true, debugDrawn: true });
     this.root.add(solid, tree);
     this.materials = [solid.material, tree.material];
     this.shadowPoints = new Float32Array(shape.rest);

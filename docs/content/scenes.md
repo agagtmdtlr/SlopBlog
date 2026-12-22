@@ -130,7 +130,7 @@ WebGPU 포팅 단계 6([plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은
 - 두 길 모두 `SceneObjectView` 꼴이라 `SceneObjects`(튜닝 칸과 그림을 함께 더하고 빼는 일)는 그대로 쓴다. 빛은 두 길이 같은 `sceneEnvironment(light)`(프레임 환경)를 받는다.
 - 기본 도형은 `lib/geometry`, 공용 소품은 three 없는 `propParts`([../lib/props.md](../lib/props.md)), 모델 파일은 three 없는 glTF 읽기([../lib/gltf.md](../lib/gltf.md))로 짓는다. 모델 크기·자리 맞추기(메시 상자 꼭짓점 여덟을 월드로)와 재질 옮기기(바탕·노멀 그림, 색·거칠기·금속성)는 three 길 `ModelLibrary`와 같다.
 - 바닥 값(튜닝)은 그리기 전 `sync()`가 쓴다.
-- 편집기(고르기·자유 카메라·오브젝트 편집)는 three 길뿐이다.
+- 편집기(고르기·자유 카메라·오브젝트 편집)는 두 길 모두 연다 (포팅 단계 7). gpu 길 고르기는 `SceneGpuScene.pick`(`ScenePicker`)이다.
 - 확인: `npm run test:gpu`의 `scenes`가 기본 도형 여섯·소품 셋·씬 재질 둘·모델 하나(소시지 의자, 그림 없이, `SAUSAGE_CHAIR`에 받아 둔 때만)를 놓은 시험 씬을 두 길로 견준다. 결과는 [plans/webgpuPort/contentPort.md](../plans/webgpuPort/contentPort.md).
 
 ## 구조·파일
