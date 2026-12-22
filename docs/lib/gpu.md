@@ -96,7 +96,7 @@ GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 �
 | 줄 | 값 |
 |---|---|
 | GPU | 타임스탬프 쿼리로 잰 패스 시간의 합과 이름(`label`)별 시간 (`GpuTimestamps`). 장치에 `timestamp-query`가 없으면 `n/a`, 잃으면 `lost`. 한 번 보내기 128패스까지(넘으면 `untimed`로 알린다), 결과는 몇 프레임 늦게 오고 읽기가 4프레임 밀리면 그 프레임은 건너뛴다. Chrome은 100µs 단위로 거칠게 준다 |
-| DRAW·GEOM | `GpuRenderPass`가 센 값. 인스턴싱 호출·인스턴스·정점 수까지 정확하다 |
+| DRAW·GEOM | `GpuRenderPass`가 센 값. 인스턴싱 호출·인스턴스·정점 수까지 정확하다. 패스 이름마다의 호출·삼각형(`GpuDrawStats.byPass`)도 낸다 |
 | MEM | `geometry`(꼭짓점·인덱스 버퍼 수)·`textures`에 `gpu`(만든 버퍼·텍스처 바이트 합)를 더한다 |
 | CPU·구간 | 프레임 CPU 시간과 render 층 구간 (`prep`·`scene`) |
 

@@ -41,6 +41,8 @@
 | MEM `JS` | 자바스크립트 힙 쓰는 양 / 상한 (MB) | 비표준 `performance.memory` | 추정. 거칠게 묶고 늦게 바뀐다. GPU 메모리가 아니다 | Chromium만 |
 | MEM `geometry`·`textures` | GPU에 올린 지오메트리·텍스처 수 | gpu 층 메모리 표 (WebGL 렌더러면 `renderer.info.memory`) | 정확한 개수. gpu 층은 바이트 합도 더한다 | 모든 콘텐츠 |
 | DRAW `calls` | 한 프레임 그리기 호출 수, 그중 인스턴싱 호출과 그 인스턴스 수 | WebGL 그리기 함수를 감싸 센다 (`DrawCounter`, [profiler/webgl.md](profiler/webgl.md) "그리기 세기") | 정확 | WebGL2 렌더러가 있는 콘텐츠 |
+| DRAW 패스별 | 렌더 패스 이름(`label`)마다 한 프레임 평균 호출·삼각형 수 (호출 많은 차례). 그림자 지도처럼 가끔 다시 그리는 패스는 평균이 작다 | gpu 층 `GpuDrawStats.byPass` (`GpuFrame.beginRenderPass`가 패스를 열 때 이름을 바꾼다) | 정확 | WebGPU 장치 |
+| DRAW `scene items`·`culled`·`waiting` | render 층이 메인 카메라 그리기 목록에 넣은 수, 화면 밖이라 고른 노드 수, 파이프라인이 준비되지 않아 건너뛴 수 (목록을 모르면 `--`) | 실행 틀이 `RenderContext.render`가 돌려준 `RenderStats`를 `profiler.recordScene`으로 넣는다 | 정확. 그림자 같은 다른 보기는 빠진다 | WebGPU 콘텐츠 |
 | DRAW `vertices`·`triangles` | 한 프레임에 보낸 정점·삼각형(·선·점) 수 | 같은 자리에서 호출의 정점 수와 모드로 세고 인스턴스 수를 곱한다 | 보낸 수로는 정확. GPU가 화면 밖·뒷면을 버리기 전이고, 정점은 인덱스 수라 같은 정점을 다시 쓰면 실제로 셰이딩한 정점은 더 적을 수 있다 | WebGL2 렌더러가 있는 콘텐츠 |
 
 정밀한 메모리 API(`performance.measureUserAgentSpecificMemory`)는 교차 출처 격리(COOP·COEP 헤더)가 필요한데 GitHub Pages는 그 헤더를 붙일 수 없어 쓰지 않는다.

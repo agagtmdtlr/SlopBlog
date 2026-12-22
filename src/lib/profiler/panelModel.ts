@@ -104,7 +104,7 @@ function withHelp(group: PanelGroup, described?: ReadonlyMap<string, string>): P
     ...group,
     help: group.id.startsWith('note:') ? (described?.get(group.title) ?? '이 콘텐츠가 따로 적은 값입니다.') : GROUP_HELP[group.id],
     ...(group.id === 'hitch' ? { textHelp: HITCH_CAUSES_HELP } : {}),
-    ...(group.cells ? { cells: group.cells.map((cell) => ({ ...cell, help: itemHelp(cell.name) })) } : {}),
+    ...(group.cells ? { cells: group.cells.map((cell) => ({ ...cell, help: cell.help ?? itemHelp(cell.name) })) } : {}),
     ...(group.rows ? { rows: group.rows.map((row) => ({ ...row, help: rowHelp(row) })) } : {}),
   };
 }
@@ -218,6 +218,8 @@ function hitchGroup(report: HitchReport | null): PanelGroup {
   };
 }
 
+const PASS_DRAW_HELP = '이 렌더 패스가 한 프레임에 보낸 그리기 명령 수와 삼각형 수입니다.';
+
 function drawGroup(stats: ProfileStats): PanelGroup {
   const base = { id: 'draw', title: 'DRAW', open: false };
   const r = stats.renderer;
@@ -231,6 +233,15 @@ function drawGroup(stats: ProfileStats): PanelGroup {
     { name: 'lines', value: formatCount(r.lines) },
     { name: 'points', value: formatCount(r.points) },
   ];
+  // render 층 메인 카메라 목록: 넣은 그리기, 화면 밖이라 고른 것, 파이프라인을 기다린 것 (모르면 --)
+  const scene = r.scene;
+  cells.push(
+    { name: 'scene items', value: scene ? formatCount(scene.items) : '--' },
+    { name: 'culled', value: scene ? formatCount(scene.culled) : '--' },
+    { name: 'waiting', value: scene ? formatCount(scene.pending) : '--' },
+  );
+  // 패스마다 호출·삼각형 (패스를 연 차례. 자리는 panelLayout이 지킨다)
+  for (const p of r.passes ?? []) cells.push({ name: p.name, value: `${formatCount(p.calls)} · ${formatCount(p.triangles)} tri`, help: PASS_DRAW_HELP });
   return { ...base, summary: `${formatCount(r.calls)} calls  ${formatCount(r.triangles)} tri`, cells };
 }
 

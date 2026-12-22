@@ -111,6 +111,23 @@ describe('panelGroups', () => {
     expect(cells(find(stats, 'draw'))).toMatchObject({ vertices: '3.6M', instances: '12k', lines: '40', points: '2' });
   });
 
+  it('그리기 칸: 메인 카메라 목록과 패스마다의 호출·삼각형을 호출이 많은 차례로 적는다', () => {
+    const renderer = {
+      ...base.renderer!,
+      scene: { items: 337, culled: 14, pending: 0 },
+      passes: [
+        { name: 'sun shadow map', calls: 2.4, triangles: 9_000 },
+        { name: 'scene', calls: 337, triangles: 400_000 },
+        { name: 'post.blur', calls: 0, triangles: 0 },
+      ],
+    };
+    const group = find({ ...base, renderer }, 'draw');
+    expect(cells(group)).toMatchObject({ 'scene items': '337', culled: '14', scene: '337 · 400k tri', 'sun shadow map': '2 · 9000 tri' });
+    expect(cells(group)).toMatchObject({ waiting: '0', 'post.blur': '0 · 0 tri' });
+    // 목록이 없으면 칸은 남기고 --
+    expect(cells(find(base, 'draw'))).toMatchObject({ 'scene items': '--', culled: '--', waiting: '--' });
+  });
+
   it('여러 줄 글은 첫 줄이 요약, 나머지가 본문이다', () => {
     expect(find({ ...base, notes: [['CULL', 'culling ON\nall 1 / 2\n  x']] }, 'note:CULL')).toMatchObject({ summary: 'culling ON', text: 'all 1 / 2\n  x' });
   });
@@ -130,7 +147,7 @@ describe('설명', () => {
       ...base,
       cpuSplit: { wait: work(1, 5), update: work(1, 2), send: work(2, 4), gl: work(4.2, 6) },
       sections: [{ name: 'prep', total: work(2, 3), gl: work(0, 0), wait: work(0, 0), on: true }],
-      renderer: { ...base.renderer!, lines: 4, points: 4, gpuBytes: 1 },
+      renderer: { ...base.renderer!, lines: 4, points: 4, gpuBytes: 1, scene: { items: 1, culled: 1, pending: 1 }, passes: [{ name: 'scene', calls: 1, triangles: 1 }] },
       resolution: { width: 1, height: 1 },
       device: { uploadAverageBytes: 1, uploadWorstBytes: 1, latePipelines: 1, lastLatePipeline: 'x' },
       gpuPasses: [{ name: 'scene', total: work(3, 4) }],
