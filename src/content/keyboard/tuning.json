@@ -1,0 +1,26 @@
+{
+  "look": {
+    "white": [0.96, 0.95, 0.91],
+    "black": [0.13, 0.13, 0.15],
+    "pressedMix": 0.55,
+    "body": [0.27, 0.3, 0.36],
+    "pressDepth": 0.22
+  },
+  "ball": {
+    "color": [1, 0.85, 0.5],
+    "rainbow": 0.8,
+    "radius": 0.32
+  },
+  "sound": {
+    "volume": 0.5,
+    "brightness": 1.6,
+    "decaySeconds": 1.8,
+    "releaseSeconds": 0.35
+  },
+  "environment": {
+    "background": [0.12, 0.13, 0.17],
+    "lightDirection": [-0.35, 0.9, 0.45],
+    "fovDegrees": 40,
+    "pitchDegrees": 38
+  }
+}
