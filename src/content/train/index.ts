@@ -11,11 +11,11 @@ let gpuGraphics: typeof import('./graphics/gpu/trainGpuScene') | null = null;
 
 /**
  * 초원에 멈춰 선 기차를 고정 카메라로 내려다보는 씬 (docs/content/train.md). 지금은 배치만 한 상태다.
- * 두 길로 그린다 (WebGPU 포팅 단계 6, docs/plans/webgpuPort.md): 기본은 three 길(공용 툰 TSL판), `?engine=gpu`면 순수 WebGPU 길(공용 툰 WGSL판).
+ * 두 길로 그린다 (WebGPU 포팅 단계 6, docs/plans/webgpuPort.md): 기본은 순수 WebGPU 길(공용 툰 WGSL판), `?engine=three`면 three 길(공용 툰 TSL판).
  */
 export const trainContent: ContentDefinition = {
   id: 'train',
-  engines: ['three', 'gpu'],
+  engines: ['gpu', 'three'],
   async preload(engine: Engine) {
     if (engine === 'gpu') gpuGraphics ??= await import('./graphics/gpu/trainGpuScene');
     else threeGraphics ??= await import('./graphics/trainLayer');

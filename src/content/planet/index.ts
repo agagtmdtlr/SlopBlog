@@ -90,12 +90,12 @@ interface PlanetPass {
 
 /**
  * 손바닥만 한 구 행성 디오라마 (docs/content/planet.md). 편집기 지형 탭으로 땅 높낮이를 고친다.
- * 두 길로 그린다 (WebGPU 포팅 단계 6, docs/plans/webgpuPort.md): 기본은 three 길(`PlanetLayer`), `?engine=gpu`면 순수 WebGPU 길(`PlanetGpuScene`).
+ * 두 길로 그린다 (WebGPU 포팅 단계 6, docs/plans/webgpuPort.md): 기본은 순수 WebGPU 길(`PlanetGpuScene`), `?engine=three`면 three 길(`PlanetLayer`).
  * 편집기는 두 길 모두 연다 (단계 7).
  */
 export const planetContent: ContentDefinition = {
   id: 'planet',
-  engines: ['three', 'gpu'],
+  engines: ['gpu', 'three'],
   async preload(engine: Engine) {
     if (engine === 'gpu') {
       if (!gpuGraphics) {

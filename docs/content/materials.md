@@ -24,7 +24,7 @@
 
 ## 두 그리기 길
 
-WebGPU 포팅 단계 6 ([plans/webgpuPort.md](../plans/webgpuPort.md))로 두 길이 있다. 기본은 three 길(`MaterialsLayer`, TSL), `?engine=gpu`면 순수 WebGPU 길(`MaterialsGpuScene`, WGSL). 콘텐츠는 고른 길의 그림 코드만 `preload`로 받는다. 식은 같고(TSL 한 줄 = WGSL 한 줄), 두 길의 화면은 `tools/gpu/content.gpucheck.ts`가 견준다 (시계를 멈추고 이름표는 빼고).
+WebGPU 포팅 단계 6 ([plans/webgpuPort.md](../plans/webgpuPort.md))로 두 길이 있다. 기본은 순수 WebGPU 길(`MaterialsGpuScene`, WGSL), `?engine=three`면 three 길(`MaterialsLayer`, TSL). 콘텐츠는 고른 길의 그림 코드만 `preload`로 받는다. 식은 같고(TSL 한 줄 = WGSL 한 줄), 두 길의 화면은 `tools/gpu/content.gpucheck.ts`가 견준다 (시계를 멈추고 이름표는 빼고).
 
 - 재질 타입은 `materials.<이름>`(껍데기·Frosted·Jelly·Quicksand·Aurora·Sunset·Cathode·티타늄·이름표). 젤리 눌림은 정점 단계 변형 `JELLY`(몸·껍데기)와 속 물체 노드의 지역 행렬(`setLocalMatrix`)로 같다. Cathode 겉면 배율은 재질 값 `shellScale`.
 - 반투명 몸(Frosted·Jelly)은 재질 상태 `readsScene`으로 뒷배경을 밉으로 흐려 읽는다 (three `viewportMipTexture`). 티타늄 반사는 `enableRoomEnvironment`가 구운 방 환경 큐브 맵을 큐브 자리 `env`로 읽는다.

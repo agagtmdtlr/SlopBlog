@@ -1,6 +1,6 @@
 # three.js → 순수 WebGPU 포팅 계획
 
-- **상태:** 진행 중. 결정 N1~N10은 2026-12-21 사용자가 추천대로 정했다 ("추천대로 진행"). 단계 0~5 끝, 단계 6(콘텐츠 이식) 진행 중 ([webgpuPort/results.md](webgpuPort/results.md)).
+- **상태:** 진행 중. 결정 N1~N10은 2026-12-21 사용자가 추천대로 정했다 ("추천대로 진행"). 단계 0~7 끝, 단계 8(three 길 걷어내기) 진행 중 ([webgpuPort/finishPort.md](webgpuPort/finishPort.md)). 8a부터 메인 페이지를 뺀 콘텐츠의 기본 길이 gpu다.
 - **원본:** 계획 검토 문서(Claude Doc, 2026-12-21)를 옮겼다. 고칠 때는 이 파일을 고친다.
 - **규칙:** [rules.md](../rules.md)의 "three.js"(공존 기간 예외), 구현은 [lib/gpu.md](../lib/gpu.md)
 
@@ -172,4 +172,4 @@ gpu         GpuDevice · GpuBuffer · GpuTexture · PipelineCache   (navigator.g
 
 ## 단계 결과
 
-단계마다 잰 숫자와 판단은 [webgpuPort/results.md](webgpuPort/results.md)에 둔다 (단계 0 시험·측정, 단계 1 `gpu` 층, 단계 2 수학·지오메트리, 단계 3 `render`·`scene` 틀, 단계 4 공용 셰이더 WGSL, 단계 5 후처리 WGSL). 단계 6 콘텐츠 이식은 [webgpuPort/contentPort.md](webgpuPort/contentPort.md), 그중 메인 페이지는 [webgpuPort/homePort.md](webgpuPort/homePort.md). 단계 7 편집기·도구는 [webgpuPort/toolsPort.md](webgpuPort/toolsPort.md).
+단계마다 잰 숫자와 판단은 [webgpuPort/results.md](webgpuPort/results.md)에 둔다 (단계 0 시험·측정, 단계 1 `gpu` 층, 단계 2 수학·지오메트리, 단계 3 `render`·`scene` 틀, 단계 4 공용 셰이더 WGSL, 단계 5 후처리 WGSL). 단계 6 콘텐츠 이식은 [webgpuPort/contentPort.md](webgpuPort/contentPort.md), 그중 메인 페이지는 [webgpuPort/homePort.md](webgpuPort/homePort.md). 단계 7 편집기·도구는 [webgpuPort/toolsPort.md](webgpuPort/toolsPort.md). 단계 8 three 길 걷어내기는 [webgpuPort/finishPort.md](webgpuPort/finishPort.md).

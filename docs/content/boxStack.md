@@ -28,5 +28,5 @@
 - 공은 처음에 꺼 둔 몸(`setEnabled(false)`)으로 땅 아래에 있다. 던질 때 켜고 `snap`해야 땅 아래에서 끌려 올라오는 보간이 안 보인다.
 - 다시 쌓기는 세계를 통째로 새로 만들고 옛 세계를 `dispose`한다. 상자 수가 바뀌면 층이 인스턴스 메시를 새로 만든다.
 - 공용 툰 스타일은 그림자를 받지 않는다. 상자 그림자는 없다.
-- 실행 틀의 three.js 렌더러와 툰 TSL판(`createToonNodeMaterial`)으로 그린다 ([engine/rendering.md](../engine/rendering.md)).
+- 기본은 gpu 길(scene 데이터, 공용 툰 WGSL판)로 그리고, `?engine=three`면 실행 틀의 three.js 렌더러와 툰 TSL판(`createToonNodeMaterial`)으로 그린다 ([engine/rendering.md](../engine/rendering.md)).
 - WebGPU 포팅 단계 0의 시험 씬이라 두 길로 그린다 (2026-12-21, [plans/webgpuPort.md](../plans/webgpuPort.md)). `?content=box-stack&engine=gpu`면 순수 WebGPU 길(`graphics/gpu/`, 같은 툰 식의 WGSL판). 단계 3부터 render 층 창구에 장면을 더하고 실행 틀이 그려, 두 길이 같은 꼴(`SceneBoxStack`: 그림 쪽 `sync` + `render`)이다 ([lib/render.md](../lib/render.md)). 놀이(`BoxStackPlay`)는 두 길이 같이 쓰고, 고른 길의 그림 코드만 `preload`로 받는다. 툰 값을 바꾸면 두 길을 함께 고친다. 단계 4부터 gpu 길은 공용 툰이고, `&shading=pbr` 확인 모드는 공용 PBR·그림자 WGSL을 눈으로 보는 자리다 (기본 화면은 바꾸지 않는다).

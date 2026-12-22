@@ -12,11 +12,11 @@ let gpuGraphics: typeof import('./graphics/gpu/blockoutGpuScene') | null = null;
 /**
  * 거인의 손이 물을 받쳐 든 산비탈: 원화 구도를 큐브와 지형으로 잡아 보는 씬 (docs/content/giantHand.md).
  * 카메라는 고정이고, 원화 비율(736:1308) 밖의 양옆은 어둡게 가린다 (F로 걷는다).
- * 두 길로 그린다 (WebGPU 포팅 단계 6, docs/plans/webgpuPort.md): 기본은 three 길(공용 툰 TSL판), `?engine=gpu`면 순수 WebGPU 길(공용 툰 WGSL판).
+ * 두 길로 그린다 (WebGPU 포팅 단계 6, docs/plans/webgpuPort.md): 기본은 순수 WebGPU 길(공용 툰 WGSL판), `?engine=three`면 three 길(공용 툰 TSL판).
  */
 export const giantHandContent: ContentDefinition = {
   id: 'giant-hand',
-  engines: ['three', 'gpu'],
+  engines: ['gpu', 'three'],
   async preload(engine: Engine) {
     if (engine === 'gpu') gpuGraphics ??= await import('./graphics/gpu/blockoutGpuScene');
     else threeGraphics ??= await import('./graphics/blockoutLayer');

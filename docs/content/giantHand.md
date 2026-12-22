@@ -34,7 +34,7 @@
 | 모양 계산 (지형·연못 삼각형, 큐브 자세, 툰 값. 두 길이 같이 쓴다) | `graphics/shape.ts` |
 | 그리기 (큐브, 모서리 선, 지형 메시) | three 길 `graphics/blockoutLayer.ts` (공용 툰 TSL판), gpu 길 `graphics/gpu/blockoutGpuScene.ts` (공용 툰 WGSL판 `DOUBLE_SIDED`, 선은 `unlit` `line-list`) |
 
-`?engine=gpu`로 gpu 길을 연다 (WebGPU 포팅 단계 6, [plans/webgpuPort.md](../plans/webgpuPort.md)). 기본은 three 길이다. 두 길의 화면은 `tools/gpu/content.gpucheck.ts`가 견준다.
+기본은 gpu 길이고 `?engine=three`로 three 길을 연다 (WebGPU 포팅 단계 6·8, [plans/webgpuPort.md](../plans/webgpuPort.md)). 두 길의 화면은 `tools/gpu/content.gpucheck.ts`가 견준다.
 
 ## 남은 일
 

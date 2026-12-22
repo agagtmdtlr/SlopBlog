@@ -27,13 +27,13 @@ let gpuGraphics: typeof import('./graphics/gpu/boxStackGpuScene') | null = null;
 /**
  * 쌓인 상자를 공으로 무너뜨리는 씬 (docs/content/boxStack.md). 물리 엔진 Rapier(`lib/rapier`)의 첫 시험 콘텐츠다.
  * 나는 카메라로 둘러보며 Space로 바라보는 쪽에 공을 던지고, R로 처음 모양으로 다시 쌓는다.
- * WebGPU 포팅 단계 0의 시험 씬이라 두 길로 그린다 (docs/plans/webgpuPort.md): 기본은 three 길(공용 툰 TSL판),
- * `?engine=gpu`면 순수 WebGPU 길(`graphics/gpu/`, 같은 툰 식의 WGSL판): 단계 3부터 scene 데이터(메시·인스턴스 묶음)를 render 층 창구에 더하고
+ * WebGPU 포팅 단계 0의 시험 씬이라 두 길로 그린다 (docs/plans/webgpuPort.md): 기본은 순수 WebGPU 길(`graphics/gpu/`, 같은 툰 식의 WGSL판),
+ * `?engine=three`면 three 길(공용 툰 TSL판). gpu 길은 단계 3부터 scene 데이터(메시·인스턴스 묶음)를 render 층 창구에 더하고
  * 실행 틀이 그린다 (three 길의 층과 같은 꼴).
  */
 export const boxStackContent: ContentDefinition = {
   id: 'box-stack',
-  engines: ['three', 'gpu'],
+  engines: ['gpu', 'three'],
   async preload(engine: Engine) {
     if (engine === 'gpu') gpuGraphics ??= await import('./graphics/gpu/boxStackGpuScene');
     else threeGraphics ??= await import('./graphics/boxStackLayer');
