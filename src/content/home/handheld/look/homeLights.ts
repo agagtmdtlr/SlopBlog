@@ -6,7 +6,7 @@ import { WINDOW } from './room';
 
 /**
  * 메인 방 빛 가운데 three 없는 몫 (docs/plans/webgpuPort/homePort.md "빛"): 해 방향, 창빛 가림 그림의 자리, gpu 길이 재질에 꽂는 그림 이름표와 방 빛 세기.
- * three 길 광원 묶음(`graphics/materials.ts`의 `HOME_LIGHTS`)과 창빛 그림(`graphics/windowLight.ts`)이 같은 값을 쓴다.
+ * gpu 장면(`graphics/gpu/homeGpuScene.ts`)과 창빛 그림(`graphics/gpu/windowMaskFeature.ts`)이 이 값을 쓴다.
  * 판 좌표: x 오른쪽, y 안쪽(벽 쪽), z 위. 월드는 판을 x축으로 −`POSE.tiltX` 눕힌 것이다.
  */
 
@@ -41,7 +41,7 @@ export function windowMaskMatrix(sun: Vec3 = SUN_ON_DESK): Matrix4 {
   const ku = 1 / (y[1] - y[0]);
   const kv = 1 / (z[1] - z[0]);
   const onDesk = new Matrix4().set(-a * ku, ku, 0, (a * w - y[0]) * ku, -b * kv, 0, kv, (b * w - z[0]) * kv, 0, 0, 0, 0, 0, 0, 0, 1);
-  // 월드 → 판 좌표: 책상 판은 x축으로 −tiltX 눕혀 있다 (`deskScene.ts`)
+  // 월드 → 판 좌표: 책상 판은 x축으로 −tiltX 눕혀 있다 (`deskNodes.ts`)
   return onDesk.multiply(new Matrix4().makeRotationX(POSE.tiltX));
 }
 
@@ -55,7 +55,7 @@ export const LIGHT_SHAFT_BOX = { x: [-8.5, 14], y: [-9, 4.2], z: [0, 15] } as co
 export const HOME_ENVIRONMENT = new TextureRef('home room environment', 'cube');
 export const HOME_LIGHT_MASK = new TextureRef('home window light mask');
 /**
- * 커튼 뒤 창 구멍 그림 (커튼 비침이 직사광 가림으로 읽는다: 창이면 노을이 배어 나오고 벽이면 어둡다, three 길 `curtainLightMask`).
+ * 커튼 뒤 창 구멍 그림 (커튼 비침이 직사광 가림으로 읽는다: 창이면 노을이 배어 나오고 벽이면 어둡다).
  * 자리는 창빛 가림 그림과 같은 행렬(`windowMaskMatrix`)이다. gpu 길 보기가 이 이름표에 그림을 단다
  */
 export const HOME_CURTAIN_MASK = new TextureRef('home curtain light mask');

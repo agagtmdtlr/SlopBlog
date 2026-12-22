@@ -1,6 +1,6 @@
 # 메인 페이지 커튼
 
-왼쪽 창에 반쯤 친 면 커튼(`look/curtain.ts`, `look/curtainWeave.ts`, three 길 짝 `graphics/deskCurtain.ts`)의 무늬·재질·모양·바람을 다룬다. 방과 창빛은 [home.md](../home.md), 창 여닫기는 [outside.md](outside.md). 허브는 [home.md](../home.md).
+왼쪽 창에 반쯤 친 면 커튼(`look/curtain.ts`, `look/curtainWeave.ts`)의 무늬·재질·모양·바람을 다룬다. 방과 창빛은 [home.md](../home.md), 창 여닫기는 [outside.md](outside.md). 허브는 [home.md](../home.md).
 
 ## 무늬 (2026-12-17 사용자 요청)
 
@@ -15,7 +15,7 @@
 
 ## 재질과 면 결
 
-재질은 공용 PBR의 보풀 광택(`sheen`)과 비침(`translucency`)이고, 비침은 창 구멍만 그린 작은 빛 가림 그림(three 길 `curtainLightMask`, gpu 길 `graphics/gpu/curtainMask.ts`, 이름표 `HOME_CURTAIN_MASK`)을 받아 뒤가 창인 자리만 노을이 배어 나오고 창틀·창짝 막대 그림자가 흐리게 비친다. 면 결은 `curtainWeave.ts`가 한 높이 마당(256², 그림 한 장 약 20cm)으로 바탕 그림과 노멀 맵을 함께 만든다 (2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게): 약 3mm 올이 한 올씩 번갈아 오르내리는 평직(실마다 굵기 차, 군데군데 굵은 마디)에 세로로 늘어진 잔주름·잔 구김을 더한다. 바탕 그림은 틈이 어둡고 실 꼭대기·마디가 밝으며 평균 밝기로 바탕색을 나눠 평균 색을 지킨다. 노멀 맵 세기는 튜닝 `curtain.weave`(편집기 "커튼 → 결 요철 세기")다.
+재질은 공용 PBR의 보풀 광택(`sheen`)과 비침(`translucency`)이고, 비침은 창 구멍만 그린 작은 빛 가림 그림(`graphics/gpu/curtainMask.ts`, 이름표 `HOME_CURTAIN_MASK`)을 받아 뒤가 창인 자리만 노을이 배어 나오고 창틀·창짝 막대 그림자가 흐리게 비친다. 면 결은 `curtainWeave.ts`가 한 높이 마당(256², 그림 한 장 약 20cm)으로 바탕 그림과 노멀 맵을 함께 만든다 (2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게): 약 3mm 올이 한 올씩 번갈아 오르내리는 평직(실마다 굵기 차, 군데군데 굵은 마디)에 세로로 늘어진 잔주름·잔 구김을 더한다. 바탕 그림은 틈이 어둡고 실 꼭대기·마디가 밝으며 평균 밝기로 바탕색을 나눠 평균 색을 지킨다. 노멀 맵 세기는 튜닝 `curtain.weave`(편집기 "커튼 → 결 요철 세기")다.
 
 ## 바람과 그늘
 

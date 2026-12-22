@@ -1,6 +1,6 @@
 /**
  * 그림 텍스처 (docs/lib/texture.md, 포팅 단계 2의 "캔버스 텍스처"). 캔버스·이미지 하나와 읽는 방법(색 공간·되풀이·필터·밉맵)을 담은 순수 데이터다.
- * GPU 핸들은 없고, 그림을 다시 그리면 `needsUpdate()`로 `version`을 올린다. gpu 길은 `GpuImageTexture`가, three 길은 `graphics/three.ts`가 이것을 올린다.
+ * GPU 핸들은 없고, 그림을 다시 그리면 `needsUpdate()`로 `version`을 올린다. gpu 길은 `GpuImageTexture`가 이것을 올린다.
  * 설정 낱말은 메인 페이지 소품의 `canvasTexture` 설정과 같다 (pixelated·mipmaps·repeat). GPU에 의존하지 않는다.
  */
 
@@ -84,7 +84,7 @@ export class ImageTexture {
 
   /**
    * 다시 그리거나 그림을 바꿀 때 부를 함수를 단다. 떼는 함수를 돌려준다.
-   * gpu 길은 `version`을 프레임마다 견주고, 공존 기간의 three 짝(`graphics/three.ts`)은 이것으로 바로 따라간다.
+   * gpu 길은 `version`을 프레임마다 견준다.
    */
   onUpdate(listener: () => void): () => void {
     (this.listeners ??= []).push(listener);

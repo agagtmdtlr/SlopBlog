@@ -1,18 +1,20 @@
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { RenderContext } from '../../src/lib/render';
 import { TextureRef } from '../../src/lib/scene';
-import { compareImages, headlessGpu, headlessThree, loadDawn, readTexture } from './headless';
+import { compareImages, headlessGpu, loadDawn, readTexture } from './headless';
+import REFERENCE from './windowMask.reference.json';
 
 /**
- * 창빛 가림 그림 (메인 페이지, docs/content/home/outside.md "창빛 가림 그림"): gpu 길 `WindowMaskFeature`가 three 길 `WindowMaskNodeRenderer`와 같은 그림을 내는지 견준다.
- * 같은 그늘 층 삼각형(늘어진 커튼·잎 몇·움직이는 창짝)과 같은 창 구멍 픽셀로 두 길이 그린다. three는 렌더 타깃을 uv 위아래를 뒤집어 읽으므로
- * (WebGPU 백엔드) 두 그림의 줄 차례는 서로 뒤집혀 있어야 재질이 같은 자리를 읽는다.
+ * 창빛 가림 그림 (메인 페이지, docs/content/home/outside.md "창빛 가림 그림"): gpu 길 `WindowMaskFeature`가 예전 three 길 `WindowMaskNodeRenderer`와 같은 그림을 내는지 견준다.
+ * 같은 그늘 층 삼각형(늘어진 커튼·잎 몇·움직이는 창짝)과 같은 창 구멍 픽셀로 그린다. three 길은 WebGPU 포팅 8d에 지웠다: 그 그림은 지우기 전에 Dawn으로 떠 둔
+ * `windowMask.reference.json`이다. three는 렌더 타깃을 uv 위아래를 뒤집어 읽으므로 (WebGPU 백엔드) 떠 둘 때 줄 차례를 뒤집어 gpu 길 차례로 담았다.
  */
-const SIZE = 128;
+const SIZE = REFERENCE.size;
 
 const dawn = await loadDawn();
 
-describe.skipIf(!dawn)('창빛 가림 그림: three 길과 gpu 길', () => {
+describe.skipIf(!dawn)('창빛 가림 그림: 예전 three 길과 gpu 길', () => {
   it('그늘 층·흐림·창 구멍 곱하기가 같다', async () => {
     const { shadowTriangles } = await import('../../src/content/home/handheld/look/windowMask');
     // 잎 둘 (12점 테두리)과 가지 하나: 창 앞 판 좌표
@@ -33,17 +35,6 @@ describe.skipIf(!dawn)('창빛 가림 그림: three 길과 gpu 길', () => {
       }
     const blurPixels = 2;
 
-    // three 길
-    const three = await headlessThree(4, 4);
-    const { WindowMaskNodeRenderer } = await import('../../src/content/home/shaders/windowMask');
-    const hole = new three.THREE.DataTexture(data, SIZE, SIZE);
-    hole.needsUpdate = true;
-    const theirs = new WindowMaskNodeRenderer(SIZE, hole, blurPixels);
-    theirs.render(three.renderer as never, copy);
-    await three.device.queue.onSubmittedWorkDone();
-    const theirTexture = (three.renderer.backend as unknown as { get(o: object): { texture: GPUTexture } }).get(theirs.texture).texture;
-    const b = await readTexture(three.device, theirTexture);
-
     // gpu 길
     const errors: string[] = [];
     const gpu = await headlessGpu(4, 4, errors);
@@ -63,16 +54,11 @@ describe.skipIf(!dawn)('창빛 가림 그림: three 길과 gpu 길', () => {
     const ours = render.textures.get(ref);
     expect(ours).toBeDefined();
     const a = await readTexture(gpu.device, ours!.gpu);
-    const flip = (pixels: Uint8Array) => {
-      const out = new Uint8Array(pixels.length);
-      const row = SIZE * 4;
-      for (let y = 0; y < SIZE; y++) out.set(pixels.subarray(y * row, (y + 1) * row), (SIZE - 1 - y) * row);
-      return out;
-    };
-    const direct = compareImages(a, b);
-    const flipped = compareImages(a, flip(b));
-    console.log(`창빛 가림 그림: 뒤집어 견줌 평균 ${flipped.mean.toFixed(3)} 최대 ${flipped.max}, 그대로 견줌 평균 ${direct.mean.toFixed(3)}`);
-    expect(flipped.mean).toBeLessThan(0.5);
+    const b = new Uint8Array(inflateSync(Buffer.from(REFERENCE.rgba, 'base64')));
+    expect(b.length).toBe(a.length);
+    const diff = compareImages(a, b);
+    console.log(`창빛 가림 그림: 예전 three 길과 평균 ${diff.mean.toFixed(3)} 최대 ${diff.max}`);
+    expect(diff.mean).toBeLessThan(0.5);
     render.dispose();
   }, 60_000);
 });

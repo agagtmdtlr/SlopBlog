@@ -71,7 +71,7 @@ export interface FanMotion {
 /**
  * 지난 시간만큼 빠르기를 목표로 옮기고 각을 더한다 (머그 김처럼 장면 갱신 고리 없이 스스로 돈다).
  * 한 프레임에 여러 번(그림자·웹캠·장면) 불려도 지난 시간만큼만 더하니 거의 같은 자세다. 탭을 숨겼다 돌아오면 한 번에 0.1초까지만 간다.
- * 끄고 멎으면 각이 그대로라 그림자 깊이 그림이 날개를 정적 그림에 다시 넣는다 (`shadowCasters.ts`).
+ * 끄고 멎으면 각이 그대로라 그림자 깊이 그림이 날개를 정적 그림에 다시 넣는다 (`graphics/gpu/homeGpuScene.ts`).
  */
 function fanMotion(rotor: Mesh): FanMotion {
   const still = reduceMotion();
@@ -102,7 +102,7 @@ function fanMotion(rotor: Mesh): FanMotion {
   };
 }
 
-/** 작은 바닥 선풍기 하나 (scene 노드). 자리는 부르는 쪽이 정한다 (방 바닥 위, `deskObjects.ts`). */
+/** 작은 바닥 선풍기 하나 (scene 노드). 자리는 부르는 쪽이 정한다 (방 바닥 위, `deskNodes.ts`). */
 export function fanNodes(): FanNodes {
   const { head, guard } = FAN;
   // 책상 밑 그늘에 있어 의자·책상 몸통과 같은 배율로 방 빛을 받는다
@@ -152,7 +152,7 @@ export function fanNodes(): FanNodes {
   rotorTilt.add(rotor);
   group.add(rotorTilt);
 
-  // 날개 돌림은 `FanMotion.pose`가 노드에 적는다 (three 길은 그리기 직전에 부른다, `graphics/deskFan.ts`)
+  // 날개 돌림은 `FanMotion.pose`가 노드에 적는다
   const motion = fanMotion(rotor);
   return { group, rotor, motion };
 }

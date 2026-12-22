@@ -2,7 +2,7 @@ import type { Vec3 } from './pick';
 
 /**
  * 편집기 광원 렌더 모드의 광원 표시 (docs/tools/editor/renderModes.md). 두 길이 함께 쓴다:
- * three 길 `graphics/debugView.ts`, gpu 길 `gpu/renderModes.ts`.
+ * gpu 길 `gpu/renderModes.ts`.
  */
 
 /** 광원 표시 하나 (월드). 공 하나와, 방향이 있으면 빛이 나가는 쪽으로 선 하나 */

@@ -94,7 +94,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |
 | `src/editor/editor.css` | 나눈 화면, 패널, ⚙ |
 | `src/lib/tuning/` | `schema.ts`(값 종류·검사), `tuning.ts`(`Tuning`), `index.ts`(`defineTuning`·등록부), `apply.ts`(`applyValues`), `look.ts`(룩 목록), `soundPreview.ts`(소리 미리 듣기 등록부) |
-| `src/lib/editable/` | 편집 장면 등록부, 고르기·자리·카메라 계산, 렌더 모드(`RENDER_MODES`·`renderModePages`). `graphics/rayPicker.ts`는 콘텐츠가 쓰는 광선 고르기(three.js), `pixelPicker.ts`는 그 계획(`planPickPass`), `debugView.ts`·`debugPlan.ts`는 렌더 모드 그리기와 그 계획 |
+| `src/lib/editable/` | 편집 장면 등록부, 고르기·자리·카메라 계산, 렌더 모드(`RENDER_MODES`·`renderModePages`). `gpu/scenePicker.ts`는 콘텐츠가 쓰는 광선 고르기, `gpu/renderModes.ts`는 렌더 모드 그리기 (three 길 `graphics/`는 WebGPU 포팅 단계 8d에 지웠다) |
 | `tools/tuning/save.mjs`, `vitePlugin.mjs` | 저장 경로와 검사 (`tuning.json`·`layout.json`·`terrain.json`·씬 파일 `scene.json`), 새 씬 만들기 `/__scene/create`, 개발 서버에 붙이기·HMR 건너뛰기 (`vite.config.ts`) |
 | `tools/tuning/publish.mjs`, `mergeValues.mjs` | 반영·최신 받기, 값 단위 병합 |
 | `tools/dev/edit.mjs` | `npm run edit` 실행기 |

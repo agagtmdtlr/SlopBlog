@@ -1,5 +1,5 @@
 import type { RenderContext, ScreenPass } from '../../../../../lib/render';
-import type { HandheldView, HandheldViewOptions } from '../handheldView';
+import type { HandheldView, HandheldViewOptions } from '../../view';
 import { HomeGpuScene } from './homeGpuScene';
 
 export { homeIdleView } from './homeGpuScene';
@@ -18,17 +18,17 @@ export interface GpuHomeView {
   readonly scene: HomeGpuScene;
 }
 
-/** 키보드 등으로 누른 버튼을 눌린 모양으로 두는 시간 (ms, three 길 `handheldView.ts`의 `flash`와 같다) */
+/** 키보드 등으로 누른 버튼을 눌린 모양으로 두는 시간 (ms) */
 const FLASH_MS = 140;
 
 /**
- * 메인 페이지(`handheldPage.ts`)가 쓰는 보기의 gpu 짝 (three 길 `handheldView.ts`의 `HandheldView`): 같은 페이지 흐름(콘텐츠 고르기·액정·미리 보기·음악·로딩 막)이
+ * 메인 페이지(`handheldPage.ts`)가 쓰는 보기 (`../../view.ts`의 `HandheldView`): 같은 페이지 흐름(콘텐츠 고르기·액정·미리 보기·음악·로딩 막)이
  * 이 보기로 gpu 장면을 움직인다. 그리기는 실행 틀이 하므로 `draw`는 장면을 한 프레임 나아가게만 하고, `setPaused`면 멈춰 둔다.
  * 실행 틀의 캔버스(메인 페이지는 제 캔버스를 쓴다)를 4:3 틀(`box`)에 넣고, 장면 속 물건 누르기·끌기는 `homeInput.ts`가 그 캔버스에서 받는다.
  */
 export function createGpuHandheldView(render: RenderContext, box: HTMLElement, options: HandheldViewOptions, setPasses: (passes: ScreenPass[]) => void): GpuHomeView {
   const scene = new HomeGpuScene(render, options.title, undefined, { lcdCanvas: options.lcdCanvas, titleCanvas: options.titleCanvas });
-  // 메인 페이지 캔버스는 문서에 붙어 있지 않다 (three 길 `handheldView.ts`처럼 틀에 넣어야 크기를 재고 보인다)
+  // 메인 페이지 캔버스는 문서에 붙어 있지 않다 (틀에 넣어야 크기를 재고 보인다)
   const canvas = render.gpu.canvas;
   canvas.classList.add('handheld-canvas');
   box.append(canvas);
@@ -85,7 +85,7 @@ export function createGpuHandheldView(render: RenderContext, box: HTMLElement, o
 }
 
 /**
- * 편집기 창구 (docs/plans/webgpuPort/homePort.md H7c): three 길 `handheldView.ts`의 `defineEditScene`과 같은 편집 대상·놓이는 곳·자유 카메라를
+ * 편집기 창구 (docs/plans/webgpuPort/homePort.md H7c): 편집 대상·놓이는 곳·자유 카메라를
  * gpu 장면에 잇는다. 고르기는 픽셀 그림 대신 광선이 닿는 소품을 가까운 것부터 준다. 배치 값이 바뀌면 소품을 다시 놓는다.
  * 렌더 모드(개발 서버에서만, 단계 7)는 `lib/editable/gpu/renderModes.ts`를 처음 켤 때 내려받고, 실제 화면이 아니면 후처리를 끈다(`setPost`).
  * 돌려준 `tick`을 프레임마다 부른다 (광원 보기의 광원 표시를 따라 놓는다).

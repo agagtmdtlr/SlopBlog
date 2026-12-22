@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3, type BufferGeometry } from 'three';
-import { OUTSIDE, outsideBranchGeometry, outsideSolidGeometry, branchSwayAt, sagLine, swayBranch } from './graphics/outsideView';
-import { DESK_ROOM } from './graphics/deskRoom';
-import { WINDOW, toWindowPlane } from './graphics/windowLight';
+import type { Geometry, GeometryAttribute } from '../../../lib/geometry';
+import { Vector3 } from '../../../lib/math';
+import { OUTSIDE, branchSwayAt, outsideBranchGeometry, outsideSolidGeometry, sagLine, swayBranch } from './look/outside';
+import { DESK_ROOM } from './look/deskRoom';
+import { WINDOW } from './look/room';
+import { toWindowPlane } from './look/windowMask';
 
 /** 메인 카메라 자리 (판 좌표, `layout.json`의 메인 카메라를 판 기울기만큼 되돌린 것) */
 const CAMERA = new Vector3(10.5, -20, 10.5);
@@ -27,20 +29,25 @@ function seenThroughWindow(p: Vector3): boolean {
   });
 }
 
-function windingAgrees(geometry: BufferGeometry): boolean {
-  const p = geometry.attributes.position;
-  const n = geometry.attributes.normal;
+/** 속성의 i번째 꼭짓점을 `v`에 읽는다 */
+function read(v: Vector3, attribute: GeometryAttribute, i: number): Vector3 {
+  return v.set(attribute.get(i, 0), attribute.get(i, 1), attribute.get(i, 2));
+}
+
+function windingAgrees(geometry: Geometry): boolean {
+  const p = geometry.attribute('position');
+  const n = geometry.attribute('normal');
   const a = new Vector3();
   const b = new Vector3();
   const c = new Vector3();
   const v = new Vector3();
   for (let i = 0; i < p.count; i += 3) {
-    a.fromBufferAttribute(p, i);
-    b.fromBufferAttribute(p, i + 1).sub(a);
-    c.fromBufferAttribute(p, i + 2).sub(a);
+    read(a, p, i);
+    read(b, p, i + 1).sub(a);
+    read(c, p, i + 2).sub(a);
     const face = b.cross(c);
     if (face.lengthSq() < 1e-12) continue;
-    v.fromBufferAttribute(n, i).add(new Vector3().fromBufferAttribute(n, i + 1)).add(new Vector3().fromBufferAttribute(n, i + 2));
+    read(v, n, i).add(read(new Vector3(), n, i + 1)).add(read(new Vector3(), n, i + 2));
     if (face.dot(v) <= 0) return false;
   }
   return true;
@@ -52,10 +59,10 @@ describe('창밖 풍경', () => {
 
   it('모두 창 바깥 면 밖, 카메라 먼 면 안에 있다', () => {
     for (const geometry of [solid, branch.geometry]) {
-      const p = geometry.attributes.position;
+      const p = geometry.attribute('position');
       const v = new Vector3();
       for (let i = 0; i < p.count; i++) {
-        v.fromBufferAttribute(p, i);
+        read(v, p, i);
         expect(v.x).toBeLessThan(OUTER - 0.5);
         expect(v.distanceTo(CAMERA)).toBeLessThan(FAR);
       }
@@ -67,14 +74,14 @@ describe('창밖 풍경', () => {
   });
 
   it('집마다 카메라 쪽 면이 바깥을 본다 (+x 면 법선이 +x)', () => {
-    const p = solid.attributes.position;
-    const n = solid.attributes.normal;
+    const p = solid.attribute('position');
+    const n = solid.attribute('normal');
     for (const house of OUTSIDE.houses) {
       let found = false;
       for (let i = 0; i < p.count; i += 3) {
-        const onFace = [0, 1, 2].every((k) => Math.abs(p.getX(i + k) - house.x[1]) < 1e-4 && p.getZ(i + k) <= house.eave + 1e-4);
+        const onFace = [0, 1, 2].every((k) => Math.abs(p.get(i + k, 0) - house.x[1]) < 1e-4 && p.get(i + k, 2) <= house.eave + 1e-4);
         if (!onFace) continue;
-        expect(n.getX(i)).toBeGreaterThan(0.99);
+        expect(n.get(i, 0)).toBeGreaterThan(0.99);
         found = true;
       }
       expect(found).toBe(true);
@@ -82,14 +89,14 @@ describe('창밖 풍경', () => {
   });
 
   it('창으로 불 켜질 창 여럿과 잎 여럿이 보인다', () => {
-    const p = solid.attributes.position;
-    const glow = solid.attributes.aGlow;
+    const p = solid.attribute('position');
+    const glow = solid.attribute('aGlow');
     const v = new Vector3();
     // 창 하나는 삼각형 둘이다
     let triangles = 0;
     for (let i = 0; i < p.count; i += 3) {
-      if (glow.getX(i) < 0.5) continue;
-      v.fromBufferAttribute(p, i).add(new Vector3().fromBufferAttribute(p, i + 1)).add(new Vector3().fromBufferAttribute(p, i + 2)).divideScalar(3);
+      if (glow.get(i) < 0.5) continue;
+      read(v, p, i).add(read(new Vector3(), p, i + 1)).add(read(new Vector3(), p, i + 2)).divideScalar(3);
       if (seenThroughWindow(v)) triangles++;
     }
     expect(triangles / 2).toBeGreaterThanOrEqual(3);
@@ -156,7 +163,7 @@ describe('창밖 풍경', () => {
   });
 
   it('셰이더가 받는 흔들림 속성은 CPU 식과 같은 값을 담는다', () => {
-    const attr = (name: string) => Array.from((branch.geometry.getAttribute(name) as { array: Float32Array }).array);
+    const attr = (name: string) => Array.from(branch.geometry.attribute(name).array);
     expect(attr('aBend')).toEqual(Array.from(branch.bend));
     expect(attr('aFlutter')).toEqual(Array.from(branch.flutter));
     expect(attr('aLeafSeed')).toEqual(Array.from(branch.leafSeed));

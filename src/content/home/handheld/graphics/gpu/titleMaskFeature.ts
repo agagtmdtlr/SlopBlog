@@ -5,7 +5,7 @@ import type { Mesh, Node } from '../../../../../lib/scene';
 const FORMAT: GPUTextureFormat = 'depth32float';
 
 /**
- * 제목 가림 그림의 gpu판 (three 길 `graphics/titleMask.ts`, 2026-12-13 사용자 요청: 모니터 위 태엽 로봇이 제목 글자를 가린다).
+ * 제목 가림 그림 (2026-12-13 사용자 요청: 모니터 위 태엽 로봇이 제목 글자를 가린다).
  * 가리는 메시만 메인 카메라로 깊이 그림 한 장에 그린다 (깊이 보기의 `only`). 제목 카드(`createTitleCardGpu`의 `maskIsDepth`)가 지운 값 1이 아닌 자리의 글자를 지운다.
  * 가리는 메시 앞을 지나는 다른 물건은 보지 않는다 (제목 자리에는 로봇 앞에 아무것도 없다).
  */

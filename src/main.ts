@@ -7,10 +7,8 @@ import './style.css';
 /** 메인 페이지 첫 화면에 필요한 모듈을 미리 받는다 (실패해도 나중에 다시 받는다) */
 const prefetchHome = (): Promise<unknown> =>
   Promise.all([
-    import('./runtime/render/renderer').then((renderer) => renderer.preloadWebGPU()),
-    loadTrace.time('prefetch:chain', () => import('./lib/shading/post/node/chain')),
-    loadTrace.time('prefetch:handheldView', () => import('./content/home/handheld/graphics/handheldView')),
-    loadTrace.time('prefetch:pbr', () => import('./content/home/handheld/graphics/pbr').then((pbr) => pbr.usePbrBackend())),
+    loadTrace.time('prefetch:gpu', () => Promise.all([import('./lib/gpu'), import('./runtime/render/gpuGraphics')])),
+    loadTrace.time('prefetch:homeGpuView', () => import('./content/home/handheld/graphics/gpu/homeGpuView')),
   ]).catch(() => undefined);
 
 /** 편집기를 붙인다. 배포 빌드에서는 이 갈래가 빠져 편집기 코드가 번들에 들지 않는다. */
@@ -25,7 +23,7 @@ const installEditor = (contentId: string): void => {
 /**
  * 주소의 `?content=<id>` 콘텐츠를 실행 틀(`runtime/`)에 올린다. 없으면 진입 콘텐츠인 메인 페이지(`home`, `src/content/home/`)를 연다.
  * 등록부(`content/index.ts`)는 연 콘텐츠의 코드만 내려받는다 (메인 페이지는 씬 코드를 받지 않는다).
- * 메인 페이지는 실행 틀과 three.js를 받는 동안에도 첫 화면이 바로 보이게 노을 표지 로딩 화면을 먼저 띄운다 (`content/home/bootCover.ts`).
+ * 메인 페이지는 실행 틀과 그림 코드를 받는 동안에도 첫 화면이 바로 보이게 노을 표지 로딩 화면을 먼저 띄운다 (`content/home/bootCover.ts`).
  * 옛 주소는 받아서 주소창을 새 주소로 바꾼다 (docs/engine/architecture.md 결정 R2): `?scene=<id>`는 `?content=<id>`로,
  * 걷은 미니 게임의 `?game=`은 지운다 (메인 페이지가 열린다).
  * 개발 서버에서는 콘텐츠(메인 페이지 포함, 게임기 보기의 후처리 값, 2026-12-02 사용자 결정)에
@@ -47,15 +45,15 @@ async function main(): Promise<void> {
     document.documentElement.classList.add('is-home');
     showBootCover(document.getElementById('home') as HTMLElement);
   }
-  // 메인 페이지는 이어서 필요한 것(렌더러, 게임기 보기, 재질·셰이더)을 처음부터 함께 내려받는다. 차례로 기다리면 왕복이 쌓여 첫 화면이 늦다.
+  // 메인 페이지는 이어서 필요한 것(gpu 층, 게임기 보기)을 처음부터 함께 내려받는다. 차례로 기다리면 왕복이 쌓여 첫 화면이 늦다.
   if (isHome) {
     startHomeResources();
     void prefetchHome();
   }
   // three 길의 렌더러 모듈(three.js)을 실행 틀과 함께 받기 시작한다. 실행 틀은 길을 고른 뒤에 받으므로 차례로 기다리지 않게 한다.
-  // 메인 페이지 밖의 콘텐츠는 단계 8a부터 기본이 순수 WebGPU 길(docs/plans/webgpuPort.md)이라 `?engine=three`일 때만 받는다.
+  // 콘텐츠는 기본이 순수 WebGPU 길(docs/plans/webgpuPort.md)이라 `?engine=three`일 때만 받는다 (메인 페이지는 단계 8d부터 three 길이 없다).
   // WebGPU가 없어 three 길로 가는 브라우저는 실행 틀이 길을 고른 뒤에 받는다
-  if (!isHome && new URLSearchParams(window.location.search).get('engine') === 'three') void import('./runtime/render/renderer').catch(() => undefined);
+  if (new URLSearchParams(window.location.search).get('engine') === 'three') void import('./runtime/render/renderer').catch(() => undefined);
   const [{ loadContent }, { App }] = await loadTrace.time('boot:modules', () => Promise.all([import('./content'), import('./runtime/app')]));
   // 배포 사이트: 룩 패널(lib/lookPanel)을 콘텐츠와 함께 받고, 이 브라우저에 기억한 룩 값을 콘텐츠가 값을 읽기 전에 넣는다.
   // 개발 서버는 편집기가 값을 다룬다

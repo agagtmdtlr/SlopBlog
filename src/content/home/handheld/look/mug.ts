@@ -311,7 +311,7 @@ export function mugBodyGeometry(): Geometry {
 /** 움직임 줄이기면 김은 멈춘 한 장면이다 */
 const reduceMotion = prefersReducedMotion;
 
-/** 커피 김 셰이더 값 (three 길은 이 객체를 노드 셰이더 uniform으로 그대로 함께 쓴다, `graphics/homeThree.ts`) */
+/** 커피 김 셰이더 값 (gpu 길 재질 타입 `home.steam`, `graphics/gpu/homeTypes.ts`) */
 export interface SteamUniforms {
   readonly uTime: { value: number };
   readonly uRise: { value: number };
@@ -344,7 +344,7 @@ function steamNode(): { mesh: Mesh; uniforms: SteamUniforms } {
   mesh.frustumCulled = false;
   // 머그·커피를 그린 뒤 반투명으로 얹는다
   mesh.renderOrder = 2;
-  // 김은 누르기·레이캐스트·편집기 고르기에 걸리지 않는다 (three 길은 레이캐스트도 끈다): 머그 뒤 키보드를 그대로 고른다
+  // 김은 누르기·레이캐스트·편집기 고르기에 걸리지 않는다: 머그 뒤 키보드를 그대로 고른다
   mesh.userData.pickable = false;
   // 추상화 보기는 단색으로 칠하지 않고 숨긴다 (`objects.ts`)
   mesh.userData.layoutHidden = true;

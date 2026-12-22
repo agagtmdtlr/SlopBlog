@@ -4,8 +4,7 @@ import { linearHex } from '../../../../lib/math/color';
 
 /**
  * 메인 페이지 소품 재질 한 벌 (WebGPU 포팅 6단계, docs/plans/webgpuPort/homePort.md "재질 묶음"). three도 GPU도 모르는 값 묶음이다.
- * 소품은 이것만 만들고, 그리는 길이 제 재질로 바꾼다: three 길은 `graphics/homeMaterial.ts`의 `homeMaterial`(공용 PBR TSL판),
- * gpu 길은 `gpu/homeSceneMaterial.ts`(scene 층 `Material`, 공용 PBR 타입). 방 빛·해·창 가림·화면 빛은 장면 광원 묶음이 채운다.
+ * 소품은 이것만 만들고, `homeSceneMaterial.ts`가 scene 층 `Material`(공용 PBR 타입)로 바꾼다. 방 빛·해·창 가림·화면 빛은 장면 광원 묶음이 채운다.
  *
  * 2026-12-21 정리 C: 소품마다 따로 있던 재질 감싸개(`caseMaterial`, `studentDesk.finish`, `paletteMaterial`, 파일마다의 `material()`)가
  * 같은 옵션 묶음(방 광원, 월드 1 = 9cm, 해진 느낌, 방 빛 배율)을 되풀이하던 것을 이 묶음 하나로 모았다.

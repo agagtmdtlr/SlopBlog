@@ -7,7 +7,7 @@ import { assetUrl } from '../../lib/assets/assetUrl';
  * 큰 제목은 처음처럼 평평한 겨자색 글자다 (2026-12-14 사용자 요청. 12-13에 잠깐 레트로 블록 글자였다). 글꼴은 처음 도입한 Fraunces로 되돌렸다
  * (2026-12-14 사용자 요청: "처음 도입한게 제일 나은 거 같아". 12-13에 잠깐 Ultra 대문자였다).
  * 글꼴은 Fraunces(SOFT 100, Black, opsz 144로 굳힘)와 Caveat(SemiBold)를 영문만 남긴 woff2 리소스다 (OFL 1.1, `credits.ts`).
- * 장면 위 제목(`handheld/graphics/titleCardImage.ts`)과 로딩 화면(`bootCover.ts`)이 같은 값을 쓴다. three.js를 가져오지 않는다.
+ * 장면 위 제목(`handheld/graphics/gpu/homePost.ts`)과 로딩 화면(`bootCover.ts`)이 같은 값을 쓴다. three.js를 가져오지 않는다.
  */
 export const HOME_TITLE_CARD = {
   /** 제목을 대문자로 그린다 (블로그 제목 글은 `contents.json` 그대로). Fraunces는 처음처럼 대소문자 그대로 쓴다 */

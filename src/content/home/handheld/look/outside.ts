@@ -11,7 +11,7 @@ import type { LeafShadow } from './windowMask';
  * 가까운 이웃집 지붕(굴뚝), 불 켜진 창이 있는 건물 두 채(물탱크·안테나), 그 뒤 납작한 건물, 하늘을 가로지르는 전깃줄 세 가닥과 굵은 줄 하나,
  * 위에서 늘어진 잎을 둔다. 전봇대는 화면 오른쪽 끝 밖에 서 있다. 나뭇가지는 창 앞 왼쪽 위에서 뻗어 와,
  * 카메라에 보이는 잎(창 뒤쪽)과 보이지 않는 잎(창 앞쪽, 커튼·벽 뒤)이 있다. 보이지 않는 잎이 책상에, 보이는 잎이 뒤 벽에 그늘을 진다.
- * 자리·크기·칠은 아래 상수, 빛·안개·창 불빛·흔들림은 튜닝 `outside`(창밖)다. 빛을 받는 셰이더는 `shaders/outside.*`(three 길)·`graphics/gpu/homeOutside.ts`(gpu 길).
+ * 자리·크기·칠은 아래 상수, 빛·안개·창 불빛·흔들림은 튜닝 `outside`(창밖)다. 빛을 받는 셰이더는 `graphics/gpu/homeOutside.ts`.
  * 여기는 three 없는 모양(`lib/geometry`)과 흔들림·잎 그늘 셈이고, 두 길이 함께 쓴다 (docs/plans/webgpuPort/homePort.md H6c).
  */
 export const OUTSIDE = {
@@ -644,7 +644,7 @@ export function outsideBranchGeometry(): BranchGeometry {
       flutter[v] = Math.min(1, uv[v * 2] + 0.3 * Math.abs(uv[v * 2 + 1]));
     }
   }
-  // 흔들림은 정점 셰이더가 한다 (`outside.ts`의 가지 흔들림, 2026-12-14 사용자 요청: CPU가 매 프레임 정점 2만여 개를 옮기던 것을 GPU로)
+  // 흔들림은 정점 셰이더가 한다 (`graphics/gpu/homeOutside.ts`의 가지 흔들림, 2026-12-14 사용자 요청: CPU가 매 프레임 정점 2만여 개를 옮기던 것을 GPU로)
   geometry.setAttribute('aBend', bend, 1);
   geometry.setAttribute('aFlutter', flutter, 1);
   geometry.setAttribute('aLeafSeed', leafSeed, 1);
@@ -680,7 +680,7 @@ export function branchSwayAt(seconds: number, amount: number): { wind: number; x
 
 /**
  * 나뭇가지가 바람에 흔들린 자리 (판 좌표, `rest`와 같은 꼴). 잎은 따로 조금 떤다. 화면의 가지는 정점 셰이더가 같은 식으로 옮기고
- * (`outside.ts`), CPU는 잎 그늘에 쓰는 점만 `only`(정점 번호)로 골라 옮긴다. `only`가 없으면 모든 정점을 옮긴다.
+ * (`graphics/gpu/homeOutside.ts`), CPU는 잎 그늘에 쓰는 점만 `only`(정점 번호)로 골라 옮긴다. `only`가 없으면 모든 정점을 옮긴다.
  */
 export function swayBranch(branch: BranchMotion, seconds: number, amount: number, out: Float32Array, only?: ArrayLike<number>): void {
   const { rest, bend, flutter, leafSeed } = branch;
@@ -707,5 +707,5 @@ export function leafShadowOf(branch: BranchMotion, position: ArrayLike<number>, 
   return { leaves, leafPoints: branch.leafPoints, twigs: branch.twigs, twigWidth: branch.twigWidth, opacity };
 }
 
-/** 잎 그늘을 다시 그리는 가장 짧은 간격 (초). 커튼 그늘(`deskCurtain.ts`)과 같다 */
+/** 잎 그늘을 다시 그리는 가장 짧은 간격 (초). 커튼 그늘(`curtain.ts`)과 같다 */
 export const LEAF_SHADOW_INTERVAL = 1 / 12;

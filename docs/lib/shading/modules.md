@@ -45,7 +45,7 @@
 ## 남은 일
 
 - 캔버스로 그리는 텍스처의 설정(`CanvasTexture` + 색 공간·필터·이방성)이 메인 페이지 소품 약 25곳에 되풀이된다. 셰이더가 아니라 이 모듈 밖이고, 책상 장면 파일을 많이 건드려 따로 한다.
-- CPU 쪽 해시·값 노이즈(`cameraShake.ts`, `deskWorldMap.ts`, `deskPaint.ts`)는 식이 서로 달라 하나로 모으면 그림이 바뀐다. 모으려면 화면이 바뀌는 변경으로 한다.
+- CPU 쪽 해시·값 노이즈(`cameraShake.ts`, `look/worldMapPoster.ts`, `deskPaint.ts`)는 식이 서로 달라 하나로 모으면 그림이 바뀐다. 모으려면 화면이 바뀌는 변경으로 한다.
 
 ## 재질에 끼우는 노드
 

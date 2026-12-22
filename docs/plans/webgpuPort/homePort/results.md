@@ -1,6 +1,6 @@
 # 메인 페이지 이식 결과
 
-[homePort.md](../homePort.md)의 PR마다 한 일과 확인.
+[homePort.md](../homePort.md)의 PR마다 한 일과 확인. 그때의 기록이라 three 길 파일(`handheld/graphics/`의 three 파일, `shaders/`)과 `?engine=gpu`가 나온다. 둘 다 단계 8d에 지웠고 지금 메인 페이지는 gpu 길 하나다 ([../finishPort.md](../finishPort.md) "8d 결과").
 
 **H1 재질 묶음.** PBR 소품 재질 감싸개(케이스·책상 마감·팔레트·게임기 플라스틱과 소품 파일마다의 `material()` 열일곱 곳)를 값 묶음 하나로 모았다. 지문은 두 곳만 다르고 둘 다 표기 차이다: 천장 등 갓과 로봇 눈의 스스로 빛을 three `Vector3` 대신 `{ value }` 객체로 넘긴다 (재질이 같은 객체를 참조해 그리기마다 읽는 것은 같다). 케이스 재질의 16진 색 → 선형 식이 셋에서 하나(`linearHex`, three `Color`와 같은 식)가 되어 바탕색의 끝자리(1e-11쯤)가 달라졌다 (float32 아래라 화면에 닿지 않는다).
 

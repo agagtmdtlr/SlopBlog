@@ -4,7 +4,7 @@ import { sashGlass, windowSashes } from './sash';
 
 /**
  * 창빛 가림 그림의 그릴 거리 (docs/content/home/outside.md "창빛 가림 그림", three 없음): 창 구멍 캔버스(`drawWindowHole`)와 그늘 층 삼각형(`shadowTriangles`: 커튼·잎·움직이는 창짝).
- * three 길(`graphics/windowLight.ts`)과 gpu 길이 이 값을 받아 GPU에서 그늘 층을 그리고 가로·세로로 흐린 뒤 창 구멍을 곱한다.
+ * gpu 길(`graphics/gpu/windowMaskFeature.ts`)이 이 값을 받아 GPU에서 그늘 층을 그리고 가로·세로로 흐린 뒤 창 구멍을 곱한다.
  * 그림 자리는 창 면 y·z를 `WINDOW_MASK_AREA`로 나눈 것이고 (`homeLights.ts`의 `windowMaskMatrix`), 1024 그림 픽셀 기준이다.
  */
 
@@ -56,7 +56,7 @@ const pixelV = (z: number, size: number) => (1 - (z - AREA.z[0]) / (AREA.z[1] - 
 export const CURTAIN_MASK = { size: 256, interval: 1 / 4 } as const;
 
 /**
- * 창 구멍과 창짝 (해 원판만큼 가장자리가 번진다). 커튼·잎 그늘은 GPU에서 따로 그려 흐린 뒤 곱한다 (`windowMaskGpu.ts`).
+ * 창 구멍과 창짝 (해 원판만큼 가장자리가 번진다). 커튼·잎 그늘은 GPU에서 따로 그려 흐린 뒤 곱한다 (`graphics/gpu/windowMaskFeature.ts`).
  * 창틀 안쪽 트인 자리를 밝게 칠한 뒤 창짝마다 막대 테(바깥 끝 − 유리 자리)를 검게 덮는다. 열린 창은 트인 자리에 막대가 없고,
  * 포개진 두 짝은 막대가 각자 그늘을 진다. `moving`이 거짓이면 움직이는 오른쪽 짝 막대는 빼고 그린다 (GPU 그늘 층이 그린다, `sashTriangles`).
  * `canvas`를 주면 그 위에 다시 그린다.
@@ -212,7 +212,7 @@ function curtainTriangles(panels: readonly CurtainShadow[]): void {
 }
 
 /**
- * 창밖 나뭇가지·잎 그늘 (`outsideView.ts`, 2026-12-13 사용자 요청: 창밖 나뭇가지의 잎 그림자가 책상·벽에 진다).
+ * 창밖 나뭇가지·잎 그늘 (`outside.ts`, 2026-12-13 사용자 요청: 창밖 나뭇가지의 잎 그림자가 책상·벽에 진다).
  * 잎은 테두리 `leafPoints`점(꼭짓점 판 좌표 xyz씩), 가지는 두 점 마디와 굵기다. 커튼 그늘 그림 위에 곱해 그린다.
  */
 export interface LeafShadow {

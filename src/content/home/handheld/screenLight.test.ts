@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { averageLinearColor } from './graphics/screenLight';
+import { averageLinearColor } from './look/screenColor';
 
 /** RGBA 바이트 배열 (픽셀마다 같은 알파) */
 const rgba = (...pixels: [number, number, number][]) => pixels.flatMap(([r, g, b]) => [r, g, b, 255]);

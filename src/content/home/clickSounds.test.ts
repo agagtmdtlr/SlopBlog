@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clickRecipe, robotSeconds } from './clickSounds';
-import { robotBlink } from './handheld/graphics/deskRobot';
+import { robotBlink } from './handheld/look/robot';
 import { soundDefaults } from './soundTuning';
 
 const PAGES = { key: 'soundKey', mouse: 'soundMouse', button: 'soundButton', monitor: 'soundMonitor' } as const;

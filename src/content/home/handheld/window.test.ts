@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import type { Geometry, GeometryAttribute } from '../../../lib/geometry';
-import { SASH_VERTICES, WINDOW, sashGlass, sashSlide, setWindowOpenAmount, shadowTriangles, windowOpenAmount, windowOpening, windowSashes } from './graphics/windowLight';
-import { gaussianWeights } from './graphics/windowMaskGpu';
-import { windAt } from './graphics/deskCurtain';
-import { WINDOW_TRIM, stepSash, sweep, windowGeometries, type SashState } from './graphics/deskWindow';
+import { SASH_VERTICES, shadowTriangles } from './look/windowMask';
+import { WINDOW } from './look/room';
+import { sashGlass, sashSlide, setWindowOpenAmount, windowOpenAmount, windowOpening, windowSashes } from './look/sash';
+import { gaussianWeights } from './look/windowMask';
+import { windAt } from './look/curtain';
+import { WINDOW_TRIM, stepSash, sweep, windowGeometries, type SashState } from './look/window';
 
 /** 모든 삼각형의 돌림(면 법선)이 정점 법선과 같은 쪽을 보는지 */
 const at = (v: Vector3, attribute: GeometryAttribute, i: number) => v.set(attribute.get(i, 0), attribute.get(i, 1), attribute.get(i, 2));

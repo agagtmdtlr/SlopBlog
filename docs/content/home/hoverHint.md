@@ -5,11 +5,11 @@
 - **기준:** main `c113a1c` (2026-12-13)
 - **규칙:** [rules.md](../../rules.md)의 "컨셉"(첫 화면)
 
-경로는 `src/content/home/handheld/` 기준이다. 코드는 `hoverHint.ts`(글·자리·말풍선 DOM, three.js 없음)와 `graphics/handheldView.ts`(고르기·연결), 모양은 `src/style.css`의 `.home-hint*`.
+경로는 `src/content/home/handheld/` 기준이다. 코드는 `hoverHint.ts`(글·자리·말풍선 DOM, three.js 없음)와 `graphics/gpu/homeInput.ts`·`homeTouch.ts`(고르기·연결), 모양은 `src/style.css`의 `.home-hint*`.
 
 ## 하는 일
 
-- **대상:** `handheldView.ts`의 누르기 레이캐스트가 고르는 것과 같다. 게임기 버튼·화면, 두 모니터 화면·버튼, 스피커·라디오, 키보드 키, 마우스(버튼과 잡아 끄는 몸체), 태엽 로봇, 바닥 선풍기, 의자, 미닫이 창(끌어 여닫기, [outside.md](outside.md) "창 여닫기").
+- **대상:** `graphics/gpu/homeTouch.ts`의 누르기 광선이 고르는 것과 같다. 게임기 버튼·화면, 두 모니터 화면·버튼, 스피커·라디오, 키보드 키, 마우스(버튼과 잡아 끄는 몸체), 태엽 로봇, 바닥 선풍기, 의자, 미닫이 창(끌어 여닫기, [outside.md](outside.md) "창 여닫기").
 - **글 (`hintFor`, 2026-12-13):** 사이트 제목처럼 영어 소문자. 큰 줄은 누르면 일어나는 일, 작은 줄은 같은 일을 하는 다른 방법이다.
 
 | 대상 | 큰 줄 | 작은 줄 |

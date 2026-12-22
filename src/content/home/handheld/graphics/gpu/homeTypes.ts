@@ -7,8 +7,8 @@ import { HOME_CRT_TYPE } from './homeScreens';
 
 /**
  * 메인 방 gpu 길의 재질 타입 (docs/plans/webgpuPort/homePort.md H5). 공용 PBR(`pbr`) 밖의 둘이다:
- * - `home.unlit`: 빛 안 받는 재질 묶음(`look/homeUnlit.ts`, three 길 `MeshBasicMaterial`): 선형 색 × 색 그림, 톤 매핑을 고른다, 반투명·더하기 섞기.
- * - `home.steam`: 커피 김 (three 길 `shaders/steam.ts`의 TSL판과 같은 식): 위로 갈수록 휘는 판에 위로 흐르는 노이즈 가닥.
+ * - `home.unlit`: 빛 안 받는 재질 묶음(`look/homeUnlit.ts`): 선형 색 × 색 그림, 톤 매핑을 고른다, 반투명·더하기 섞기.
+ * - `home.steam`: 커피 김 (값 `look/mug.ts`): 위로 갈수록 휘는 판에 위로 흐르는 노이즈 가닥.
  * - `home.outside`: 창밖 풍경 (`homeOutside.ts`).
  * - `home.crt`: 모니터 화면 CRT 느낌 (`homeScreens.ts`).
  */

@@ -15,8 +15,8 @@ export interface CurtainMaskGpu {
 }
 
 /**
- * 커튼 뒤 창 구멍 그림을 이름표 `HOME_CURTAIN_MASK`에 단다 (gpu 길, three 길 `curtainLightMask`): 같은 캔버스 그림(`look/windowMask.ts`의 `drawWindowHole`)을
- * three 캔버스 텍스처처럼 위아래 뒤집어 올린다. 커튼 재질(`lightMask: 'curtain'`)이 비침으로 읽는다.
+ * 커튼 뒤 창 구멍 그림을 이름표 `HOME_CURTAIN_MASK`에 단다: 같은 캔버스 그림(`look/windowMask.ts`의 `drawWindowHole`)을
+ * 위아래 뒤집어 올린다. 커튼 재질(`lightMask: 'curtain'`)이 비침으로 읽는다.
  */
 export function enableCurtainMask(render: RenderContext): CurtainMaskGpu {
   const { size } = CURTAIN_MASK;

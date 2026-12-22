@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Group, PerspectiveCamera, Vector3 } from 'three';
-import { CEILING_LIGHT, CEILING_LIGHT_CENTER } from './graphics/ceilingLight';
-import { ROOM } from './graphics/windowLight';
+import { CEILING_LIGHT, CEILING_LIGHT_CENTER } from './look/ceilingLight';
+import { ROOM } from './look/room';
 import { MAIN_CAMERA } from './cameraLayout';
 import { POSE } from './layout';
 

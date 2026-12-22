@@ -1,13 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { RenderContext } from '../../src/lib/render';
-import { headlessGpu, headlessThree, loadDawn } from './headless';
+import { headlessGpu, loadDawn } from './headless';
+import REFERENCE from './duskEnvironment.reference.json';
 
 /**
- * 노을 방 환경 큐브 맵 (메인 페이지): gpu 길 `enableDuskEnvironment`(광선으로 찾는 밝기 식)가 three 길 `createDuskRoom` + `createNodeSceneEnvironment`(CubeCamera 래스터화)와
+ * 노을 방 환경 큐브 맵 (메인 페이지): gpu 길 `enableDuskEnvironment`(광선으로 찾는 밝기 식)가 예전 three 길 `createDuskRoom` + `createNodeSceneEnvironment`(CubeCamera 래스터화)와
  * 면·밉마다 같은 값인지 견준다. 창의 노을 하늘 그림은 같은 픽셀(사이트는 캔버스 그림)로, 반사띠는 같은 방향으로 둔다.
+ * three 길은 WebGPU 포팅 8d에 지웠다: 그 결과는 지우기 전에 Dawn으로 떠 둔 면·밉마다 8 × 8 칸 평균(`duskEnvironment.reference.json`)이다.
  */
 const SIZE = 32;
 const SKY = 8;
+
+/** 한 면을 `REFERENCE.blocks` × `REFERENCE.blocks` 칸 평균 RGB로 (작은 밉은 텍셀 그대로, 행 차례) */
+function blocks(values: Float32Array, width: number): number[] {
+  const n = Math.min(REFERENCE.blocks, width);
+  const step = width / n;
+  const out: number[] = [];
+  for (let by = 0; by < n; by++)
+    for (let bx = 0; bx < n; bx++)
+      for (let c = 0; c < 3; c++) {
+        let sum = 0;
+        for (let y = by * step; y < (by + 1) * step; y++) for (let x = bx * step; x < (bx + 1) * step; x++) sum += values[(y * width + x) * 3 + c];
+        out.push(sum / (step * step));
+      }
+  return out;
+}
 
 async function readHalfLayer(device: GPUDevice, texture: GPUTexture, layer: number, mip: number): Promise<Float32Array> {
   const width = Math.max(1, texture.width >> mip);
@@ -30,25 +47,12 @@ async function readHalfLayer(device: GPUDevice, texture: GPUTexture, layer: numb
 
 const dawn = await loadDawn();
 
-describe.skipIf(!dawn)('노을 방 환경 큐브 맵: three 길과 gpu 길', () => {
-  it('면 여섯·밉마다 값이 같다 (상대 차이)', async () => {
+describe.skipIf(!dawn)('노을 방 환경 큐브 맵: 예전 three 길과 gpu 길', () => {
+  it('면 여섯·밉마다 값이 같다 (8 × 8 칸 평균의 상대 차이)', async () => {
     // 하늘 그림: 위로 갈수록 붉은 띠 (0번 줄이 그림 아래)
     const data = new Uint8Array(SKY * SKY * 4);
     for (let y = 0; y < SKY; y++) for (let x = 0; x < SKY; x++) data.set([60 + y * 24, 40 + x * 10, 120 - y * 10, 255], (y * SKY + x) * 4);
     const direction = [0.3, -0.2, 0.93] as [number, number, number];
-
-    // three 길
-    const three = await headlessThree(4, 4);
-    const { THREE } = three;
-    const { createDuskRoom, createReflectionStrip, REFLECTION_STRIP } = await import('../../src/content/home/handheld/graphics/duskRoom');
-    const { createNodeSceneEnvironment } = await import('../../src/lib/shading/node/environment');
-    const sky = new THREE.DataTexture(data, SKY, SKY);
-    sky.colorSpace = THREE.SRGBColorSpace;
-    sky.needsUpdate = true;
-    const room = createDuskRoom([createReflectionStrip({ direction: new THREE.Vector3(...direction), ...REFLECTION_STRIP })], sky);
-    const theirs = createNodeSceneEnvironment(three.renderer, room, SIZE);
-    await three.renderer.backend.device.queue.onSubmittedWorkDone();
-    const theirTexture = (three.renderer.backend as unknown as { get(o: object): { texture: GPUTexture } }).get(theirs.texture).texture;
 
     // gpu 길
     const errors: string[] = [];
@@ -73,8 +77,9 @@ describe.skipIf(!dawn)('노을 방 환경 큐브 맵: three 길과 gpu 길', () 
       let count = 0;
       let worst = 0;
       for (let face = 0; face < 6; face++) {
-        const a = await readHalfLayer(gpu.device, ours!.gpu, face, mip);
-        const b = await readHalfLayer(three.device, theirTexture, face, mip);
+        const a = blocks(await readHalfLayer(gpu.device, ours!.gpu, face, mip), SIZE >> mip);
+        const b = REFERENCE.mips[mip][face];
+        expect(a.length, `밉 ${mip} 면 ${face}`).toBe(b.length);
         for (let i = 0; i < a.length; i++) {
           const d = Math.abs(a[i] - b[i]) / Math.max(0.05, Math.abs(b[i]));
           worst = Math.max(worst, d);

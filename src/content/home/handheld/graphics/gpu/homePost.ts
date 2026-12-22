@@ -24,7 +24,7 @@ export interface HomePostSource {
 }
 
 /**
- * gpu 길 메인 페이지 후처리 (three 길 `shaders/screenPasses.ts`의 짝): 순서는 튜닝 `post.chain`(SSAO → 창 틈새 빛줄기 → 제목 카드 → 레트로 열화 → 필름 룩),
+ * gpu 길 메인 페이지 후처리: 순서는 튜닝 `post.chain`(SSAO → 창 틈새 빛줄기 → 제목 카드 → 레트로 열화 → 필름 룩),
  * `?post=off`·`?retro=off`로 끄고, 내부 해상도는 `post.renderScale`이다. 빛줄기는 창빛 가림 그림을 빛 상자로 읽고, 제목 카드는 글꼴을 다 불러오면 그린다.
  * 제목은 로봇이 앞에서 가린다 (가리는 메시만 그린 깊이 그림, `titleMaskFeature.ts`).
  */
@@ -113,7 +113,7 @@ export function connectHomePost(
   const stops = [HOME_TUNING.onChange(() => setPasses(post.passes(enabled)), 'post', 'chain'), HOME_TUNING.onChange(scale, 'post', 'renderScale')];
   return {
     tick: () => post.tick(),
-    // 편집기 렌더 모드는 three 길처럼 후처리 없이 그린다
+    // 편집기 렌더 모드는 후처리 없이 그린다
     setEnabled: (on) => {
       if (on === enabled) return;
       enabled = on;
