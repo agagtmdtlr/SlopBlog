@@ -42,7 +42,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 
 | 콘텐츠 | 주소 |
 |---|---|
-| 바람 부는 초원 / 구체 들판 / 홀로그램 들판 / Sponza | `/?content=meadow&edit`, `spheres`, `holo`, `sponza` |
+| 바람 부는 초원 / 구체 들판 / 홀로그래피 천 / Sponza | `/?content=meadow&edit`, `spheres`, `holo`, `sponza` |
 | 메인 페이지 (게임기 보기) | `/?edit` |
 
 - 콘텐츠 위쪽 가운데의 설정 버튼(⚙), `&edit`, `` ` `` 키(숫자 1 왼쪽)로 열고 닫는다 (D3). 메인 페이지의 ⚙는 게임기 보기가 떠 있을 때만, 튜닝이 없는 콘텐츠에서는 숨는다. 편집 중에는 보기 막대 끝에 붙는다. ⚙는 그림만 있다 (글자를 줄이는 컨셉의 예외).
@@ -123,4 +123,3 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 
 ## 남은 일
 
-- 홀로그램 들판 테스트에 `HOLO_TUNING.problems` 검사가 없다.

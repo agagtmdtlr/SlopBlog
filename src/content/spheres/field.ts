@@ -2,7 +2,7 @@ import { FIELD_MATERIALS } from './objects/materials';
 import { pickField, type SphereField, type SphereFieldSpec } from './objects/sphereField';
 import { TUNED } from './tuning';
 
-/** 구체 들판과 홀로그램 들판이 함께 쓰는 배치 (docs/content/spheres.md). */
+/** 구체 들판의 배치 (docs/content/spheres.md). */
 
 /** 튜닝 `field` 페이지의 값을 배치 값으로 */
 export function fieldSpec(): SphereFieldSpec {
