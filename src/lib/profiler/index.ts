@@ -10,6 +10,8 @@ export {
   type ProfiledRenderer,
   type GpuLayerProfiledRenderer,
   type RendererStats,
+  type PassDraws,
+  type SceneDraws,
   type CanvasSize,
   type DeviceStats,
   type GpuPassStats,

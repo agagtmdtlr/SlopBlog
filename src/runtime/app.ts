@@ -249,6 +249,7 @@ export class App {
       profiler.beginGpu();
       try {
         const stats = gpu.renderContext.render(view);
+        profiler.recordScene(stats);
         if (stats.draws > 0 && stats.pending === 0) this.markFirstFrame(() => gpu.gpu.idle());
       } finally {
         profiler.endGpu();

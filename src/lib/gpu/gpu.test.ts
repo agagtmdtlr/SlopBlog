@@ -358,6 +358,24 @@ describe('그리기 세기', () => {
     stats.record('point-list', 7, 1);
     expect([stats.lines, stats.points]).toEqual([8, 7]);
   });
+
+  it('패스 이름마다 호출·삼각형을 나눠 세고, 이름 없는 패스는 차례로 부르고, 같은 이름은 더한다', () => {
+    const stats = new GpuDrawStats();
+    stats.record('triangle-list', 3, 1);
+    stats.beginPass('scene');
+    stats.record('triangle-list', 36, 2);
+    stats.beginPass(undefined);
+    stats.record('triangle-list', 6, 1);
+    stats.beginPass('scene');
+    stats.record('triangle-strip', 4, 1);
+    expect(stats.byPass).toEqual([
+      { name: 'scene', calls: 2, triangles: 26 },
+      { name: 'pass 2', calls: 1, triangles: 2 },
+    ]);
+    expect(stats.calls).toBe(4);
+    stats.reset();
+    expect(stats.byPass).toEqual([]);
+  });
 });
 
 describe('타임스탬프', () => {

@@ -315,6 +315,35 @@ describe('Profiler와 gpu 층 (순수 WebGPU 길)', () => {
       }, listening: () => listener !== null };
   }
 
+  it('패스마다의 그리기와 메인 카메라 목록(넣은·고른·기다린 수)을 프레임 평균으로 낸다', () => {
+    const profiler = new Profiler(() => 0, () => () => {}, () => null);
+    const byPass: { name: string; calls: number; triangles: number }[] = [];
+    const layer = fakeGpuLayer(true);
+    profiler.attach({ ...layer.renderer, frameTotals: Object.assign(layer.totals, { byPass }) } as ProfiledRenderer);
+    profiler.enable();
+    const frame = (scene: number, shadow: number | null, items: number) => {
+      profiler.beginFrame();
+      byPass.length = 0;
+      byPass.push({ name: 'scene', calls: scene, triangles: scene * 10 });
+      if (shadow !== null) byPass.push({ name: 'sun shadow map', calls: shadow, triangles: shadow * 4 });
+      layer.totals.calls = scene + (shadow ?? 0);
+      profiler.recordScene({ draws: items, culled: 2, pending: 0 });
+      profiler.endFrame();
+    };
+    frame(300, 200, 300);
+    frame(100, null, 100);
+    const r = profiler.collect(FRAME).renderer!;
+    expect(r.calls).toBe(300);
+    expect(r.passes).toEqual([
+      { name: 'scene', calls: 200, triangles: 2000 },
+      { name: 'sun shadow map', calls: 100, triangles: 400 },
+    ]);
+    expect(r.scene).toEqual({ items: 200, culled: 2, pending: 0 });
+    // 다음 간격은 새로 센다
+    frame(50, null, 50);
+    expect(profiler.collect(FRAME).renderer!.passes).toEqual([{ name: 'scene', calls: 50, triangles: 500 }]);
+  });
+
   it('이름이 같은 패스는 더하고, 한 간격 동안 돌지 않은 패스는 목록에서 뺀다', () => {
     const profiler = new Profiler(() => 0, () => () => {}, () => null);
     const layer = fakeGpuLayer(true);
