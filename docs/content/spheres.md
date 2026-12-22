@@ -23,11 +23,9 @@
 | `objects/sphereField.ts` | 모양 목록 `SHAPE_KINDS`(0이 구), 뿌리기 `buildSphereField`(같은 값이면 같은 배치) |
 | `objects/burst.ts`, `objects/aim.ts`, `aimDot.ts` | 클릭 폭발로 생긴 개체 `BurstPool` / 누른 자리의 방향과 처음 닿는 개체 / 잠긴 포인터의 조준점 |
 | `objects/materials.ts` | `FIELD_MATERIALS`(공용 프리셋, 무리 색 몫 `tint`, 바래 보이는 프리셋의 `base`). 배치와 다른 난수 줄이라 비중을 바꿔도 자리·모양은 그대로다 |
-| `shaders/material.ts`, `graphics/fieldMaterial.ts` | 구·도형이 함께 쓰는 음영(툰 또는 공용 PBR + 절차 무늬, TSL). 층은 음영 갈래 `FieldLook`(`shade`가 노드를 돌려준다)을 받는다. `shaders/fieldFrame.ts`는 두 층이 함께 쓰는 카메라 자리·거리 안개·톤 매핑 |
-| `graphics/sphereLayer.ts`, `shaders/sphere.ts` | 임포스터 구: 카메라를 보는 사각형에 픽셀마다 광선-구 교차로 면·법선·깊이(`depthNode`) |
-| `graphics/shapeLayer.ts`, `shaders/shape.ts` | 도형: `BASE_GEOMETRY`(감싸는 구 반지름 1)를 모양마다 인스턴싱. 한 격자로 컬링하고 모양별 버퍼에 나눠 모은다 |
-| `graphics/cullView.ts`, `debugPanel.ts` | 두 층이 함께 쓰는 컬링 행렬·통계, 폭발 개체 고르기 `BurstCull` / 공용 패널에 올리는 줄·단추(`SpheresDebug`) |
-| `graphics/gpu/spheresGpuScene.ts`, `graphics/gpu/fieldTypes.ts` | gpu 길(`?engine=gpu`): 컬링해 모은 구·도형 인스턴스 / 구·도형 재질 WGSL과 개체별 재질·안개 (아래 "두 그리기 길") |
+| `graphics/gpu/fieldTypes.ts` | 구·도형 재질 타입(WGSL): 임포스터 구 `spheres.sphere`(카메라를 보는 사각형에 픽셀마다 광선-구 교차로 면·법선·깊이 `frag_depth`), 인스턴싱 도형 `spheres.shape`(자기 Y축으로 돈 뒤 처음 자세). 음영 갈래(`FieldShaderLook`의 `fieldShade`)를 끼워 타입을 만든다(`fieldMaterialTypes`). 구체 들판 갈래는 개체별 재질 표(툰 또는 공용 PBR + 절차 무늬), 마감은 톤 매핑 → sRGB 거리 안개 |
+| `graphics/gpu/spheresGpuScene.ts` | 장면 `SpheresGpuScene`: 컬링해 모은 구·도형 인스턴스(`BASE_GEOMETRY`는 감싸는 구 반지름 1), 음영 갈래와 그 튜닝 값(`FieldGpuLook`, 기본 `SPHERES_LOOK`) (아래 "그리기 길") |
+| `graphics/cullView.ts`, `debugPanel.ts` | 구·도형이 함께 쓰는 컬링 행렬·통계, 폭발 개체 고르기 `BurstCull` / 공용 패널에 올리는 줄·단추(`SpheresDebug`) |
 
 개발 콘솔: `__content.spheres.stats`, `__content.shapes.stats`, `.culling = false`, `__content.camera`.
 
@@ -35,31 +33,30 @@
 
 - **터지는 자리:** 포인터가 잠겨 있으면 화면 가운데(흰 점 `AimDot`), 잠기지 않았으면(편집기를 열었거나 잠금이 거부됨) 커서 자리다. 그 방향으로 처음 닿는 개체의 겉면에서 터지고, `aimReach` 안에 개체가 없으면 `aimDistance` 앞 허공에서 터진다.
 - **움직임:** `BurstPool`이 CPU에서 자리와 크기를 정한다. 차례로 태어나 크기가 자라며 빠르게 퍼지다 느려져 멈춘다. 시간은 고정 걸음에서 보내고(`step`) 자리는 프레임마다 한 번 쓴다(`update`). 일시 정지하면 함께 멈춘다.
-- **그리기:** 폭발 개체는 `ChunkGrid`에 넣지 않고 하나씩 절두체로 골라(`BurstCull`) 격자에서 모은 개체 뒤에 이어 붙인다. 그리기 호출은 늘지 않고 두 길이 같다. `CULL` 줄의 수에도 든다.
+- **그리기:** 폭발 개체는 `ChunkGrid`에 넣지 않고 하나씩 절두체로 골라(`BurstCull`) 격자에서 모은 개체 뒤에 이어 붙인다. 그리기 호출은 늘지 않는다. `CULL` 줄의 수에도 든다.
 - **한계:** 자리 `capacity`개를 미리 잡아 돌려 쓴다. 다 차면 가장 오래된 개체부터 새것으로 바뀐다. 자리마다 모양이 정해져 있어 모양별 버퍼도 미리 잡는다. `field`·`materials`·`capacity`를 바꾸면 폭발로 생긴 것을 비운다.
 - 무늬 있는 재질(나무·돌)은 무늬 자리를 월드 자리에서 옮겨 쓰므로 퍼지는 동안 무늬가 흐른다. 멈추면 고정된다.
-- 홀로그램 들판에는 없다 (층에 `BurstPool`을 넘기지 않는다).
+- 홀로그램 들판에는 없다 (장면에 `BurstPool`을 넘기지 않는다).
 
-## 두 그리기 길
+## 그리기 길
 
-WebGPU 포팅 단계 6 ([plans/webgpuPort.md](../plans/webgpuPort.md))로 구체 들판에 두 길이 있다. 기본은 순수 WebGPU 길(`SpheresGpuScene`, WGSL), `?engine=three`면 three 길(`SphereLayer`·`ShapeLayer`, TSL). 콘텐츠는 고른 길의 그림 코드만 `preload`로 받고, 조작·카메라·배치·디버그 패널은 두 길이 같다 (콘텐츠의 `FieldView`). 홀로그램 들판은 아직 three 길뿐이다.
+구체 들판과 홀로그램 들판은 순수 WebGPU 길(`SpheresGpuScene`, WGSL)로만 그린다. three 길은 WebGPU 포팅 단계 8b2에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). WebGPU가 없는 브라우저는 안내만 본다.
 
-- 컬링은 두 길이 같은 격자 코드(`lib/culling`)를 CPU에서 돌린다. gpu 길은 칸 순서로 미리 끼워 둔 인스턴스 칸을 보이는 범위만 `InstanceSet.data` 앞쪽에 옮긴다 (구는 범위째, 도형은 모양별로 나눠). render 층이 앞 `count`칸만 올린다.
-- 인스턴스 속성은 자유 값으로 넘긴다 ([lib/scene.md](../lib/scene.md) "객체"): 구 `instanceData`(가운데·반지름)·`instanceTag`(묶은 sRGB 색, 재질 번호), 도형 `instanceData`(자리·크기)·`instanceData1`(쿼터니언)·`instanceTag`(묶은 색, 재질 번호 × 256 + 도는 빠르기). 한 칸이 구 24B·도형 40B로 three 길과 같다.
+- 컬링은 격자 코드(`lib/culling`)를 CPU에서 돌린다. 칸 순서로 미리 끼워 둔 인스턴스 칸을 보이는 범위만 `InstanceSet.data` 앞쪽에 옮긴다 (구는 범위째, 도형은 모양별로 나눠). render 층이 앞 `count`칸만 올린다.
+- 인스턴스 속성은 자유 값으로 넘긴다 ([lib/scene.md](../lib/scene.md) "객체"): 구 `instanceData`(가운데·반지름)·`instanceTag`(묶은 sRGB 색, 재질 번호), 도형 `instanceData`(자리·크기)·`instanceData1`(쿼터니언)·`instanceTag`(묶은 색, 재질 번호 × 256 + 도는 빠르기). 한 칸이 구 24B·도형 40B다.
 - 재질 표(`materialTable()`)는 WGSL 상수 배열로 들어간다. 빛·하늘·땅·안개·배경은 프레임 uniform, 툰 값·무늬 크기·도는 시각은 재질 값(`sync`가 프레임마다 쓴다).
-- 두 길 견주기는 `tools/gpu/content.gpucheck.ts`의 `spheres`(시작 자리)와 `spheres-close`(들판 안쪽).
+- 확인은 `tools/gpu/content.gpucheck.ts`의 `spheres`(시작 자리)·`spheres-close`(들판 안쪽)·`holo` 자리 셋(`holo`·`holo-close`·`holo-near`)을 기록값(`tools/gpu/content.reference.json`, three 길을 지우기 전에 적었다)과 견준다.
 
 ## 함정
 
 - 구는 사각형이라 정점 셰이더가 원근 윤곽 크기(`r·d/√(d²−r²)`)로 키운다. 카메라가 구 안에 들면 그 구는 그리지 않는다.
-- 깊이를 직접 쓰기(`depthNode`) 때문에 이른 깊이 검사가 꺼진다. 가까운 큰 구가 화면을 덮으면 뒤 구들의 조각 셰이더도 돈다.
+- 깊이를 직접 쓰기(`frag_depth`) 때문에 이른 깊이 검사가 꺼진다. 가까운 큰 구가 화면을 덮으면 뒤 구들의 조각 셰이더도 돈다.
 - 컬링 행렬은 카메라 값과 캔버스 크기(`graphics.canvas`)로 만든다. 렌더러의 비율(`clientWidth / clientHeight`)과 같아야 가장자리 구가 빠지지 않는다.
 - 도는 것은 정점 셰이더만 안다. 감싸는 구는 자세와 무관해 컬링은 맞다. 새 모양은 `SHAPE_KINDS`와 `BASE_GEOMETRY`에 함께 넣는다(`position`, `normal` 필요).
 - 도형은 보이는 개체마다 모양별 버퍼로 옮기므로 보이는 수가 수만이면 1ms 안팎 든다.
 - 시야 끝(`far`)이 컬링 거리다. 안개 끝(`fogFar`)을 그보다 가깝게 둔다.
-- 무늬 요철(`surfaceBump`)은 화면 미분을 쓴다. 재질 번호는 `flat` 보간이라 한 개체 안에서 갈래가 갈리지 않는다. 화면 미분은 갈래(`If`) 밖에서 부른다.
-- 개체 속성 `aMaterial`은 `Float32`다 (WebGPU에는 1성분 `Uint8` 꼭짓점 형식이 없다). `aColor`는 정규화 `Uint8x4`.
-- 렌더러는 [engine/rendering.md](../engine/rendering.md) "렌더러 설정"이다. WebGPU를 못 쓰는 브라우저는 three.js가 WebGL2로 대신 그린다. 색은 셰이더가 톤 매핑(ACES 근사식)·sRGB 안개 섞기까지 해서 `srgbToLinear`로 내고, 렌더러는 sRGB 변환만 한다 (W2).
+- 무늬 요철(`surfaceBump`)은 화면 미분을 쓴다. 재질 번호는 `flat` 보간이라 한 개체 안에서 갈래가 갈리지 않는다. 화면 미분은 갈래(`if`) 밖에서 부른다.
+- 색은 셰이더가 톤 매핑·sRGB 안개 섞기까지 해서 내보낸다 (`fieldFinish`).
 - **미리 보기:** 가장 빽빽한 무리를 약 85 떨어져 가운데에 두고 찍었다. 무리 하나가 가운데를 채워야 액정 디더링에서 남는다.
 
 ## 홀로그램 들판
@@ -68,9 +65,8 @@ WebGPU 포팅 단계 6 ([plans/webgpuPort.md](../plans/webgpuPort.md))로 구체
 
 | 자리 | 하는 일 |
 |---|---|
-| `holo/index.ts` | 씬 정의, 빛·검은 안개(`holoEnvironment`), 스크린 패스(TSL판 `standaloneNodePassFactories`) |
-| `holo/graphics/holoLook.ts` | 음영 갈래 `HoloLook`. 물결 시각은 씬 시간 |
-| `holo/shaders/holo.ts` | 비틀린 사인 물결 → 구김, 보는 각·물결 높이로 도는 파스텔 색(`holoHue`), 절차 스튜디오 반사(`holoStudio`), 반짝임 |
+| `holo/index.ts` | 씬 정의, 빛·검은 안개(`holoEnvironment`), 구체 들판 장면에 홀로그램 갈래를 끼우기, 스크린 패스(WGSL판 `standaloneGpuPassFactories`) |
+| `holo/graphics/gpu/holoTypes.ts` | 음영 갈래(WGSL `fieldShade`, 타입 `holo.sphere`·`holo.shape`)와 튜닝 값 쓰기(`applyHoloLook`): 비틀린 사인 물결 → 구김, 보는 각·물결 높이로 도는 파스텔 색(`holoHue`), 절차 스튜디오 반사(`holoStudio`), 반짝임. 물결 시각은 씬 시간(재질 값 `time`) |
 | `holo/tuning.ts`, `tuning.json` | `environment`, `holo`, `post`(처음 `[lensFlare, bloom]`, 더할 수 있는 것 `lensDistortion`·`filmLook`), 패스 값 |
 
 - 플레어는 8비트 메인 패스에서 문턱으로 밝은 점을 고른다. 반짝임(`specIntensity`)이 흰색으로 포화해야 고른다. `lensFlare.threshold`를 낮추면 반사 띠에도 붙어 화면이 별로 덮이고, `bloom.threshold`를 낮추면 검은 바탕이 뿌옇게 뜬다.

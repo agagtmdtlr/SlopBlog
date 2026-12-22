@@ -136,16 +136,21 @@ describe('클릭 폭발', () => {
   });
 
   it('배치 뒤에 이어 그리고, 컬링과 수에 든다', async () => {
-    const { SphereLayer } = await import('./graphics/sphereLayer');
-    const { ShapeLayer } = await import('./graphics/shapeLayer');
-    const { spheresEnvironment } = await import('./index');
+    const { SpheresGpuScene } = await import('./graphics/gpu/spheresGpuScene');
+    const { RenderContext } = await import('../../lib/render');
+    const render = Object.create(RenderContext.prototype, {
+      materials: { value: { register() {} } },
+      addScene: { value() {} },
+      shaders: { value: { register() {} } },
+    }) as InstanceType<typeof RenderContext>;
     const canvas = { clientWidth: 160, clientHeight: 90 } as HTMLCanvasElement;
-    const { spheres, shapes } = splitField(buildSphereField({ ...fieldSpec(), count: 1000 }));
+    const field = splitField(buildSphereField({ ...fieldSpec(), count: 1000 }));
     const pool = new BurstPool(4000, fieldSpec());
-    const layers = [new SphereLayer(spheres, canvas, undefined, pool), new ShapeLayer(shapes, canvas, undefined, pool)];
+    const scene = new SpheresGpuScene(render, canvas, { ...field, burst: pool });
+    const layers = [scene.spheres, scene.shapes];
     const camera = new FlyCamera([0, 0, 2000]);
     const draw = () => {
-      for (const layer of layers) layer.update({ camera: camera.view(1, 70, 450), environment: spheresEnvironment() });
+      scene.sync(camera.view(1, 70, 450), 0);
       return layers.reduce((n, layer) => n + layer.stats.visible, 0);
     };
     expect(draw()).toBe(0);
@@ -207,16 +212,16 @@ describe('디버그 패널 글', () => {
 });
 
 describe('재질', () => {
-  it('TSL 재질을 GPU 없이 만들 수 있고, 갈래는 구·도형이 함께 쓴다', async () => {
-    const { FieldFrame } = await import('./shaders/fieldFrame');
-    const { FieldMaterialLook } = await import('./shaders/material');
-    const { createSphereMaterial } = await import('./shaders/sphere');
-    const { createShapeMaterial, createShapeSpin } = await import('./shaders/shape');
-    const { HoloLook } = await import('./holo/graphics/holoLook');
-    for (const look of [new FieldMaterialLook(), new HoloLook()]) {
-      const frame = new FieldFrame();
-      expect(createSphereMaterial(look, frame).fragmentNode).not.toBeNull();
-      expect(createShapeMaterial(look, frame, createShapeSpin()).fragmentNode).not.toBeNull();
+  it('음영 갈래(구체 들판·홀로그램)마다 구·도형 재질 타입이 있고, 갈래가 fieldShade를 정의한다', async () => {
+    const { FIELD_TYPES } = await import('./graphics/gpu/fieldTypes');
+    const { HOLO_TYPES } = await import('./holo/graphics/gpu/holoTypes');
+    const types = [...FIELD_TYPES, HOLO_TYPES.sphere, HOLO_TYPES.shape];
+    expect(types.map((t) => t.name)).toEqual(['spheres.sphere', 'spheres.shape', 'holo.sphere', 'holo.shape']);
+    for (const type of types) {
+      const names = type.params.map((p) => p.name);
+      expect(new Set(names).size).toBe(names.length);
+      expect(names).toEqual(expect.arrayContaining(['time', 'spinMax']));
+      expect(type.shader).toMatch(/fn fieldShade\(/);
     }
   });
 

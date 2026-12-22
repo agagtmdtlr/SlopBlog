@@ -37,3 +37,10 @@
 - WebGPU가 없는 브라우저에서 이 콘텐츠를 열면 "이 브라우저는 WebGPU를 지원하지 않습니다" 안내만 뜬다 (`runtime/app.ts`, N2).
 - 확인 도구 `tools/gpu/content.gpucheck.ts`는 three 길과 견주지 않고 기록값(`content.reference.json`, 8 × 8 칸 평균 24 × 16)과 견준다. 기록값은 지우기 전 main에서 적었고, 그때 같은 시험의 three 길 비교도 통과했다. 지우기 전후 gpu 그림 8장(materials·spheres 둘·planet·overgrown·scenes·meadow 둘)이 바이트까지 같았다. Sponza·소시지 시험은 모델 리소스가 있을 때만 돌아 기록값이 없다.
 - 번들(gzip JS·CSS, gpu 길): box-stack 167.4KB → 166.8KB, materials 153.0 → 151.8KB, sponza 153.8 → 152.5KB, sausage 126.9 → 126.2KB, scenes 139.5 → 138.7KB (콘텐츠 그림 코드에서 three 갈래가 빠진 만큼).
+
+## 8b2 결과
+
+- holo(홀로그램 들판)를 gpu 길로 옮겼다. 단계 6에서 빠져 three 길만 있던 콘텐츠다. 구체 들판 장면(`SpheresGpuScene`)이 음영 갈래(`FieldGpuLook`)를 받게 하고, 홀로그램 갈래를 WGSL로 옮겼다 (`spheres/holo/graphics/gpu/holoTypes.ts`, 재질 타입 `holo.sphere`·`holo.shape`). 구체 들판 재질 타입은 갈래를 끼워 만드는 꼴(`fieldMaterialTypes`)이 됐다.
+- three 길과 견줬다 (Dawn, 192 × 128): 시작 자리 평균 0.037/255(최대 3), 가까이 두 자리 0.144·0.181/255, 8 넘는 픽셀 0.27·0.33%. 구체 들판과 같은 수준이다 (반짝임 점 가장자리). 기록값 `holo`·`holo-close`·`holo-near`를 더했다.
+- 구체 들판·holo의 three 길(`sphereLayer.ts`·`shapeLayer.ts`·`fieldMaterial.ts`·`shaders/` 넷·`holoLook.ts`·`holo/shaders/holo.ts`)을 지웠다. 둘 다 `engines: ['gpu']`다. 구체 들판 gpu 그림은 바이트까지 같다.
+- 번들(gzip JS·CSS): holo 399.6KB(three) → 152.8KB, 구체 들판 130.5 → 130.0KB.

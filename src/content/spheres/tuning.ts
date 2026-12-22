@@ -25,7 +25,7 @@ export const SPHERES_TUNING = defineTuning(
     },
     sphere: {
       label: '구체·도형',
-      files: ['shaders/sphere.ts', 'shaders/shape.ts', 'shaders/material.ts', 'shaders/fieldFrame.ts'],
+      files: ['graphics/gpu/fieldTypes.ts'],
       shared: ['environment.lightDirection', 'environment.background', 'environment.fogNear'],
       params: {
         toonEdges: { type: 'vec2', default: [0.45, 0.05], min: -1, max: 1, step: 0.01, label: '툰 경계', help: '밝음이 시작하는 N·L, 중간이 시작하는 N·L' },

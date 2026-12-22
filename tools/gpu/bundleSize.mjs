@@ -26,16 +26,17 @@ export const PATHS = {
     ],
   },
   spheres: {
-    three: [
-      'src/content/spheres/index.ts',
-      'node_modules/three/examples/jsm/capabilities/WebGL.js',
-      'src/runtime/render/renderer.ts',
-      'node_modules/three/build/three.webgpu.js',
-      'src/lib/shading/post/node/chain.ts',
-      'src/content/spheres/graphics/sphereLayer.ts',
-      'src/content/spheres/graphics/shapeLayer.ts',
-    ],
     gpu: ['src/lib/gpu/index.ts', 'src/runtime/render/gpuGraphics.ts', 'src/content/spheres/index.ts', 'src/content/spheres/graphics/gpu/spheresGpuScene.ts'],
+  },
+  holo: {
+    gpu: [
+      'src/lib/gpu/index.ts',
+      'src/runtime/render/gpuGraphics.ts',
+      'src/content/spheres/holo/index.ts',
+      'src/content/spheres/graphics/gpu/spheresGpuScene.ts',
+      'src/content/spheres/holo/graphics/gpu/holoTypes.ts',
+      'src/lib/shading/post/gpu/index.ts',
+    ],
   },
   planet: {
     three: [
