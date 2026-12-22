@@ -68,7 +68,12 @@ jobs:
               echo "::error::main과 부딪힙니다: $files"
               exit 1
             fi
+            # 문서 색인의 표는 PR이 고치지 않고, 합친 문서들의 색인 줄에서 여기서 만들어 병합 커밋에 담는다 (docs/dev/reading.md "색인")
+            npm run -s doc:index
+            if ! git diff --quiet -- docs/README.md; then git commit -q --amend --no-edit -- docs/README.md; fi
             echo "검사 ($attempt/3): main $(git rev-parse --short origin/main) + PR $(git rev-parse --short "$HEAD_SHA")"
+            # 큰 문서는 경고만 한다 (병합을 막지 않는다)
+            npm run -s doc:size
             npm run assets:check
             npm test
             npm run build

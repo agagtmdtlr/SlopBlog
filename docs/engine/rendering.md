@@ -1,5 +1,7 @@
 # 렌더링 (WebGPU)
 
+<!-- 색인: 렌더링 (WebGPU) | `runtime/render/`, `Graphics`·`GpuGraphics`·`NoGraphics`, 층과 맡는 일, 장치 얻기·WebGPU 없을 때, WGSL 규약, 색공간, 브라우저 확인 -->
+
 실행 틀이 그래픽을 여는 법, 그리는 층(gpu 층 → render 층 → scene 데이터)과 각 층이 맡는 일, 셰이더(WGSL) 규약, 색공간·톤 매핑, 새 재질을 만들 때와 브라우저로 확인하는 방법. 층의 구현은 [lib/render.md](../lib/render.md)와 [lib/gpu.md](../lib/gpu.md)에 있다.
 
 - **기준:** main (2026-12-22, WebGPU 포팅 단계 8e: three.js를 지운 뒤)

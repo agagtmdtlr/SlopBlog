@@ -1,67 +1,31 @@
-// 문서 색인(docs/README.md) 검사 (테스트 프로젝트 `repo`). 색인은 세션마다 읽히므로 짧게 두고,
-// 세부는 기능 문서에 둔다. 큰 문서는 주제별로 나눠 필요한 부분만 읽히게 한다 (docs/README.md의 "문서 관리").
+// 문서 색인(docs/README.md) 검사 (테스트 프로젝트 `repo`). 표는 각 문서의 색인 줄에서 만든다 (tools/docs/index.mjs).
+// 여러 PR의 합계로 재는 크기(색인, 문서 하나)는 여기서 막지 않고 `npm run doc:size`가 알린다 (docs/README.md의 "문서 관리").
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { allDocs, buildIndex, entries, hubOf, KEYWORD_LIMIT, splitTables } from '../docs/index.mjs';
 
 const docs = fileURLToPath(new URL('../../docs/', import.meta.url));
-const index = readFileSync(join(docs, 'README.md'), 'utf8');
+/** 지금 문서들로 만든 색인. 저장소의 표는 병합 때 CI가 맞추므로 저장된 표가 아니라 이것을 본다 */
+const index = buildIndex(readFileSync(join(docs, 'README.md'), 'utf8'), entries());
 
-/** 키워드 칸 길이 한도 (글자 수) */
-const KEYWORD_LIMIT = 120;
-/** 색인 파일 전체 크기 한도 (바이트). 지금 약 7KB */
-const INDEX_BYTES_LIMIT = 14_000;
-/** 문서 하나의 크기 한도 (바이트). 넘으면 주제별로 나눈다 (docs/README.md의 "문서 관리") */
-const DOC_BYTES_LIMIT = 24_000;
 /** CLAUDE.md 크기 한도 (바이트). 모든 요청에 실리므로 짧게 둔다 (docs/dev/reading.md "왜") */
 const CLAUDE_BYTES_LIMIT = 5_000;
 /** 스킬 본문 하나의 크기 한도 (바이트). 규칙은 옮겨 적지 않고 문서 절을 가리킨다 */
 const SKILL_BYTES_LIMIT = 4_000;
 
-/** 기능 표의 행: 머리가 `| 기능 | 키워드 |`인 표만 */
-function featureRows(text) {
-  const rows = [];
-  let inTable = false;
-  for (const line of text.split('\n')) {
-    if (line.startsWith('| 기능 | 키워드 |')) inTable = true;
-    else if (!line.startsWith('|')) inTable = false;
-    else if (inTable && !line.startsWith('|---')) {
-      const [name, keywords] = line.split('|').slice(1, 3).map((cell) => cell.trim());
-      rows.push({ name, keywords });
-    }
-  }
-  return rows;
-}
-
 function linkTargets(text) {
   return [...text.matchAll(/\]\(([^)#]+)(?:#[^)]*)?\)/g)].map((match) => match[1]).filter((href) => !/^[a-z]+:/.test(href));
 }
 
-/** docs 아래 모든 .md (docs 기준 경로) */
-function allDocs(folder = '') {
-  return readdirSync(join(docs, folder), { withFileTypes: true }).flatMap((entry) => {
-    const path = folder ? `${folder}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) return allDocs(path);
-    return entry.name.endsWith('.md') ? [path] : [];
-  });
-}
-
-/** 나눈 문서(`<영역>/<기능>/<주제>.md`)면 그 허브 문서 `<영역>/<기능>.md`의 docs 기준 경로, 아니면 undefined */
-function hubOf(file) {
-  const parent = dirname(file);
-  return parent !== '.' && existsSync(join(docs, `${parent}.md`)) ? `${parent}.md` : undefined;
-}
-
 describe('문서 색인', () => {
-  it(`색인 파일이 ${INDEX_BYTES_LIMIT}바이트를 넘지 않는다`, () => {
-    expect(Buffer.byteLength(index)).toBeLessThanOrEqual(INDEX_BYTES_LIMIT);
+  it('색인 표가 다섯 절에 있다', () => {
+    expect([...splitTables(index).tables.keys()]).toEqual(['전체', '개발 흐름', '엔진과 공용 모듈', '개발 도구', '콘텐츠']);
   });
 
-  it(`키워드 칸이 ${KEYWORD_LIMIT}자를 넘지 않는다 (세부 요소는 분석 문서에)`, () => {
-    const rows = featureRows(index);
-    expect(rows.length).toBeGreaterThan(0);
-    const long = rows.filter(({ keywords }) => [...keywords].length > KEYWORD_LIMIT).map(({ name, keywords }) => `${name}: ${[...keywords].length}자`);
+  it(`색인 줄의 키워드가 ${KEYWORD_LIMIT}자를 넘지 않는다 (세부 요소는 기능 문서에)`, () => {
+    const long = entries().filter(({ section, text }) => section !== '전체' && [...text].length > KEYWORD_LIMIT).map(({ path, text }) => `${path}: ${[...text].length}자`);
     expect(long).toEqual([]);
   });
 
@@ -78,15 +42,7 @@ describe('문서 색인', () => {
 });
 
 
-describe('문서 크기와 나눈 문서', () => {
-  it(`문서 하나가 ${DOC_BYTES_LIMIT}바이트를 넘지 않는다 (넘으면 <영역>/<기능>/<주제>.md로 나눈다)`, () => {
-    const big = allDocs()
-      .map((file) => [file, Buffer.byteLength(readFileSync(join(docs, file), 'utf8').replaceAll('\r\n', '\n'))])
-      .filter(([, bytes]) => bytes > DOC_BYTES_LIMIT)
-      .map(([file, bytes]) => `${file}: ${bytes}`);
-    expect(big).toEqual([]);
-  });
-
+describe('나눈 문서와 링크', () => {
   it('나눈 문서(<기능>/<주제>.md)가 허브 문서 <기능>.md에 걸려 있다', () => {
     const orphans = allDocs()
       .filter((file) => hubOf(file))

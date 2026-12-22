@@ -32,7 +32,7 @@
 여러 세션이 함께 고쳐 자주 부딪히는 곳을 다루는 장치 (M29, 규칙은 [rules.md](../../rules.md) "병렬 작업").
 
 - **병합 드라이버** (`.gitattributes`, 설정은 `setup.mjs`가 넣는다): git 병합이라 로컬 `task:sync`와 CI(`pr.yml`)의 병합에서 같게 돈다.
-  - `*.md merge=docs-append` (`mergeDocs.mjs`): `git merge-file --diff3`로 합쳐 충돌 덩이마다 공통 조상 쪽이 비었으면(`additionsOnly`, 덧붙이기끼리) `--union`으로 이쪽 다음 저쪽을 둘 다 살린다. 그 밖은 diff3 표시를 남기고 충돌.
+  - `*.md merge=docs-append` (`mergeDocs.mjs`): `git merge-file --diff3`로 합쳐 충돌 덩이마다 공통 조상 쪽이 비었으면(`additionsOnly`, 덧붙이기끼리) `--union`으로 이쪽 다음 저쪽을 둘 다 살린다. 그 밖은 diff3 표시를 남기고 충돌. `docs/README.md`의 색인 표는 행을 문서별로 합쳐 충돌하지 않는다(`mergeIndex`, [reading.md](../reading.md) "색인").
   - `contents.json merge=home-contents` (`mergeContents.mjs`): 항목을 `open.content`(없으면 `title`)별·칸별로 3방향 병합. 같은 항목의 `updated`를 양쪽이 고쳤으면 늦은 시각. 다른 칸을 서로 다르게 바꿨을 때만 충돌(이쪽 값). 저장소의 꼴(항목마다 칸 한 줄, 칸 안 객체는 한 줄)로 다시 쓴다 (`formatContents`).
   - `tuning.json`·`layout.json` `merge=editor-values` (`tools/tuning/mergeValues.mjs`): 튜닝은 페이지·키별, 배치는 오브젝트 id·칸별로 3방향 병합. 같은 값을 서로 다르게 바꿨을 때만 충돌(줄 병합 표시).
 - **핫스팟 알림** (`hotspots.mjs`의 `HOTSPOTS`, check가 부른다): 이 브랜치가 고친 핫스팟마다 쓰는 법, 덧붙이기만 해야 할 문서에서 지우거나 고친 줄(`diff --numstat base...HEAD`), 같은 핫스팟을 고치는 진행 중 브랜치(작업 목록의 브랜치를 `base...브랜치`로 본다)를 알린다. 막지 않는다.

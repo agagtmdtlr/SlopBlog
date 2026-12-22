@@ -1,5 +1,7 @@
 # 읽기 도구와 스킬
 
+<!-- 색인: 읽기 도구와 스킬 | `npm run doc`(절만 읽기)·`map`(코드 지도)·`version:next`, 스킬 `new-content`·`perf`·`tuning-page` -->
+
 세션이 문서와 큰 코드를 필요한 만큼만 읽게 하는 명령(`doc`·`map`·`version:next`)과 프로젝트 스킬 목록.
 
 - **기준:** main `a6d1c01` (2026-12-21)
@@ -15,12 +17,25 @@
 npm run doc -- <문서>             # 절 목차: 줄 번호, 제목, 크기 (나눈 문서까지)
 npm run doc -- <문서> "<절>"      # 그 절만. 제목이 없으면 굵은 글씨 문단(**이름**)을 찾는다
 npm run map -- <파일…>            # 코드 지도: 최상위 선언과 클래스 메서드의 줄 번호 (.md면 목차)
+npm run doc -- --find <말…>       # 색인에서 그 말이 모두 든 문서만 (이름·키워드·경로)
+npm run doc:index                 # 색인 표를 각 문서의 색인 줄로 다시 만든다 (병합 때 CI가 돌린다)
+npm run doc:size                  # 24KB를 넘은 문서를 알린다 (막지 않는다)
 npm run version:next              # 지금 병합하면 받을 배포 버전명 (먼저 git fetch origin main)
 ```
 
 - `<문서>`는 저장소 기준(`docs/tools/editor.md`)이나 docs 기준(`tools/editor.md`) 경로다. 허브 문서에 나눈 문서(`<기능>/<주제>.md`)가 있으면 목차와 절 찾기가 함께 본다.
 - 절 이름은 `문서.md "절 이름"` 참조와 같은 이름을 쓴다. 정확히 같은 제목을 먼저, 없으면 이름이 든 제목을 찾는다.
-- 지도로 자리를 찾은 뒤 그 줄만 읽는다 (`sed -n 120,180p <파일>`). 파일: `tools/docs/doc.mjs`, `tools/docs/map.mjs`, `tools/version/next.mjs`.
+- 지도로 자리를 찾은 뒤 그 줄만 읽는다 (`sed -n 120,180p <파일>`). 파일: `tools/docs/doc.mjs`, `tools/docs/map.mjs`, `tools/docs/index.mjs`, `tools/docs/size.mjs`, `tools/version/next.mjs`.
+
+## 색인
+
+`docs/README.md`의 표는 `tools/docs/index.mjs`가 각 문서의 색인 줄(제목 아래 `<!-- 색인: … -->`)에서 만든다.
+
+- **자리:** 폴더가 절을 정한다 (`dev`, `engine`·`lib`, `tools`, `content`, 나머지는 "전체"). 있던 행은 자리를 지키고 새 문서는 제 표 끝에 붙는다. 차례를 바꾸려면 README에서 행을 옮긴다.
+- **언제:** `pr.yml`이 PR을 main에 합친 뒤 만들어 그 병합 커밋에 담는다. PR에서 돌려 함께 커밋해도 된다.
+- **부딪힐 때:** 병합 드라이버(`tools/git/mergeDocs.mjs`의 `mergeIndex`)가 행을 문서별로 합쳐 충돌로 남기지 않는다. 양쪽이 고친 행은 이쪽을 쓰고, 바른 값은 CI가 다시 만든다.
+- **줄을 잊으면:** 제목과 첫 문단으로 행을 만든다. 나눈 문서(`<기능>/<주제>.md`)는 색인 줄이 있을 때만 표에 든다.
+- **크기:** `tools/docs/size.mjs`. 첫 줄은 `한도를 넘은 문서: N개 (한도 24000바이트)`, 그 아래 큰 것부터 `docs/<경로> <크기>바이트 (+<넘은 만큼>)`. CI에서는 PR에 경고로도 보인다. CLAUDE.md와 스킬의 한도는 모든 요청에 실리는 글이라 테스트가 막는다.
 
 ## 스킬
 

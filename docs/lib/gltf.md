@@ -1,5 +1,7 @@
 # glTF 읽기 (lib/gltf)
 
+<!-- 색인: glTF 읽기 | `lib/gltf/`, GLB → scene 노드·지오메트리, 재질 값·그림 바이트, `writeGlb`·`withoutTextures` -->
+
 glTF 2.0 바이너리(GLB)를 three.js의 `GLTFLoader` 없이 scene 데이터(`lib/scene` 노드, `lib/geometry` 지오메트리)로 짓는 모듈. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md) 단계 6에서 Sponza([content/sponza.md](../content/sponza.md))의 gpu 길을 옮기며 만들었다.
 
 - **기준:** main `09fa6fe` + 소시지 옮기기 (2026-12-21)

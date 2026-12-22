@@ -1,5 +1,7 @@
 # 전자 키보드 (`?content=keyboard`)
 
+<!-- 색인: 전자 키보드 | `content/keyboard/`, `?content=keyboard`, 계단 건반, 날아와 맞는 공, 여러 손가락·컴퓨터 키, Web Audio FM -->
+
 계단처럼 쌓인 두 옥타브 건반을 누르면 화면 옆에서 공이 날아와, 그 건반에 맞는 순간 건반이 내려가고 Web Audio 전자 피아노 소리가 나는 콘텐츠.
 
 - **기준:** main `67ddf52` (2026-12-23)

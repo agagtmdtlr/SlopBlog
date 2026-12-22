@@ -1,12 +1,12 @@
 // 문서·콘텐츠 목록 병합 드라이버 (M29): 함수와, 실제 git 병합에서 드라이버가 도는지
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { formatContents, mergeContents } from './mergeContents.mjs';
-import { additionsOnly, mergeDocs } from './mergeDocs.mjs';
+import { additionsOnly, mergeDocs, mergeIndex } from './mergeDocs.mjs';
 import { GIT_CONFIG } from './setup.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'mergedrivers-')));
@@ -36,6 +36,23 @@ describe('문서 병합 드라이버', () => {
     const result = mergeDocs(o, a, b, { label: 'docs/x.md' });
     expect(result.conflict).toBe(true);
     expect(result.text).toContain('<<<<<<< docs/x.md (이쪽)');
+  });
+});
+
+describe('문서 색인 병합', () => {
+  const index = (rows, tail = '끝\n') => `# 문서 색인\n\n## 콘텐츠\n\n| 기능 | 키워드 | 문서 |\n|---|---|---|\n${rows.map(([id, text]) => `| ${id} | ${text} | [content/${id}.md](content/${id}.md) |\n`).join('')}\n${tail}`;
+
+  it('한쪽이 행을 고치고 다른 쪽이 그 아래에 더해도 부딪히지 않는다', () => {
+    const [o, a, b] = files('index', [index([['a', '1']]), index([['a', '2']]), index([['a', '1'], ['b', '1']])]);
+    expect(mergeDocs(o, a, b).conflict).toBe(true);
+    expect(mergeIndex(o, a, b)).toEqual({ text: index([['a', '2'], ['b', '1']]), conflict: false });
+  });
+
+  it('표 밖의 같은 줄을 서로 바꾸면 충돌로 남긴다', () => {
+    const [o, a, b] = files('index-rest', [index([['a', '1']]), index([['a', '2']], '이쪽\n'), index([['a', '1']], '저쪽\n')]);
+    const result = mergeIndex(o, a, b);
+    expect(result.conflict).toBe(true);
+    expect(result.text).toContain('| a | 2 |');
   });
 });
 
@@ -81,19 +98,25 @@ describe('git 병합에서', { timeout: 60_000 }, () => {
     const write = (file, text) => writeFileSync(join(repo, file), text);
     const contents = (a, b) => formatContents({ title: 'G', contents: [{ title: 'a', updated: a, open: { content: 'a' } }, { title: 'b', updated: b, open: { content: 'b' } }] });
     write('index.md', '# 색인\n\n- 처음\n');
+    mkdirSync(join(repo, 'docs'));
+    const readme = (...rows) => `## 콘텐츠\n\n| 기능 | 키워드 | 문서 |\n|---|---|---|\n${rows.map(([id, text]) => `| ${id} | ${text} | [${id}.md](${id}.md) |\n`).join('')}`;
+    write('docs/README.md', readme(['a', '1']));
     write('contents.json', contents('1', '1'));
-    git('add', '.gitattributes', 'index.md', 'contents.json');
+    git('add', '.gitattributes', 'index.md', 'contents.json', 'docs/README.md');
     git('commit', '-q', '-m', 'init');
     git('switch', '-q', '-c', 'feature/x');
     write('index.md', '# 색인\n\n- 처음\n- X가 더함\n');
     write('contents.json', contents('2', '1'));
+    write('docs/README.md', readme(['a', '1'], ['x', '1']));
     git('commit', '-q', '-am', 'x');
     git('switch', '-q', 'main');
     write('index.md', '# 색인\n\n- 처음\n- main이 더함\n');
     write('contents.json', contents('1', '3'));
+    write('docs/README.md', readme(['a', '2']));
     git('commit', '-q', '-am', 'main');
     git('merge', '-q', '--no-edit', 'feature/x');
     expect(readFileSync(join(repo, 'index.md'), 'utf8')).toBe('# 색인\n\n- 처음\n- main이 더함\n- X가 더함\n');
     expect(readFileSync(join(repo, 'contents.json'), 'utf8')).toBe(contents('2', '3'));
+    expect(readFileSync(join(repo, 'docs/README.md'), 'utf8')).toBe(readme(['a', '2'], ['x', '1']));
   });
 });

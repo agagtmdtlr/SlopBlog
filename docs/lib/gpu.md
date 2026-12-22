@@ -1,5 +1,7 @@
 # gpu 층 (`lib/gpu/`)
 
+<!-- 색인: gpu 층 | `lib/gpu/`, `GpuContext`·`PipelineCache`·`VertexLayout`·`UniformLayout`·정렬 키·`GpuFrame`, 번들 표 `tools/gpu` -->
+
 WebGPU를 직접 부르는 gpu 층. 사이트의 유일한 그리는 길이 이 위에 선다 ([engine/rendering.md](../engine/rendering.md)). 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 1판이다 (단계 0은 시험 씬만 그렸다).
 
 - **기준:** main `d43b664` + 단계 1 (2026-12-21)

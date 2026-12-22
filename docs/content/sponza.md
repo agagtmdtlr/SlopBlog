@@ -1,5 +1,7 @@
 # Sponza
 
+<!-- 색인: Sponza | `content/sponza/`, 빌더 `tools/sponza/`, PBR, 자유 카메라, HDR 카메라(자동 노출·AgX), `?post=off` -->
+
 Crytek Sponza 아트리움을 공용 PBR(WGSL판)로 그리고 자유 카메라로 둘러보는 씬 `sponza`(`src/content/sponza/`, `?content=sponza`)와 그 모델 리소스를 다룬다.
 
 - **기준:** main `519dbc6` + gpu 길 (2026-12-21)

@@ -1,5 +1,7 @@
 # 3D 벡터 필드 (lib/vectorField)
 
+<!-- 색인: 3D 벡터 필드 | `lib/vectorField/`, `VectorField` 격자·삼선형 보간, 회오리·고리·컬 노이즈·끌개 -->
+
 상자 안 공간의 자리마다 벡터 하나를 담는 자료구조와, 그것을 채우는 필드 모양들. 파티클([particles.md](particles.md))이 이 값을 읽어 움직인다.
 
 - **기준:** main `e3a737f` 위 (2026-12-22)

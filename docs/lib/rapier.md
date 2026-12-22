@@ -1,5 +1,7 @@
 # 물리 엔진 Rapier (lib/rapier)
 
+<!-- 색인: 물리 엔진 Rapier | `lib/rapier/`, `@dimforge/rapier3d`(WASM), `PhysicsWorld`, 고정 간격·보간, `ctx.own`으로 풀기 -->
+
 강체 물리 엔진 Rapier(`@dimforge/rapier3d`, Rust를 WASM으로 감싼 공식 JS 바인딩)를 실행 틀의 고정 간격·보간에 붙이는 `src/lib/rapier/`의 규약과 쓰는 절차.
 
 - **기준:** main `2d86df0` (2026-12-14)

@@ -1,5 +1,7 @@
 # 스크린 패스 체인 (lib/shading/post)
 
+<!-- 색인: 스크린 스페이스 후처리 | `lib/shading/post/`, 모듈 `post/gpu/`, `post.chain`, 순서 규칙, SSAO·DOF·빛줄기·블룸·HDR 카메라, 결정 P -->
+
 화면 후처리를 모듈(`ScreenPass`)로 나눠 콘텐츠가 순서대로 늘어놓는 `src/lib/shading/post/`의 구조, 쓰는 법, 새 모듈을 더하는 절차를 다룬다.
 
 - **기준:** main (2026-12-22, WebGPU 포팅 단계 8e: TSL판을 지운 뒤)

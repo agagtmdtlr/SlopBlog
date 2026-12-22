@@ -1,5 +1,7 @@
 # scene 층 (`lib/scene/`)
 
+<!-- 색인: scene 층 | `lib/scene/`, `Node`·`Scene`·`Mesh`·`InstanceSet`·`Material`·`Camera`·`SceneLights`, `version`·`userData` -->
+
 무엇을 그릴지 담는 데이터: 노드 트리, 메시, 인스턴스 묶음, 재질 값, 카메라, 빛 묶음. GPU·DOM을 모른다. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md)의 단계 3판이고, 모양([geometry.md](geometry.md))·수학([math.md](math.md))·그림([texture.md](texture.md))과 함께 scene 층이다. 그리는 쪽은 [render.md](render.md).
 
 - **기준:** main `4ac0294` + 단계 4 (2026-12-21)

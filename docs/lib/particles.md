@@ -1,5 +1,7 @@
 # 벡터 필드 파티클 (lib/particles)
 
+<!-- 색인: 벡터 필드 파티클 | `lib/particles/`, `FieldParticles`(컴퓨트), 빛줄기 재질 `particle-streak`, CPU판 `stepParticles` -->
+
 벡터 필드([vectorField.md](vectorField.md))를 타고 흐르는 파티클을 GPU 컴퓨트로 옮기고 빛줄기로 그린다. 첫 쓰임은 [content/flowField.md](../content/flowField.md).
 
 - **기준:** main `e3a737f` 위 (2026-12-22)

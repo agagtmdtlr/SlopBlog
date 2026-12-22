@@ -1,5 +1,7 @@
 # 그림 텍스처 (lib/texture)
 
+<!-- 색인: 그림 텍스처 | `lib/texture/`, `ImageTexture`·`CanvasTexture`, 설정 pixelated·mipmaps·repeat, gpu 올리기 `GpuImageTexture` -->
+
 캔버스·이미지 하나와 읽는 방법(색 공간·되풀이·필터·밉맵)을 담은 순수 데이터 `ImageTexture`와, 코드로 그리는 `CanvasTexture`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md) 단계 2의 "캔버스 텍스처"이고 scene 층이다.
 
 - **기준:** main `3ee2aaa` + 단계 2 (2026-12-21)

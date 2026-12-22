@@ -1,5 +1,7 @@
 # render 층 후처리 (`lib/render/post/`)
 
+<!-- 색인: render 층 후처리·실제 GPU 확인 | `lib/render/post/`, `ScreenPassChain`·`PostProgram`·`PostRunner`, `setScreenPasses`, Dawn `npm run test:gpu` -->
+
 [render.md](../render.md)에서 나눈 문서. 화면 후처리 체인과 그 확인 도구. 모듈(블룸·SSAO 따위)의 식과 튜닝은 [screenPass.md](../screenPass.md) "gpu판", 포팅 단계는 [plans/webgpuPort.md](../../plans/webgpuPort.md) 단계 5.
 
 - **기준:** main `5070a0b` + 단계 5 (2026-12-21)

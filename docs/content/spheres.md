@@ -1,5 +1,7 @@
 # 구체 들판과 홀로그램 들판
 
+<!-- 색인: 구체 들판 | `content/spheres/`, `?content=holo`, 인스턴싱, 임포스터 구, 디버그 패널 -->
+
 수십만 개의 구와 도형 사이를 날아다니는 씬 `spheres`(`src/content/spheres/`, `?content=spheres`)와, 같은 배치를 무지개빛 크롬으로 그리는 파생 씬 `holo`(`spheres/holo/`, `?content=holo`)를 다룬다.
 
 - **기준:** main `e391414` (2026-12-11)
