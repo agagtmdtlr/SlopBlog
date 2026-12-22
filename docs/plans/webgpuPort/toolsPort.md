@@ -22,3 +22,10 @@
 
 - 추상화 보기를 render 층으로 다시 썼다 ([../../tools/abstractView.md](../../tools/abstractView.md) "구조·파일"). 작업 화면과 비율 띠 칸 셋이 캔버스마다 `RenderContext` 하나를 갖고 GPU 장치 하나를 함께 쓴다. 카메라 개체(`cameraRig.ts`)는 scene 노드이고, 메인 페이지 등록부(`objects.ts`)는 gpu 길 게임기 보기와 같은 책상 노드·편집 대상·모델 읽기를 쓴다. `src/layout/`과 등록부에서 three.js가 빠졌다.
 - 확인: `tools/gpu/layout.gpucheck.ts`(등록부 장면과 카메라 개체를 가짜 GPU로 그려 툰·외곽선·선만 쓰는지, 콘텐츠 구도에서 소품이 골라지는지). 실제 화면은 브라우저에서 본다.
+
+## 7c 결과
+
+- `lil-gui`를 three.js 안의 사본(`three/addons/libs/lil-gui.module.min.js`) 대신 npm 패키지로 쓴다 (결정 N9, 2026-12-22 설치 허락). 같은 판(0.17.0)으로 고정해 패널 모습·동작이 그대로다. 개발 서버에서만 쓰니 개발 의존성이다. 계층 시험이 편집기·추상화 보기에 three.js가 없고 `lil-gui`는 편집기만 가져오는지 본다.
+- 게임기 액정 반사띠: gpu 길도 노을 방 환경 큐브에 반사띠 판을 넣는다. 판 방향(액정 가운데에서 시선이 반사되는 쪽)은 두 길이 같은 `reflectionDirection`(`look/duskEnvironment.ts`)으로 구한다.
+- three 길 마우스 끌기를 `mouseGrab` 한 벌로 합치는 일은 하지 않았다. 단계 8에서 three 길을 지우면 남지 않는다.
+- 이로써 `src/editor`·`src/layout`이 three 없이 돈다 (계획서 단계 7의 확인). 편집기로 씬 저장·다시 열기는 튜닝·씬 파일 저장이 그리는 길과 무관해 그대로다.
