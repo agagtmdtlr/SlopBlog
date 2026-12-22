@@ -42,6 +42,9 @@ import { HomeCamera, followPointer } from './homeCamera';
 export { connectHomePost } from './homePost';
 import type { HomePostSource } from './homePost';
 
+
+/** 튜닝 `toneMapping.mapping` → 프레임 uniform `tone` 종류 (three 길 `TONE_MAPPINGS`와 같은 번호) */
+const TONE_KINDS: Record<string, 0 | 1 | 2> = { aces: 0, agx: 1, none: 2 };
 /**
  * 메인 방의 gpu 길 장면 (`?engine=gpu`, docs/plans/webgpuPort/homePort.md H5): three 없는 장면 트리(`look/deskNodes.ts`) 한 벌을 render 층으로 그린다.
  * 빛은 three 길 광원 묶음(`graphics/materials.ts`의 `HOME_LIGHTS`)과 같은 값이다: 노을 창빛(해)과 그 그림자, 창빛 가림 그림(커튼 그늘 포함),
@@ -201,6 +204,9 @@ export class HomeGpuScene {
     this.lights.setSun(SUN_WORLD, [sun.color[0] * sun.intensity, sun.color[1] * sun.intensity, sun.color[2] * sun.intensity]);
     HOME_ROOM.intensity.value = sun.room;
     this.lights.setPanels(this.panelLights(), TUNED.screenLight.size);
+    // 톤 매핑: three 길 `watchToneMapping`처럼 튜닝 `toneMapping`(AgX·노출·채도·대비)을 따른다
+    const tone = TUNED.toneMapping;
+    this.render.tone = { kind: TONE_KINDS[tone.mapping] ?? 0, exposure: tone.exposure, saturation: tone.saturation, contrast: tone.contrast };
   }
 
   /**

@@ -38,7 +38,7 @@ export class HomePost {
 
   constructor(gpu: GpuContext, source: HomePostSource, title: string) {
     const canvas = newCanvas(1);
-    const titleImage = canvasImage(canvas, { colorSpace: 'linear', mipmaps: false, label: 'home title card' });
+    const titleImage = canvasImage(canvas, { colorSpace: 'srgb', mipmaps: false, label: 'home title card' });
     void loadTitleCardFonts(homeTitleFonts()).then(() => {
       drawTitleCard(canvas, { title, titleUppercase: HOME_TITLE_CARD.titleUppercase, titleFont: HOME_TITLE_CARD.titleFont, subtitleFont: HOME_TITLE_CARD.subtitleFont });
       titleImage.needsUpdate();
