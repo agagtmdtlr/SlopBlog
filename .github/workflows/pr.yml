@@ -32,12 +32,13 @@ jobs:
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       HEAD_REF: ${{ github.event.pull_request.head.ref }}
-      # 이 저장소의 작업 브랜치(로컬 feature|fix|docs/, 클라우드 claude/)에서 온 초안 아닌 PR만 병합한다. 나머지는 검사만
+      # 이 저장소의 작업 브랜치(로컬 feature|fix|docs/·기본 워크트리 worktree-, 클라우드 claude/)에서 온 초안 아닌 PR만 병합한다. 나머지는 검사만
       MERGE: >-
         ${{ github.event.pull_request.head.repo.full_name == github.repository &&
             !github.event.pull_request.draft &&
             (startsWith(github.event.pull_request.head.ref, 'claude/') || startsWith(github.event.pull_request.head.ref, 'feature/') ||
-             startsWith(github.event.pull_request.head.ref, 'fix/') || startsWith(github.event.pull_request.head.ref, 'docs/')) }}
+             startsWith(github.event.pull_request.head.ref, 'fix/') || startsWith(github.event.pull_request.head.ref, 'docs/') ||
+             startsWith(github.event.pull_request.head.ref, 'worktree-')) }}
     steps:
       - uses: actions/checkout@v4
         with:
