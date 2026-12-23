@@ -28,7 +28,7 @@ import { mugNodes, type MugNodes } from './mug';
 import { phoneNodes } from './phone';
 import { plantNode } from './plant';
 import { posterNode } from './poster';
-import { posterWallNode } from './posterWall';
+import { posterWallNode, posterWallSpace } from './posterWall';
 import { magazinePileNode, tvCrateNode, wallLampNode, wallShelfNode } from './mediaProps';
 import { powerStripNode } from './powerStrip';
 import { radioNodes } from './radio';
@@ -290,7 +290,7 @@ export function deskSceneNodes(title: string, spots: Readonly<Record<string, unk
   const supports = { mat: () => spotOf('deskMat'), diary: () => spotOf('diary') };
   const place = (object: DeskNodeObject, spot: Spot) => {
     if (object.discs) object.discs.place(spot, spotOf('magazine'), spotOf('handheld'));
-    else placeNode(object.node, deskPose(object.kind, spot, floorZ, supports));
+    else placeNode(object.node, deskPose(object.kind, spot, floorZ, supports, object.kind === 'posterWall' ? posterWallSpace(object.node.name) : undefined));
   };
   const kinds = Object.fromEntries(
     (Object.keys(DESK_KIND_SPECS) as DeskKind[]).map((kind): [DeskKind, KindDef<Record<string, never>, DeskNodeObject>] => [

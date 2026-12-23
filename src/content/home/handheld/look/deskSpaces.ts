@@ -137,8 +137,9 @@ export interface DeskSupports {
 }
 
 /** 소품 종류의 자리 (판 좌표): 놓이는 곳 바탕에 놓고 받침 높이만큼 들어 올린다 */
-export function deskPose(kind: DeskKind, spot: DeskPlacement, floorZ: number, supports: DeskSupports): DeskPose {
-  const { space, rest } = DESK_PLACES[kind];
+export function deskPose(kind: DeskKind, spot: DeskPlacement, floorZ: number, supports: DeskSupports, spaceOverride?: DeskSpaceName): DeskPose {
+  const { space: kindSpace, rest } = DESK_PLACES[kind];
+  const space = spaceOverride ?? kindSpace;
   const pose = spotPose(space, spot, floorZ);
   const [x, y, turn, scale, lift] = spot;
   const raise = (z: number): DeskPose => ({ ...pose, position: [pose.position[0], pose.position[1], z] });

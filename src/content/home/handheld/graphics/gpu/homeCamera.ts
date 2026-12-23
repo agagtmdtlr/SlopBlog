@@ -58,7 +58,7 @@ export class HomeCamera {
     const fov = (main.fovY * Math.PI) / 180;
     const looked = lookCamera([...main.position] as Vec3, [...main.target] as Vec3, up, this.look.yaw.x, this.look.pitch.x);
     const shaken = shakeCamera([...main.position] as Vec3, looked, up, this.pose);
-    return { ...shaken, fovY: 2 * Math.atan(Math.tan(fov / 2) / zoom), near: 0.1, far: FAR };
+    return { ...shaken, fovY: 2 * Math.atan(Math.tan(fov / 2) / zoom), near: 0.4, far: FAR };
   }
 }
 
