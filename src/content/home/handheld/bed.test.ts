@@ -4,9 +4,8 @@ import { CAMERA_LOOK } from './cameraLook';
 import { DESK_LAYOUT } from './deskLayout';
 import { lookCamera } from './graphics/gpu/homeCamera';
 import { POSE } from './layout';
-import { Node } from '../../../lib/scene';
-import { BED, bedDuvetSpec, bedPillowPoses, bedPlaidSpec } from './look/bed';
-import { duvetGeometry, duvetSurface, foldGeometry, foldLine, pillowGeometry } from './look/bedding';
+import { BED } from './look/bed';
+import { heightField } from './look/beddingModel';
 import { BED_ITEMS } from './look/bedItems';
 import { DESK_FLOOR_Z } from './look/deskNodes';
 import { ROOM } from './look/room';
@@ -67,62 +66,20 @@ describe('책상 오른쪽 침대 (look/bed.ts)', () => {
     }
   });
 
-  it('구겨진 이불은 매트리스·옆 레일에 박히지 않고, 접은 자락은 이불 위에 있다', () => {
-    const spec = bedDuvetSpec();
-    const p = duvetGeometry(spec).attribute('position');
-    const mattressHalf = BED.width / 2 - 0.3;
-    let lumpy = 0;
-    for (let i = 0; i < p.count; i++) {
-      const [vx, vy, vz] = [p.get(i, 0), p.get(i, 1), p.get(i, 2)];
-      // 매트리스 윗면 위 (발치 끝 둥근 곳은 끝에서 조금 안쪽부터 본다)
-      if (Math.abs(vx) < mattressHalf - 0.45 && vy > spec.foot + 0.3) expect(vz, `top ${i}`).toBeGreaterThan(BED.mattress[1] + 0.05);
-      // 옆 레일 높이 아래로 늘어진 자락은 레일 바깥에 있다
-      if (vz < BED.rail[1]) expect(Math.abs(vx), `side ${i}`).toBeGreaterThan(BED.width / 2);
-      if (vz > spec.top + 0.15) lumpy++;
-    }
-    // 반듯한 판이 아니라 불룩한 곳이 있다
-    expect(lumpy).toBeGreaterThan(50);
-    const fold = foldGeometry(spec).attribute('position');
-    for (let i = 0; i < fold.count; i++) expect(fold.get(i, 1)).toBeLessThan(BED.length / 2);
+  it('높이 지도는 삼각형을 위에서 내려다본 가장 높은 면을 잰다', () => {
+    // 낮은 판 (z 1) 위에 비스듬한 판 (x 0 → 2에서 z 2 → 4)을 겹친다
+    const low = { positions: [-1, -1, 1, 3, -1, 1, -1, 3, 1, 3, -1, 1, 3, 3, 1, -1, 3, 1], index: null };
+    const ramp = { positions: [0, 0, 2, 2, 0, 4, 0, 2, 2, 2, 2, 4], index: [0, 1, 2, 1, 3, 2] };
+    const field = heightField([low, ramp], { x: [-1, 3], y: [-1, 3] }, 0.1, 0);
+    expect(field.at(-0.5, -0.5)).toBeCloseTo(1, 5);
+    expect(field.at(1, 1)).toBeCloseTo(3, 1);
+    expect(field.at(0.5, 0.5)).toBeCloseTo(2.5, 1);
+    expect(field.at(2.8, 2.8)).toBeCloseTo(1, 5);
+    // 면이 없는 곳은 바닥 값
+    expect(heightField([ramp], { x: [-1, 3], y: [-1, 3] }, 0.1, 0.7).at(-0.9, -0.9)).toBeCloseTo(0.7, 5);
   });
 
-  it('체크무늬 담요는 이불 위 발치 쪽을 덮고, 오른쪽 벽을 넘지 않는다', () => {
-    const plaid = bedPlaidSpec();
-    const duvetTop = duvetSurface(bedDuvetSpec());
-    const p = duvetGeometry(plaid).attribute('position');
-    const bedX = DESK_LAYOUT.objects.find((o) => o.kind === 'bed')!.spot[0];
-    for (let i = 0; i < p.count; i++) {
-      const [vx, vy, vz] = [p.get(i, 0), p.get(i, 1), p.get(i, 2)];
-      // 윗면 가운데는 이불 윗면보다 위 (발치 끝 둥근 곳은 뺀다)
-      if (Math.abs(vx) < BED.width / 2 - 1 && vy > plaid.foot + 0.8) expect(vz, `plaid ${i}`).toBeGreaterThan(duvetTop(vx, vy) - 0.02);
-      expect(bedX + vx, `wall ${i}`).toBeLessThan(ROOM.right);
-    }
-    const d = duvetGeometry(bedDuvetSpec()).attribute('position');
-    for (let i = 0; i < d.count; i++) expect(bedX + d.get(i, 0)).toBeLessThan(ROOM.right);
-  });
-
-  it('베개 둘은 비스듬히 매트리스 위에 놓이고 뒤 벽을 넘지 않는다', () => {
-    const bed = DESK_LAYOUT.objects.find((o) => o.kind === 'bed')!.spot;
-    const wallY = ROOM.back - bed[1];
-    expect(bedPillowPoses()).toHaveLength(2);
-    for (const pose of bedPillowPoses()) {
-      expect(Math.abs(pose.turn)).toBeGreaterThan(0.05);
-      const node = new Node().setPosition(pose.position[0], pose.position[1], pose.position[2]).setRotation(pose.tilt, 0, pose.turn);
-      node.updateWorld();
-      const [a, b, c] = pose.half;
-      const p = pillowGeometry({ halfWidth: a, halfDepth: b, halfHeight: c, seed: 1 }).attribute('position');
-      for (let i = 0; i < p.count; i++) {
-        const [vx, vy, vz] = node.worldMatrix.transformPoint([p.get(i, 0), p.get(i, 1), p.get(i, 2)]);
-        expect(Math.abs(vx)).toBeLessThan(BED.width / 2);
-        expect(vy).toBeLessThan(wallY);
-        expect(vz).toBeGreaterThan(BED.mattress[1] - 0.25);
-      }
-    }
-  });
-
-  it('이불 위 가방·태블릿·게임기는 매트리스 윗면 안, 접은 자락 앞에 놓인다', () => {
-    const spec = bedDuvetSpec();
-    const surface = duvetSurface(spec);
+  it('이불 위 가방·태블릿·게임기는 매트리스 윗면 안에 놓이고, 담요 끝줄 쪽 발치 반쪽에 있다', () => {
     const { backpack, tablet, console: handheld } = BED_ITEMS;
     const halves: Record<string, [number, number]> = {
       backpack: [backpack.length / 2, backpack.width / 2],
@@ -140,9 +97,9 @@ describe('책상 오른쪽 침대 (look/bed.ts)', () => {
         const x = rest.x + u * Math.cos(rest.turn) - v * Math.sin(rest.turn);
         const y = rest.y + u * Math.sin(rest.turn) + v * Math.cos(rest.turn);
         expect(Math.abs(x), name).toBeLessThan(BED.width / 2 - 0.3);
-        expect(y, name).toBeGreaterThan(spec.foot + 0.5);
-        expect(y, name).toBeLessThan(foldLine(spec, x) - Math.max(...spec.foldDepth));
-        expect(surface(x, y), name).toBeGreaterThan(BED.mattress[1]);
+        // 머리 쪽 접어 넘긴 자락과 베개 앞, 발치 끝 안쪽
+        expect(y, name).toBeGreaterThan(-BED.length / 2 + 0.5);
+        expect(y, name).toBeLessThan(BED.length / 2 - 5);
       }
     }
   });

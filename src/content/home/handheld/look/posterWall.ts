@@ -42,13 +42,19 @@ export const POSTER_WALL = {
 } as const;
 
 /** 배치 이름 → 무더기 넓이(가로·세로)와 씨앗. 없는 이름은 `default` */
-export const POSTER_WALLS: Readonly<Record<string, { readonly width: number; readonly height: number; readonly seed: number }>> = {
-  posterWallSide: { width: 16.4, height: 15, seed: 501 },
+export const POSTER_WALLS: Readonly<Record<string, { readonly width: number; readonly height: number; readonly seed: number; readonly space: 'wall' | 'rightWall' }>> = {
+  posterWallSide: { width: 16.4, height: 15, seed: 501, space: 'rightWall' },
   /** 뒤 벽 선반 아래 (베개 위부터 선반 밑까지)와 선반 위 (테이프 위부터 천장 밑까지) */
-  posterWallBackLow: { width: 9.1, height: 7.0, seed: 733 },
-  posterWallBackHigh: { width: 9.1, height: 6.0, seed: 919 },
-  default: { width: 9, height: 9, seed: 97 },
+  posterWallBackLow: { width: 9.1, height: 7.0, seed: 733, space: 'wall' },
+  posterWallBackHigh: { width: 9.1, height: 5.0, seed: 919, space: 'wall' },
+  default: { width: 9, height: 9, seed: 97, space: 'rightWall' },
 };
+
+/**
+ * 무더기가 붙는 벽 (배치 이름으로 고른다). 종류 표(`DESK_PLACES`)는 오른쪽 벽 하나만 알아 뒤 벽 무더기 둘이 오른쪽 벽의 침대 발치 쪽
+ * (카메라 밖)에 붙어 있었다. 2026-12-23 사용자 요청(벽의 어색한 빈 곳)으로 뒤 벽에 제대로 붙인다.
+ */
+export const posterWallSpace = (id: string): 'wall' | 'rightWall' => (POSTER_WALLS[id] ?? POSTER_WALLS.default).space;
 
 /** 포스터 한 장 자리: 가운데(무더기 좌표), 크기, 기울기, 아틀라스 칸, 칸을 가로로 눕혀 쓰는지, 들뜬 모서리(0~3)와 높이 */
 export interface PosterSlot {
