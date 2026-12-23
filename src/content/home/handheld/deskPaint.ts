@@ -107,8 +107,8 @@ export const SPECKLES = {
   /** 창틀·창짝 칠의 바탕 */
   windowPaint: { base: [231, 224, 207], mottle: 0.035, speckle: 0.05, seed: 131, stripes: 0, size: 512 },
   chairFabric: { base: [70, 96, 108], mottle: 0.12, speckle: 0.25, seed: 113, stripes: 0, size: 512 },
-  /** 침대 이불 (빛바랜 푸른 줄무늬, `look/bed.ts`) */
-  bedQuilt: { base: [104, 128, 146], mottle: 0.1, speckle: 0.18, seed: 151, stripes: 0.16, size: 512 },
+  /** 침대 이불 (옅은 잿빛에 아주 옅은 줄, `look/bed.ts`) */
+  bedQuilt: { base: [184, 184, 192], mottle: 0.08, speckle: 0.14, seed: 151, stripes: 0.05, size: 512 },
 } as const satisfies Record<string, Speckle>;
 
 /** 고운 점과 큰 얼룩이 섞인 단색 면 (벽지·장판·천) */

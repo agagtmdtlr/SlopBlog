@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads' | 'diary' | 'bed' | 'posterWall';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads' | 'diary' | 'bed' | 'posterWall' | 'wallShelf' | 'tvCrate' | 'magazinePile' | 'wallLamp';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -120,6 +120,22 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   bed: deskKind({
     label: '침대',
     help: '책상 오른쪽, 머리판을 뒤 벽에 붙인 90년대 싱글 침대 (폭 약 85cm, 길이 약 194cm). 책상과 같은 아이보리 몸통·갈색 PVC 테두리, 푸른 줄무늬 이불, 베개, 발치의 겨자색 담요. 방 바닥(놓이는 곳 room)에 놓이고 자리는 침대 가운데, 돌림 0이면 머리판이 뒤 벽 쪽이다. 책상 오른쪽 끝과 오른쪽 벽 사이에 맞춰 두었다',
+  }),
+  wallShelf: deskKind({
+    label: '침대 위 벽 선반',
+    help: '침대 머리 위 뒤 벽의 나무 선반 (약 81 × 15cm, L자 쇠 받침 둘). 세워 꽂은 비디오테이프, 눕혀 쌓은 비디오테이프, 카세트, CD 케이스가 놓였다 (등은 지어낸 색 띠, 제목·상표 없음). 뒤 벽(놓이는 곳 wall)에 놓이고 y는 책상 윗면에서 잰 선반 판 밑면 높이다',
+  }),
+  tvCrate: deskKind({
+    label: '상자 위 브라운관 TV',
+    help: '침대 옆 바닥에 뒤집어 놓은 짙은 회색 플라스틱 우유 상자와 그 위 작은 옛 브라운관 TV (상표 없음), TV 위에 비디오테이프 둘. 방 바닥(놓이는 곳 room)에 놓이고 돌림 0이면 TV 앞면이 앞(−y)을 본다',
+  }),
+  magazinePile: deskKind({
+    label: '잡지 더미',
+    help: '바닥에 비뚤게 쌓은 잡지 스물두 권 (지어낸 표지, 제목·상표 없음). 방 바닥(놓이는 곳 room)에 놓인다',
+  }),
+  wallLamp: deskKind({
+    label: '벽 조명',
+    help: '침대 머리 쪽 뒤 벽에 단 관절 팔 조명. 녹슨 주황 갓이 오른쪽 아래를 보고 전구가 켜져 있다 (전구만 빛나고 방을 밝히는 광원은 아니다). 뒤 벽(놓이는 곳 wall)에 놓인다',
   }),
   posterWall: deskKind({
     label: '포스터 무더기',

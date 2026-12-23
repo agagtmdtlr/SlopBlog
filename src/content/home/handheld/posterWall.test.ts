@@ -14,8 +14,8 @@ type V = [number, number, number];
 describe('침대 쪽 벽 포스터 무더기 (look/posterWall.ts)', () => {
   const walls = DESK_LAYOUT.objects.filter((o) => o.kind === 'posterWall');
 
-  it('두 무더기(오른쪽 벽·뒤 벽)를 합쳐 수십 장이고, 장마다 무더기 넓이 안에 있다', () => {
-    expect(walls.map((o) => o.id).sort()).toEqual(['posterWallBack', 'posterWallSide']);
+  it('세 무더기(오른쪽 벽, 뒤 벽 선반 아래·위)를 합쳐 수십 장이고, 장마다 무더기 넓이 안에 있다', () => {
+    expect(walls.map((o) => o.id).sort()).toEqual(['posterWallBackHigh', 'posterWallBackLow', 'posterWallSide']);
     let total = 0;
     for (const { id } of walls) {
       const area = POSTER_WALLS[id];
@@ -36,7 +36,8 @@ describe('침대 쪽 벽 포스터 무더기 (look/posterWall.ts)', () => {
     expect(total).toBeGreaterThanOrEqual(30);
   });
 
-  it('무더기는 벽 안(모서리·천장 넘지 않음), 침대 머리판 위에 있다', () => {
+  it('무더기는 벽 안(모서리·천장 넘지 않음)이고 베개·이불보다 높으며, 뒤 벽 둘은 선반을 피한다', () => {
+    const shelf = DESK_LAYOUT.objects.find((o) => o.kind === 'wallShelf')!.spot;
     const floorZ = DESK_FLOOR_Z;
     for (const { id, space, spot } of walls) {
       const area = POSTER_WALLS[id];
@@ -51,13 +52,19 @@ describe('침대 쪽 벽 포스터 무더기 (look/posterWall.ts)', () => {
         expect(p[0]).toBeLessThanOrEqual(ROOM.right + 1e-9);
         expect(p[1]).toBeLessThanOrEqual(ROOM.back + 1e-9);
         expect(p[2] - floorZ).toBeLessThan(ROOM.ceiling);
-        // 침대 머리판 윗끝(바닥에서 9.4)보다 높다
-        expect(p[2] - floorZ - ROOM.floor).toBeGreaterThan(9.4);
+        // 바닥에서 잰 높이가 베개·이불 윗면(약 7.2)보다 높다
+        expect(p[2] - floorZ - ROOM.floor).toBeGreaterThan(7.6);
+      }
+      // 뒤 벽 무더기는 선반 판 밑(선반 y)보다 아래이거나 선반 위 테이프(약 2.4)보다 위
+      if (space === 'wall') {
+        const bottom = spot[1] - area.height / 2;
+        const top = spot[1] + area.height / 2;
+        expect(top <= shelf[1] || bottom >= shelf[1] + 2.4, id).toBe(true);
       }
     }
   });
 
-  it('오른쪽 끝까지 위로 돌리면 뒤 벽 무더기 가운데와 오른쪽 벽 무더기의 모서리 쪽이 화면에 들어온다', () => {
+  it('오른쪽 끝까지 위로 돌리면 선반 위 무더기 가운데와 오른쪽 벽 무더기의 모서리 쪽이 화면에 들어온다', () => {
     const t = -POSE.tiltX;
     const toWorld = ([x, y, z]: V): V => [x, y * Math.cos(t) - z * Math.sin(t), y * Math.sin(t) + z * Math.cos(t)];
     const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -73,7 +80,8 @@ describe('침대 쪽 벽 포스터 무더기 (look/posterWall.ts)', () => {
     const right = unit(cross(forward, up));
     const top = cross(right, forward);
     const halfY = Math.tan((MAIN_CAMERA.fovY * Math.PI) / 360);
-    for (const { space, spot } of walls) {
+    for (const { id, space, spot } of walls) {
+      if (id === 'posterWallBackLow') continue;
       // 오른쪽 벽은 뒤 벽 모서리 쪽 끝, 뒤 벽은 가운데
       const x = space === 'rightWall' ? spot[0] - POSTER_WALLS.posterWallSide.width / 4 : spot[0];
       const d = sub(toWorld(spotPose(space as 'wall' | 'rightWall', [x, spot[1], 0, 1, 0], DESK_FLOOR_Z).position as V), position);
