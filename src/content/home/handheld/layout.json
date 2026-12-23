@@ -226,7 +226,7 @@
       "id": "aircon",
       "kind": "aircon",
       "space": "wall",
-      "transform": [3.2, 12.55, 0, 1]
+      "transform": [3.2, 13.0, 0, 1]
     },
     {
       "id": "radio",
