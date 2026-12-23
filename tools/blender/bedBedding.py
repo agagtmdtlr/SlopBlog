@@ -296,7 +296,7 @@ if ONLY == "pillows":
 else:
     # ---- 2. 이불: 매트리스 위, 머리 쪽을 비스듬히 접어 놓고 떨어뜨린다 ----
     width, fold_y = 1.26, 1.74
-    pts, faces, flat, folded = sheet("duvet", width, 0.0, fold=(fold_y, 0.22, 0.12), start_z=TOP + 0.20)
+    pts, faces, flat, folded = sheet("duvet", width, 0.0, fold=(fold_y, 0.20, 0.10), start_z=TOP + 0.12)
     FOOT, CENTER_X = -1.08, -0.12
     for k, p in enumerate(pts):
         p.y += FOOT           # 발치 끝이 침대 발치 레일 밖으로 처지도록
@@ -304,8 +304,8 @@ else:
         p.z += noise(Vector((p.x * 3.3, p.y * 3.3, 3.0))) * 0.05 + noise(Vector((p.x * 9, p.y * 9, 7.0))) * 0.018
     for p in flat:
         p.y += FOOT
-    duvet_pts = drop("duvet", pts, faces, flat, squeeze=(0.94, 0.88), around=(CENTER_X, FOOT + fold_y / 2), frames=140,
-                     params={"quality": 8, "bending": 0.35, "tension": 25, "compression": 3})
+    duvet_pts = drop("duvet", pts, faces, flat, squeeze=(0.94, 0.88), around=(CENTER_X, FOOT + fold_y / 2), frames=170,
+                     params={"quality": 8, "bending": 0.12, "tension": 14, "compression": 3, "mass": 0.5, "damping": (8, 8, 5, 0.8)})
     duvet_pts = tidy(duvet_pts, faces)
     results["duvet"] = (duvet_pts, faces, flat, folded)
     print("DUVET_DONE", flush=True)
@@ -318,7 +318,7 @@ if ONLY == "plaid":
         p.y += -0.88
         p.x += -0.12
         p.z += noise(Vector((p.x * 3.0, p.y * 3.0, 5.0))) * 0.03
-    plaid_pts = drop("plaid", pts, faces, flat, squeeze=(0.95, 0.94), around=(-0.12, -0.88 + pl / 2), frames=120, params={"quality": 8, "bending": 0.5, "tension": 30, "compression": 3})
+    plaid_pts = drop("plaid", pts, faces, flat, squeeze=(0.95, 0.94), around=(-0.12, -0.88 + pl / 2), frames=120, params={"quality": 8, "bending": 0.25, "tension": 18, "compression": 3, "mass": 0.5, "damping": (8, 8, 5, 0.8)})
     plaid_pts = tidy(plaid_pts, faces)
     results["plaid"] = (plaid_pts, faces, flat, set())
     print("PLAID_DONE", flush=True)

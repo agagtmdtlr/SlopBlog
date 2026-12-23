@@ -215,7 +215,7 @@ export const roomSpace = (frame: () => readonly number[] = () => IDENTITY): Spac
 
 /**
  * 뒤 벽 (2026-12-13, 포스터부터): 책상이 붙은 뒤 벽(`look/room.ts`의 `ROOM.back`)의 안쪽 면. 판 x는 책상 판 x, 판 y는 책상 윗면에서 잰 높이,
- * 판 z(높이 값)는 벽에서 방 쪽으로 띄운 거리다. 돌림은 벽면 안에서 기운 각. 범위 ±20은 벽 전체(바닥 −8.3 ~ 천장 16.4)를 덮는다. `frame`은 보기가 준다.
+ * 판 z(높이 값)는 벽에서 방 쪽으로 띄운 거리다. 돌림은 벽면 안에서 기운 각. 범위 ±20은 벽 전체(바닥 −8.3 ~ 천장 15.9)를 덮는다. `frame`은 보기가 준다.
  */
 export const wallSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 20, scale: [0.5, 2] });
 

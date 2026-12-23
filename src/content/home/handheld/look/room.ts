@@ -58,7 +58,7 @@ export const WINDOW = {
 
 /**
  * 방 안쪽 면 (판 좌표). 왼쪽은 창 벽, 뒤는 책상이 붙은 벽, 바닥은 책상 다리 끝(`studentDesk.ts`의 `DESK.height`).
- * 약 2.8 × 2.7m, 천장 높이 2.2m (2026-12-23 사용자 요청으로 2.4m에서 낮췄다). 앞 벽은 메인 카메라 뒤에 있다.
+ * 약 2.8 × 2.7m, 천장 높이 2.15m (2026-12-23 사용자 요청으로 2.4m에서 두 번 낮췄다). 앞 벽은 메인 카메라 뒤에 있다.
  */
 export const ROOM = {
   left: WINDOW.wallX,
@@ -66,5 +66,5 @@ export const ROOM = {
   back: 4.25,
   front: -26,
   floor: -8.3,
-  ceiling: 16.4,
+  ceiling: 15.9,
 } as const;
