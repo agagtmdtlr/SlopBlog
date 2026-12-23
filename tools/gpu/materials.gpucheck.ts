@@ -11,6 +11,7 @@ import { OVERGROWN_TYPES } from '../../src/content/overgrown/graphics/gpu/overgr
 import { PLANET_TYPES } from '../../src/content/planet/graphics/gpu/planetTypes';
 import { SPONZA_TYPES } from '../../src/content/sponza/graphics/gpu/sponzaTypes';
 import { SAUSAGE_TYPES } from '../../src/content/sausage/graphics/gpu/sausageTypes';
+import { HOLO_TYPES } from '../../src/content/holo/graphics/gpu/holoTypes';
 import { MEADOW_TYPES } from '../../src/content/meadow/graphics/gpu/meadowTypes';
 import { HOME_TYPES } from '../../src/content/home/handheld/graphics/gpu/homeTypes';
 import { DEBUG_TYPES } from '../../src/lib/editable/gpu/renderModes';
@@ -72,7 +73,7 @@ describe.skipIf(!dawn)('공용 재질 WGSL을 실제로 컴파일한다', () => 
     const failures: string[] = [];
     let count = 0;
     // 옮긴 콘텐츠의 제 재질 타입은 메시 흐름만 (법선·uv를 늘 읽는다)
-    const contentTypes = [...MATERIALS_TYPES, ...FIELD_TYPES, ...PLANET_TYPES, ...OVERGROWN_TYPES, ...SPONZA_TYPES, ...SAUSAGE_TYPES, ...MEADOW_TYPES, ...HOME_TYPES, ...DEBUG_TYPES];
+    const contentTypes = [...MATERIALS_TYPES, ...FIELD_TYPES, ...PLANET_TYPES, ...OVERGROWN_TYPES, ...SPONZA_TYPES, ...SAUSAGE_TYPES, ...HOLO_TYPES, ...MEADOW_TYPES, ...HOME_TYPES, ...DEBUG_TYPES];
     const content = new Set<string>(contentTypes.map((t) => t.name));
     for (const type of [...SHARED_MATERIALS, UNLIT_MATERIAL, ...contentTypes]) {
       const entry = registry.register(type);

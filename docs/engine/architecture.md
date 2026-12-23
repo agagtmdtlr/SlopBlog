@@ -22,7 +22,8 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 |---|---|---|
 | `home` (`content/home/`) | 진입 콘텐츠. 책상 위 3D 장면을 render 층으로 그리고 (WebGPU가 없으면 평면 액정만), 다른 콘텐츠를 위에 덮는 틀로 연다 | [content/home.md](../content/home.md) |
 | `meadow` | 바람 부는 초원, 1인칭 걷기. 모르는 id의 대신(`FALLBACK_CONTENT`) | [content/meadow.md](../content/meadow.md) |
-| `spheres`, `holo` (`content/spheres/`, `spheres/holo/`) | 수십만 개 구를 나는 씬과, 같은 배치를 다른 음영으로 그리는 파생 씬 | [content/spheres.md](../content/spheres.md) |
+| `spheres` (`content/spheres/`) | 수십만 개 구를 나는 씬 | [content/spheres.md](../content/spheres.md) |
+| `holo` (`content/holo/`) | 바닥의 홀로그래피 천을 구기고 펴는 씬 | [content/holo.md](../content/holo.md) |
 | `sponza` | glTF Sponza 아트리움을 PBR로 나는 씬 | [content/sponza.md](../content/sponza.md) |
 | `box-stack` | 쌓인 상자를 공으로 무너뜨리는 Rapier 시험 씬 | [content/boxStack.md](../content/boxStack.md) |
 | `flow-field` | 3D 벡터 필드를 타고 흐르는 빛 파티클 | [content/flowField.md](../content/flowField.md) |
@@ -103,7 +104,7 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 |---|---|---|
 | 걷기·나는 조작 | `runtime/controls/walkFly.ts`(읽기, DOM 없음), `walkFlyControls.ts` | 원시 입력을 `Controls`로. 포인터 잠금 ([input.md](input.md)) |
 | 시작·멈춤 화면 | `runtime/ui/playScreen.ts` (`PlayScreen`, 글 `WALK_SCREEN_TEXT`) | 놀이 상태마다 `#screen` 카드 글·단추, Esc 멈춤. "메인으로"(`#screen-home`)도 이 카드에 있다 |
-| 나는 카메라 | `lib/camera/flyCamera.ts` (`FlyCamera`) | 중력 없는 1인칭 비행 (위쪽 +Y). `spheres`·`holo`·`sponza` |
+| 나는 카메라 | `lib/camera/flyCamera.ts` (`FlyCamera`) | 중력 없는 1인칭 비행 (위쪽 +Y). `spheres`·`sponza` |
 | 도는 카메라, 끌기·누르기 | `lib/camera/orbitCamera.ts` (`OrbitCamera`), `runtime/controls/pointerControls.ts` (`PointerControls`) | 한 점을 돌려 보고 바퀴로 다가간다. 포인터를 잠그지 않는다. `sausage` |
 | 캐릭터 몸·걸음, 텔레비전 모양 | `lib/character/`, `lib/tv/` | 초원이 플레이어 몸(`Player`)과 하늘 텔레비전에 쓴다 ([lib/character.md](../lib/character.md)) |
 | 수학·충돌 | `lib/math/`, `lib/physics/collision.ts` | 벡터·사원수·행렬, 씨앗 난수(`createRandom`), 구·상자·캡슐·땅 충돌 |

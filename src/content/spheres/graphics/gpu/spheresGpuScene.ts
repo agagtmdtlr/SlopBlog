@@ -31,7 +31,7 @@ const BASE_GEOMETRY: Record<Exclude<ShapeKind, 'sphere'>, () => Geometry> = {
 
 /**
  * 구·도형의 음영 갈래: 두 재질 타입과, 프레임마다 그 갈래의 튜닝 값을 재질에 쓰는 일.
- * 구체 들판은 개체별 재질(`SPHERES_LOOK`), 홀로그램 들판은 무지개빛 호일(`holo/graphics/gpu/holoTypes.ts`)이다.
+ * 구체 들판은 개체별 재질(`SPHERES_LOOK`)이다.
  */
 export interface FieldGpuLook {
   readonly sphere: MaterialType;
@@ -246,7 +246,7 @@ class ShapeInstances extends FieldCull {
 }
 
 /**
- * 구체 들판(과 홀로그램 들판)을 순수 WebGPU 길(docs/plans/webgpuPort.md)의 scene 데이터로 둔다. 음영 갈래는 `look`으로 고른다.
+ * 구체 들판을 순수 WebGPU 길(docs/plans/webgpuPort.md)의 scene 데이터로 둔다. 음영 갈래는 `look`으로 고른다.
  * 컬링은 격자 코드(`lib/culling`)를 CPU에서 돌리고, 보이는 개체만 인스턴스 버퍼 앞쪽에 모은다. 재질 식은 `fieldTypes.ts`(WGSL).
  */
 export class SpheresGpuScene {
@@ -288,7 +288,7 @@ export class SpheresGpuScene {
     this.shapes.culling = on;
   }
 
-  /** 카메라로 컬링하고 튜닝 값·씬 시간(초, 도형이 도는 각, 홀로그램 물결 시각)을 재질에 쓴다. 그리기 전에 부른다 */
+  /** 카메라로 컬링하고 튜닝 값·씬 시간(초, 도형이 도는 각)을 재질에 쓴다. 그리기 전에 부른다 */
   sync(camera: CameraView, time: number): void {
     this.spheres.update(camera);
     this.shapes.update(camera);

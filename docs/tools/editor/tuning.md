@@ -20,7 +20,7 @@ TUNING.values.grass.saturation; // 0.7
 - **페이지:** 셰이더 하나에 한 페이지. `label`, 원문 파일 `files`(튜닝 파일 폴더 기준, `../../lib/...`도 된다), 함께 읽는 다른 페이지 값 `shared`(`'<페이지>.<키>'`), 값 스키마 `params`. 넣은 순서가 넘기는 순서이자 저장 파일의 순서다.
 - **환경 페이지 (D8):** 여러 셰이더가 함께 읽는 값(빛, 안개, 하늘)과 셰이더에 닿지 않는 보이는 값은 맨 앞 "환경" 페이지에 둔다. 다른 페이지에는 `shared` 링크만 둔다.
 - **무리 (D9):** 여러 쓰임이 쓰는 공용 스타일은 한 페이지 안에 `group`으로 나눈다.
-- **등록부:** `defineTuning(content, file, pages, saved)`. `content`는 주소 `?content=` 값과 같아야 편집기가 찾는다 (메인 페이지 `home`, 홀로그램 들판 `holo`). 같은 id로 다시 만들면 바꾼다. 콘텐츠 등록부(`content/index.ts`)는 연 콘텐츠의 코드만 내려받으므로, 튜닝 등록부에는 보통 연 콘텐츠의 것만 올라온다. `findTuning`, `listTunings`, `onTuningsChanged`. `options.sections`(`lib/tuning/sections.ts`)는 편집기 페이지 목록의 묶음 `{ name, pages }`이다: 페이지 정의는 그대로 두고 id로 묶으며, 밝히지 않은 페이지는 "기타", 모르는 페이지나 두 번 든 페이지는 만들 때 멈춘다 ([panel.md](panel.md) "패널 배치").
+- **등록부:** `defineTuning(content, file, pages, saved)`. `content`는 주소 `?content=` 값과 같아야 편집기가 찾는다 (메인 페이지 `home`, 홀로그래피 천 `holo`). 같은 id로 다시 만들면 바꾼다. 콘텐츠 등록부(`content/index.ts`)는 연 콘텐츠의 코드만 내려받으므로, 튜닝 등록부에는 보통 연 콘텐츠의 것만 올라온다. `findTuning`, `listTunings`, `onTuningsChanged`. `options.sections`(`lib/tuning/sections.ts`)는 편집기 페이지 목록의 묶음 `{ name, pages }`이다: 페이지 정의는 그대로 두고 id로 묶으며, 밝히지 않은 페이지는 "기타", 모르는 페이지나 두 번 든 페이지는 만들 때 멈춘다 ([panel.md](panel.md) "패널 배치").
 - `lib/`이라 `runtime/`·`content/`를 가져오지 않고, GPU·DOM 없이 돈다.
 
 **값 종류 (`schema.ts`)**
@@ -79,7 +79,7 @@ TUNING.values.grass.saturation; // 0.7
 |---|---|---|---|
 | 바람 부는 초원 (`meadow`) | `src/content/meadow/tuning.json` | 환경 (공용), 땅, 잔디, 하늘 텔레비전, 텔레비전 빛 번짐, 텔레비전 매단 줄, 거인, 번개, 비, 캠코더 HUD, 후처리 순서, 렌즈 왜곡, 젖은 렌즈, 필름 룩 | [meadow.md](../../content/meadow.md) |
 | 구체 들판 (`spheres`) | `src/content/spheres/tuning.json` | 환경 (공용), 구체·도형, 구체 배치, 재질 비중 | [spheres.md](../../content/spheres.md) |
-| 홀로그램 들판 (`holo`) | `src/content/spheres/holo/tuning.json` | 환경, 홀로그램 재질, 후처리 순서, 렌즈 플레어, 블룸, 렌즈 왜곡, 필름 룩 | [spheres.md](../../content/spheres.md) |
+| 홀로그래피 천 (`holo`) | `src/content/holo/tuning.json` | 환경, 홀로그래피 천, 바닥, 후처리 순서, 블룸, 렌즈 플레어, 렌즈 왜곡, 필름 룩 | [holo.md](../../content/holo.md) |
 | Sponza (`sponza`) | `src/content/sponza/tuning.json` | 환경, PBR 재질 | [sponza.md](../../content/sponza.md) |
 | 작은 행성 (`planet`) | `src/content/planet/tuning.json` | 빛과 배경, 땅 색, 바다, 붓 조각, 산 그림자, 후처리 순서, 수채화, 필름 룩, 소품 배치(`objects`, 값은 `layout.json`), 숲(`forest`), 누르면 서는 집(`village`), 배(`boats`), 구도. 땅 높이는 지형 도구(`terrain.json`) | [planet.md](../../content/planet.md) |
 | 벡터 필드 파티클 (`flow-field`) | `src/content/flow-field/tuning.json` | 배경과 카메라, 흐름, 빛줄기, 필드 화살표, 후처리 순서, 블룸, HDR 카메라 | [flowField.md](../../content/flowField.md) |
@@ -89,7 +89,7 @@ TUNING.values.grass.saturation; // 0.7
 
 ## 저장 경로 (`tools/tuning/`)
 
-- `POST /__tuning/save` `{ file, values, base }`: `base`(편집기가 들고 있던 저장된 값)가 있으면 바꾼 값만 지금 파일에 얹는다. `file`은 `src/content/<이름>/tuning.json`과 한 단계 아래 `src/content/<이름>/<이름>/tuning.json`(`home/handheld`, `spheres/holo`), 이미 있는 배치 파일 `src/content/(home/)<이름>/layout.json`만 받는다. 그 밖, `..`, 절대 경로, 없는 폴더는 400. JSON만(415), 1MB까지. 로컬 호스트 밖 `Origin`이나 `sec-fetch-site: cross-site`는 403. 원래 폴더(main) 서버도 저장한다 (M22).
+- `POST /__tuning/save` `{ file, values, base }`: `base`(편집기가 들고 있던 저장된 값)가 있으면 바꾼 값만 지금 파일에 얹는다. `file`은 `src/content/<이름>/tuning.json`과 한 단계 아래 `src/content/<이름>/<이름>/tuning.json`(`home/handheld`), 이미 있는 배치 파일 `src/content/(home/)<이름>/layout.json`만 받는다. 그 밖, `..`, 절대 경로, 없는 폴더는 400. JSON만(415), 1MB까지. 로컬 호스트 밖 `Origin`이나 `sec-fetch-site: cross-site`는 403. 원래 폴더(main) 서버도 저장한다 (M22).
 - 쓰기 꼴: `tuning.json`은 `formatTuning`(2칸, 벡터·목록은 한 줄), `layout.json`은 `formatLayout` ([sceneObjects.md](../../lib/sceneObjects.md)).
 - `GET /__tuning/info`: `{ root, publish }`. `publish`는 원래 폴더(main) 서버일 때 참 (편집기의 반영 줄).
 - `GET /__tuning/pending`: `{ files, behind }` 원래 폴더에서 반영 안 한 값 파일과 main이 앞선 커밋 수. `?fetch`면 원격을 먼저 받는다 (작업 워크트리 서버는 빈 목록과 0). `POST /__tuning/publish`는 그 파일을 main에 반영하고 `POST /__tuning/sync`는 최신 main만 받는다. 본문은 없거나 `{ choices }`(같은 값이 갈렸을 때 고른 쪽). 원래 폴더 서버가 아니면 403, main 잠금 중 423, 같은 값이 갈림 409와 `conflicts`, 깨진 JSON 400 ([publish.md](publish.md)).

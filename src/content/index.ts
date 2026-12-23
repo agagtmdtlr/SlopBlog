@@ -32,7 +32,7 @@ const BUILT_IN_LOADERS: Readonly<Record<string, ContentLoader>> = {
   meadow: () => import('./meadow').then((m) => m.meadowContent),
   spheres: () => import('./spheres').then((m) => m.spheresContent),
   sponza: () => import('./sponza').then((m) => m.sponzaContent),
-  holo: () => import('./spheres/holo').then((m) => m.holoContent),
+  holo: () => import('./holo').then((m) => m.holoContent),
   'box-stack': () => import('./box-stack').then((m) => m.boxStackContent),
   sausage: () => import('./sausage').then((m) => m.sausageContent),
   materials: () => import('./materials').then((m) => m.materialsContent),
