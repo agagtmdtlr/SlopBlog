@@ -29,6 +29,14 @@ export interface DuvetSpec {
   /** 주름 무늬 씨앗, 이불 그림 한 장이 덮는 길이 */
   readonly seed: number;
   readonly tile: number;
+  /**
+   * 같은 주름 위에 겹쳐 덮는 천(담요)일 때: 면이 끝나는 줄(가운데 y와 오른쪽으로 갈수록 머리 쪽으로 가는 만큼)과 밑 천에서 띄운 두께.
+   * 주름은 `foot`·`head`·`seed`로 정해지므로 같은 값을 주면 밑 이불과 같은 모양을 따라 얹힌다
+   */
+  readonly extent?: { readonly y: number; readonly slant: number };
+  readonly lift?: number;
+  /** 옆자락 주름·벌어짐 배율 (왼쪽·오른쪽). 벽에 붙은 쪽은 작게 해 벽을 뚫지 않는다. 기본 1 */
+  readonly sideFold?: readonly [number, number];
 }
 
 /** 면 나눔 간격 (월드, 주름이 둥글게 보일 만큼) */
@@ -45,13 +53,13 @@ interface Profile {
 }
 
 /** 가로 단면: 왼쪽 옆자락(길이 `left`) → 둥근 모서리 → 윗면 → 모서리 → 오른쪽 옆자락. `a`는 왼쪽 아랫단에서 잰 길이 */
-function profileAt(a: number, half: number, top: number, r: number, left: number, right: number): Profile {
+function profileAt(a: number, half: number, top: number, r: number, left: number, right: number, flare: readonly [number, number] = [1, 1]): Profile {
   const arc = (Math.PI * r) / 2;
   const flat = 2 * (half - r);
   if (a <= left) {
     const drop = left - a;
     // 아랫단 쪽이 조금 바깥으로 벌어진다
-    return { x: -half - 0.22 * (drop / Math.max(left, 0.01)) ** 2, z: top - r - drop, nx: -1, nz: 0, top: 0, drop };
+    return { x: -half - 0.22 * flare[0] * (drop / Math.max(left, 0.01)) ** 2, z: top - r - drop, nx: -1, nz: 0, top: 0, drop };
   }
   a -= left;
   if (a <= arc) {
@@ -68,7 +76,7 @@ function profileAt(a: number, half: number, top: number, r: number, left: number
     return { x: half - r + r * Math.cos(angle), z: top - r + r * Math.sin(angle), nx: Math.cos(angle), nz: Math.sin(angle), top: 1 - t, drop: 0 };
   }
   const drop = Math.min(a - arc, right);
-  return { x: half + 0.22 * (drop / Math.max(right, 0.01)) ** 2, z: top - r - drop, nx: 1, nz: 0, top: 0, drop };
+  return { x: half + 0.22 * flare[1] * (drop / Math.max(right, 0.01)) ** 2, z: top - r - drop, nx: 1, nz: 0, top: 0, drop };
 }
 
 /** 끝이 있는 주름 하나: 중심, 방향, 길이, 폭, 높이 */
@@ -138,6 +146,9 @@ function rumple(spec: DuvetSpec) {
 /** 접힌 줄 y (윗면 x에서) */
 export const foldLine = (spec: DuvetSpec, x: number): number => spec.head + (spec.foldSlant * x) / spec.halfWidth;
 
+/** 면이 끝나는 줄 y: 겹쳐 덮는 천은 `extent`, 아니면 접힌 줄 */
+export const endLine = (spec: DuvetSpec, x: number): number => (spec.extent ? spec.extent.y + (spec.extent.slant * x) / spec.halfWidth : foldLine(spec, x));
+
 /** 격자 면 (가로 `nu`+1 × 세로 `nv`+1 점)을 색인으로 잇는다 */
 export function gridGeometry(nu: number, nv: number, point: (i: number, j: number) => { p: readonly number[]; uv: readonly number[] }): Geometry {
   const positions = new Float32Array((nu + 1) * (nv + 1) * 3);
@@ -178,8 +189,9 @@ export function duvetGeometry(spec: DuvetSpec): Geometry {
   const baseLeft = spec.top - spec.radius - spec.hem[0];
   const baseRight = spec.top - spec.radius - spec.hem[1];
   const nu = Math.ceil(profileLength(spec, baseLeft + 0.4, baseRight + 0.4) / STEP);
-  const nv = Math.ceil((spec.head + spec.foldSlant - spec.foot) / STEP);
+  const nv = Math.ceil((Math.max(endLine(spec, -spec.halfWidth), endLine(spec, spec.halfWidth)) - spec.foot) / STEP);
   const clampX = (x: number) => Math.max(-spec.halfWidth, Math.min(spec.halfWidth, x));
+  const fold = spec.sideFold ?? [1, 1];
   return gridGeometry(nu, nv, (i, j) => {
     const s = i / nu;
     const t = j / nv;
@@ -191,15 +203,15 @@ export function duvetGeometry(spec: DuvetSpec): Geometry {
     let a = 0;
     let p = profileAt(0, spec.halfWidth, spec.top, spec.radius, left, right);
     for (let pass = 0; pass < 2; pass++) {
-      y = spec.foot + (foldLine(spec, clampX(x0)) - spec.foot) * t;
+      y = spec.foot + (endLine(spec, clampX(x0)) - spec.foot) * t;
       left = Math.max(0.3, baseLeft + shape.hem(y, -1));
       right = Math.max(0.3, baseRight + shape.hem(y, 1));
       a = s * profileLength(spec, left, right);
-      p = profileAt(a, spec.halfWidth, spec.top, spec.radius, left, right);
+      p = profileAt(a, spec.halfWidth, spec.top, spec.radius, left, right, fold);
       x0 = p.x;
     }
     const side = p.x < 0 ? -1 : 1;
-    let d = p.top * shape.top(clampX(p.x), y) + (1 - p.top) * shape.side(y, p.drop, side);
+    let d = p.top * shape.top(clampX(p.x), y) + (1 - p.top) * shape.side(y, p.drop, side) * fold[side < 0 ? 0 : 1] + (spec.lift ?? 0);
     // 발치 끝은 매트리스 끝으로 둥글게 내려가고, 접힌 줄 바로 앞은 접혀 들어가 조금 낮다
     const footRoll = 1 - smooth(0, 0.7, y - spec.foot);
     d -= smooth(0.85, 1, t) * 0.12;
@@ -220,7 +232,8 @@ export function foldGeometry(spec: DuvetSpec): Geometry {
   return gridGeometry(nu, nv, (i, j) => {
     const a = (i / nu) * length;
     const t = j / nv;
-    const p = profileAt(a, spec.halfWidth, spec.top, spec.radius, left, right);
+    const sf = spec.sideFold ?? [1, 1];
+    const p = profileAt(a, spec.halfWidth, spec.top, spec.radius, left, right, sf);
     const wx = Math.max(-spec.halfWidth, Math.min(spec.halfWidth, p.x));
     const depth = spec.foldDepth[0] + ((spec.foldDepth[1] - spec.foldDepth[0]) * (wx / spec.halfWidth + 1)) / 2;
     const y = foldLine(spec, wx) + 0.08 - t * depth;
@@ -228,7 +241,7 @@ export function foldGeometry(spec: DuvetSpec): Geometry {
     const roll = Math.sqrt(Math.max(0, 1 - ((t - 0.14) / 0.14) ** 2)) * 0.1;
     const rise = t < 0.14 ? thick * Math.sin((t / 0.14) * (Math.PI / 2)) + roll : thick;
     // 밑의 이불과 같은 주름을 따라 두께만큼 위에 얹힌다 (이불의 접힌 줄 앞 낮춤만큼은 빼지 않아 늘 떠 있다)
-    const d = rise + p.top * shape.top(wx, y) + (1 - p.top) * shape.side(y, p.drop, p.x < 0 ? -1 : 1);
+    const d = rise + p.top * shape.top(wx, y) + (1 - p.top) * shape.side(y, p.drop, p.x < 0 ? -1 : 1) * sf[p.x < 0 ? 0 : 1];
     return { p: [p.x + p.nx * d, y, p.z + p.nz * d], uv: [(a - toCenter(spec, left)) / spec.tile, y / spec.tile] };
   });
 }

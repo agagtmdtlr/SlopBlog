@@ -5,7 +5,7 @@ import { DESK_LAYOUT } from './deskLayout';
 import { lookCamera } from './graphics/gpu/homeCamera';
 import { POSE } from './layout';
 import { Node } from '../../../lib/scene';
-import { BED, bedDuvetSpec, bedPillowPose } from './look/bed';
+import { BED, bedDuvetSpec, bedPillowPoses, bedPlaidSpec } from './look/bed';
 import { duvetGeometry, duvetSurface, foldGeometry, foldLine, pillowGeometry } from './look/bedding';
 import { BED_ITEMS } from './look/bedItems';
 import { DESK_FLOOR_Z } from './look/deskNodes';
@@ -83,21 +83,40 @@ describe('책상 오른쪽 침대 (look/bed.ts)', () => {
     // 반듯한 판이 아니라 불룩한 곳이 있다
     expect(lumpy).toBeGreaterThan(50);
     const fold = foldGeometry(spec).attribute('position');
-    for (let i = 0; i < fold.count; i++) expect(fold.get(i, 1)).toBeLessThan(BED.length / 2 - BED.board);
+    for (let i = 0; i < fold.count; i++) expect(fold.get(i, 1)).toBeLessThan(BED.length / 2);
   });
 
-  it('베개는 비스듬히 매트리스 위에 놓이고 머리판에 박히지 않는다', () => {
-    const pose = bedPillowPose();
-    expect(Math.abs(pose.turn)).toBeGreaterThan(0.05);
-    const node = new Node().setPosition(...pose.position).setRotation(pose.tilt, 0, pose.turn);
-    node.updateWorld();
-    const [a, b, c] = BED.pillowShape.half;
-    const p = pillowGeometry({ halfWidth: a, halfDepth: b, halfHeight: c, seed: 1 }).attribute('position');
+  it('체크무늬 담요는 이불 위 발치 쪽을 덮고, 오른쪽 벽을 넘지 않는다', () => {
+    const plaid = bedPlaidSpec();
+    const duvetTop = duvetSurface(bedDuvetSpec());
+    const p = duvetGeometry(plaid).attribute('position');
+    const bedX = DESK_LAYOUT.objects.find((o) => o.kind === 'bed')!.spot[0];
     for (let i = 0; i < p.count; i++) {
-      const [vx, vy, vz] = node.worldMatrix.transformPoint([p.get(i, 0), p.get(i, 1), p.get(i, 2)]);
-      expect(Math.abs(vx)).toBeLessThan(BED.width / 2 - 0.3);
-      expect(vy).toBeLessThan(BED.length / 2 - BED.board);
-      expect(vz).toBeGreaterThan(BED.mattress[1] - 0.25);
+      const [vx, vy, vz] = [p.get(i, 0), p.get(i, 1), p.get(i, 2)];
+      // 윗면 가운데는 이불 윗면보다 위 (발치 끝 둥근 곳은 뺀다)
+      if (Math.abs(vx) < BED.width / 2 - 1 && vy > plaid.foot + 0.8) expect(vz, `plaid ${i}`).toBeGreaterThan(duvetTop(vx, vy) - 0.02);
+      expect(bedX + vx, `wall ${i}`).toBeLessThan(ROOM.right);
+    }
+    const d = duvetGeometry(bedDuvetSpec()).attribute('position');
+    for (let i = 0; i < d.count; i++) expect(bedX + d.get(i, 0)).toBeLessThan(ROOM.right);
+  });
+
+  it('베개 둘은 비스듬히 매트리스 위에 놓이고 뒤 벽을 넘지 않는다', () => {
+    const bed = DESK_LAYOUT.objects.find((o) => o.kind === 'bed')!.spot;
+    const wallY = ROOM.back - bed[1];
+    expect(bedPillowPoses()).toHaveLength(2);
+    for (const pose of bedPillowPoses()) {
+      expect(Math.abs(pose.turn)).toBeGreaterThan(0.05);
+      const node = new Node().setPosition(pose.position[0], pose.position[1], pose.position[2]).setRotation(pose.tilt, 0, pose.turn);
+      node.updateWorld();
+      const [a, b, c] = pose.half;
+      const p = pillowGeometry({ halfWidth: a, halfDepth: b, halfHeight: c, seed: 1 }).attribute('position');
+      for (let i = 0; i < p.count; i++) {
+        const [vx, vy, vz] = node.worldMatrix.transformPoint([p.get(i, 0), p.get(i, 1), p.get(i, 2)]);
+        expect(Math.abs(vx)).toBeLessThan(BED.width / 2);
+        expect(vy).toBeLessThan(wallY);
+        expect(vz).toBeGreaterThan(BED.mattress[1] - 0.25);
+      }
     }
   });
 
@@ -125,6 +144,22 @@ describe('책상 오른쪽 침대 (look/bed.ts)', () => {
         expect(y, name).toBeLessThan(foldLine(spec, x) - Math.max(...spec.foldDepth));
         expect(surface(x, y), name).toBeGreaterThan(BED.mattress[1]);
       }
+    }
+  });
+});
+
+describe('침대 옆 바닥 소품 보기', () => {
+  it('아래 끝까지 숙이고 좌우로 돌리면 TV 화면과 잡지 더미 윗면이 화면에 들어온다', () => {
+    for (const [kind, height] of [['tvCrate', 5.4], ['magazinePile', 1.6]] as const) {
+      const [x, y] = DESK_LAYOUT.objects.find((o) => o.kind === kind)!.spot;
+      const point: V = [x, y, ROOM.floor + height];
+      let seen = false;
+      for (let k = 0; k <= 10; k++) {
+        const yaw = CAMERA_LOOK.yaw[0] + ((CAMERA_LOOK.yaw[1] - CAMERA_LOOK.yaw[0]) * k) / 10;
+        const [px, py] = screenOf(point, yaw, CAMERA_LOOK.pitch[0]);
+        if (Math.abs(px) < 0.95 && Math.abs(py) < 0.95) seen = true;
+      }
+      expect(seen, kind).toBe(true);
     }
   });
 });

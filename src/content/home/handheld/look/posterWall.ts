@@ -44,7 +44,9 @@ export const POSTER_WALL = {
 /** 배치 이름 → 무더기 넓이(가로·세로)와 씨앗. 없는 이름은 `default` */
 export const POSTER_WALLS: Readonly<Record<string, { readonly width: number; readonly height: number; readonly seed: number }>> = {
   posterWallSide: { width: 16.4, height: 15, seed: 501 },
-  posterWallBack: { width: 9.3, height: 15, seed: 733 },
+  /** 뒤 벽 선반 아래 (베개 위부터 선반 밑까지)와 선반 위 (테이프 위부터 천장 밑까지) */
+  posterWallBackLow: { width: 9.1, height: 7.0, seed: 733 },
+  posterWallBackHigh: { width: 9.1, height: 6.0, seed: 919 },
   default: { width: 9, height: 9, seed: 97 },
 };
 

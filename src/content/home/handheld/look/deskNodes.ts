@@ -29,6 +29,7 @@ import { phoneNodes } from './phone';
 import { plantNode } from './plant';
 import { posterNode } from './poster';
 import { posterWallNode } from './posterWall';
+import { magazinePileNode, tvCrateNode, wallLampNode, wallShelfNode } from './mediaProps';
 import { powerStripNode } from './powerStrip';
 import { radioNodes } from './radio';
 import { robotNodes, type RobotNodes } from './robot';
@@ -167,6 +168,14 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
       return of(bedNode());
     case 'posterWall':
       return of(posterWallNode(id));
+    case 'wallShelf':
+      return of(wallShelfNode());
+    case 'tvCrate':
+      return of(tvCrateNode());
+    case 'magazinePile':
+      return of(magazinePileNode());
+    case 'wallLamp':
+      return of(wallLampNode());
     case 'mug': {
       const made = mugNodes();
       return of(made.group, { animate: (frame) => steamFacing(made, frame) });
