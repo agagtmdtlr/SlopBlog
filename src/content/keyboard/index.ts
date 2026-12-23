@@ -4,9 +4,9 @@ import type { Input } from '../../runtime/input';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import { OrbitCamera } from '../../lib/camera/orbitCamera';
-import { normalize, type Vec3 } from '../../lib/math/math';
+import { mat4LookAt, mat4Multiply, mat4Perspective, mat4TransformPoint, normalize, type Vec3 } from '../../lib/math/math';
 import { ballColor, BallField } from './balls';
-import { BASE_STEM, KEY_CODES, KEY_COUNT, keyAtRay, keyboardWidth, keyLayout, LOWEST_NOTE, type KeyInfo } from './keys';
+import { arrangementFor, KEY_CODES, KEY_COUNT, keyAtRay, keyLayout, LOWEST_NOTE, type Arrangement, type KeyInfo } from './keys';
 import { KeyPointers } from './keyPointers';
 import { PianoState } from './piano';
 import { PianoSynth } from './synth';
@@ -27,12 +27,8 @@ const CONTROLS: readonly ControlHint[] = [
   [['Esc'], '일시 정지'],
 ];
 
-/** 카메라가 보는 곳: 버섯 줄 가운데 높이 */
-const TARGET: Vec3 = [0, BASE_STEM * 0.8, 0];
 /** 공이 출발하는 곳: 건반 줄 끝에서 화면 밖으로 이만큼, 맞을 자리보다 이만큼 위·앞 */
 const LAUNCH = { out: 8, up: 2.5, forward: 2 } as const;
-/** 화면 가장자리와 건반 줄 사이 여유 (흰 건반 폭 단위) */
-const FIT_MARGIN = 0.7;
 const NEAR = 0.5;
 const FAR = 120;
 
@@ -54,18 +50,44 @@ export const keyboardContent: ContentDefinition = {
 
 /** 건반을 내려다보는 카메라 (시작 거리는 `fitKeyboardCamera`가 정한다) */
 export const keyboardCamera = (): OrbitCamera =>
-  new OrbitCamera({ target: TARGET, distance: 20, minDistance: 5, maxDistance: 80, pitch: 0.9, minPitch: 0.2, maxPitch: 1.5 });
+  new OrbitCamera({ target: [0, 0.5, 0], distance: 20, minDistance: 5, maxDistance: 80, pitch: 0.9, minPitch: 0.2, maxPitch: 1.5 });
 
-/** 화면 비율이 바뀌어도 버섯이 모두 한 화면에 들어오게 거리를 정한다 (세로 화면이면 멀어진다) */
+/**
+ * 화면 비율이 바뀌어도 버섯이 모두 한 화면에 크게 들어오게 카메라를 맞춘다: 버섯들의 가운데를 보고,
+ * 밑동·갓 끝이 모두 화면 안 `fill` 비율 안쪽에 드는 가장 가까운 거리를 찾는다 (반 나누기).
+ */
 export function fitKeyboardCamera(camera: OrbitCamera, keys: readonly KeyInfo[], aspect: number): void {
   const e = TUNED.environment;
-  const half = Math.tan((e.fovDegrees * Math.PI) / 360);
-  const halfWidth = keyboardWidth(keys) / 2 + FIT_MARGIN;
-  const tallest = Math.max(...keys.map((k) => k.hit[1]));
-  const halfDepth = tallest / 2 + FIT_MARGIN * 2;
-  camera.pitch = (e.pitchDegrees * Math.PI) / 180;
-  camera.yaw = (e.yawDegrees * Math.PI) / 180;
-  camera.distance = Math.max(halfWidth / (half * aspect), halfDepth / half) * 1.08;
+  const field = arrangementFor(aspect) === 'field';
+  camera.pitch = ((field ? e.portraitPitchDegrees : e.pitchDegrees) * Math.PI) / 180;
+  // 세로 화면은 옆으로 돌리지 않고 똑바로 본다 (돌리면 줄이 비스듬해져 좁은 가로를 낭비한다)
+  camera.yaw = field ? 0 : (e.yawDegrees * Math.PI) / 180;
+  const points: Vec3[] = [];
+  for (const k of keys) {
+    const [x, y, z] = k.hit;
+    const r = k.capRadius;
+    points.push(k.foot, [x - r, y - k.capHeight, z], [x + r, y - k.capHeight, z], [x, y - k.capHeight, z - r], [x, y - k.capHeight, z + r], k.hit);
+  }
+  const lo = points.reduce((m, p) => [Math.min(m[0], p[0]), Math.min(m[1], p[1]), Math.min(m[2], p[2])], [Infinity, Infinity, Infinity]);
+  const hi = points.reduce((m, p) => [Math.max(m[0], p[0]), Math.max(m[1], p[1]), Math.max(m[2], p[2])], [-Infinity, -Infinity, -Infinity]);
+  camera.settings.target = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+  const fits = (distance: number) => {
+    camera.distance = distance;
+    const view = camera.view(e.fovDegrees, NEAR, FAR);
+    const project = mat4Multiply(mat4Perspective(view.fovY, aspect, view.near, view.far), mat4LookAt(view.position, view.target, view.up));
+    return points.every((p) => {
+      const [px, py] = mat4TransformPoint(project, p);
+      return Math.abs(px) <= e.fill && Math.abs(py) <= e.fill;
+    });
+  };
+  let near = 1;
+  let far = 200;
+  for (let i = 0; i < 40; i++) {
+    const mid = (near + far) / 2;
+    if (fits(mid)) far = mid;
+    else near = mid;
+  }
+  camera.distance = far;
 }
 
 /** 이번 프레임의 카메라와 빛 */
@@ -84,7 +106,8 @@ export function keyboardView(camera: OrbitCamera): FrameView {
 }
 
 class KeyboardContent implements ContentInstance {
-  private readonly keys = keyLayout();
+  private arrangement: Arrangement = 'row';
+  private keys = keyLayout(this.arrangement);
   private readonly piano = new PianoState(KEY_COUNT);
   private readonly field = new BallField();
   private readonly synth = new PianoSynth(() => TUNED.sound);
@@ -111,13 +134,15 @@ class KeyboardContent implements ContentInstance {
     );
     const render = ctx.graphics.renderContext;
     if (!gpuGraphics || !render) throw new Error('keyboard: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
+    this.arrangement = arrangementFor(this.aspect);
+    this.keys = keyLayout(this.arrangement);
     this.scene = new gpuGraphics.KeyboardGpuScene(render, this.keys);
     this.debug = {
       camera: this.camera,
       piano: this.piano,
       balls: this.field,
       synth: this.synth,
-      keys: this.keys,
+      keys: () => this.keys,
       lowestNote: LOWEST_NOTE,
       /** 화면 자리(정규 장치 좌표)가 가리키는 건반 (시험용) */
       keyAt: (x: number, y: number) => this.keyAt(x, y),
@@ -147,6 +172,16 @@ class KeyboardContent implements ContentInstance {
   }
 
   update(): void {
+    // 화면을 돌려 가로·세로가 바뀌면 버섯을 다시 놓는다 (누르던 것은 뗀다)
+    const arrangement = arrangementFor(this.aspect);
+    if (arrangement !== this.arrangement) {
+      this.arrangement = arrangement;
+      this.keys = keyLayout(arrangement);
+      this.scene.setKeys(this.keys);
+      this.pointers.clear();
+      this.piano.releaseAll();
+      this.piano.takeChanges();
+    }
     fitKeyboardCamera(this.camera, this.keys, this.aspect);
   }
 
@@ -164,7 +199,7 @@ class KeyboardContent implements ContentInstance {
     return this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
   }
 
-  /** 새로 누른 버섯마다 공을 던진다. 낮은 쪽 반은 왼쪽 화면 밖에서, 높은 쪽 반은 오른쪽에서 날아온다 */
+  /** 새로 누른 버섯마다 공을 던진다. 화면 왼쪽에 선 버섯에는 왼쪽 밖에서, 오른쪽 버섯에는 오른쪽 밖에서 날아온다 */
   private playChanges(): void {
     for (const { key, down } of this.piano.takeChanges()) if (down) this.launch(key);
   }
@@ -172,8 +207,9 @@ class KeyboardContent implements ContentInstance {
   private launch(index: number): void {
     const key = this.keys[index];
     const [x, y, z] = key.hit;
-    const side = index < KEY_COUNT / 2 ? -1 : 1;
-    const edge = keyboardWidth(this.keys) / 2 + LAUNCH.out;
+    // 왼쪽에 선 버섯은 왼쪽 화면 밖에서, 오른쪽 버섯은 오른쪽에서
+    const side = x < this.camera.settings.target[0] ? -1 : 1;
+    const edge = Math.max(...this.keys.map((k) => Math.abs(k.hit[0]))) + LAUNCH.out;
     const ball = TUNED.ball;
     this.field.launch(index, [side * edge, y + LAUNCH.up, z + LAUNCH.forward], [x, y + ball.radius, z], ballColor(index, KEY_COUNT, ball.color, ball.rainbow));
   }

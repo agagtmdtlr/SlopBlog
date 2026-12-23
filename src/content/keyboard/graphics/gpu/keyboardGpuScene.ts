@@ -4,7 +4,7 @@ import type { RenderContext } from '../../../../lib/render';
 import { InstanceSet, Material, Mesh, Scene } from '../../../../lib/scene';
 import { installShading, OUTLINE_MATERIAL, TOON_MATERIAL } from '../../../../lib/shading/wgsl';
 import { ballColor, BALL_COUNT, type BallField } from '../../balls';
-import { keyboardWidth, type KeyInfo } from '../../keys';
+import type { KeyInfo } from '../../keys';
 import type { PianoState } from '../../piano';
 import { TUNED } from '../../tuning';
 
@@ -21,7 +21,9 @@ const MOSS_COUNT = 34;
 /** 덤불 수와 덤불 하나의 공 수 */
 const BUSHES = { count: 14, balls: 3 } as const;
 /** 큰 나무: 버섯 뒤 오른쪽에 하나 */
-const TREE = { foot: [2.6, 0, -4.6] as Vec3, radius: 1.15, height: 40 } as const;
+const TREE = { foot: [3.4, 0, -7.2] as Vec3, radius: 1.15, height: 40 } as const;
+/** 덤불이 비켜 서는 버섯 자리: 이보다 뒤이거나 옆이다 (가로 한 줄과 세로 여러 줄을 함께 덮는다) */
+const CLEAR = { back: -5.8, side: 6.8 } as const;
 
 type Rgb = readonly [number, number, number];
 interface Blob {
@@ -45,9 +47,10 @@ export class KeyboardGpuScene {
   private readonly lines: Record<'stems' | 'caps' | 'bushes' | 'balls', InstanceSet>;
   private readonly moss: readonly Blob[];
   private readonly bushes: readonly Blob[];
-  private readonly leans: readonly Quat[];
+  private keys: readonly KeyInfo[] = [];
+  private leans: readonly Quat[] = [];
 
-  constructor(render: RenderContext, private readonly keys: readonly KeyInfo[]) {
+  constructor(render: RenderContext, keys: readonly KeyInfo[]) {
     installShading(render);
     const color = ['instanceMatrix', 'instanceColor'] as const;
     const ink = (this.ink = new Material(OUTLINE_MATERIAL.name, { thickness: TUNED.look.inkThickness, ink: TUNED.look.ink }, 'keyboard ink'));
@@ -66,16 +69,14 @@ export class KeyboardGpuScene {
     const [caps, capLines] = pair(capShape, 'mushroom caps', keys.length);
     const gills = new InstanceSet(gillShape, toon('mushroom gills'), [...color], keys.length, 'mushroom gills');
 
-    // 땅과 이끼 자국 (위를 보는 원판), 둥근 덤불, 큰 나무. 버섯 줄 앞과 위는 비워 둔다
+    // 땅과 이끼 자국 (위를 보는 원판), 둥근 덤불, 큰 나무. 덤불은 버섯 자리(가로·세로 두 꼴 모두)를 비켜 선다
     const random = seeded(11);
-    const clear = keyboardWidth(keys) / 2 + 1.2;
     this.ground = new Material(TOON_MATERIAL.name, GROUND_TOON, 'keyboard ground');
     const groundShape = labeled(planeGeometry({ width: GROUND.width, height: GROUND.depth }).rotateX(-Math.PI / 2), 'keyboard ground');
     const moss: Blob[] = [];
     while (moss.length < MOSS_COUNT) {
       const x = (random() - 0.5) * 26;
       const z = -9 + random() * 16;
-      if (Math.abs(x) < clear && z > -1.6 && z < 1.6) continue;
       const r = 0.4 + random() * 1.2;
       moss.push({ position: [x, 0.01 + random() * 0.01, z], size: [r * (1 + random() * 0.6), 1, r], shade: 0.9 + random() * 0.2 });
     }
@@ -86,9 +87,9 @@ export class KeyboardGpuScene {
     const bushes: Blob[] = [];
     while (bushes.length < BUSHES.count * BUSHES.balls) {
       const x = (random() - 0.5) * 24;
-      const z = -10 + random() * 11;
-      // 버섯 줄 뒤(z < -2.2)나 양옆(|x| > clear)에만
-      if (!(z < -2.2 || Math.abs(x) > clear + 0.5)) continue;
+      const z = -13 + random() * 14;
+      // 버섯 자리 뒤(z < CLEAR.back)나 양옆(|x| > CLEAR.side)에만
+      if (!(z < CLEAR.back || Math.abs(x) > CLEAR.side)) continue;
       const r = 0.7 + random() * 0.8;
       for (let k = 0; k < BUSHES.balls; k++) {
         const a = random() * Math.PI * 2;
@@ -108,13 +109,19 @@ export class KeyboardGpuScene {
     const [balls, ballLines] = pair(ballShape, 'keyboard balls', BALL_COUNT);
     this.sets = { stems, caps, gills, moss: mossSet, bushes: bushSet, balls };
     this.lines = { stems: stemLines, caps: capLines, bushes: bushLines, balls: ballLines };
-    this.leans = keys.map((k) => quatMultiply(quatFromAxisAngle([0, 0, 1], k.lean[1]), quatFromAxisAngle([1, 0, 0], k.lean[0])));
+    this.setKeys(keys);
     this.scene.add(
       new Mesh(groundShape, this.ground, 'ground'), mossSet,
       new Mesh(trunkShape, this.trunk, 'trunk'), new Mesh(trunkShape, ink, 'trunk ink'),
       bushSet, bushLines, stems, stemLines, gills, caps, capLines, balls, ballLines,
     );
     render.addScene(this.scene);
+  }
+
+  /** 버섯 배치를 바꾼다 (화면을 돌려 가로·세로가 바뀔 때). 버섯 수는 같다 */
+  setKeys(keys: readonly KeyInfo[]): void {
+    this.keys = keys;
+    this.leans = keys.map((k) => quatMultiply(quatFromAxisAngle([0, 0, 1], k.lean[1]), quatFromAxisAngle([1, 0, 0], k.lean[0])));
   }
 
   /** 이번 프레임의 버섯 자세·색, 땅·덤불, 공을 쓴다 */

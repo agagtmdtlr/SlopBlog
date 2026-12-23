@@ -62,34 +62,76 @@ function noise(index: number, salt: number): number {
 
 const spread = (index: number, salt: number, width: number) => (noise(index, salt) - 0.5) * 2 * width;
 
-/** 버섯 전체 (낮은 음부터) */
-export function keyLayout(notes: readonly number[] = NOTES): KeyInfo[] {
+/**
+ * 버섯을 놓는 꼴. 가로 화면은 한 줄(`row`), 세로 화면은 화면을 크게 채우는 여러 줄(`field`, 2026-12-23 사용자 요청
+ * "세로모드로 … 큼지막하게 화면을 채고 있으면 좋아")이다.
+ */
+export type Arrangement = 'row' | 'field';
+export const arrangementFor = (aspect: number): Arrangement => (aspect < 1 ? 'field' : 'row');
+
+/**
+ * 세로 화면의 여러 줄: 뒤(화면 위)에서 앞으로 다섯 줄, 줄마다 둘. 줄마다 좌우로 번갈아 비켜(`stagger`) 지그재그로 내려온다.
+ * 세로로 긴 화면을 채우려고 줄 사이(`rowGap`)를 넓게 두고, 버섯이 한 줄일 때보다 크다.
+ */
+const FIELD = {
+  perRow: 2,
+  rowGap: 2.6,
+  spacing: 1.9,
+  stagger: 0.35,
+  capRadius: 0.7,
+  stemRadius: 0.27,
+  baseStem: 0.65,
+  jitter: { x: 0.12, z: 0.2, stem: 0.2, cap: 0.06 },
+} as const;
+
+/** 한 버섯의 꼴: 밑동 자리·대 높이·갓 반지름·대 반지름에서 기울기와 고르기 상자를 셈한다 */
+function mushroom(index: number, note: number, x: number, z: number, stemHeight: number, r: number, stemRadius: number): KeyInfo {
+  const capHeight = r * MUSHROOM.capRatio;
+  const lean: [number, number] = [spread(index, 6, MAX_LEAN), spread(index, 7, MAX_LEAN)];
+  // 기운 대의 꼭대기 (작은 각이라 대 높이에 사인을 곱한 만큼 옆으로 간다)
+  const tipX = x - Math.sin(lean[1]) * stemHeight;
+  const tipZ = z + Math.sin(lean[0]) * stemHeight;
+  const top = stemHeight * Math.cos(lean[0]) * Math.cos(lean[1]) + capHeight;
+  return {
+    index, note,
+    center: [(x + tipX) / 2, top / 2, (z + tipZ) / 2], size: [r * 2 + Math.abs(tipX - x), top, r * 2 + Math.abs(tipZ - z)],
+    hit: [tipX, top, tipZ], foot: [x, 0, z], lean,
+    stemHeight, stemRadius, capRadius: r, capHeight,
+  };
+}
+
+/**
+ * 버섯 전체 (낮은 음부터). 한 줄이면 왼쪽에서 오른쪽, 여러 줄이면 뒤 왼쪽에서 읽는 차례(줄마다 왼쪽에서 오른쪽, 줄은 뒤에서 앞)로 음이 높아진다.
+ * 여러 줄은 줄마다 둘씩 지그재그로 놓는다.
+ */
+export function keyLayout(arrangement: Arrangement = 'row', notes: readonly number[] = NOTES): KeyInfo[] {
+  if (arrangement === 'field') {
+    const f = FIELD;
+    const rows = Math.ceil(notes.length / f.perRow);
+    return notes.map((note, i) => {
+      const row = Math.floor(i / f.perRow);
+      const column = i % f.perRow;
+      const x = (column - (f.perRow - 1) / 2) * f.spacing + (row % 2 ? -f.stagger : f.stagger) + spread(i, 2, f.jitter.x);
+      const z = (row - (rows - 1) / 2) * f.rowGap + spread(i, 3, f.jitter.z);
+      const stemHeight = Math.max(0.35, f.baseStem + i * STEP + spread(i, 1, f.jitter.stem));
+      return mushroom(i, note, x, z, stemHeight, f.capRadius + spread(i, 5, f.jitter.cap), f.stemRadius);
+    });
+  }
   const left = -((notes.length - 1) * SPACING) / 2;
   return notes.map((note, i) => {
     const x = left + i * SPACING + spread(i, 2, JITTER.x);
     const z = Math.sin(i * WAVE.frequency) * WAVE.depth * 0.5 + spread(i, 3, JITTER.z);
     const stemHeight = Math.max(0.3, BASE_STEM + i * STEP + spread(i, 1, JITTER.stem));
-    const r = MUSHROOM.capRadius + spread(i, 5, JITTER.cap);
-    const capHeight = r * MUSHROOM.capRatio;
-    const lean: [number, number] = [spread(i, 6, MAX_LEAN), spread(i, 7, MAX_LEAN)];
-    // 기운 대의 꼭대기 (작은 각이라 대 높이에 사인을 곱한 만큼 옆으로 간다)
-    const tipX = x - Math.sin(lean[1]) * stemHeight;
-    const tipZ = z + Math.sin(lean[0]) * stemHeight;
-    const top = stemHeight * Math.cos(lean[0]) * Math.cos(lean[1]) + capHeight;
-    return {
-      index: i, note,
-      center: [(x + tipX) / 2, top / 2, (z + tipZ) / 2], size: [r * 2 + Math.abs(tipX - x), top, r * 2 + Math.abs(tipZ - z)],
-      hit: [tipX, top, tipZ], foot: [x, 0, z], lean,
-      stemHeight, stemRadius: MUSHROOM.stemRadius, capRadius: r, capHeight,
-    };
+    return mushroom(i, note, x, z, stemHeight, MUSHROOM.capRadius + spread(i, 5, JITTER.cap), MUSHROOM.stemRadius);
   });
 }
 
-/** 버섯 줄의 폭 */
-export const keyboardWidth = (keys: readonly KeyInfo[]): number => (keys.length - 1) * SPACING + MUSHROOM.capRadius * 2;
+/** 버섯들이 차지하는 가로 폭 (갓 끝까지) */
+export const keyboardWidth = (keys: readonly KeyInfo[]): number =>
+  Math.max(...keys.map((k) => k.hit[0] + k.capRadius)) - Math.min(...keys.map((k) => k.hit[0] - k.capRadius));
 
 /**
- * 컴퓨터 키 → 버섯 번호. 가운데 줄 A S D F G H J K L ;, 숫자 1~0도 같은 차례다.
+ * 컴퓨터 키 → 버섯 번호 (낮은 음부터). 가운데 줄 A S D F G H J K L ;, 숫자 1~0도 같은 차례다.
  * 키 코드(`KeyboardEvent.code`)라 자판 배열(한글·영문)과 상관없이 같은 자리다.
  */
 export const KEY_CODES: Readonly<Record<string, number>> = {

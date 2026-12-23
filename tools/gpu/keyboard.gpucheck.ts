@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderContent, type ContentCase } from './contentCompare';
 import { loadDawn } from './headless';
 import { fitKeyboardCamera, keyboardCamera, keyboardView } from '../../src/content/keyboard';
-import { keyLayout, KEY_COUNT } from '../../src/content/keyboard/keys';
+import { arrangementFor, keyLayout, KEY_COUNT } from '../../src/content/keyboard/keys';
 import { PianoState } from '../../src/content/keyboard/piano';
 import { ballColor, BallField } from '../../src/content/keyboard/balls';
 
@@ -16,7 +16,7 @@ const HEIGHT = 128;
 describe('버섯 숲 건반 (실제 WebGPU)', () => {
   it('맞은 버섯과 날아오는 공이 있는 장면을 오류 없이 그린다', async () => {
     if (!(await loadDawn())) return;
-    const keys = keyLayout();
+    const keys = keyLayout(arrangementFor(WIDTH / HEIGHT));
     const camera = keyboardCamera();
     fitKeyboardCamera(camera, keys, WIDTH / HEIGHT);
     const piano = new PianoState(KEY_COUNT);

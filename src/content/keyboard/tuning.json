@@ -28,6 +28,8 @@
     "lightDirection": [-0.5, 0.8, 0.45],
     "fovDegrees": 40,
     "pitchDegrees": 42,
-    "yawDegrees": 18
+    "portraitPitchDegrees": 40,
+    "yawDegrees": 18,
+    "fill": 0.88
   }
 }

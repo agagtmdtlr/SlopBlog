@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mat4LookAt, mat4Multiply, mat4Perspective, mat4TransformPoint } from '../../lib/math/math';
 import { fitKeyboardCamera, keyboardCamera } from '.';
 import { BALL_COUNT, ballColor, BallField, FADE_SECONDS, flightPosition, FLIGHT_SECONDS, launchVelocity } from './balls';
-import { KEY_CODES, KEY_COUNT, keyAtRay, keyLayout, noteFrequency, NOTES } from './keys';
+import { arrangementFor, KEY_CODES, KEY_COUNT, keyAtRay, keyLayout, noteFrequency, NOTES } from './keys';
 import { PianoState } from './piano';
 import { KEYBOARD_TUNING, TUNED } from './tuning';
 
@@ -14,8 +14,9 @@ describe('버섯 숲 건반', () => {
     expect(KEYBOARD_TUNING.problems).toEqual([]);
   });
 
-  it('버섯 10개, 도·레·미·솔·라 두 옥타브', () => {
+  it('버섯 10개, 도·레·미·솔·라 두 옥타브 (가로 한 줄과 세로 여러 줄 모두)', () => {
     expect(keys).toHaveLength(10);
+    expect(keyLayout('field').map((k) => k.note)).toEqual(NOTES);
     expect(KEY_COUNT).toBe(10);
     expect(keys.map((k) => k.note)).toEqual(NOTES);
     expect(NOTES.map((n) => n % 12)).toEqual([0, 2, 4, 7, 9, 0, 2, 4, 7, 9]);
@@ -27,9 +28,11 @@ describe('버섯 숲 건반', () => {
   });
 
   it('위에서 누르면 그 자리의 버섯이 잡힌다', () => {
-    for (const key of keys) {
-      const [x, , z] = key.hit;
-      expect(keyAtRay(keys, [x, 10, z], DOWN), `${key.note}`).toBe(key.index);
+    for (const layout of [keys, keyLayout('field')]) {
+      for (const key of layout) {
+        const [x, , z] = key.hit;
+        expect(keyAtRay(layout, [x, 10, z], DOWN), `${key.note}`).toBe(key.index);
+      }
     }
     // 버섯 밖은 없다
     expect(keyAtRay(keys, [20, 10, 0], DOWN)).toBeNull();
@@ -37,7 +40,8 @@ describe('버섯 숲 건반', () => {
   });
 
   it('화면에서 갓 꼭대기를 누르면 그 버섯이 잡히고, 버섯이 모두 한 화면에 든다 (가로·세로 화면)', () => {
-    for (const aspect of [16 / 9, 9 / 19.5]) {
+    for (const aspect of [16 / 9, 9 / 19.5, 3 / 4]) {
+      const keys = keyLayout(arrangementFor(aspect));
       const camera = keyboardCamera();
       fitKeyboardCamera(camera, keys, aspect);
       const view = camera.view(TUNED.environment.fovDegrees, 0.5, 120);
@@ -55,6 +59,38 @@ describe('버섯 숲 건반', () => {
     }
   });
 
+  it('세로 화면에서는 여러 줄로 놓여 버섯이 화면을 크게 채운다', () => {
+    expect(arrangementFor(9 / 19.5)).toBe('field');
+    expect(arrangementFor(16 / 9)).toBe('row');
+    for (const aspect of [9 / 19.5, 9 / 16]) {
+      const field = keyLayout('field');
+      const camera = keyboardCamera();
+      fitKeyboardCamera(camera, field, aspect);
+      const view = camera.view(TUNED.environment.fovDegrees, 0.5, 120);
+      const project = mat4Multiply(mat4Perspective(view.fovY, aspect, view.near, view.far), mat4LookAt(view.position, view.target, view.up));
+      const xs: number[] = [];
+      const ys: number[] = [];
+      let capWidth = Infinity;
+      for (const k of field) {
+        const [x, y] = mat4TransformPoint(project, k.hit);
+        const [left] = mat4TransformPoint(project, [k.hit[0] - k.capRadius, k.hit[1], k.hit[2]]);
+        const [right] = mat4TransformPoint(project, [k.hit[0] + k.capRadius, k.hit[1], k.hit[2]]);
+        xs.push(x);
+        ys.push(y);
+        capWidth = Math.min(capWidth, (right - left) / 2);
+      }
+      // 버섯 가운데들이 화면 가로·세로의 반쯤 넘게 퍼지고, 가장 작은(가장 먼) 갓도 화면 폭의 1/7은 넘는다
+      expect(Math.max(...xs) - Math.min(...xs), `${aspect}`).toBeGreaterThan(0.9);
+      expect(Math.max(...ys) - Math.min(...ys), `${aspect}`).toBeGreaterThan(0.9);
+      expect(capWidth, `${aspect}`).toBeGreaterThan(0.14);
+      // 읽는 차례(뒤 줄 왼쪽부터)로 음이 높아진다: 뒤 줄일수록 z가 작다
+      for (let i = 1; i < field.length; i++) {
+        const [a, b] = [field[i - 1].foot, field[i].foot];
+        expect(b[2] > a[2] + 0.5 || (Math.abs(b[2] - a[2]) < 0.5 && b[0] > a[0]), `${i}`).toBe(true);
+      }
+    }
+  });
+
   it('숲속 배치: 차례는 건반 그대로, 키와 앞뒤 자리는 버섯마다 다르고, 열 때마다 같다', () => {
     for (let i = 1; i < keys.length; i++) expect(keys[i].foot[0]).toBeGreaterThan(keys[i - 1].foot[0]);
     const steps = keys.slice(1).map((k, i) => k.hit[1] - keys[i].hit[1]);
@@ -64,11 +100,13 @@ describe('버섯 숲 건반', () => {
     expect(keyLayout()).toEqual(keys);
   });
 
-  it('갓끼리 겹치지 않는다', () => {
-    for (let i = 0; i < keys.length; i++) {
-      for (let j = i + 1; j < keys.length; j++) {
-        const [a, b] = [keys[i].hit, keys[j].hit];
-        expect(Math.hypot(b[0] - a[0], b[2] - a[2]), `${i}·${j}`).toBeGreaterThan(keys[i].capRadius + keys[j].capRadius);
+  it('갓끼리 겹치지 않는다 (가로 한 줄과 세로 여러 줄 모두)', () => {
+    for (const layout of [keys, keyLayout('field')]) {
+      for (let i = 0; i < layout.length; i++) {
+        for (let j = i + 1; j < layout.length; j++) {
+          const [a, b] = [layout[i].hit, layout[j].hit];
+          expect(Math.hypot(b[0] - a[0], b[2] - a[2]), `${i}·${j}`).toBeGreaterThan(layout[i].capRadius + layout[j].capRadius);
+        }
       }
     }
   });
