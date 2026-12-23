@@ -45,8 +45,8 @@ export const POSTER_WALL = {
 export const POSTER_WALLS: Readonly<Record<string, { readonly width: number; readonly height: number; readonly seed: number; readonly space: 'wall' | 'rightWall' }>> = {
   posterWallSide: { width: 16.4, height: 15, seed: 501, space: 'rightWall' },
   /** 뒤 벽 선반 아래 (베개 위부터 선반 밑까지)와 선반 위 (테이프 위부터 천장 밑까지) */
-  posterWallBackLow: { width: 9.1, height: 7.0, seed: 733, space: 'wall' },
-  posterWallBackHigh: { width: 9.1, height: 5.0, seed: 919, space: 'wall' },
+  posterWallBackLow: { width: 10.4, height: 7.0, seed: 733, space: 'wall' },
+  posterWallBackHigh: { width: 10.4, height: 5.0, seed: 919, space: 'wall' },
   default: { width: 9, height: 9, seed: 97, space: 'rightWall' },
 };
 

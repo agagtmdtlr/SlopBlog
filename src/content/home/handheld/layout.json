@@ -172,13 +172,13 @@
       "id": "posterWallBackLow",
       "kind": "posterWall",
       "space": "wall",
-      "transform": [14.6, 3.9, 0, 1]
+      "transform": [14.2, 3.9, 0, 1]
     },
     {
       "id": "posterWallBackHigh",
       "kind": "posterWall",
       "space": "wall",
-      "transform": [14.6, 12.9, 0, 1]
+      "transform": [14.2, 12.9, 0, 1]
     },
     {
       "id": "wallShelf",
