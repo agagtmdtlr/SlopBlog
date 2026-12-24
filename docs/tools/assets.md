@@ -96,6 +96,7 @@ assetUrl('<이름>') ─ 배포본 ─▶ baseUrl + <해시 이름>   (초안이
 | `character` | Blender `tools/blender/build_character.py` |
 | `handheld/crt-monitor` | Blender `tools/blender/crtMonitor.py` ([home.md](../content/home.md)) |
 | `handheld/chair-cardigan` | Blender `tools/blender/chairCardigan.py`, 천 시뮬레이션 ([chair.md](../content/home/chair.md) "가디건") |
+| `handheld/bed-bedding` | Blender `tools/blender/bedBedding.py`, 천 시뮬레이션 ([bed.md](../content/home/bed.md) "이불과 베개") |
 | `handheld/curtain-print` | Python `tools/textures/curtainPrint.py` ([curtain.md](../content/home/curtain.md)) |
 | `sponza/model` | Python `tools/sponza/pack_sponza.py`, 원본 `sponza-source`를 먼저 `assets:pull -- --source` ([sponza.md](../content/sponza.md)) |
 | `sausage/model` | Blender `tools/blender/exportSausage.py`, 원본 `sausage-blend`를 먼저 `assets:pull -- --source` ([sausage.md](../content/sausage.md)) |
@@ -153,6 +154,7 @@ R2 공개 주소의 응답. `assets:check`가 확인한다.
 | `character` (glb) | 없음 | 빌더 |
 | `handheld/crt-monitor`, `handheld/earphones` (glb) | `home/handheld/graphics/gpu/homeModels.ts` (값 `look/monitor.ts`, `look/earphones.ts`) | 빌더, 직접 |
 | `handheld/chair-cardigan` (glb) | `home/handheld/graphics/gpu/homeModels.ts` (값 `look/chair.ts`) | 빌더 |
+| `handheld/bed-bedding` (glb) | `home/handheld/graphics/gpu/homeModels.ts` (값 `look/beddingModel.ts`, `look/bed.ts`) | 빌더 |
 | `handheld/curtain-print` (jpg) | `home/handheld/look/curtain.ts` | 빌더 |
 | `handheld/magazine-cover`, `case-*`, `disc-*` (jpg) | `home/handheld/look/magazine.ts`, `look/discs.ts` (캔버스에 그려 `crossOrigin`) | 직접 |
 | `preview/<콘텐츠>` (jpg) | `home/contents.json`의 `preview` → `home/previewMedia.ts` | 편집기 미리 보기 찍기 ([home.md](../content/home.md)) |

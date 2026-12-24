@@ -8,7 +8,7 @@ import { deskSceneNodes } from '../look/deskNodes';
 import type { HomeUnlitSpec } from '../look/homeUnlit';
 import { MONITOR, MONITOR_SCREEN_CENTER } from '../look/monitor';
 import { HOME_TUNING, TUNED } from '../tuning';
-import { blankLcd, homeHandheld, loadEarphones, loadGarment, loadMonitor } from './gpu/homeModels';
+import { blankLcd, homeHandheld, loadBedding, loadEarphones, loadGarment, loadMonitor } from './gpu/homeModels';
 
 /**
  * 편집기의 추상화 보기(`src/layout/`, docs/tools/abstractView.md)가 가져오는 메인 페이지 등록부. 추상화 보기는 콘텐츠 중 이 파일만 가져온다 (결정 L7).
@@ -39,6 +39,10 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   fan: 0x6ab0d0,
   bed: 0x8fb36a,
   posterWall: 0xe07fb0,
+  wallShelf: 0xb08050,
+  tvCrate: 0x6a7080,
+  magazinePile: 0xe0c060,
+  wallLamp: 0xf09050,
   ringsPoster: 0xc9a040,
   heroPoster: 0xd84a4a,
   worldMap: 0x7cc4a0,
@@ -157,6 +161,7 @@ export function createLayoutScene(): LayoutSceneView {
   for (const { instance } of nodes.objects) {
     if (instance.kind === 'monitor') attach(instance.node, () => loadMonitor().then(({ root }) => root));
     if (instance.kind === 'earphones') attach(instance.node, loadEarphones);
+    if (instance.kind === 'bed') attach(instance.node, loadBedding);
     if (instance.kind === 'chair' && instance.chair) {
       const chair = instance.chair;
       attach(chair.swivel, () => loadGarment(chair.pvc));

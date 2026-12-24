@@ -22,6 +22,11 @@
       "bytes": 8128,
       "kind": "font"
     },
+    "handheld/bed-bedding": {
+      "file": "213eead1852f33138ad9ddf21814dd9eb7bdf5197db614cc38a6d7d3c18ed45e.glb",
+      "bytes": 478880,
+      "kind": "model"
+    },
     "handheld/case-galaxy": {
       "file": "f77d67aca2fc7f9083b9c879f26747330de613d630cce5b3215977ceaa575baa.jpg",
       "bytes": 158041,

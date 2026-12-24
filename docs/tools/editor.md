@@ -44,7 +44,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 
 | 콘텐츠 | 주소 |
 |---|---|
-| 바람 부는 초원 / 구체 들판 / 홀로그램 들판 / Sponza | `/?content=meadow&edit`, `spheres`, `holo`, `sponza` |
+| 바람 부는 초원 / 구체 들판 / 홀로그래피 천 / Sponza | `/?content=meadow&edit`, `spheres`, `holo`, `sponza` |
 | 메인 페이지 (게임기 보기) | `/?edit` |
 
 - 콘텐츠 위쪽 가운데의 설정 버튼(⚙), `&edit`, `` ` `` 키(숫자 1 왼쪽)로 열고 닫는다 (D3). 메인 페이지의 ⚙는 게임기 보기가 떠 있을 때만, 튜닝이 없는 콘텐츠에서는 숨는다. 편집 중에는 보기 막대 끝에 붙는다. ⚙는 그림만 있다 (글자를 줄이는 컨셉의 예외).
@@ -113,7 +113,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `` ` `` 키가 안 먹는다 | 글 입력칸에 포커스가 있다 |
 | "페이지 없음" | 튜닝이 없는 콘텐츠이거나 주소 id가 틀렸다 |
 | "같은 값이 main에서도 바뀌었습니다" | 다른 세션·PR이 같은 값을 다르게 바꿨다. 값마다 쓸 쪽을 고르고 계속한다 ([editor/publish.md](editor/publish.md) "main이 앞서 있을 때"). 내가 고친 값이 아니면 ⋯ 서랍의 저장 폴더를 본다 |
-| 저장이 400 "받지 않는 경로" | 튜닝 파일이 콘텐츠 폴더나 그 한 단계 아래 폴더(`src/content/spheres/holo/` 같은 것)에 있지 않다. `defineTuning`의 경로와 파일 자리를 맞춘다 ([editor/tuning.md](editor/tuning.md) "저장 경로") |
+| 저장이 400 "받지 않는 경로" | 튜닝 파일이 콘텐츠 폴더나 그 한 단계 아래 폴더(`src/content/home/handheld/` 같은 것)에 있지 않다. `defineTuning`의 경로와 파일 자리를 맞춘다 ([editor/tuning.md](editor/tuning.md) "저장 경로") |
 | 값을 바꿔도 화면이 그대로다 | `reload` 값(초원 너울 세기)이면 저장 뒤 **다시 불러오기**. 아니면 그 셰이더가 지금 안 쓰인다 (`(꺼짐)`) |
 | 값을 끌 때 화면이 손보다 늦게 따라온다 | 편집기는 입력 이벤트마다 `tuning.set`을 부르고 콘텐츠의 `onChange`가 그 자리에서 돈다. 셰이더 칸은 이벤트당 1ms 아래이고 셰이더를 다시 컴파일하지 않는다 (초원·메인 페이지, 2026-12-12). 늦으면 `onChange`나 `follow`의 무거운 계산을 의심하고, 콘솔에서 `findTuning(id).set(...)` 앞뒤로 `performance.now()`를 재거나 `?profile`로 프레임 시간을 본다. 무거운 일은 `rebuild`(손을 뗄 때)로 돌리거나 빠르게 고친다 ([abstractView.md](abstractView.md) "함정·한계"). 셰이더 창은 매 프레임 도는 일이 없고(바뀐 표시는 0.5초마다), 오브젝트 모드 그리기 고리는 프레임당 0.4ms 안팎이다. 후처리 순서를 바꾸면 체인 프로그램 하나를 다시 컴파일한다 (다음 프레임에 한 번 몇 ms) |
 | 저장이나 저장 뒤 화면이 잠깐 멈춘다 | 저장 경로(`tools/tuning/save.mjs`)는 개발 서버 안에서 동기로 돈다. 브랜치는 반영 단추가 쓰는 `info`·`pending`·`publish`에서만 보고, `currentBranch`(`tools/assets/paths.mjs`)는 `HEAD` 파일을 바로 읽는다(`headBranch`). git을 띄우면 Windows에서 요청마다 0.1~0.2초 서버가 멈췄다 (저장 230ms → 8ms, 2026-12-12). 요청마다 git을 띄우는 경로를 더하지 않는다 |
@@ -125,4 +125,3 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 
 ## 남은 일
 
-- 홀로그램 들판 테스트에 `HOLO_TUNING.problems` 검사가 없다.

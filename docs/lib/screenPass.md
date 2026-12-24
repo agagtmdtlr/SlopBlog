@@ -61,7 +61,7 @@ TSL판(`post/node.ts`·`post/node/`, `NodeScreenPassChain`·`NodePassQuad`)은 W
 |---|---|---|---|
 | 초원 | `lensDistortion`, `wetLens`, `filmLook` | 같음 | `content/meadow/graphics/screenPasses.ts`, 엔진 ([content/meadow.md](../content/meadow.md)) |
 | 메인 페이지 | `ssao`, `depthOfField`, `lightShafts`, `titleCard`, `lensDistortion`, `wetLens`, `retro`, `filmLook` | `ssao`, `lightShafts`, `titleCard`, `retro`, `filmLook` (`?retro=off`면 뒤 둘을, `?post=off`면 `titleCard` 말고 모두 뺀다) | `content/home/handheld/graphics/gpu/homePost.ts`, 엔진 ([content/home.md](../content/home.md)) |
-| 홀로그램 들판 | `lensFlare`, `bloom`, `lensDistortion`, `filmLook` | `lensFlare`, `bloom` | `content/spheres/holo/index.ts`, 엔진 ([content/spheres.md](../content/spheres.md)) |
+| 홀로그래피 천 | `bloom`, `lensFlare`, `lensDistortion`, `filmLook` | `lensFlare`, `bloom` | `content/holo/index.ts`, 엔진 ([content/holo.md](../content/holo.md)) |
 | 작은 행성 | `depthOfField`, `watercolor`, `filmLook` | `depthOfField`, `watercolor` (`?post=off`면 모두 뺀다) | `content/planet/index.ts`, 엔진 ([content/planet.md](../content/planet.md)) |
 | Sponza | `bloom`, `hdrCamera`, `lensDistortion`, `filmLook` | `bloom`, `hdrCamera` (`?post=off`면 모두 뺀다) | `content/sponza/index.ts`, 엔진 ([content/sponza.md](../content/sponza.md)) |
 

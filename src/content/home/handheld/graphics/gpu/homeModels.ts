@@ -3,6 +3,8 @@ import { buildGltfScene, decodeImage, gltfTextures, parseGlb, readMaterials, typ
 import { createHandheldScene, type HandheldScene } from '../../../../../lib/handheld/model';
 import { Material, type Mesh, Node } from '../../../../../lib/scene';
 import type { ImageTexture } from '../../../../../lib/texture';
+import { BED, bedItemsNode, beddingMaterials } from '../../look/bed';
+import { BEDDING_MODEL, heightField } from '../../look/beddingModel';
 import { GARMENT_MODEL, CHAIR, garmentFinishes } from '../../look/chair';
 import { canvasImage } from '../../look/canvasImage';
 import { EARPHONES, EARPHONES_MODEL, earphonesSpec } from '../../look/earphones';
@@ -127,4 +129,32 @@ export function loadGarment(pvc: Material): Promise<Node> {
     root.name = 'chairCardigan';
     return root;
   });
+}
+
+/**
+ * 침대 위 이불·체크 담요·베개 (`look/beddingModel.ts`, 2026-12-23 사용자 요청: 블렌더 물리 시뮬레이션): 천 시뮬레이션으로 굳힌 모양을 읽는다.
+ * 모델 원점·축이 침대 그룹과 같아 크기만 키워 붙인다. 가방·태블릿·게임기는 구운 천 윗면 높이를 재어 그 위에 눕힌다.
+ * 못 불러오면 매트리스만 보인다.
+ */
+export async function loadBedding(): Promise<Node> {
+  const materials = beddingMaterials();
+  const { root, meshes } = await loadModel(BEDDING_MODEL.asset, BEDDING_MODEL.scale, (name) => materials[name] ?? materials[BEDDING_MODEL.meshes.duvet]);
+  // 높이 지도: 이불 겉·안감·담요 삼각형을 침대 좌표(월드 단위)로 옮겨 위에서 내려다본 가장 높은 면을 잰다. glTF의 (x, y, z)는 침대 좌표의 (x, z, -y)다
+  const cloth = new Set<string>([BEDDING_MODEL.meshes.duvet, BEDDING_MODEL.meshes.lining, BEDDING_MODEL.meshes.plaid]);
+  const parts = meshes
+    .filter((mesh) => cloth.has(mesh.parent?.name ?? ''))
+    .map((mesh) => {
+      const p = mesh.geometry.attribute('position');
+      const positions = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) {
+        positions[i * 3] = p.get(i, 0) * BEDDING_MODEL.scale;
+        positions[i * 3 + 1] = -p.get(i, 2) * BEDDING_MODEL.scale;
+        positions[i * 3 + 2] = p.get(i, 1) * BEDDING_MODEL.scale;
+      }
+      return { positions, index: mesh.geometry.index };
+    });
+  const surface = heightField(parts, { x: [-BED.width / 2, BED.width / 2], y: [-BED.length / 2, BED.length / 2] }, 0.05, BED.mattress[1]);
+  const bedding = new Node('bedding');
+  bedding.add(root, bedItemsNode(surface));
+  return bedding;
 }

@@ -4,8 +4,9 @@ import { loadDawn } from './headless';
 import type { FrameView } from '../../src/runtime/frame';
 import { materialsView } from '../../src/content/materials';
 import { spheresEnvironment } from '../../src/content/spheres';
-import { holoEnvironment } from '../../src/content/spheres/holo';
-import { TUNED as HOLO } from '../../src/content/spheres/holo/tuning';
+import { holoCamera, holoEnvironment } from '../../src/content/holo';
+import { CrumpleCloth } from '../../src/content/holo/objects/cloth';
+import { Hand } from '../../src/content/holo/objects/hand';
 import { fieldSpec, splitField } from '../../src/content/spheres/field';
 import { buildSphereField } from '../../src/content/spheres/objects/sphereField';
 import { TUNED as SPHERES } from '../../src/content/spheres/tuning';
@@ -349,22 +350,24 @@ function fakeCanvas(): HTMLCanvasElement {
 const dawn = await loadDawn();
 
 /**
- * 홀로그램 들판 (holo): 구체 들판 배치에 무지개빛 호일 갈래. 시작 자리(시각 0)와 가까이 들어간 두 자리(물결이 흐른 시각).
- * 단계 8b2에서 gpu 길로 옮기며 three 길과 견줬다 (평균 0.04~0.18/255, 8 넘는 픽셀 0.33% 아래).
+ * 홀로그래피 천 (holo): 바닥 천을 가운데에서 1.5초 구긴 뒤 1초 쉰 모양 (같은 난수라 늘 같은 모양), 장면 시각 2초.
+ * 2026-12-22 구체 들판 안의 홀로그램 들판을 떼어 내 천 씬으로 바꿨다. 옛 시험 `holo`·`holo-close`·`holo-near`는 지웠다.
  */
-for (const [name, z, time] of [['holo', SPHERES.field.halfSize + 40, 0], ['holo-close', SPHERES_CLOSE_Z, 3.5], ['holo-near', 60, 7]] as const) {
-  const view = (): FrameView => {
-    const e = HOLO.environment;
-    return { camera: new FlyCamera([0, 0, z]).view(0, e.fovDegrees, e.far), environment: holoEnvironment() };
-  };
+{
+  let seed = 7;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const cloth = new CrumpleCloth();
+  const hand = new Hand();
+  for (let s = 0; s < 180; s++) hand.step(cloth, 1 / 120, { mode: 'crumple', x: -0.1 + s * 0.001, z: 0 }, random);
+  for (let s = 0; s < 120; s++) hand.step(cloth, 1 / 120, null, random);
+  const view = (): FrameView => ({ camera: holoCamera(2), environment: holoEnvironment() });
   CASES.push({
-    name,
+    name: 'holo',
     view,
     async gpu(render) {
-      const { SpheresGpuScene } = await import('../../src/content/spheres/graphics/gpu/spheresGpuScene');
-      const { HOLO_TYPES, applyHoloLook } = await import('../../src/content/spheres/holo/graphics/gpu/holoTypes');
-      const scene = new SpheresGpuScene(render, fakeCanvas(), spheresField(), { ...HOLO_TYPES, apply: applyHoloLook });
-      return { sync: () => scene.sync(view().camera, time) };
+      const { HoloGpuScene } = await import('../../src/content/holo/graphics/gpu/holoGpuScene');
+      const scene = new HoloGpuScene(render, cloth);
+      return { sync: () => scene.sync(2) };
     },
   });
 }

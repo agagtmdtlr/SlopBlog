@@ -36,7 +36,7 @@ import { homeUnlitMaterial } from '../../look/homeUnlit';
 import { windowHandleGeometry } from '../../look/window';
 import type { ImageTexture } from '../../../../../lib/texture';
 import type { CurtainShadow } from '../../look/windowMask';
-import { blankLcd, homeHandheld, loadEarphones, loadGarment, loadMonitor } from './homeModels';
+import { blankLcd, homeHandheld, loadBedding, loadEarphones, loadGarment, loadMonitor } from './homeModels';
 import { WindowMaskFeature } from './windowMaskFeature';
 import { TitleMaskFeature } from './titleMaskFeature';
 import { HomeCamera, followPointer } from './homeCamera';
@@ -181,6 +181,7 @@ export class HomeGpuScene {
           }),
         );
       if (instance.kind === 'earphones') attach(instance.node, loadEarphones);
+      if (instance.kind === 'bed') attach(instance.node, loadBedding);
       if (instance.kind === 'chair' && instance.chair) {
         const chair = instance.chair;
         attach(chair.swivel, () => loadGarment(chair.pvc));

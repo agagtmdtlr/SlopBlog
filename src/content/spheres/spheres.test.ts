@@ -271,11 +271,10 @@ describe('디버그 패널 글', () => {
 });
 
 describe('재질', () => {
-  it('음영 갈래(구체 들판·홀로그램)마다 구·도형 재질 타입이 있고, 갈래가 fieldShade를 정의한다', async () => {
+  it('음영 갈래마다 구·도형 재질 타입이 있고, 갈래가 fieldShade를 정의한다', async () => {
     const { FIELD_TYPES } = await import('./graphics/gpu/fieldTypes');
-    const { HOLO_TYPES } = await import('./holo/graphics/gpu/holoTypes');
-    const types = [...FIELD_TYPES, HOLO_TYPES.sphere, HOLO_TYPES.shape];
-    expect(types.map((t) => t.name)).toEqual(['spheres.sphere', 'spheres.shape', 'holo.sphere', 'holo.shape']);
+    const types = [...FIELD_TYPES];
+    expect(types.map((t) => t.name)).toEqual(['spheres.sphere', 'spheres.shape']);
     for (const type of types) {
       const names = type.params.map((p) => p.name);
       expect(new Set(names).size).toBe(names.length);

@@ -54,6 +54,13 @@ export const BUILDERS = {
     ext: 'glb',
     command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python-exit-code', '1', '--python', 'tools/blender/chairCardigan.py', '--', '--out', out]],
   },
+  // 메인 페이지 침대 위 이불·담요·베개: 천 시뮬레이션으로 떨어뜨린 모양을 굽는다 (docs/content/home/bed.md "이불과 베개")
+  'handheld/bed-bedding': {
+    inputs: ['tools/blender/bedBedding.py'],
+    sources: [],
+    ext: 'glb',
+    command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python-exit-code', '1', '--python', 'tools/blender/bedBedding.py', '--', '--out', out]],
+  },
   // 메인 페이지 커튼의 70년대 레트로 날염 무늬 (docs/content/home/curtain.md)
   'handheld/curtain-print': {
     inputs: ['tools/textures/curtainPrint.py'],

@@ -6,7 +6,7 @@ import { WAKE_SEGMENTS, WAKE_STRIDE } from '../../objects/wake';
 /**
  * 구체 들판의 재질 타입 (docs/content/spheres.md "그리기 길"):
  * 임포스터 구 `spheres.sphere`와 인스턴싱 도형 `spheres.shape`, 둘이 같이 쓰는 개체별 재질(음영 갈래 `fieldShade`)과 거리 안개 마감.
- * 빛·하늘·땅·안개·배경은 프레임 uniform에서, 툰 값·무늬 크기·도는 시각은 재질 값에서 읽는다. 홀로그램 들판은 갈래만 바꿔 같은 타입 틀을 쓴다.
+ * 빛·하늘·땅·안개·배경은 프레임 uniform에서, 툰 값·무늬 크기·도는 시각은 재질 값에서 읽는다. 다른 음영 갈래를 끼우면 같은 타입 틀을 쓸 수 있다.
  *
  * 인스턴스 속성 (`InstanceSet`): 구는 `instanceData`(가운데 xyz, 반지름)·`instanceTag`(묶은 sRGB 색, 재질 번호),
  * 도형은 `instanceData`(자리 xyz, 크기)·`instanceData1`(처음 자세 쿼터니언)·`instanceTag`(묶은 sRGB 색, 재질 번호 × 256 + 도는 빠르기 바이트).
@@ -118,7 +118,7 @@ const FIELD_PARAMS: readonly UniformField[] = [
 
 /**
  * 구·도형 층의 음영 갈래 (WGSL): `fieldShade(id, clusterSrgb, n, v, worldPos, localPos, localNormal) -> vec3f`(선형 색)를 정의하는 코드와
- * 그 코드가 읽는 재질 값. 구체 들판은 개체별 재질 표(`FIELD_LOOK_SHADER`), 홀로그램 들판은 무지개빛 호일(`holo/graphics/gpu/holoTypes.ts`)이다.
+ * 그 코드가 읽는 재질 값. 구체 들판은 개체별 재질 표(`FIELD_LOOK_SHADER`)다 (옛 홀로그램 들판의 무지개빛 호일 갈래는 2026-12-22 천 씬 `content/holo`로 떼어 냈다).
  */
 export interface FieldShaderLook {
   /** 재질 타입 이름 앞자리 (`<prefix>.sphere`, `<prefix>.shape`) */
