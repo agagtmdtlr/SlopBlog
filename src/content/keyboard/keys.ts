@@ -1,94 +1,146 @@
 import type { Vec3 } from '../../lib/math/math';
 
 /**
- * 건반 배치와 음 (docs/content/keyboard.md). 흰 건반 폭이 길이 1이다. GPU·DOM·오디오에 의존하지 않는다.
- * x는 왼쪽(낮은 음)에서 오른쪽, y는 위, z는 앞(연주자 쪽)이다.
- * 건반은 계단처럼 쌓인다 (2026-12-23 사용자 요청): 흰 건반은 바닥(`FLOOR_Y`)에서 솟은 기둥이고, 오른쪽(높은 음)으로 한 칸마다 `STEP`씩 높아진다.
- * 맨 왼쪽 흰 건반 윗면이 y = 0이다. 검은 건반은 양옆 흰 건반 사이에 걸쳐, 높은 쪽 윗면보다 솟는다.
+ * 버섯 건반의 배치와 음 (docs/content/keyboard.md). GPU·DOM·오디오에 의존하지 않는다.
+ * x는 왼쪽(낮은 음)에서 오른쪽, y는 위(땅이 y = 0), z는 앞(카메라 쪽)이다.
+ * 건반 하나하나가 숲속 땅에 선 버섯이다 (2026-12-23 사용자 요청 "건반이 아니라 초원이고 각 건반의 요소를 버섯으로").
+ * 버섯은 10개다 (같은 날 "버섯은 10개정도로 줄여주고 한화면에 다 담기게"). 음은 도·레·미·솔·라 두 옥타브(오음 음계)라
+ * 아무렇게나 눌러도 어울린다.
+ * 숲속처럼 불규칙하지만 건반처럼 느껴지게 놓는다 (같은 날 "숲속에 불규칙하지만 건반처럼 느껴지는 배치"):
+ * 왼쪽에서 오른쪽 차례는 지키고, 앞뒤로 굽이치며, 버섯마다 자리·키·갓 크기·기울기가 조금씩 다르다.
+ * 흩뜨림은 건반 번호로 정해진 값이라 열 때마다 같다.
  */
 
-/** 가장 낮은 건반 (MIDI 60 = 가운데 도 C4) */
-export const LOWEST_NOTE = 60;
-/** 두 옥타브와 위 도까지: C4~C6 */
-export const KEY_COUNT = 25;
+/** 음: 도·레·미·솔·라 두 옥타브 (MIDI, C4 = 60) */
+export const NOTES: readonly number[] = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81];
+export const KEY_COUNT = NOTES.length;
+/** 가장 낮은 음 */
+export const LOWEST_NOTE = NOTES[0];
 
-export const WHITE = { width: 0.94, length: 6 } as const;
-export const BLACK = { width: 0.56, length: 3.9, raise: 0.4 } as const;
-/** 계단 한 칸의 높이 (흰 건반 하나마다) */
-export const STEP = 0.32;
-/** 건반 기둥의 바닥 높이 */
-export const FLOOR_Y = -0.9;
-/** 흰 건반에서 공이 맞는 곳 (검은 건반이 덮지 않는 앞쪽) */
-const WHITE_HIT_Z = 1.6;
-/** 건반 뒤끝 (눌릴 때 이 선을 축으로 기운다) */
-export const KEY_BACK_Z = -WHITE.length / 2;
-
-/** 옥타브 안 반음 자리 → 검은 건반이면 흰 건반 사이 경계에서 벗어난 양 (실제 건반처럼 조금씩 어긋난다), 흰 건반이면 `null` */
-const BLACK_OFFSET: readonly (number | null)[] = [null, -0.1, null, 0.1, null, null, -0.12, null, 0, null, 0.12, null];
+/** 버섯 사이 가로 간격 */
+export const SPACING = 1.12;
+/** 버섯 모양 (가운데 값): 갓 반지름·갓 높이(반지름에 대한 비)·대 반지름 */
+export const MUSHROOM = { capRadius: 0.45, capRatio: 0.72, stemRadius: 0.19 } as const;
+/** 버섯마다 흩뜨리는 폭 */
+const JITTER = { x: 0.05, z: 0.25, stem: 0.22, cap: 0.05 } as const;
+/** 가장 낮은 버섯의 대 높이 (가운데 값) */
+export const BASE_STEM = 0.6;
+/** 버섯 하나마다 커지는 대 높이 (아주 조금) */
+export const STEP = 0.04;
+/** 앞뒤로 굽이치는 폭과 촘촘함 */
+const WAVE = { depth: 0.75, frequency: 1.3 } as const;
+/** 대가 기우는 가장 큰 각 (라디안) */
+const MAX_LEAN = 0.08;
 
 export interface KeyInfo {
   readonly index: number;
   readonly note: number;
-  readonly black: boolean;
-  /** 건반 상자의 가운데 (눌리지 않은 때) */
+  /** 버섯을 감싸는 상자의 가운데 (건반 고르기) */
   readonly center: Vec3;
   /** 상자 크기 (x 폭, y 높이, z 길이) */
   readonly size: Vec3;
-  /** 공이 와서 맞는 윗면의 자리 */
+  /** 공이 와서 맞는 갓 꼭대기 */
   readonly hit: Vec3;
+  /** 버섯 밑동 (땅 위) */
+  readonly foot: Vec3;
+  /** 대가 기운 각 (x 축으로 앞뒤, z 축으로 옆, 라디안) */
+  readonly lean: readonly [number, number];
+  readonly stemHeight: number;
+  readonly stemRadius: number;
+  readonly capRadius: number;
+  readonly capHeight: number;
 }
 
 /** 음 번호 → 진동수 (A4 = 440Hz, 평균율) */
 export const noteFrequency = (note: number): number => 440 * 2 ** ((note - 69) / 12);
 
-export const isBlack = (note: number): boolean => BLACK_OFFSET[((note % 12) + 12) % 12] !== null;
-
-/** 건반 전체 (낮은 음부터) */
-export function keyLayout(lowest = LOWEST_NOTE, count = KEY_COUNT): KeyInfo[] {
-  const whites = Array.from({ length: count }, (_, i) => lowest + i).filter((n) => !isBlack(n)).length;
-  const left = -(whites - 1) / 2;
-  const keys: KeyInfo[] = [];
-  let white = 0;
-  for (let i = 0; i < count; i++) {
-    const note = lowest + i;
-    const offset = BLACK_OFFSET[note % 12];
-    if (offset === null) {
-      const top = white * STEP;
-      const x = left + white;
-      keys.push({
-        index: i, note, black: false,
-        center: [x, (top + FLOOR_Y) / 2, 0], size: [WHITE.width, top - FLOOR_Y, WHITE.length], hit: [x, top, WHITE_HIT_Z],
-      });
-      white++;
-    } else {
-      // 바로 앞 흰 건반과 다음 흰 건반의 경계 (white - 0.5). 낮은 쪽 윗면 조금 아래에서 높은 쪽 윗면 위로 솟는다
-      const x = left + white - 0.5 + offset;
-      const top = white * STEP + BLACK.raise;
-      const bottom = (white - 1) * STEP - 0.05;
-      const z = KEY_BACK_Z + BLACK.length / 2;
-      keys.push({
-        index: i, note, black: true,
-        center: [x, (top + bottom) / 2, z], size: [BLACK.width, top - bottom, BLACK.length], hit: [x, top, z],
-      });
-    }
-  }
-  return keys;
+/** 건반 번호와 쓰임마다 정해진 0~1 값 (흩뜨림이 열 때마다 같다) */
+function noise(index: number, salt: number): number {
+  const v = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
+  return v - Math.floor(v);
 }
 
-/** 건반 줄의 폭 (흰 건반 수) */
-export const keyboardWidth = (keys: readonly KeyInfo[]): number => keys.filter((k) => !k.black).length;
+const spread = (index: number, salt: number, width: number) => (noise(index, salt) - 0.5) * 2 * width;
 
 /**
- * 컴퓨터 키 → 건반 번호. 아래 줄(Z~M, 검은 건반 S·D·G·H·J)이 낮은 옥타브, 위 줄(Q~I, 숫자 2·3·5·6·7)이 높은 옥타브다.
+ * 버섯을 놓는 꼴. 가로 화면은 한 줄(`row`), 세로 화면은 화면을 크게 채우는 여러 줄(`field`, 2026-12-23 사용자 요청
+ * "세로모드로 … 큼지막하게 화면을 채고 있으면 좋아")이다.
+ */
+export type Arrangement = 'row' | 'field';
+export const arrangementFor = (aspect: number): Arrangement => (aspect < 1 ? 'field' : 'row');
+
+/**
+ * 세로 화면의 여러 줄: 뒤(화면 위)에서 앞으로 다섯 줄, 줄마다 둘. 줄마다 좌우로 번갈아 비켜(`stagger`) 지그재그로 내려온다.
+ * 세로로 긴 화면을 채우려고 줄 사이(`rowGap`)를 넓게 두고, 버섯이 한 줄일 때보다 크다.
+ */
+const FIELD = {
+  perRow: 2,
+  rowGap: 2.6,
+  spacing: 1.9,
+  stagger: 0.35,
+  capRadius: 0.7,
+  stemRadius: 0.27,
+  baseStem: 0.65,
+  jitter: { x: 0.12, z: 0.2, stem: 0.2, cap: 0.06 },
+} as const;
+
+/** 한 버섯의 꼴: 밑동 자리·대 높이·갓 반지름·대 반지름에서 기울기와 고르기 상자를 셈한다 */
+function mushroom(index: number, note: number, x: number, z: number, stemHeight: number, r: number, stemRadius: number): KeyInfo {
+  const capHeight = r * MUSHROOM.capRatio;
+  const lean: [number, number] = [spread(index, 6, MAX_LEAN), spread(index, 7, MAX_LEAN)];
+  // 기운 대의 꼭대기 (작은 각이라 대 높이에 사인을 곱한 만큼 옆으로 간다)
+  const tipX = x - Math.sin(lean[1]) * stemHeight;
+  const tipZ = z + Math.sin(lean[0]) * stemHeight;
+  const top = stemHeight * Math.cos(lean[0]) * Math.cos(lean[1]) + capHeight;
+  return {
+    index, note,
+    center: [(x + tipX) / 2, top / 2, (z + tipZ) / 2], size: [r * 2 + Math.abs(tipX - x), top, r * 2 + Math.abs(tipZ - z)],
+    hit: [tipX, top, tipZ], foot: [x, 0, z], lean,
+    stemHeight, stemRadius, capRadius: r, capHeight,
+  };
+}
+
+/**
+ * 버섯 전체 (낮은 음부터). 한 줄이면 왼쪽에서 오른쪽, 여러 줄이면 뒤 왼쪽에서 읽는 차례(줄마다 왼쪽에서 오른쪽, 줄은 뒤에서 앞)로 음이 높아진다.
+ * 여러 줄은 줄마다 둘씩 지그재그로 놓는다.
+ */
+export function keyLayout(arrangement: Arrangement = 'row', notes: readonly number[] = NOTES): KeyInfo[] {
+  if (arrangement === 'field') {
+    const f = FIELD;
+    const rows = Math.ceil(notes.length / f.perRow);
+    return notes.map((note, i) => {
+      const row = Math.floor(i / f.perRow);
+      const column = i % f.perRow;
+      const x = (column - (f.perRow - 1) / 2) * f.spacing + (row % 2 ? -f.stagger : f.stagger) + spread(i, 2, f.jitter.x);
+      const z = (row - (rows - 1) / 2) * f.rowGap + spread(i, 3, f.jitter.z);
+      const stemHeight = Math.max(0.35, f.baseStem + i * STEP + spread(i, 1, f.jitter.stem));
+      return mushroom(i, note, x, z, stemHeight, f.capRadius + spread(i, 5, f.jitter.cap), f.stemRadius);
+    });
+  }
+  const left = -((notes.length - 1) * SPACING) / 2;
+  return notes.map((note, i) => {
+    const x = left + i * SPACING + spread(i, 2, JITTER.x);
+    const z = Math.sin(i * WAVE.frequency) * WAVE.depth * 0.5 + spread(i, 3, JITTER.z);
+    const stemHeight = Math.max(0.3, BASE_STEM + i * STEP + spread(i, 1, JITTER.stem));
+    return mushroom(i, note, x, z, stemHeight, MUSHROOM.capRadius + spread(i, 5, JITTER.cap), MUSHROOM.stemRadius);
+  });
+}
+
+/** 버섯들이 차지하는 가로 폭 (갓 끝까지) */
+export const keyboardWidth = (keys: readonly KeyInfo[]): number =>
+  Math.max(...keys.map((k) => k.hit[0] + k.capRadius)) - Math.min(...keys.map((k) => k.hit[0] - k.capRadius));
+
+/**
+ * 컴퓨터 키 → 버섯 번호 (낮은 음부터). 가운데 줄 A S D F G H J K L ;, 숫자 1~0도 같은 차례다.
  * 키 코드(`KeyboardEvent.code`)라 자판 배열(한글·영문)과 상관없이 같은 자리다.
  */
 export const KEY_CODES: Readonly<Record<string, number>> = {
-  KeyZ: 0, KeyS: 1, KeyX: 2, KeyD: 3, KeyC: 4, KeyV: 5, KeyG: 6, KeyB: 7, KeyH: 8, KeyN: 9, KeyJ: 10, KeyM: 11, Comma: 12,
-  KeyQ: 12, Digit2: 13, KeyW: 14, Digit3: 15, KeyE: 16, KeyR: 17, Digit5: 18, KeyT: 19, Digit6: 20, KeyY: 21, Digit7: 22, KeyU: 23, KeyI: 24,
+  KeyA: 0, KeyS: 1, KeyD: 2, KeyF: 3, KeyG: 4, KeyH: 5, KeyJ: 6, KeyK: 7, KeyL: 8, Semicolon: 9,
+  Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5, Digit7: 6, Digit8: 7, Digit9: 8, Digit0: 9,
 };
 
 /**
- * 시선(`origin`에서 `dir` 쪽)이 처음 닿는 건반. 눌리지 않은 상자로 잰다. 검은 건반은 흰 건반보다 솟아 있어 위에서 보면 먼저 닿는다.
+ * 시선(`origin`에서 `dir` 쪽)이 처음 닿는 버섯. 눌리지 않은 버섯 상자로 잰다.
  * 없으면 `null`.
  */
 export function keyAtRay(keys: readonly KeyInfo[], origin: Vec3, dir: Vec3): number | null {
