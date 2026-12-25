@@ -8,6 +8,7 @@ import { homeUnlitMaterial } from './homeUnlit';
 import { ROOM, WINDOW } from './room';
 import { SceneParts, drawPaneling, drawSpeckle, finishMaterial, textureOf } from './studentDesk';
 import { cornerLightNodes } from './wallGlow';
+import { muralMesh } from './wallMural';
 import { windowNodes, type WindowNodes } from './window';
 
 /**
@@ -91,6 +92,9 @@ export function roomNodes(): RoomNodes {
 
   // 뒤 벽 위 모서리의 간접 조명 띠 (`wallGlow.ts`)
   room.group.add(cornerLightNodes());
+
+  // 벽 아래쪽을 두르는 파노라마 벽화 (`wallMural.ts`)
+  room.group.add(muralMesh());
 
   // 창밖 노을 하늘 (빛을 받지 않는 그림 판). 지붕은 3D 집이 그 앞에 서므로 그림 지붕 실루엣은 뺀다
   const { sky } = DESK_ROOM;
