@@ -33,7 +33,7 @@ import { phoneNodes } from './phone';
 import { plantNode } from './plant';
 import { posterNode } from './poster';
 import { posterWallNode, posterWallSpace } from './posterWall';
-import { magazinePileNode, tvCrateNode, wallLampNode, wallShelfNode } from './mediaProps';
+import { magazinePileNode, tvCrateParts, wallLampNode, wallShelfNode } from './mediaProps';
 import { powerStripNode } from './powerStrip';
 import { radioNodes } from './radio';
 import { robotNodes, type RobotNodes } from './robot';
@@ -179,8 +179,10 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
       return of(wallShelfNode());
     case 'bedShelf':
       return of(bedShelfNode());
-    case 'tvCrate':
-      return of(tvCrateNode());
+    case 'tvCrate': {
+      const made = tvCrateParts();
+      return of(made.group, { pickables: made.pickables });
+    }
     case 'magazinePile':
       return of(magazinePileNode());
     case 'wallLamp':

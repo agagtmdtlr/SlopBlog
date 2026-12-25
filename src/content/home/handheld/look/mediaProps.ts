@@ -3,6 +3,8 @@ import { createRandom } from '../../../../lib/math/random';
 import { Mesh, Node, type Material } from '../../../../lib/scene';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { newCanvas } from '../../canvasArt';
+import { canvasImage } from './canvasImage';
+import { homeUnlitMaterial } from './homeUnlit';
 import { DESK, SceneParts, finishMaterial, textureOf } from './studentDesk';
 import { shelfLightNode } from './wallGlow';
 
@@ -200,8 +202,49 @@ export function wallShelfNode(): Node {
 
 // ---- 상자 위 TV ----
 
+/** TV 화면에 송출하는 깃허브 저장소 (2026-12-26 사용자 요청: TV에 깃허브 로고, 누르면 저장소로) */
+export const TV_REPO_URL = 'https://github.com/agagtmdtlr/SlopBlog';
+
+/** 깃허브 마크 (Octicons `mark-github`, 16 × 16 좌표) */
+const GITHUB_MARK =
+  'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z';
+
+/** TV 화면 그림: 어두운 푸른 바탕에 번지는 흰 깃허브 마크와 옛 TV 주사선 */
+export function drawTvScreen(): HTMLCanvasElement {
+  const w = 256;
+  const h = 204;
+  const canvas = newCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  const bg = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.62);
+  bg.addColorStop(0, '#26303c');
+  bg.addColorStop(1, '#0b0f15');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+  if (typeof Path2D !== 'undefined') {
+    const size = 112;
+    ctx.save();
+    ctx.translate((w - size) / 2, (h - size) / 2);
+    ctx.scale(size / 16, size / 16);
+    const mark = new Path2D(GITHUB_MARK);
+    ctx.shadowColor = 'rgba(190, 220, 255, 0.8)';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#f3f6fa';
+    ctx.fill(mark);
+    ctx.restore();
+  }
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+  for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 2);
+  return canvas;
+}
+
 /** 뒤집어 놓은 우유 상자와 그 위 브라운관 TV (원점은 상자 바닥 가운데, TV 앞면이 −y) */
 export function tvCrateNode(): Node {
+  return tvCrateParts().group;
+}
+
+/** 위 노드와 누를 수 있는 TV 메시들 (화면·앞 틀·몸통). 화면은 깃허브 로고를 송출하고, 누르면 저장소로 간다 */
+export function tvCrateParts(): { readonly group: Node; readonly pickables: readonly Mesh[] } {
   const { size: S, height: H, color } = MEDIA.crate;
   const plastic = finishMaterial({ color, roughness: 0.55, surface: SURFACE_KINDS.plastic, ...lit });
   const tvBody = finishMaterial({ color: MEDIA.tv.color, roughness: 0.42, surface: SURFACE_KINDS.glossyPlastic, ...lit });
@@ -231,9 +274,16 @@ export function tvCrateNode(): Node {
   const { width: W, height: TH, depth: TD } = MEDIA.tv;
   const z0 = H;
   const front = -TD / 2;
-  parts.box([-W / 2, W / 2], [front, front + 1.1], [z0, z0 + TH], tvBody, 0.22);
-  parts.box([-W / 2 + 0.45, W / 2 - 0.45], [front + 1.0, TD / 2], [z0 + 0.35, z0 + TH - 0.3], tvBody, 0.4);
+  const tvFront = parts.box([-W / 2, W / 2], [front, front + 1.1], [z0, z0 + TH], tvBody, 0.22);
+  const tvRear = parts.box([-W / 2 + 0.45, W / 2 - 0.45], [front + 1.0, TD / 2], [z0 + 0.35, z0 + TH - 0.3], tvBody, 0.4);
   parts.box([-W / 2 + 0.35, W / 2 - 0.35], [front - 0.02, front + 0.08], [z0 + 0.75, z0 + TH - 0.3], glass, 0.25);
+  // 화면 그림: 유리 앞에 살짝 내민 얇은 판 (−y 면에 그림 전체)
+  const screen = new Mesh(
+    boxGeometry({ width: W - 0.7, height: 0.02, depth: TH - 1.05 }),
+    homeUnlitMaterial({ color: [1, 0.93, 0.86], toneMapped: false, map: canvasImage(drawTvScreen(), { anisotropy: 8 }), label: 'tv screen' }),
+  );
+  screen.setPosition(0, front - 0.02, z0 + 0.75 + (TH - 1.05) / 2);
+  parts.group.add(screen);
   parts.box([-W / 2 + 0.4, W / 2 - 0.4], [front - 0.03, front + 0.05], [z0 + 0.2, z0 + 0.6], tvBody, 0.05);
   for (let i = 0; i < 6; i++) parts.box([-W / 2 + 0.6 + i * 0.5, -W / 2 + 0.9 + i * 0.5], [front + 1.4, TD / 2 - 0.4], [z0 + TH - 0.32, z0 + TH - 0.27], glass);
   for (const bx of [W / 2 - 0.9, W / 2 - 0.65]) {
@@ -249,7 +299,7 @@ export function tvCrateNode(): Node {
   tapeMesh.castShadow = true;
   parts.group.add(tapeMesh);
   parts.group.name = 'tvCrate';
-  return parts.group;
+  return { group: parts.group, pickables: [screen, tvFront, tvRear] };
 }
 
 // ---- 잡지 더미 ----
