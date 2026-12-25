@@ -52,7 +52,8 @@
 | 바닥 선풍기 | `fan.ts` | [fan.md](fan.md). 책상 밑 바닥, 누르면 켜고 끈다 |
 | 액자 포스터 세 장 | `poster.ts`, `frames.ts` | [posters.md](posters.md) "액자 포스터". 뒤 벽(놓이는 곳 `wall`) |
 | 타공판, 작은 액자, 벽시계, 늘어지는 화분 | `pegboard.ts`, `frames.ts`, `wallClock.ts`, `hangingPlant.ts` | [backWall.md](backWall.md). 모니터 뒤 벽(놓이는 곳 `wall`) |
-| 세계 지도 포스터 | `worldMapPoster.ts`, `worldMap.ts`, `worldMapDecor.ts` | [posters.md](posters.md). 창문 아래 벽(놓이는 곳 `windowWall`) |
+| 창문 아래 벽의 액자·포스터·레코드·선반 둘·헤드폰·꼬마전구 | `windowWall.ts`, `windowWallArt.ts`, `windowWallShade.ts`, `stringLights.ts` | [windowWall.md](windowWall.md). 놓이는 곳 `windowWall` |
+| 세계 지도 포스터 (지금은 놓지 않음) | `worldMapPoster.ts`, `worldMap.ts` | [posters.md](posters.md) |
 | 벽걸이 에어컨 | `aircon.ts` | [posters.md](posters.md). 모니터 뒤 벽 위(놓이는 곳 `wall`) |
 
 외부 사진·그림·모델은 모두 `credits.ts`의 `CREDITS`에 권리 표시가 있다.
