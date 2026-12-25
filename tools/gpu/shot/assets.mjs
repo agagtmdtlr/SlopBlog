@@ -24,9 +24,17 @@ export function assetLoader({ home = assetHome(), manifest = readManifest(), bra
   const local = new Set();
   /** 저장소에 닿지 못한 까닭. 한 번 막히면 더 부르지 않는다 (클라우드의 네트워크 설정) */
   let blocked = null;
+  /** 첫 받기. 닿는지 알 때까지 나머지는 기다린다 */
+  let first = null;
 
   async function download(entry) {
+    if (!first) return (first = receive(entry));
+    await first.catch(() => {});
     if (blocked) throw new Error(blocked);
+    return receive(entry);
+  }
+
+  async function receive(entry) {
     let response;
     try {
       response = await fetchImpl(manifest.baseUrl + entry.file);

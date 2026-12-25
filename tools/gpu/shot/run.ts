@@ -3,6 +3,7 @@
  * 브라우저 자리는 `dom.ts`(문서·2D 캔버스)와 `webgpu.ts`(Dawn)가, 시각은 `clock.ts`가 맡는다. `../shot.mjs`가 Vite로 이 파일을 불러 부른다.
  */
 import type * as Skia from '@napi-rs/canvas';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { loadDawn, readTexture } from '../headless';
 import { VirtualClock, seededRandom } from './clock';
 import { Page } from './dom';
@@ -51,12 +52,12 @@ export interface ShotResult {
   readonly problems: readonly string[];
 }
 
-/** 불러오는 동안 한 프레임에 미는 시각(ms), 불러오기가 끝날 때까지 시계를 세워 두는 때(ms) */
-const STEP_MS = 1000 / 30;
+/** 한 프레임에 미는 시각(ms, 실행 틀의 한 프레임 상한보다 짧다), 불러오기가 끝날 때까지 시계를 세워 두는 때(ms) */
+const STEP_MS = 1000 / 15;
 const HOLD_MS = 3000;
 /** 불러오는 동안은 작게 그려 시간을 아끼고, 끝의 몇 프레임만 제 크기로 그린다 */
 const DRAFT_WIDTH = 96;
-const FULL_FRAMES = 4;
+const FULL_FRAMES = 3;
 /** 이만큼(실제 ms) 지나도 준비가 안 되면 그만둔다 */
 const GIVE_UP_MS = 240_000;
 
@@ -100,6 +101,8 @@ export async function shoot(skia: typeof Skia, options: ShotOptions): Promise<Sh
     },
   });
   page.install();
+  // 기록장(`lib/save`)이 쓸 저장소. 메인 방에는 두지 않는다: 그림 캐시를 저장하느라 느려지기만 한다
+  if (options.content !== 'home') Object.assign(globalThis, { indexedDB: new IDBFactory(), IDBKeyRange });
 
   // index.html의 뼈대
   const add = (tag: string, id: string) => {
@@ -146,7 +149,7 @@ export async function shoot(skia: typeof Skia, options: ShotOptions): Promise<Sh
   const canvas = options.content === 'home' ? (page.createElement('canvas') as HTMLCanvasElement) : game;
   const app = await App.create(canvas, definition);
   if (!app) throw new Error(`실행 틀을 열지 못했습니다\n${[...problems].join('\n')}`);
-  const inside = app as unknown as { content: { render(alpha: number): FrameView }; session: { play(): boolean }; gpu: { renderContext: { render(view: FrameView): { pending: number; draws: number } } } };
+  const inside = app as unknown as { running: boolean; content: { render(alpha: number): FrameView }; session: { play(): boolean }; gpu: { renderContext: { render(view: FrameView): { pending: number; draws: number } } } };
 
   // 카메라 갈아 끼우기와 그리기 세기
   let camera: CameraView | null = null;
@@ -170,6 +173,7 @@ export async function shoot(skia: typeof Skia, options: ShotOptions): Promise<Sh
     clock.step(ms);
     frames++;
     await breathe();
+    if (!inside.running) throw new Error(`콘텐츠가 그리기를 멈췄습니다 (사이트라면 안내 화면이 뜹니다)\n${[...problems].join('\n')}`);
   };
   const idle = () => app.renderContext!.gpu.idle();
 

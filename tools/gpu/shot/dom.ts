@@ -1,5 +1,5 @@
 /**
- * 사진용 작은 브라우저 (docs/dev/shot.md "흉내 낸 것"): 사이트 코드가 Node에서 고치지 않은 채 돌 만큼의 DOM.
+ * 사진용 작은 브라우저 (docs/dev/shot.md "구조"): 사이트 코드가 Node에서 고치지 않은 채 돌 만큼의 DOM.
  * 화면에 보이는 것은 캔버스뿐이다. 2D 캔버스와 이미지는 진짜로 그리고(@napi-rs/canvas, 크롬과 같은 Skia), WebGPU 캔버스는 Dawn이 그린다.
  * 요소·스타일은 값만 담고 배치하지 않는다: HTML로 덮는 글자(시작 카드, 디버그 패널, 말풍선)는 사진에 나오지 않는다.
  */
@@ -156,14 +156,24 @@ class Core extends EventTarget {
     this.text = '';
     this.append(...nodes);
   }
+  before(...nodes: (NodeLike | string)[]): void {
+    this.beside(0, nodes);
+  }
+  after(...nodes: (NodeLike | string)[]): void {
+    this.beside(1, nodes);
+  }
   replaceWith(...nodes: (NodeLike | string)[]): void {
+    this.beside(0, nodes);
+    this.remove();
+  }
+  /** 내 자리(`offset` 0이면 앞, 1이면 뒤)에 형제를 끼운다 */
+  private beside(offset: number, nodes: (NodeLike | string)[]): void {
     const parent = this.parentNode && coreOf(this.parentNode);
     if (!parent) return;
-    const index = parent.childNodes.indexOf(this.self);
-    this.remove();
-    const after = parent.childNodes.splice(index);
+    for (const node of nodes) if (typeof node !== 'string' && node !== this.self) coreOf(node)?.remove();
+    const rest = parent.childNodes.splice(parent.childNodes.indexOf(this.self) + offset);
     parent.append(...nodes);
-    parent.childNodes.push(...after);
+    parent.childNodes.push(...rest);
   }
   contains(node: NodeLike | null): boolean {
     for (let at = node; at; at = coreOf(at)?.parentNode ?? null) if (at === this.self) return true;

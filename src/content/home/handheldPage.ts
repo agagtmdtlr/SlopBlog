@@ -631,8 +631,9 @@ export function showHandheld(root: HTMLElement, makeView: HandheldViewFactory): 
       // 점진 공개의 2단: 막이 걷히는 동안·걷힌 뒤 작은 소품을 하나씩 컴파일해 나타낸다 (docs/plans/progressiveLoad.md)
       void view.revealRest();
     })
-    .catch((error: unknown) => { console.warn(error);
+    .catch((error: unknown) => {
       if (disposed) return;
+      console.warn('3D 장면을 짓지 못해 액정 그림만 보입니다', error);
       lcd.className = 'handheld-flat';
       lcd.addEventListener('click', open);
       stage.append(lcd);

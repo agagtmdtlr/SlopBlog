@@ -1,5 +1,5 @@
 /**
- * 사진용 시계 (docs/dev/shot.md "시계"). 페이지가 보는 시각(`performance.now`, `Date`, `requestAnimationFrame`, 타이머)을 손으로 밀어,
+ * 사진용 시계 (docs/dev/shot.md "구조"). 페이지가 보는 시각(`performance.now`, `Date`, `requestAnimationFrame`, 타이머)을 손으로 밀어,
  * 소프트웨어 그리기가 몇 초 걸려도 페이지에는 고른 프레임이 흐르고 같은 명령이 같은 그림을 낸다.
  * Vite도 같은 프로세스에서 돌므로 전역 `setTimeout`은 그대로 두고, `window.` 쪽 타이머만 이 시계를 쓴다.
  */
