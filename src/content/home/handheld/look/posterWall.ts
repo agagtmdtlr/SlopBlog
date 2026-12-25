@@ -21,7 +21,7 @@ export const POSTER_WALL = {
   cell: [256, 341] as const,
   /** 포스터 크기 (가로 × 세로, 월드): 전단, A4, A3, A2, 레코드 판 사각, 가로 A3. 뒤 수는 고를 무게 */
   sizes: [
-    [1.7, 2.4, 3],
+    [1.7, 2.4, 0],
     [2.3, 3.3, 4],
     [3.3, 4.7, 4],
     [4.6, 6.4, 1.5],
@@ -29,9 +29,9 @@ export const POSTER_WALL = {
     [4.7, 3.3, 2],
   ] as const,
   /** 기본 무더기 칸 간격 (가로·세로, 월드). 포스터가 이보다 커서 겹친다 */
-  pitch: [3.0, 3.9] as const,
+  pitch: [4.4, 5.4] as const,
   /** 기울기 한계 (rad), 벽에서 띄운 거리와 장마다 더 띄우는 거리 (겹친 순서대로 앞에 온다) */
-  tilt: 0.09,
+  tilt: 0.04,
   gap: 0.012,
   layer: 0.0022,
   /** 들뜬 모서리 높이 한계 */
@@ -126,7 +126,8 @@ export function posterWallLayout(width: number, height: number, seed: number): P
     add(cx, cy, false);
   }
   // 위에 덧붙인 전단·작은 포스터
-  const extra = Math.round((width * height) / 22);
+  // 2026-12-25 사용자 요청(벽에 스티커가 너무 많다): 작은 전단을 덧붙이지 않는다
+  const extra = 0;
   for (let i = 0; i < extra; i++) add((rand() - 0.5) * width, (rand() - 0.5) * height, true);
   return out;
 }

@@ -14,7 +14,7 @@ type V = [number, number, number];
 describe('침대 쪽 벽 포스터 무더기 (look/posterWall.ts)', () => {
   const walls = DESK_LAYOUT.objects.filter((o) => o.kind === 'posterWall');
 
-  it('세 무더기(오른쪽 벽, 뒤 벽 선반 아래·위)를 합쳐 수십 장이고, 장마다 무더기 넓이 안에 있다', () => {
+  it('세 무더기(오른쪽 벽, 뒤 벽 선반 아래·위)를 합쳐 여러 장이고, 장마다 무더기 넓이 안에 있다', () => {
     expect(walls.map((o) => o.id).sort()).toEqual(['posterWallBackHigh', 'posterWallBackLow', 'posterWallSide']);
     let total = 0;
     for (const { id } of walls) {
@@ -33,7 +33,7 @@ describe('침대 쪽 벽 포스터 무더기 (look/posterWall.ts)', () => {
       // 한 메시: 장마다 삼각형 여덟
       expect(posterWallGeometry(slots).attribute('position').count).toBe(slots.length * 8 * 3);
     }
-    expect(total).toBeGreaterThanOrEqual(30);
+    expect(total).toBeGreaterThanOrEqual(8);
   });
 
   it('무더기는 벽 안(모서리·천장 넘지 않음)이고 베개·이불보다 높으며, 뒤 벽 둘은 선반을 피한다', () => {
