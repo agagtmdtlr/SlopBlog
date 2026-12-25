@@ -120,6 +120,6 @@
 ## 완료 조건
 
 - 바꾼 곳의 테스트(`npm run test:only <이름>`, 여러 곳이면 `npm test`)와 `npm run build`가 통과한다.
-- 렌더링이 바뀌면 브라우저에서 바뀐 장면을 보고, 콘솔 오류(WGSL 컴파일·검증 오류)가 없는지 본다 ([engine/rendering.md](engine/rendering.md)의 "브라우저로 확인하는 방법"). 클라우드 세션은 화면을 볼 수 없으니 PR과 보고에 "로컬에서 화면 확인 필요"라고 적는다.
+- 렌더링이 바뀌면 브라우저에서 바뀐 장면을 보고, 콘솔 오류(WGSL 컴파일·검증 오류)가 없는지 본다 ([engine/rendering.md](engine/rendering.md)의 "브라우저로 확인하는 방법"). 클라우드 세션은 브라우저 대신 사진 도구 `npm run shot`으로 찍어 보고, PR과 보고에 본 것과 "움직임·속도·실제 기기는 브라우저 확인 필요"를 적는다 ([dev/shot.md](dev/shot.md)).
 - 동작이나 구조가 바뀌면 같은 변경에서 해당 문서를 고친다. 폴더 지도·명령·테스트 프로젝트가 바뀌면 [overview.md](overview.md)도 고친다.
 - 콘텐츠의 보이는 모습이나 놀이가 바뀌면 같은 변경에서 `contents.json`의 `updated`를 고친다. 보이는 모습이 바뀌면 메인 페이지 미리 보기 그림도 다시 찍어 확정한다 (2026-11-29 사용자 요청, [content/home.md](content/home.md)의 "미리 보기 최신화").

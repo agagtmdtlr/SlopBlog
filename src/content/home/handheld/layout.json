@@ -184,19 +184,25 @@
       "id": "wallShelf",
       "kind": "wallShelf",
       "space": "wall",
-      "transform": [14.7, 8.0, 0, 1, 0.14]
+      "transform": [14.7, 8, 0, 1, 0.14]
+    },
+    {
+      "id": "bedShelf",
+      "kind": "bedShelf",
+      "space": "wall",
+      "transform": [14.4, 0.05, 0, 1, 0.14]
     },
     {
       "id": "wallLamp",
       "kind": "wallLamp",
       "space": "wall",
-      "transform": [11.0, 4.2, 0, 1, 0.14]
+      "transform": [11, 4.2, 0, 1, 0.14]
     },
     {
       "id": "tvCrate",
       "kind": "tvCrate",
       "space": "room",
-      "transform": [7.0, -6.8, 0, 1]
+      "transform": [7, -6.8, 0, 1]
     },
     {
       "id": "magazinePile",
@@ -217,70 +223,10 @@
       "transform": [5.67, 7.55, 0, 1.05]
     },
     {
-      "id": "pegboard",
-      "kind": "pegboard",
-      "space": "wall",
-      "transform": [-3.86, 6.4, 0, 1]
-    },
-    {
-      "id": "framedPrints",
-      "kind": "framedPrints",
-      "space": "wall",
-      "transform": [10.85, 4.05, 0, 1]
-    },
-    {
-      "id": "hangingPlant",
-      "kind": "hangingPlant",
-      "space": "wall",
-      "transform": [8.95, 8.2, 0, 1]
-    },
-    {
-      "id": "smallPoster",
-      "kind": "smallPoster",
-      "space": "wall",
-      "transform": [4.6, 13.0, 0, 1]
-    },
-    {
-      "id": "wallClock",
-      "kind": "wallClock",
-      "space": "wall",
-      "transform": [7.35, 13.0, 0, 1]
-    },
-    {
-      "id": "stringLights",
-      "kind": "stringLights",
-      "space": "windowWall",
-      "transform": [-7.95, -2.2, 0.015, 0.9]
-    },
-    {
-      "id": "wallCollage",
-      "kind": "wallCollage",
-      "space": "windowWall",
-      "transform": [-9.5, -3.5, 0, 1]
-    },
-    {
-      "id": "recordShelf",
-      "kind": "recordShelf",
-      "space": "windowWall",
-      "transform": [-9.97, -2.35, 0, 1]
-    },
-    {
-      "id": "bookShelf",
-      "kind": "bookShelf",
-      "space": "windowWall",
-      "transform": [-12.5, -4.8, 0, 1]
-    },
-    {
-      "id": "wallHeadphones",
-      "kind": "wallHeadphones",
-      "space": "windowWall",
-      "transform": [-12.42, -1.95, 0, 1]
-    },
-    {
       "id": "aircon",
       "kind": "aircon",
       "space": "wall",
-      "transform": [-1.95, 13.0, 0, 1]
+      "transform": [-1.95, 13, 0, 1]
     },
     {
       "id": "radio",
@@ -329,6 +275,66 @@
       "kind": "webcam",
       "space": "desk",
       "transform": [-1.39, 1.58, 0.35, 1, 4.53]
+    },
+    {
+      "id": "pegboard",
+      "kind": "pegboard",
+      "space": "wall",
+      "transform": [-3.86, 6.4, 0, 1]
+    },
+    {
+      "id": "framedPrints",
+      "kind": "framedPrints",
+      "space": "wall",
+      "transform": [10.85, 4.05, 0, 1]
+    },
+    {
+      "id": "hangingPlant",
+      "kind": "hangingPlant",
+      "space": "wall",
+      "transform": [8.95, 8.2, 0, 1]
+    },
+    {
+      "id": "smallPoster",
+      "kind": "smallPoster",
+      "space": "wall",
+      "transform": [4.6, 13, 0, 1]
+    },
+    {
+      "id": "wallClock",
+      "kind": "wallClock",
+      "space": "wall",
+      "transform": [7.35, 13, 0, 1]
+    },
+    {
+      "id": "stringLights",
+      "kind": "stringLights",
+      "space": "windowWall",
+      "transform": [-7.95, -2.2, 0.015, 0.9]
+    },
+    {
+      "id": "wallCollage",
+      "kind": "wallCollage",
+      "space": "windowWall",
+      "transform": [-9.5, -3.5, 0, 1]
+    },
+    {
+      "id": "recordShelf",
+      "kind": "recordShelf",
+      "space": "windowWall",
+      "transform": [-9.97, -2.35, 0, 1]
+    },
+    {
+      "id": "bookShelf",
+      "kind": "bookShelf",
+      "space": "windowWall",
+      "transform": [-12.5, -4.8, 0, 1]
+    },
+    {
+      "id": "wallHeadphones",
+      "kind": "wallHeadphones",
+      "space": "windowWall",
+      "transform": [-12.42, -1.95, 0, 1]
     }
   ]
 }

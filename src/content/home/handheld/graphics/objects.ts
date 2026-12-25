@@ -40,6 +40,7 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   bed: 0x8fb36a,
   posterWall: 0xe07fb0,
   wallShelf: 0xb08050,
+  bedShelf: 0xa87848,
   tvCrate: 0x6a7080,
   magazinePile: 0xe0c060,
   wallLamp: 0xf09050,

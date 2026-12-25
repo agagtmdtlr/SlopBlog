@@ -42,6 +42,7 @@ npm run demo -- [PR 번호]       # 열린 PR을 빌드해 편집기 없이 보�
 npm test                        # 테스트 전부
 npm run test:only <이름…>       # 테스트 프로젝트 몇 개만 (이름 없이 치면 목록)
 npm run test:gpu                # 실제 WebGPU(Dawn)로 셰이더 컴파일·기록값 픽셀 비교 (준비: docs/lib/render/post.md "확인")
+npm run shot -- [콘텐츠]         # 브라우저 없이 화면 한 장을 .shots/에 찍기 (준비 shot:setup, dev/shot.md)
 npm run doc -- <문서> ["<절>"]  # 문서 목차나 한 절만 (map은 코드 지도, dev/reading.md)
 npm run build                   # 타입 검사 뒤 dist/ 생성
 npm run preview                 # 빌드 결과 미리 보기 (4173)
@@ -64,7 +65,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 | `src/layout/` | 편집기의 추상화 보기, 개발 전용 ([tools/abstractView.md](tools/abstractView.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 ([rules.md](rules.md)의 "구조") |
 | `assets/` | 리소스 목록 `manifest.json`과 명령 안내 ([assets/README.md](../assets/README.md)) |
-| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 빌드 보기, 미리 보기 자리), `docs/`(문서 절 읽기·코드 지도), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장·main에 반영), `version/`(사이트 버전명), `gpu/`(실제 GPU 시험 `test:gpu`, 번들 크기 표), `textures/`(그림 리소스를 그리는 스크립트), `blender/`, `sponza/` |
+| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 빌드 보기, 미리 보기 자리), `docs/`(문서 절 읽기·코드 지도), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장·main에 반영), `version/`(사이트 버전명), `gpu/`(실제 GPU 시험 `test:gpu`, 사진 도구 `shot`, 번들 크기 표), `textures/`(그림 리소스를 그리는 스크립트), `blender/`, `sponza/` |
 | `.github/workflows/` | `deploy.yml`(main 검사·빌드·배포), `pr.yml`(PR 검사·병합·배포 부르기) |
 | `.claude/` | Claude Code 설정: 가드 훅(`settings.json`), 미리 보기 서버 설정(`launch.json`), 스킬 `land`·`pr`·`new-content`·`perf`·`tuning-page` ([dev/reading.md](dev/reading.md)) |
 | `docs/` | 문서. [README.md](README.md) 색인부터 본다 |

@@ -106,6 +106,7 @@ export const DESK_PLACES: Readonly<Record<DeskKind, { readonly space: DeskSpaceN
   bed: { space: 'room', rest: 'none' },
   posterWall: { space: 'rightWall', rest: 'none' },
   wallShelf: { space: 'wall', rest: 'none' },
+  bedShelf: { space: 'wall', rest: 'none' },
   tvCrate: { space: 'room', rest: 'none' },
   magazinePile: { space: 'room', rest: 'none' },
   wallLamp: { space: 'wall', rest: 'none' },

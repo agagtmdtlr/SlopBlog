@@ -16,6 +16,8 @@
     "test": "vitest run",
     "test:only": "node tools/test/only.mjs",
     "test:gpu": "vitest run --config tools/gpu/vitest.gpucheck.config.mjs",
+    "shot": "node tools/gpu/shot.mjs",
+    "shot:setup": "node tools/gpu/shot/setup.mjs",
     "doc": "node tools/docs/doc.mjs",
     "doc:index": "node tools/docs/index.mjs",
     "doc:size": "node tools/docs/size.mjs",

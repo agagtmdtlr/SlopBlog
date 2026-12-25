@@ -1,6 +1,6 @@
 import { circleGeometry, cylinderGeometry, latheGeometry, mergeGeometries, type Geometry } from '../../../../lib/geometry';
 import { Matrix4, Vector3, quatFromUnitVectors } from '../../../../lib/math';
-import { Mesh, Node } from '../../../../lib/scene';
+import { Mesh, Node, type Material } from '../../../../lib/scene';
 import { ROOM_BOOST } from './roomBoost';
 import { paletteAtlas, paletteSceneMaterial } from './paletteAtlas';
 
@@ -49,6 +49,9 @@ export function plantSwatchUv(swatch: PlantSwatch): [number, number] {
 
 /** 지오메트리의 모든 uv를 한 칸으로 찍는다 */
 const paint = ATLAS.paint;
+
+/** 화분 팔레트로 칠한다 (색인 없는 지오메트리로 바꾼다) */
+export const paintPlant = ATLAS.paintFlat;
 
 /** 화분 바깥 반지름 (높이 z, 몸통은 위로 조금 넓고 그 위가 테두리) */
 export function potOuter(z: number): number {
@@ -164,8 +167,8 @@ function leafGeometry(leaf: PlantLeaf): Geometry {
   return merged;
 }
 
-/** 화분과 필레아를 한 지오메트리로. 원점은 화분 바닥 가운데 */
-export function plantGeometry(): Geometry {
+/** 흙까지 담긴 빈 화분 (침대 머리맡 선반 `bedShelf.ts`도 쓴다). 원점은 화분 바닥 가운데 */
+export function potGeometry(): Geometry {
   const { points, swatches } = potProfile();
   const pot = latheGeometry({ points, segments: PLANT.segments.pot });
   const uv = pot.attribute('uv');
@@ -176,7 +179,12 @@ export function plantGeometry(): Geometry {
   }
   uv.markChanged();
   pot.rotateX(Math.PI / 2);
-  const parts: Geometry[] = [pot.toNonIndexed()];
+  return pot.toNonIndexed();
+}
+
+/** 화분과 필레아를 한 지오메트리로. 원점은 화분 바닥 가운데 */
+export function plantGeometry(): Geometry {
+  const parts: Geometry[] = [potGeometry()];
 
   const soil = PLANT.pot.soil;
   parts.push(rod(new Vector3(0, 0, soil - 0.02), new Vector3(0, 0, soil + PLANT.stem.height), PLANT.stem.radius, 'stem'));
@@ -190,10 +198,13 @@ export function plantGeometry(): Geometry {
 
 // ---- 재질 ----
 
+/** 화분 팔레트 재질 */
+export const plantMaterial = (roomBoost: number = PLANT.roomBoost): Material => paletteSceneMaterial(ATLAS.maps(), 'ceramic', roomBoost);
+
 /** 라디오 위 작은 화분 (scene 노드). 원점은 화분 바닥 가운데 */
 export function plantNode(): Node {
   const group = new Node('plant');
-  const mesh = new Mesh(plantGeometry(), paletteSceneMaterial(ATLAS.maps(), 'ceramic', PLANT.roomBoost));
+  const mesh = new Mesh(plantGeometry(), plantMaterial());
   mesh.castShadow = true;
   group.add(mesh);
   return group;

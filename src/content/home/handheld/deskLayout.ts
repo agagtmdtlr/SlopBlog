@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads' | 'diary' | 'bed' | 'posterWall' | 'wallShelf' | 'tvCrate' | 'magazinePile' | 'wallLamp' | 'pegboard' | 'framedPrints' | 'hangingPlant' | 'smallPoster' | 'wallClock' | 'stringLights' | 'wallCollage' | 'recordShelf' | 'bookShelf' | 'wallHeadphones';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads' | 'diary' | 'bed' | 'posterWall' | 'wallShelf' | 'bedShelf' | 'tvCrate' | 'magazinePile' | 'wallLamp' | 'pegboard' | 'framedPrints' | 'hangingPlant' | 'smallPoster' | 'wallClock' | 'stringLights' | 'wallCollage' | 'recordShelf' | 'bookShelf' | 'wallHeadphones';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -119,11 +119,15 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   bed: deskKind({
     label: '침대',
-    help: '책상 오른쪽, 머리판을 뒤 벽에 붙인 90년대 싱글 침대 (폭 약 85cm, 길이 약 194cm). 책상과 같은 아이보리 몸통·갈색 PVC 테두리, 푸른 줄무늬 이불, 베개, 발치의 겨자색 담요. 방 바닥(놓이는 곳 room)에 놓이고 자리는 침대 가운데, 돌림 0이면 머리판이 뒤 벽 쪽이다. 책상 오른쪽 끝과 오른쪽 벽 사이에 맞춰 두었다',
+    help: '책상 오른쪽, 머리판을 뒤 벽에 붙인 90년대 싱글 침대 (폭 약 85cm, 길이 약 194cm). 위 모서리가 둥근 낮은 머리판과 낮은 나무 받침, 구겨진 이불, 베개 둘, 발치의 체크무늬 담요. 방 바닥(놓이는 곳 room)에 놓이고 자리는 침대 가운데, 돌림 0이면 머리판이 뒤 벽 쪽이다. 책상 오른쪽 끝과 오른쪽 벽 사이에 맞춰 두었다',
   }),
   wallShelf: deskKind({
     label: '침대 위 벽 선반',
     help: '침대 머리 위 뒤 벽의 나무 선반 (약 81 × 15cm, L자 쇠 받침 둘). 세워 꽂은 비디오테이프, 눕혀 쌓은 비디오테이프, 카세트, CD 케이스가 놓였다 (등은 지어낸 색 띠, 제목·상표 없음). 뒤 벽(놓이는 곳 wall)에 놓이고 y는 책상 윗면에서 잰 선반 판 밑면 높이다',
+  }),
+  bedShelf: deskKind({
+    label: '침대 머리맡 선반',
+    help: '침대 머리판 바로 위 뒤 벽의 낮은 나무 선반 (약 82 × 14cm). 눕혀 쌓은 카세트 두 더미, 세워 둔 카세트 넷, 털모자를 쓴 작은 피규어, 덩굴이 앞으로 늘어지는 화분이 놓였다 (지어낸 것, 상표 없음). 뒤 벽(놓이는 곳 wall)에 놓이고 y는 책상 윗면에서 잰 선반 판 밑면 높이다. 침대를 옮기면 함께 옮긴다',
   }),
   tvCrate: deskKind({
     label: '상자 위 브라운관 TV',
@@ -259,8 +263,8 @@ export const roomSpace = (frame: () => readonly number[] = () => IDENTITY): Spac
  */
 export const wallSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 20, scale: [0.5, 2] });
 
-/** 놓이는 곳이 뒤 벽인 종류 (액자 포스터, 타공판, 작은 액자, 늘어지는 화분, 벽시계, 벽걸이 에어컨) */
-export const WALL_KINDS: readonly DeskKind[] = ['ringsPoster', 'heroPoster', 'pegboard', 'framedPrints', 'hangingPlant', 'smallPoster', 'wallClock', 'aircon'];
+/** 놓이는 곳이 뒤 벽인 종류 (액자 포스터, 타공판, 작은 액자, 늘어지는 화분, 벽시계, 벽걸이 에어컨, 침대 머리맡 선반) */
+export const WALL_KINDS: readonly DeskKind[] = ['ringsPoster', 'heroPoster', 'pegboard', 'framedPrints', 'hangingPlant', 'smallPoster', 'wallClock', 'aircon', 'bedShelf'];
 
 /** 놓이는 곳이 창 벽인 종류 (꼬마전구 줄, 창문 아래 벽 꾸밈, 두 선반, 헤드폰, 지금은 놓지 않은 세계 지도) */
 export const WINDOW_WALL_KINDS: readonly DeskKind[] = ['worldMap', 'stringLights', 'wallCollage', 'recordShelf', 'bookShelf', 'wallHeadphones'];

@@ -12,3 +12,15 @@ export const DEPTH_OF_FIELD_PARAMS = {
 } as const satisfies Record<string, Param>;
 
 export type DepthOfFieldValues = PageValues<{ label: string; params: typeof DEPTH_OF_FIELD_PARAMS }>;
+
+/**
+ * 화면 가장자리 흐림의 튜닝 값 (틸트 시프트 렌즈처럼 깊이와 상관없이 가운데에서 멀수록 흐리다). 부드러운 길(`createDepthOfFieldGpu`의 `soft`)만 쓴다.
+ * 거리는 화면 가운데가 0, 위아래 끝이 1이다 (세로로 긴 화면은 폭 쪽으로 좁혀 잰다)
+ */
+export const DEPTH_OF_FIELD_EDGE_PARAMS = {
+  edgeBlur: { type: 'number', default: 0, min: 0, max: 0.1, step: 0.001, label: '가장자리 흐림', help: '화면 끝에서 더하는 흐림 반지름 (화면 높이에 대한 몫). 0이면 거리만 따라 흐리다', group: '화면 가장자리' },
+  edgeStart: { type: 'number', default: 0.35, min: 0, max: 1.5, step: 0.01, label: '선명한 가운데 크기', help: '화면 가운데에서 이만큼까지는 더 흐리지 않는다 (1이 위아래 끝)', group: '화면 가장자리' },
+  edgeWidth: { type: 'number', default: 0.8, min: 0.05, max: 2, step: 0.01, label: '흐려지는 폭', help: '선명한 가운데 끝에서 이만큼 가면 가장자리 흐림이 다 든다', group: '화면 가장자리' },
+} as const satisfies Record<string, Param>;
+
+export type DepthOfFieldEdgeValues = PageValues<{ label: string; params: typeof DEPTH_OF_FIELD_EDGE_PARAMS }>;

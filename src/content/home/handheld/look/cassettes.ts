@@ -319,16 +319,20 @@ export function stackCorners(stack: CassetteStack = 'radio'): { x: number; y: nu
 }
 
 /** 한 더미를 한 지오메트리로 */
-export function cassettesGeometry(stack: CassetteStack = 'radio'): Geometry {
-  const bases = stackBases(stack);
-  const parts = (CASSETTE_STACKS[stack] as readonly CassetteItem[]).map((item, i) => {
-    const g = itemGeometry(item);
-    g.rotateZ(item.turn);
-    g.translate(item.x, item.y, bases[i]);
-    return g;
-  });
-  const merged = mergeGeometries(parts);
-  return merged;
+export const cassettesGeometry = (stack: CassetteStack = 'radio'): Geometry => cassettePileGeometry(CASSETTE_STACKS[stack]);
+
+/** 아래에서부터 쌓은 테이프들을 한 지오메트리로 (침대 머리맡 선반 `bedShelf.ts`도 쓴다) */
+export function cassettePileGeometry(items: readonly CassetteItem[]): Geometry {
+  let base = 0;
+  return mergeGeometries(
+    items.map((item) => {
+      const g = itemGeometry(item);
+      g.rotateZ(item.turn);
+      g.translate(item.x, item.y, base);
+      base += CASSETTES[item.kind].height;
+      return g;
+    }),
+  );
 }
 
 // ---- 재질 ----
@@ -339,7 +343,7 @@ function atlasTexture(): ImageTexture {
 
 let sharedSpec: HomeMaterialSpec | undefined;
 
-/** 두 더미가 함께 쓰는 재질 값 묶음 (그림 한 장) */
+/** 두 더미가 함께 쓰는 재질 값 묶음 (그림 한 장, 침대 머리맡 선반도 그림을 함께 쓴다) */
 export function cassettesSpec(): HomeMaterialSpec {
   sharedSpec ??= {
     baseColor: [1, 1, 1],
