@@ -136,6 +136,14 @@
 
 `lib/linkMap`은 다른 콘텐츠를 가져오지 않고 id와 주소로만 가리키는 길잡이 모듈이다 (DOM 없음): `loadContents`(검사, `hidden` 빼기), `newestFirst`, `loadPageTitle`, `targetLink`(주소·새 탭 여부), `youtubeThumbnails`(`maxresdefault`, 없으면 `mqdefault`). 새 보기도 이 위에 만든다 ([removed.md](removed.md)).
 
+## 바닥 재질
+
+방 바닥(`look/deskRoom.ts`의 `flooring`)은 색을 기존 얼룩 그림(`SPECKLES.floor`)으로 두고, 널 틈·결의 요철(노멀)과 거칠기 변화만 CC0 PBR 그림으로 얹는다 (2026-12-26 사용자 요청: PBR 사이트에서 노멀·러프니스를 찾아 R2에 올려 쓴다).
+
+- 출처: ambientCG `Planks037A` (CC0, 재배포·상업 이용 제한 없음). 노멀은 OpenGL(`NormalGL`) 1024², 거칠기는 512²로 줄여 초록에 평균 1로 맞춰 담았다(재질의 `roughness`가 평균 거칠기로 남는다). 두 그림 모두 R2 `handheld/floor-planks-normal`·`handheld/floor-planks-rough`, 읽기는 `look/floorPlanks.ts`다.
+- 받는 동안은 한 점짜리 판판한 그림이 자리를 지키다가 받으면 바꿔 끼운다. 세기는 `DESK_ROOM.floorNormal`.
+- 벽·벽 그림은 다른 작업(파노라마 벽화)이 바꾸는 중이라 건드리지 않았다. 다음 후보: 책상 상판 라미네이트, 벽지.
+
 ## 함정·한계
 
 - 새 소품 재질은 값 묶음(`look/homeMaterial.ts`)으로 만들고, 그림자를 드리울 메시는 `castShadow = true`. 빛줄기 밖 소품은 바탕색 배수로 밝힌다 (`roomBoost`를 올리면 그늘이 뜬다).

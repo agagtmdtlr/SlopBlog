@@ -129,6 +129,8 @@ export interface FinishOptions {
   readonly map?: HomeTexture;
   /** 접선 공간 노멀 맵 (선형, 커튼 면 결) */
   readonly normalMap?: HomeTexture;
+  /** 금속성·거칠기 그림 (초록 거칠기에 `roughness`를 곱한다, 파랑 금속) */
+  readonly metalRoughMap?: HomeTexture;
   /** 노멀 맵 세기 (기본 1) */
   readonly normalScale?: number;
   readonly roughness: number;
@@ -170,6 +172,7 @@ export function finishSpec(o: FinishOptions): HomeMaterialSpec {
     map: o.map ?? null,
     mapBump: o.bump ?? 0,
     normalMap: o.normalMap ?? null,
+    metalRoughMap: o.metalRoughMap ?? null,
     normalScale: o.normalScale,
     sheen: o.sheen ? [o.sheen, o.sheen, o.sheen] : undefined,
     sheenRoughness: o.sheenRoughness,
