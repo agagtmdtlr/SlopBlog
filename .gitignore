@@ -31,3 +31,6 @@ npm-debug.log*
 *.swp
 Thumbs.db
 coverage/
+
+# 사진 도구가 찍은 그림 (npm run shot, docs/dev/shot.md)
+.shots/
