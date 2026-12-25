@@ -172,7 +172,7 @@
       "id": "posterWallBackLow",
       "kind": "posterWall",
       "space": "wall",
-      "transform": [14.2, 3.9, 0, 1]
+      "transform": [16.8, 3.9, 0, 1]
     },
     {
       "id": "posterWallBackHigh",
@@ -208,13 +208,43 @@
       "id": "ringsPoster",
       "kind": "ringsPoster",
       "space": "wall",
-      "transform": [0.6, 7.8, -0.03, 1]
+      "transform": [0.76, 7.7, 0, 1]
     },
     {
       "id": "heroPoster",
       "kind": "heroPoster",
       "space": "wall",
-      "transform": [5.2, 7.6, 0.025, 1]
+      "transform": [5.67, 7.55, 0, 1.05]
+    },
+    {
+      "id": "pegboard",
+      "kind": "pegboard",
+      "space": "wall",
+      "transform": [-3.86, 6.4, 0, 1]
+    },
+    {
+      "id": "framedPrints",
+      "kind": "framedPrints",
+      "space": "wall",
+      "transform": [10.85, 4.05, 0, 1]
+    },
+    {
+      "id": "hangingPlant",
+      "kind": "hangingPlant",
+      "space": "wall",
+      "transform": [8.95, 8.2, 0, 1]
+    },
+    {
+      "id": "smallPoster",
+      "kind": "smallPoster",
+      "space": "wall",
+      "transform": [4.6, 13.0, 0, 1]
+    },
+    {
+      "id": "wallClock",
+      "kind": "wallClock",
+      "space": "wall",
+      "transform": [7.35, 13.0, 0, 1]
     },
     {
       "id": "worldMap",
@@ -226,7 +256,7 @@
       "id": "aircon",
       "kind": "aircon",
       "space": "wall",
-      "transform": [3.2, 13.0, 0, 1]
+      "transform": [-1.95, 13.0, 0, 1]
     },
     {
       "id": "radio",

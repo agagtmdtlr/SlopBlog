@@ -1,5 +1,5 @@
 import { FRAME_SLACK_MS, type HitchReport } from './frameTrace';
-import { drawPassHelp, GROUP_HELP, HITCH_CAUSES_HELP, ITEM_HELP, passHelp, sectionHelp } from './panelHelp';
+import { type CellName, drawPassHelp, GROUP_HELP, HITCH_CAUSES_HELP, ITEM_HELP, passHelp, sectionHelp } from './panelHelp';
 import type { ProfileStats } from './profiler';
 import type { WorkStats } from './workWindow';
 
@@ -11,12 +11,12 @@ import type { WorkStats } from './workWindow';
 /** 값의 상태. `ok`는 색을 넣지 않는다 */
 export type Level = 'ok' | 'warn' | 'bad';
 
-/** 이름과 값 한 쌍 (격자의 한 칸) */
+/** 이름과 값 한 쌍 (격자의 한 칸). 이름은 정해진 것만 된다. 돌 때 정해지는 이름은 `PanelRow`로 낸다 */
 export interface PanelCell {
-  readonly name: string;
+  readonly name: CellName;
   readonly value: string;
   readonly level?: Level;
-  /** 값이 길 수 있어 한 줄을 다 쓰는 칸 (격자 두 칸) */
+  /** 한 줄을 다 쓰는 칸 (격자 두 칸). 글이 반 칸을 넘으면 `PanelLayout`이 켠다. 길 것이 뻔하면 처음부터 켜 자리가 바뀌지 않게 한다 */
   readonly wide?: boolean;
   /** 풍선에 띄울 설명 */
   readonly help?: string;
@@ -100,7 +100,7 @@ export function panelGroups(stats: ProfileStats, loadLines: readonly string[] = 
 
 /** 묶음·칸·시간 줄에 설명을 붙인다. 콘텐츠가 `profiler.describe`로 적은 것이 앞선다 */
 function withHelp(group: PanelGroup, described?: ReadonlyMap<string, string>): PanelGroup {
-  const itemHelp = (name: string) => ITEM_HELP[`${group.id}.${name}`];
+  const itemHelp = (name: string) => (ITEM_HELP as Readonly<Record<string, string>>)[`${group.id}.${name}`];
   const rowHelp = (row: PanelRow) =>
     row.section !== undefined ? sectionHelp(row.name, described?.get(row.name))
     : group.id === 'gpu' ? passHelp(row.name, described?.get(row.name))
@@ -208,7 +208,7 @@ function hitchGroup(report: HitchReport | null): PanelGroup {
   const last = report?.hitches[n - 1];
   const causes = report?.groups.slice(0, 4).map((g) => `${g.name} x${g.count} +${fixed(g.averageExcessMs)}`).join('  ');
   const lastCauses = last?.causes.slice(0, 3).map((c) => `${c.name} +${fixed(c.excessMs)}`).join('  ');
-  const interval = (name: string, ms: number | undefined): PanelCell => (ms === undefined ? { name, value: '--' } : { name, value: fixed(ms), level: timeLevel(ms) });
+  const interval = (name: CellName, ms: number | undefined): PanelCell => (ms === undefined ? { name, value: '--' } : { name, value: fixed(ms), level: timeLevel(ms) });
   return {
     id: 'hitch',
     title: 'HITCH',
@@ -219,7 +219,7 @@ function hitchGroup(report: HitchReport | null): PanelGroup {
       interval('p95', report?.p95Ms),
       interval('p99', report?.p99Ms),
       interval('max', report?.maxMs),
-      { name: `>${Math.round(BUDGET_MS)}ms`, value: report ? `${Math.round(report.overBudget * 100)}%` : '--' },
+      { name: '>33ms', value: report ? `${Math.round(report.overBudget * 100)}%` : '--' },
     ],
     // 튄 프레임이 있든 없든 두 줄이다
     lines: [`causes ${causes || '--'}`, last ? `last ${fixed(last.intervalMs)} ms: ${lastCauses || '?'}` : 'last --'],
@@ -232,7 +232,7 @@ function drawGroup(stats: ProfileStats): PanelGroup {
   const r = stats.renderer;
   // 렌더러 없이 연 콘텐츠는 펼칠 것이 없다
   if (!r && stats.gpuState === 'none') return { ...base, summary: 'n/a' };
-  const count = (name: string, n: number | undefined): PanelCell => ({ name, value: n === undefined ? '--' : formatCount(n) });
+  const count = (name: CellName, n: number | undefined): PanelCell => ({ name, value: n === undefined ? '--' : formatCount(n) });
   const cells: PanelCell[] = [
     count('calls', r?.calls),
     count('inst calls', r?.instancedCalls),

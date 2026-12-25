@@ -1,12 +1,13 @@
 import { cylinderGeometry, planeGeometry } from '../../../../lib/geometry';
 import { Mesh, Node, type Material } from '../../../../lib/scene';
 import { drawSunsetSky } from '../../sunsetSky';
-import { SPECKLES } from '../deskPaint';
+import { PANELING, SPECKLES } from '../deskPaint';
 import { canvasImage } from './canvasImage';
 import { curtainNodes, type CurtainNodes } from './curtain';
 import { homeUnlitMaterial } from './homeUnlit';
 import { ROOM, WINDOW } from './room';
-import { SceneParts, drawSpeckle, finishMaterial, textureOf } from './studentDesk';
+import { SceneParts, drawPaneling, drawSpeckle, finishMaterial, textureOf } from './studentDesk';
+import { cornerLightNodes } from './wallGlow';
 import { windowNodes, type WindowNodes } from './window';
 
 /**
@@ -22,6 +23,8 @@ export const DESK_ROOM = {
   sunBoost: 1,
   /** 방 빛(환경 맵) 배율: 창빛이 닿지 않는 벽이 검게 묻히지 않게 */
   fill: 1.6,
+  /** 뒤 벽 나무 널: 홈이 파인 깊이 (미터) */
+  panelingBump: 0.0012,
   /**
    * 창밖 하늘 판: 바깥 벽에서 떨어진 거리, 크기, 가운데 y·z, 밝기 (선형, 그림에 곱한다).
    * 2026-12-13 창밖 풍경을 넣으며 바깥 벽 6 앞에 있던 판(70 × 46, 가운데 y −4.25·z 11.5)을 메인 카메라 자리를 중심으로
@@ -57,8 +60,10 @@ export function roomNodes(): RoomNodes {
   const wood = finishMaterial({ color: DESK_ROOM.rod, roughness: 0.4, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill, wear: 'painted' });
 
   const outside = left - WINDOW.thickness;
-  // 뒤 벽(책상이 붙은 벽), 오른쪽 벽, 앞 벽, 천장, 바닥
-  room.box([outside, right + w], [back, back + w], [floor, ceiling], wall, 0, 8);
+  // 뒤 벽(책상이 붙은 벽)은 세로 나무 널이다 (2026-12-25 사용자 요청: 밋밋한 모니터 뒤 벽). 나머지 벽은 벽지
+  const paneling = finishMaterial({ map: textureOf(drawPaneling()), roughness: 0.62, bump: DESK_ROOM.panelingBump, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill, wear: 'laminate' });
+  room.box([outside, right + w], [back, back + w], [floor, ceiling], paneling, 0, PANELING.tile);
+  // 오른쪽 벽, 앞 벽, 천장, 바닥
   const near = [
     room.box([right, right + w], [front, back], [floor, ceiling], wall, 0, 8),
     room.box([outside, right + w], [front - w, front], [floor, ceiling], wall, 0, 8),
@@ -83,6 +88,9 @@ export function roomNodes(): RoomNodes {
   const rod = new Mesh(cylinderGeometry({ radiusTop: 0.12, radiusBottom: 0.12, height: back - y0 + 1.2, radialSegments: 12 }), wood);
   rod.setPosition(hang.x, (y0 - 1.6 + back) / 2, hang.rodZ);
   room.group.add(rod);
+
+  // 뒤 벽 위 모서리의 간접 조명 띠 (`wallGlow.ts`)
+  room.group.add(cornerLightNodes());
 
   // 창밖 노을 하늘 (빛을 받지 않는 그림 판). 지붕은 3D 집이 그 앞에 서므로 그림 지붕 실루엣은 뺀다
   const { sky } = DESK_ROOM;

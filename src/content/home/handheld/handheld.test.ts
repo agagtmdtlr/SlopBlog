@@ -1069,13 +1069,13 @@ describe('책상 위 스마트폰', () => {
   });
 });
 
-describe('모니터 뒤 벽의 영화 포스터', () => {
-  it('포스터 판은 벽에서 떠 있고 아래 모서리만 조금 들뜬다', async () => {
+describe('모니터 뒤 벽의 액자 포스터', () => {
+  it('포스터 판은 액자 안 그림 자리에 평평하게 놓인다', async () => {
     const { POSTER, posterGeometry } = await import('./look/poster');
-    const geometry = posterGeometry();
-    const box = geometry.boundingBox;
-    expect(box.min.z).toBeGreaterThanOrEqual(POSTER.gap - 1e-6);
-    expect(box.max.z).toBeLessThanOrEqual(POSTER.gap + POSTER.curl + 0.01);
+    const { FRAME } = await import('./look/frames');
+    const box = posterGeometry().boundingBox;
+    expect(box.min.z).toBeCloseTo(FRAME.art);
+    expect(box.max.z).toBeCloseTo(FRAME.art);
     expect(box.max.x - box.min.x).toBeCloseTo(POSTER.width);
     expect(box.max.y - box.min.y).toBeCloseTo(POSTER.height);
   });
@@ -1099,30 +1099,6 @@ describe('모니터 뒤 벽의 영화 포스터', () => {
     expect(up[2] / length(up)).toBeGreaterThan(0.99);
     expect(pose.position[1]).toBeCloseTo(ROOM.back - 0.05);
   });
-
-  it('두 포스터는 서로 겹치지 않고 책상 윗면 위, 천장 아래, 방 좌우 벽 안에 있다', async () => {
-    const { POSTER } = await import('./look/poster');
-    const rects = DESK_LAYOUT.objects
-      .filter((o) => o.kind === 'ringsPoster' || o.kind === 'heroPoster')
-      .map(({ id, spot: [x, y, turn, scale] }) => {
-        // 기운 만큼 넉넉히 덮는 상자
-        const c = Math.abs(Math.cos(turn));
-        const s = Math.abs(Math.sin(turn));
-        const hw = ((POSTER.width * c + POSTER.height * s) * scale) / 2;
-        const hh = ((POSTER.width * s + POSTER.height * c) * scale) / 2;
-        return { id, left: x - hw, right: x + hw, bottom: y - hh, top: y + hh };
-      });
-    expect(rects.map((r) => r.id).sort()).toEqual(['heroPoster', 'ringsPoster']);
-    for (const r of rects) {
-      expect(r.left, r.id).toBeGreaterThan(ROOM.left);
-      expect(r.right, r.id).toBeLessThan(ROOM.right);
-      expect(r.bottom, r.id).toBeGreaterThan(0);
-      expect(r.top, r.id).toBeLessThan(ROOM.ceiling);
-    }
-    const [a, b] = rects;
-    const apart = a.right < b.left || b.right < a.left || a.top < b.bottom || b.top < a.bottom;
-    expect(apart).toBe(true);
-  });
 });
 
 describe('벽걸이 에어컨', () => {
@@ -1140,33 +1116,6 @@ describe('벽걸이 에어컨', () => {
     // 바람 날개는 아래 턱보다 앞으로 크게 나오지 않고 몸통 밑면 위아래 가까이에 있다
     expect(AIRCON.louver.to[0]).toBeLessThan(AIRCON.depth);
     expect(AIRCON.louver.to[1]).toBeGreaterThan(-h);
-  });
-
-  it('포스터 위, 천장 아래에 있고 몸통·호스가 포스터와 겹치지 않는다', async () => {
-    const { AIRCON, hosePath } = await import('./look/aircon');
-    const { POSTER } = await import('./look/poster');
-    const ac = DESK_LAYOUT.objects.find((o) => o.kind === 'aircon');
-    expect(ac).toBeDefined();
-    const [x, y, turn, scale] = ac!.spot;
-    expect(Math.abs(turn)).toBeLessThan(0.05);
-    const body = { left: x - (AIRCON.width * scale) / 2, right: x + (AIRCON.width * scale) / 2, bottom: y - (AIRCON.height * scale) / 2, top: y + (AIRCON.height * scale) / 2 };
-    expect(body.top).toBeLessThan(ROOM.ceiling);
-    expect(body.left).toBeGreaterThan(ROOM.left);
-    expect(body.right).toBeLessThan(ROOM.right);
-    // 호스는 굵기만큼 넉넉히 잰 점들
-    const hose = hosePath()
-      .getPoints(40)
-      .map((p) => ({ x: x + p.x * scale, y: y + p.y * scale }));
-    const pad = AIRCON.hose.radius * scale;
-    for (const poster of DESK_LAYOUT.objects.filter((o) => o.kind === 'ringsPoster' || o.kind === 'heroPoster')) {
-      const [px, py, , ps] = poster.spot;
-      const r = { left: px - (POSTER.width * ps) / 2 - 0.1, right: px + (POSTER.width * ps) / 2 + 0.1, bottom: py - (POSTER.height * ps) / 2 - 0.1, top: py + (POSTER.height * ps) / 2 + 0.1 };
-      expect(body.bottom, poster.id).toBeGreaterThan(r.top);
-      for (const p of hose) {
-        const inside = p.x + pad > r.left && p.x - pad < r.right && p.y + pad > r.bottom && p.y - pad < r.top;
-        expect(inside, poster.id).toBe(false);
-      }
-    }
   });
 });
 

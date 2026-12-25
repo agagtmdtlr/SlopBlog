@@ -1,9 +1,8 @@
 import { Geometry, mergeGeometries } from '../../../../lib/geometry';
 import { createRandom } from '../../../../lib/math/random';
-import { Mesh, Node } from '../../../../lib/scene';
+import { Mesh, Node, type Material } from '../../../../lib/scene';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { newCanvas } from '../../canvasArt';
-import { POSTER } from './poster';
 import { finishMaterial, textureOf } from './studentDesk';
 
 /**
@@ -37,6 +36,9 @@ export const POSTER_WALL = {
   layer: 0.0022,
   /** 들뜬 모서리 높이 한계 */
   curl: 0.09,
+  /** 코팅 없는 종이의 거칠기, 방 빛 배율 (벽지보다 조금 더 받아 저녁 방에서도 그림이 읽히게) */
+  roughness: 0.62,
+  fill: 2,
   /** 아틀라스 그림 씨앗 (두 무더기가 한 장을 함께 쓴다) */
   atlasSeed: 1996,
 } as const;
@@ -45,7 +47,7 @@ export const POSTER_WALL = {
 export const POSTER_WALLS: Readonly<Record<string, { readonly width: number; readonly height: number; readonly seed: number; readonly space: 'wall' | 'rightWall' }>> = {
   posterWallSide: { width: 16.4, height: 15, seed: 501, space: 'rightWall' },
   /** 뒤 벽 선반 아래 (베개 위부터 선반 밑까지)와 선반 위 (테이프 위부터 천장 밑까지) */
-  posterWallBackLow: { width: 10.4, height: 7.0, seed: 733, space: 'wall' },
+  posterWallBackLow: { width: 5.2, height: 7.0, seed: 711, space: 'wall' },
   posterWallBackHigh: { width: 10.4, height: 5.0, seed: 919, space: 'wall' },
   default: { width: 9, height: 9, seed: 97, space: 'rightWall' },
 };
@@ -129,18 +131,19 @@ export function posterWallLayout(width: number, height: number, seed: number): P
   return out;
 }
 
-/** 함께 쓰는 아틀라스 그림 (처음 만들 때 그린다) */
-let atlas: ReturnType<typeof textureOf> | null = null;
+/**
+ * 아틀라스 한 장(2048²)을 입힌 종이 재질 (처음 쓸 때 그린다). 무더기들과 작은 액자(`frames.ts`)가 함께 쓴다.
+ * 같은 그림이 여러 벽에 섞여 나와도 칸 고르기가 다르다
+ */
+let paper: Material | null = null;
+export const posterPaper = (): Material =>
+  (paper ??= finishMaterial({ map: textureOf(drawPosterAtlas(POSTER_WALL.atlasSeed)), roughness: POSTER_WALL.roughness, surface: SURFACE_KINDS.paper, boost: 1, fill: POSTER_WALL.fill }));
 
 /** 무더기 하나 (scene 노드, 메시 하나). `id`는 배치 이름 (`POSTER_WALLS`에서 넓이·씨앗을 고른다) */
 export function posterWallNode(id: string): Node {
   const area = POSTER_WALLS[id] ?? POSTER_WALLS.default;
   const slots = posterWallLayout(area.width, area.height, area.seed);
-  // 아틀라스 한 장을 두 무더기가 함께 쓴다 (2048² 그림을 무더기마다 따로 올리지 않는다). 같은 그림이 두 벽에 섞여 나와도 칸 고르기가 다르다
-  atlas ??= textureOf(drawPosterAtlas(POSTER_WALL.atlasSeed));
-  const map = atlas;
-  const material = finishMaterial({ map, roughness: POSTER.roughness, surface: SURFACE_KINDS.paper, boost: 1, fill: POSTER.fill });
-  const mesh = new Mesh(posterWallGeometry(slots), material);
+  const mesh = new Mesh(posterWallGeometry(slots), posterPaper());
   mesh.name = 'posterWall';
   mesh.receiveShadow = true;
   const group = new Node(id);
@@ -149,7 +152,7 @@ export function posterWallNode(id: string): Node {
 }
 
 /** 아틀라스 칸의 uv 범위 (u 왼쪽 → 오른쪽, v 아래 → 위) */
-function cellUv(cell: number): [number, number, number, number] {
+export function posterCellUv(cell: number): [number, number, number, number] {
   const [cols, rows] = POSTER_WALL.grid;
   const c = cell % cols;
   const r = Math.floor(cell / cols);
@@ -163,7 +166,7 @@ export function posterWallGeometry(slots: readonly PosterSlot[]): Geometry {
   const parts = slots.map((slot, index) => {
     const positions: number[] = [];
     const uvs: number[] = [];
-    const [u0, v0, u1, v1] = cellUv(slot.cell);
+    const [u0, v0, u1, v1] = posterCellUv(slot.cell);
     const z0 = POSTER_WALL.gap + index * POSTER_WALL.layer;
     const cornerU = slot.corner % 2;
     const cornerV = slot.corner >> 1;

@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads' | 'diary' | 'bed' | 'posterWall' | 'wallShelf' | 'tvCrate' | 'magazinePile' | 'wallLamp';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads' | 'diary' | 'bed' | 'posterWall' | 'wallShelf' | 'tvCrate' | 'magazinePile' | 'wallLamp' | 'pegboard' | 'framedPrints' | 'hangingPlant' | 'smallPoster' | 'wallClock';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -146,16 +146,36 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
     help: '책상 밑 바닥의 낮은 바닥형 선풍기 (짙은 회색 쇠 받침, 크롬 철망, 은색 날개). 머리는 위로 살짝 젖혔고 날개가 돈다. 방 바닥(놓이는 곳 room)에 놓이고 돌림 0이면 방 쪽(책상 앞)으로 분다',
   }),
   ringsPoster: deskKind({
-    label: '반지의 제왕 포스터',
-    help: '모니터 뒤 벽에 테이프로 붙인 팬아트 영화 포스터 (산맥 위 금반지). 뒤 벽(놓이는 곳 wall)에 놓여 x는 좌우, y는 책상 윗면에서 잰 가운데 높이, 높이 값은 벽에서 띄운 거리, 돌림은 벽면에서 기운 각이다',
+    label: '고리 포스터',
+    help: '모니터 뒤 벽의 액자 포스터 (지어낸 공상 과학 그림 ORANGE ORBIT: 외계 땅 위에 뜬 빛나는 고리와 비행접시). 뒤 벽(놓이는 곳 wall)에 놓여 x는 좌우, y는 책상 윗면에서 잰 가운데 높이, 높이 값은 벽에서 띄운 거리, 돌림은 벽면에서 기운 각이다',
   }),
   heroPoster: deskKind({
-    label: '슈퍼맨 포스터',
-    help: '모니터 뒤 벽에 테이프로 붙인 팬아트 영화 포스터 (하늘을 나는 빨간 망토). 뒤 벽(놓이는 곳 wall)에 놓여 x는 좌우, y는 책상 윗면에서 잰 가운데 높이, 높이 값은 벽에서 띄운 거리, 돌림은 벽면에서 기운 각이다',
+    label: '로켓 포스터',
+    help: '모니터 뒤 벽의 액자 포스터 (지어낸 공상 과학 그림 LATE NIGHT LAUNCH: 주황 달 앞을 나는 빨간 날개 로켓). 뒤 벽(놓이는 곳 wall)에 놓여 x는 좌우, y는 책상 윗면에서 잰 가운데 높이, 높이 값은 벽에서 띄운 거리, 돌림은 벽면에서 기운 각이다',
+  }),
+  pegboard: deskKind({
+    label: '타공판',
+    help: '왼쪽 모니터 위 벽에 건 나무 타공판 (약 38 × 39cm). 헤드폰, 감은 케이블, 드라이버 셋이 걸려 있고 흰 선반에 플로피 디스크가 꽂혀 있다 (상표 없음). 뒤 벽(놓이는 곳 wall)에 놓이고 y는 책상 윗면에서 잰 가운데 높이다. 메인 카메라에서 위쪽은 제목 글자 뒤, 아래 끝은 왼쪽 모니터 뒤다',
+  }),
+  framedPrints: deskKind({
+    label: '작은 액자 무리',
+    help: '벽 선반 밑과 로켓 포스터 오른쪽 아래에 건 작은 액자 네 점 (그림은 포스터 무더기 아틀라스의 칸). 뒤 벽(놓이는 곳 wall)에 놓이고 자리는 무리 가운데다. 카메라를 오른쪽으로 돌리면 보인다',
+  }),
+  smallPoster: deskKind({
+    label: '작은 포스터',
+    help: '에어컨 오른쪽, 로켓 포스터 위에 건 작은 액자 포스터 (지어낸 공상 과학 그림 MOON SNACK RUN). 뒤 벽(놓이는 곳 wall)에 놓이고 y는 책상 윗면에서 잰 가운데 높이다. 메인 카메라에서는 화면 위 가장자리에 아랫부분만 걸리고, 위로 돌리면 다 보인다',
+  }),
+  wallClock: deskKind({
+    label: '벽시계',
+    help: '작은 포스터 오른쪽에 건 네모난 벽시계 (상표 없음). 바늘이 보는 사람의 기기 시각을 가리킨다. 뒤 벽(놓이는 곳 wall)에 놓이고 y는 책상 윗면에서 잰 가운데 높이다. 카메라를 오른쪽 위로 돌리면 보인다',
+  }),
+  hangingPlant: deskKind({
+    label: '늘어지는 화분',
+    help: '벽 선반 왼쪽 끝 곁 벽의 쇠 고리에 끼운 테라코타 화분과 늘어진 덩굴 (상표 없음). 뒤 벽(놓이는 곳 wall)에 놓이고 y는 책상 윗면에서 잰 화분 바닥 높이다. 카메라를 오른쪽으로 돌리면 보인다',
   }),
   aircon: deskKind({
     label: '벽걸이 에어컨',
-    help: '모니터 뒤 벽 위에 단 오래된 크림색 벽걸이 에어컨 (약 86 × 28cm, 상표 없음, 오른쪽 밑에서 흰 배관 호스가 벽을 타고 내려간다). 뒤 벽(놓이는 곳 wall)에 놓여 x는 좌우, y는 책상 윗면에서 잰 몸통 가운데 높이, 높이 값은 벽에서 띄운 거리, 돌림은 벽면에서 기운 각이다. 메인 카메라에서는 화면 맨 위, 제목 글자 뒤에 아랫부분만 보인다',
+    help: '모니터 뒤 벽 위에 단 오래된 크림색 벽걸이 에어컨 (약 86 × 28cm, 상표 없음, 창 쪽(왼쪽) 밑에서 흰 배관 호스가 벽을 타고 내려간다). 뒤 벽(놓이는 곳 wall)에 놓여 x는 좌우, y는 책상 윗면에서 잰 몸통 가운데 높이, 높이 값은 벽에서 띄운 거리, 돌림은 벽면에서 기운 각이다. 메인 카메라에서는 화면 맨 위, 제목 글자 뒤에 아랫부분만 보인다',
   }),
   worldMap: deskKind({
     label: '세계 지도 포스터',
@@ -219,8 +239,8 @@ export const roomSpace = (frame: () => readonly number[] = () => IDENTITY): Spac
  */
 export const wallSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 20, scale: [0.5, 2] });
 
-/** 놓이는 곳이 뒤 벽인 종류 (영화 포스터, 벽걸이 에어컨) */
-export const WALL_KINDS: readonly DeskKind[] = ['ringsPoster', 'heroPoster', 'aircon'];
+/** 놓이는 곳이 뒤 벽인 종류 (액자 포스터, 타공판, 작은 액자, 늘어지는 화분, 벽시계, 벽걸이 에어컨) */
+export const WALL_KINDS: readonly DeskKind[] = ['ringsPoster', 'heroPoster', 'pegboard', 'framedPrints', 'hangingPlant', 'smallPoster', 'wallClock', 'aircon'];
 
 /**
  * 창 벽 (2026-12-13, 세계 지도 포스터부터): 왼쪽 창 벽(`look/room.ts`의 `WINDOW.wallX`)의 안쪽 면. 자리 x는 벽을 따라 판 좌표 y(뒤가 +),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PanelLayout } from './panelLayout';
+import { HALF_CELL_COLUMNS, PanelLayout, textColumns } from './panelLayout';
 import type { PanelGroup, PanelRow } from './panelModel';
 
 const row = (name: string, ms = 1): PanelRow => ({ name, amount: ms, average: ms.toFixed(1), worst: ms.toFixed(1), share: 0.5 });
@@ -49,10 +49,25 @@ describe('PanelLayout', () => {
     expect(settle([pass('scene', 142)]).rows![1]).toMatchObject({ name: 'shadow', average: '0', worst: '0 tri', idle: true });
   });
 
+  it('글이 반 칸을 넘는 칸은 한 줄을 다 쓰고, 값이 다시 짧아져도 그대로 둔다', () => {
+    const layout = new PanelLayout();
+    const wide = (value: string) => layout.settle([group('gpu', { cells: [{ name: 'upload max', value }, { name: 'upload', value: '0 B' }] })])[0].cells!.map((c) => c.wide === true);
+    expect(wide('4.0 MB')).toEqual([false, false]);
+    expect(wide('1234.5 MB')).toEqual([true, false]);
+    expect(wide('4.0 MB')).toEqual([true, false]);
+    expect(layout.settle([group('gpu', {})])[0].cells![0]).toMatchObject({ value: '--', wide: true });
+    expect([textColumns('upload max'), textColumns('렌더러 a'), HALF_CELL_COLUMNS]).toEqual([10, 8, 17]);
+  });
+
+  it('콘텐츠의 구간 이름이 공용 줄과 같아도 서로 덮어쓰지 않는다', () => {
+    const rows = [row('send', 3), { ...row('send', 1), section: true }];
+    expect(new PanelLayout().settle([group('cpu', { rows })])[0].rows!.map((r) => r.average)).toEqual(['3.0', '1.0']);
+  });
+
   it('칸과 글 줄 수는 줄지 않고, 내려간 묶음은 잊는다', () => {
     const layout = new PanelLayout();
-    layout.settle([group('note:A', { text: 'a\nb', cells: [{ name: 'x', value: '1', level: 'bad' }] })]);
-    expect(layout.settle([group('note:A', {})])[0]).toMatchObject({ text: ' \n ', cells: [{ name: 'x', value: '--', level: 'ok' }] });
+    layout.settle([group('note:A', { text: 'a\nb', cells: [{ name: 'busy', value: '1', level: 'bad' }] })]);
+    expect(layout.settle([group('note:A', {})])[0]).toMatchObject({ text: ' \n ', cells: [{ name: 'busy', value: '--', level: 'ok' }] });
     layout.settle([]);
     expect(layout.settle([group('note:A', {})])[0]).toMatchObject({ cells: [], rows: [] });
   });

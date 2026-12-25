@@ -18,13 +18,16 @@ import { deskPose, placeNode } from './deskSpaces';
 import { diaryNode } from './diary';
 import { discsNodes, type DiscsNodes } from './discs';
 import { fanNodes, type FanMotion } from './fan';
+import { framedPrintsNode } from './frames';
 import { gamepadNode } from './gamepad';
 import { glassNodes } from './glass';
+import { hangingPlantNode } from './hangingPlant';
 import { keyboardNodes, type KeyboardNodes } from './keyboard';
 import { magazineNodes } from './magazine';
 import { monitorDecalsNode } from './monitorDecalMesh';
 import { mouseNodes, type MouseNodes } from './mouse';
 import { mugNodes, type MugNodes } from './mug';
+import { pegboardNode } from './pegboard';
 import { phoneNodes } from './phone';
 import { plantNode } from './plant';
 import { posterNode } from './poster';
@@ -37,6 +40,7 @@ import { speakerNodes } from './speaker';
 import { eraserNode, loosePencilNode, pencilCupNode } from './stationery';
 import { stickyPadsNode } from './stickyPads';
 import { studentDeskNode } from './studentDesk';
+import { wallClockNodes } from './wallClock';
 import { webcamNodes } from './webcam';
 import { worldMapNode } from './worldMapPoster';
 
@@ -196,9 +200,21 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
       return of(made.group, { animate: ({ time }) => made.update(time) });
     }
     case 'ringsPoster':
-      return of(posterNode('rings'));
+      return of(posterNode('ring'));
     case 'heroPoster':
-      return of(posterNode('hero'));
+      return of(posterNode('launch'));
+    case 'pegboard':
+      return of(pegboardNode());
+    case 'framedPrints':
+      return of(framedPrintsNode());
+    case 'hangingPlant':
+      return of(hangingPlantNode());
+    case 'smallPoster':
+      return of(posterNode('snack'));
+    case 'wallClock': {
+      const made = wallClockNodes();
+      return of(made.group, { animate: ({ time }) => made.update(time) });
+    }
     case 'pencilCup':
       return of(pencilCupNode());
     case 'pencil':

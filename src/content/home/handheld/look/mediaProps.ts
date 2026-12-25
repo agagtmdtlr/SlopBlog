@@ -4,6 +4,7 @@ import { Mesh, Node, type Material } from '../../../../lib/scene';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { newCanvas } from '../../canvasArt';
 import { DESK, SceneParts, finishMaterial, textureOf } from './studentDesk';
+import { shelfLightNode } from './wallGlow';
 
 /**
  * 침대 쪽 소품 (2026-12-23 사용자 요청: "메인씬 침대쪽 오브제 모델 개선 및 배치 구성 개선", 사용자가 보낸 아늑하고 어수선한 방 레퍼런스 사진을 따른다).
@@ -143,7 +144,7 @@ const spineFaces = (spine: number, rest: number) => [rest, rest, rest, rest, spi
 
 // ---- 벽 선반 ----
 
-/** 침대 머리 위 벽 선반과 그 위 테이프·카세트·CD (원점은 선반 판 아래 가운데 벽면) */
+/** 침대 머리 위 벽 선반과 그 위 테이프·카세트·CD, 판 밑 간접 조명 띠(`wallGlow.ts`) (원점은 선반 판 아래 가운데 벽면) */
 export function wallShelfNode(): Node {
   const { length: L, depth: D, board: B } = MEDIA.shelf;
   const rand = createRandom(311);
@@ -192,7 +193,7 @@ export function wallShelfNode(): Node {
   const group = parts.group;
   const mediaMesh = new Mesh(mergeGeometries(media.map((m) => m.toNonIndexed())), mediaMaterial());
   mediaMesh.castShadow = true;
-  group.add(mediaMesh);
+  group.add(mediaMesh, shelfLightNode(L, D));
   group.name = 'wallShelf';
   return group;
 }
