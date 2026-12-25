@@ -70,7 +70,7 @@ TSL판(`post/node.ts`·`post/node/`, `NodeScreenPassChain`·`NodePassQuad`)은 W
 | 모듈 | 종류·성질 | 콘텐츠가 넣는 것 | 하는 일 |
 |---|---|---|---|
 | `ssao` | linear, `needsDepth` | 없음 | 깊이로 되살린 면의 반구 표본 → 작은 그림(RGBA8, 그리기 버퍼의 `resolution` 몫, 기본 반. R 보이는 몫, G·B 16비트 뷰 거리) → 같은 크기에서 거리를 따르는 4 × 4 흐림 → 화면 크기에서 둘레 텍셀 넷을 쌍선형·거리 무게로 섞어 곱하기 (2026-12-14 후처리 병목 줄이기: 화면 크기 읽기 33번 → 6번, 행렬 곱 없음). `radius`·`bias`는 월드 단위. 흐림·빛 더하기 모듈보다 앞에 |
-| `depthOfField` | linear, `needsDepth` | 매 프레임 `setFocus(near, far)`, `setBlurScale` | 초점 구간 밖을 디옵터 차이에 따라 흐린다 |
+| `depthOfField` | linear, `needsDepth` | 매 프레임 `setFocus(near, far)`, `setBlurScale`, `setApertureScale` | 초점 구간 밖을 디옵터 차이에 따라 흐린다. 만들 때 `{ soft: true }`면 아래 "피사계 심도의 부드러운 길" |
 | `lightShafts` | linear, `needsDepth` | 만들 때 빛 상자, 가림 그림, 빛 색(선형) | 작은 Half-float 타깃에 빛을 레이마칭해 더한다. 걸음마다 상자 좌표와 가림 그림 좌표를 더하기로만 옮긴다(2026-12-14, 걸음마다 행렬 곱 둘을 뺌). 피사계 심도 뒤에 |
 | `lensDistortion` | linear, `warps` | 없음 | 배럴 왜곡과 색 번짐. `lensSourceScale`로 같은 휨을 CPU에서 계산할 수 있다 |
 | `wetLens` | linear, `warps`, `needsMipmaps` | 매 프레임 `setTime` | 흐린 장면 위 빗방울 속은 또렷하게 (Élie Michel의 셰이더를 옮김, CC BY 3.0) |
@@ -83,6 +83,21 @@ TSL판(`post/node.ts`·`post/node/`, `NodeScreenPassChain`·`NodePassQuad`)은 W
 | `filmLook` | display | 매 프레임 `setClock` | 그레인·주사선·비네트·물빠짐·밝기 떨림·트래킹 띠. 크기 단위 `filmLookUnit` |
 
 각 모듈의 튜닝 조각(`*_PARAMS`)은 콘텐츠 `tuning.ts`가 모듈 이름을 id로 페이지에 넣는다. 표본·걸음 수처럼 셰이더를 지을 때 굽는 값은 `apply: 'reload'`다.
+
+## 피사계 심도의 부드러운 길
+
+`createDepthOfFieldGpu(values, { soft: true })` (`post/gpu/depthOfFieldSoft.ts`, 2026-12-25 작은 행성). 크게 흐려도 가볍고, 화면 가장자리 흐림(`DEPTH_OF_FIELD_EDGE_PARAMS`)을 쓸 수 있다. 기본(옵션 없음)은 화면 크기에서 한 패스로 모으는 옛 길 그대로다.
+
+| 단계 | 타깃 | 하는 일 |
+|---|---|---|
+| `shrink` | 화면의 반, 높이 540까지 (`blurSize`), Half-float | 색과 흐림 크기(알파, 초점보다 가까우면 음수). 네 자리 가운데 가장 가까운 것의 크기를 남긴다 |
+| `tiles` | 그 8분의 1, r16float | 둘레에서 가장 크게 흐린 앞쪽 것의 반지름. 앞의 흐린 것이 선명한 곳 위로 번질 거리다 |
+| `gather` | `shrink`와 같음 | 보겔 원판 `samples`번. 표본마다 제 흐림 원 넓이로 나눈 무게를 주고, 가운데보다 먼 것은 가운데의 원만큼만 섞는다. 2 × 2 텍셀이 원판을 돌려 나눠 맡는다 |
+| `composite` | 화면 | 2 × 2로 섞어 무늬를 지우고, 픽셀의 흐림 크기로 선명한 입력과 섞는다 |
+
+- **값:** 텍스처 읽기는 화면 픽셀 하나에 1024 × 768에서 약 17번, 휴대폰(780 × 1688)에서 약 11번이다 (표본 32). 옛 길은 표본 48에서 98번이다. 화면이 커져도 모으는 그림은 커지지 않는다.
+- **가장자리 자** (`edgeScale`): 화면 가운데 0, 위아래 끝 1. 세로로 긴 화면은 폭 쪽으로 좁혀 잰다.
+- **확인:** `tools/gpu/depthOfFieldSoft.gpucheck.ts`가 초점 안 그대로, 선명한 앞의 것이 새지 않음, 흐린 앞의 것이 끊기지 않고 번짐, 가장자리 흐림을 본다.
 
 ## 새 모듈 추가
 

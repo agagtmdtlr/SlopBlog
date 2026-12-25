@@ -1,7 +1,7 @@
 import { passChainParam, type PassModuleName } from '../../lib/shading/post/passes/modules';
 import { FILM_LOOK_PARAMS } from '../../lib/shading/post/passes/filmLook/params';
 import { WATERCOLOR_PARAMS } from '../../lib/shading/post/passes/watercolor/params';
-import { DEPTH_OF_FIELD_PARAMS } from '../../lib/shading/post/passes/depthOfField/params';
+import { DEPTH_OF_FIELD_EDGE_PARAMS, DEPTH_OF_FIELD_PARAMS } from '../../lib/shading/post/passes/depthOfField/params';
 import { layoutPage } from '../../lib/sceneObjects';
 import { defineTuning } from '../../lib/tuning';
 import { KIND_SPECS, LAYOUT, LAYOUT_FILE, SPACES } from './placement';
@@ -99,14 +99,17 @@ export const PLANET_TUNING = defineTuning(
         chain: passChainParam(PLANET_PASS_OPTIONS, ['depthOfField', 'watercolor']),
       },
     },
-    // 4단계 디오라마 연출: 행성 앞면만 선명하고 뒤쪽·가까운 구름은 흐려 장난감처럼 보인다. 초점은 카메라 거리에서 매 프레임 구한다 (index.ts)
+    // 4단계 디오라마 연출: 화면 가운데 땅에 초점을 맞추고 앞뒤와 화면 가장자리를 흐려 손바닥만 한 피규어처럼 보인다 (초점은 focus.ts)
     depthOfField: {
       label: '미니어처 흐림 (피사계 심도, 스크린 패스)',
-      files: ['../../lib/shading/post/gpu/depthOfField.ts'],
+      files: ['../../lib/shading/post/gpu/depthOfField.ts', '../../lib/shading/post/gpu/depthOfFieldSoft.ts', 'focus.ts'],
       params: {
         ...DEPTH_OF_FIELD_PARAMS,
-        focusFront: { type: 'number', default: 0.08, min: 0, max: 1, step: 0.01, label: '앞쪽 선명 여유', help: '행성 앞면보다 이만큼 (바탕 반지름 몫) 카메라 쪽까지 선명하다', group: '초점' },
-        focusDepth: { type: 'number', default: 0.45, min: 0.05, max: 2, step: 0.01, label: '선명한 깊이', help: '행성 앞면에서 이만큼 (바탕 반지름 몫) 안쪽까지 선명하고, 그 뒤 가장자리·뒤쪽은 흐리다', group: '초점' },
+        ...DEPTH_OF_FIELD_EDGE_PARAMS,
+        focusFront: { type: 'number', default: 0.1, min: 0, max: 1, step: 0.01, label: '앞쪽 선명 여유', help: '초점(화면 가운데 땅)에서 카메라 쪽으로 선명한 거리. 그 자리에서 화면에 보이는 높이의 반이 1', group: '초점' },
+        focusDepth: { type: 'number', default: 0.1, min: 0, max: 2, step: 0.01, label: '선명한 깊이', help: '초점에서 안쪽으로 선명한 거리. 작을수록 선명한 곳이 좁고 더 작은 물건처럼 보인다', group: '초점' },
+        focusKeep: { type: 'number', default: 0.05, min: 0, max: 0.5, step: 0.005, label: '가장 얇은 선명한 두께', help: '가까이 다가가도 초점 앞뒤로 이만큼 (바탕 반지름 몫) 은 선명해 집과 나무가 함께 또렷하다', group: '초점' },
+        focusEase: { type: 'number', default: 0.25, min: 0, max: 2, step: 0.05, label: '초점 옮기는 시간 (초)', help: '산에서 바다로 넘어갈 때 초점이 천천히 따라간다. 0이면 바로 맞춘다', group: '초점' },
       },
     },
     watercolor: {
