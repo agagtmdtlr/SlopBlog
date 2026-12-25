@@ -74,7 +74,8 @@ describe('천', () => {
     run(cloth, hand, 0.5, null);
     expect(raisedNear(cloth, 0, 0, 0.25)).toBeLessThan(crumpled / 4);
     expect(raisedNear(cloth, 1, 1, 0.4)).toBeGreaterThan(5);
-  });
+    // 천을 6.5초 흉내 내 혼자서도 3초쯤, CI에서는 3~5초 걸린다. 기본 5초를 넘길 때가 있어 넉넉히 둔다 (2026-12-25).
+  }, 20_000);
 
   it('광선이 천 위 가리킨 자리에 닿는다', () => {
     const cloth = new CrumpleCloth();

@@ -5,6 +5,7 @@
 import type * as Skia from '@napi-rs/canvas';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { loadDawn, readTexture } from '../headless';
+import { moveCamera } from './camera';
 import { VirtualClock, seededRandom } from './clock';
 import { Page } from './dom';
 import { ShotCanvasContext, installImageUpload } from './webgpu';
@@ -149,9 +150,9 @@ export async function shoot(skia: typeof Skia, options: ShotOptions): Promise<Sh
   const canvas = options.content === 'home' ? (page.createElement('canvas') as HTMLCanvasElement) : game;
   const app = await App.create(canvas, definition);
   if (!app) throw new Error(`실행 틀을 열지 못했습니다\n${[...problems].join('\n')}`);
-  const inside = app as unknown as { running: boolean; content: { render(alpha: number): FrameView }; session: { play(): boolean }; gpu: { renderContext: { render(view: FrameView): { pending: number; draws: number } } } };
+  const inside = app as unknown as { running: boolean; content: { camera?: unknown; render(alpha: number): FrameView }; session: { play(): boolean }; gpu: { renderContext: { render(view: FrameView): { pending: number; draws: number } } } };
 
-  // 카메라 갈아 끼우기와 그리기 세기
+  // 카메라 갈아 끼우기와 그리기 세기. 콘텐츠의 카메라도 함께 옮겨, 다음 프레임부터는 콘텐츠가 그 자리에서 셈한다
   let camera: CameraView | null = null;
   let override: ((base: CameraView) => CameraView) | null = null;
   const contentRender = inside.content.render.bind(inside.content);
@@ -159,6 +160,7 @@ export async function shoot(skia: typeof Skia, options: ShotOptions): Promise<Sh
     const view = contentRender(alpha);
     const next = { ...view, camera: override ? override(view.camera) : view.camera };
     camera = next.camera;
+    if (override) moveCamera(inside.content.camera, camera);
     return next;
   };
   const renderer = inside.gpu.renderContext;
