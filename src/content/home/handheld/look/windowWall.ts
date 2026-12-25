@@ -62,7 +62,6 @@ export const WALL_FRAMES: readonly WallPiece[] = [
   piece('van', -5.86, -3.25, 1.05, -0.01),
   piece('volcano', -9.7, -4.2, 0.98, -0.014),
   piece('pajamas', -14.2, -3.72, 0.85, 0.016),
-  piece('bassist', -10.9, -6.75, 0.92, 0.012),
 ];
 
 /** 테이프로 붙인 포스터·재킷·사진 (뒤의 것이 위에 온다) */
@@ -71,16 +70,11 @@ export const WALL_PAPERS: readonly WallPiece[] = [
   piece('teapot', -13.98, 0.42, 0.9, -0.02),
   piece('band', -13.32, -1.2, 1.05, 0.025),
   piece('longHair', -7.6, -5.6, 1.18, 0.012),
-  piece('owl', -6.48, -6.5, 0.92, -0.014),
   piece('faces', -8.77, -5.77, 1.13, -0.03),
-  piece('sleeveKraft', -8.89, -7.16, 1.16, 0.025),
-  piece('sleevePale', -13.48, -7.34, 1.16, -0.03),
 ];
 
 /** 벽에 건 레코드판: 칸, 가운데, 반지름 */
 export const WALL_RECORDS: readonly { readonly cell: WallArtCell; readonly x: number; readonly y: number; readonly radius: number; readonly turn: number }[] = [
-  { cell: 'recordRed', x: -12.24, y: -7.5, radius: 0.7, turn: 0.4 },
-  { cell: 'recordCream', x: -10.2, y: -7.3, radius: 0.7, turn: -0.5 },
 ];
 
 /** 그림 높이 (칸 비율) */
