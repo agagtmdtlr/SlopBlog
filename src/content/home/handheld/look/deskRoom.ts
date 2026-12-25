@@ -6,6 +6,7 @@ import { canvasImage } from './canvasImage';
 import { curtainNodes, type CurtainNodes } from './curtain';
 import { homeUnlitMaterial } from './homeUnlit';
 import { ROOM, WINDOW } from './room';
+import { floorPlanks } from './floorPlanks';
 import { SceneParts, drawPaneling, drawSpeckle, finishMaterial, textureOf } from './studentDesk';
 import { cornerLightNodes } from './wallGlow';
 import { windowNodes, type WindowNodes } from './window';
@@ -25,6 +26,8 @@ export const DESK_ROOM = {
   fill: 1.6,
   /** 뒤 벽 나무 널: 홈이 파인 깊이 (미터) */
   panelingBump: 0.0012,
+  /** 바닥 널판 노멀 맵 세기 */
+  floorNormal: 0.8,
   /**
    * 창밖 하늘 판: 바깥 벽에서 떨어진 거리, 크기, 가운데 y·z, 밝기 (선형, 그림에 곱한다).
    * 2026-12-13 창밖 풍경을 넣으며 바깥 벽 6 앞에 있던 판(70 × 46, 가운데 y −4.25·z 11.5)을 메인 카메라 자리를 중심으로
@@ -55,7 +58,8 @@ export function roomNodes(): RoomNodes {
   const room = new SceneParts();
   room.group.name = 'room';
   const wall = finishMaterial({ map: textureOf(drawSpeckle(SPECKLES.wallpaper)), roughness: 0.85, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
-  const flooring = finishMaterial({ map: textureOf(drawSpeckle(SPECKLES.floor)), roughness: 0.45, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
+  const planks = floorPlanks();
+  const flooring = finishMaterial({ map: textureOf(drawSpeckle(SPECKLES.floor)), normalMap: planks.normalMap, metalRoughMap: planks.metalRoughMap, normalScale: DESK_ROOM.floorNormal, roughness: 0.45, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
   const top = finishMaterial({ map: textureOf(drawSpeckle(SPECKLES.ceiling)), roughness: 0.9, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
   const wood = finishMaterial({ color: DESK_ROOM.rod, roughness: 0.4, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill, wear: 'painted' });
 

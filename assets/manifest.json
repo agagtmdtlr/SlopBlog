@@ -82,6 +82,16 @@
       "bytes": 960728,
       "kind": "model"
     },
+    "handheld/floor-planks-normal": {
+      "file": "5f64615b4f2be5df05088f346879c2be8f20d068804c389393fe33d815683674.jpg",
+      "bytes": 104488,
+      "kind": "texture"
+    },
+    "handheld/floor-planks-rough": {
+      "file": "e5b3a9c808ba2f4127375741dc6761d280d24d2b6ec649aff3161c4ee09dc75c.jpg",
+      "bytes": 51463,
+      "kind": "texture"
+    },
     "handheld/lofi": {
       "file": "1796a480e3db0c02d5e58059b2ae7cfbeab344f95e0443496790da022cbe91b5.mp3",
       "bytes": 2717205,
