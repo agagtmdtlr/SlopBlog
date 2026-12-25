@@ -40,9 +40,11 @@ import { robotNodes, type RobotNodes } from './robot';
 import { speakerNodes } from './speaker';
 import { eraserNode, loosePencilNode, pencilCupNode } from './stationery';
 import { stickyPadsNode } from './stickyPads';
+import { stringLightsNode } from './stringLights';
 import { studentDeskNode } from './studentDesk';
 import { wallClockNodes } from './wallClock';
 import { webcamNodes } from './webcam';
+import { bookShelfNodes, recordShelfNode, wallCollageNode, wallHeadphonesNode } from './windowWall';
 import { worldMapNode } from './worldMapPoster';
 
 /**
@@ -228,6 +230,18 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
       return of(powerStripNode());
     case 'worldMap':
       return of(worldMapNode());
+    case 'stringLights':
+      return of(stringLightsNode());
+    case 'wallCollage':
+      return of(wallCollageNode());
+    case 'recordShelf':
+      return of(recordShelfNode());
+    case 'bookShelf': {
+      const made = bookShelfNodes();
+      return of(made.group, { animate: ({ time }) => made.update(time) });
+    }
+    case 'wallHeadphones':
+      return of(wallHeadphonesNode());
     case 'aircon':
       return of(airconNode());
     case 'gamepad':
