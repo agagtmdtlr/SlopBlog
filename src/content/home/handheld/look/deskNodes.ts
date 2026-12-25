@@ -5,6 +5,7 @@ import { BODY, MODEL_SCALE, POSE } from '../layout';
 import { TUNED } from '../tuning';
 import { airconNode } from './aircon';
 import { bedNode } from './bed';
+import { bedShelfNode } from './bedShelf';
 import { businessCardNode } from './businessCard';
 import { calendarNodes } from './calendar';
 import { cassettesNode } from './cassettes';
@@ -174,6 +175,8 @@ function buildNode(kind: DeskKind, id: string, title: string, floorZ: number): D
       return of(posterWallNode(id));
     case 'wallShelf':
       return of(wallShelfNode());
+    case 'bedShelf':
+      return of(bedShelfNode());
     case 'tvCrate':
       return of(tvCrateNode());
     case 'magazinePile':
