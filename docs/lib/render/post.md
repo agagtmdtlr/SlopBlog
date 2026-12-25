@@ -68,11 +68,12 @@ GPU_DUMP=/tmp/post npm run test:gpu           # 조립한 후처리 WGSL을 폴�
 | `batch.gpucheck.ts` | 정적 묶음 끈 채·켠 채 무늬 PBR 소품을 그려 픽셀을 견준다 ([render/batching.md](../render/batching.md) "확인") |
 | `homeBatchCount.gpucheck.ts` | 메인 방 정적 묶음 후보 세기 (가짜 GPU, 모델 없이): 움직이는 메시를 가려내고 묶음 열쇠별 묶음 수·줄어들 그리기 수를 적는다 ([plans/staticBatch.md](../../plans/staticBatch.md)) |
 | `content.gpucheck.ts` | 콘텐츠마다 `RenderContext` + 콘텐츠 scene 데이터를 정한 카메라·빛, MSAA 4로 그려 기록값(`content.reference.json`, 8 × 8 칸 평균, 단계 8b부터)과 견준다 (`contentCompare.ts`). 단계 6에서는 three 길과 견줬다. 새 콘텐츠는 한 줄을 더한다 |
+| `shot.gpucheck.ts` | 사진 도구(`npm run shot`)가 상자 쌓기 한 장을 오류 없이 찍는다 ([../../dev/shot.md](../../dev/shot.md)) |
 
 `npm test`에는 들지 않는다 (CI에는 Dawn을 깔지 않는다). 셰이더나 체인을 바꾸면 이것을 돌리고 결과를 PR에 적는다. 2026-12-21 결과는 [plans/webgpuPort/results.md](../../plans/webgpuPort/results.md) 단계 5.
 
 ## 함정·한계
 
-- 브라우저 실화면·성능은 로컬에서 본다 (lavapipe는 소프트웨어라 시간이 뜻이 없다).
-- 제목 카드는 그림 텍스처를 캔버스에서 올려야 해 셰이더만 그려 본다 (Node에 캔버스가 없다).
+- 콘텐츠 화면 한 장은 사진 도구 `npm run shot`으로 본다 ([../../dev/shot.md](../../dev/shot.md)). 움직임·성능은 로컬 브라우저에서 본다 (lavapipe는 소프트웨어라 시간이 뜻이 없다).
+- 이 시험들에서는 제목 카드의 셰이더만 그려 본다 (Node에 캔버스가 없다. 캔버스까지 그리는 것은 사진 도구다).
 - 렌즈 플레어는 밉맵을 GPU에서 쌍선형으로 줄여, 옮길 때 three 길(렌더러의 밉맵)과 조금 달랐다 (평균 0.15/255, 최대 6/255).
