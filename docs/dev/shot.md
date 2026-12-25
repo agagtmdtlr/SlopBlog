@@ -11,7 +11,7 @@
 
 ```bash
 npm run shot:setup                     # 세션마다 한 번 (아래 "준비")
-npm run shot                           # 메인 방 → .shots/home.png (25초쯤)
+npm run shot                           # 메인 방 → .shots/home.png (20~30초)
 npm run shot -- planet                 # 다른 콘텐츠
 npm run shot -- --monitor box-stack    # 메인 방 모니터에 띄울 콘텐츠 고르기
 npm run shot -- --focus robot --set titleCard.opacity=0   # 오브젝트 하나에 다가가기, 제목 끄기
@@ -38,7 +38,7 @@ npm run shot -- --help                 # 옵션 전부
 | apt `fonts-liberation`, `fonts-inter`, `fonts-comic-neue` | 소품 글자의 대신할 글꼴 (`fonts.mjs`) |
 | pip `bpy`, `fonttools`, `brotli`, `numpy`, `pillow` (`.assets/shot/venv`) | 리소스를 다시 만들 때만. `bpy`는 창 없는 Blender로 Python 3.13이 있어야 한다 |
 
-처음에는 4~5분 걸린다. 거의 이불·가디건의 천 시뮬레이션이라 `npm run shot:setup -- --quick`이면 이 둘을 빼고 1분쯤이다. `npm ci`·`npm install`을 다시 치면 npm 패키지가 지워지니 준비를 다시 돌린다.
+처음에는 3~4분 걸린다 (새로 받은 폴더에서 204초). 거의 이불·가디건의 천 시뮬레이션이라 `npm run shot:setup -- --quick`이면 이 둘을 빼고 1분 안쪽이다. `npm ci`·`npm install`을 다시 치면 npm 패키지가 지워지니 준비를 다시 돌린다.
 
 ## 리소스
 
