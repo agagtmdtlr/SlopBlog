@@ -13,15 +13,19 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 /**
  * 그리기는 따로 띄운 node에서 한다: 프록시 뒤의 클라우드에서는 `fetch`가 프록시를 쓰게 하는 값을 켤 때 줘야 하고,
  * 시각대도 처음부터 정해야 한다. Dawn이 늘 내는 한도 알림은 거른다.
+ * Mesa가 기계어로 남긴 셰이더 캐시는 끈다: 클라우드 세션이 다른 CPU로 옮겨 가면 그 명령이 없어 죽고, 아껴 주는 것은 2초 남짓이다.
  */
 function relaunch(args) {
-  const env = { ...process.env, [CHILD]: '1', TZ: 'Asia/Seoul', NODE_NO_WARNINGS: '1' };
+  const env = { ...process.env, [CHILD]: '1', TZ: 'Asia/Seoul', NODE_NO_WARNINGS: '1', MESA_SHADER_CACHE_DISABLE: '1' };
   if (process.env.HTTPS_PROXY || process.env.https_proxy) env.NODE_USE_ENV_PROXY = '1';
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...args], { cwd: ROOT, env, stdio: ['ignore', 'inherit', 'pipe'] });
   createInterface({ input: child.stderr }).on('line', (line) => {
     if (!line.startsWith('Warning: maxDynamic')) console.error(line);
   });
-  child.on('close', (code) => process.exit(code ?? 1));
+  child.on('close', (code, signal) => {
+    if (signal) console.error(`그리다가 프로세스가 죽었습니다 (${signal})`);
+    process.exit(code ?? 1);
+  });
 }
 
 async function main(args) {
