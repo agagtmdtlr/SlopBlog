@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, boxGeometry, cylinderGeometry, mergeGeometries, sphereGeometry, torusGeometry, tubeGeometry, type Geometry } from '../../../../lib/geometry';
 import { Matrix4, Vector3, quatFromUnitVectors } from '../../../../lib/math';
 import { createRandom } from '../../../../lib/math/random';
-import { Mesh, Node } from '../../../../lib/scene';
+import { Mesh, Node, type Material } from '../../../../lib/scene';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { newCanvas } from '../../canvasArt';
 import { paletteAtlas, paletteSceneMaterial } from './paletteAtlas';
@@ -27,6 +27,8 @@ export const PEGBOARD = {
   pixels: 128,
   /** 헤드폰: 고리 자리, 머리띠 반지름, 귀덮개 반지름 */
   headphones: { x: -1.0, y: 1.72, band: 0.66, cup: 0.42 },
+  /** 창 벽에 따로 건 헤드폰의 크기 (이 판의 헤드폰에 대한 몫) */
+  wallHeadphones: 0.56,
   /** 감은 케이블: 고리 자리, 감은 반지름 */
   cable: { x: 0.98, y: 1.72, radius: 0.6 },
   /** 플로피 선반: 왼쪽 아래, 폭·깊이·앞 턱 높이 */
@@ -61,6 +63,27 @@ type Point = readonly [number, number, number];
 /** 판 앞면이 벽에서 나온 거리 */
 export const pegboardFront = (): number => PEGBOARD.gap + PEGBOARD.thickness;
 
+/** 걸린 물건 재질. 창 벽에 건 헤드폰(`windowWall.ts`)도 함께 쓴다 */
+let items: Material | null = null;
+const itemMaterial = (): Material => (items ??= paletteSceneMaterial(ATLAS.maps(), 'plasticMatte', PEGBOARD.fill));
+
+/** 벽에 따로 건 헤드폰: 타공판의 헤드폰과 같은 모양을 `scale`배로, 원점은 고리 자리의 벽면 */
+export function wallHeadphonesGeometry(scale: number): Geometry {
+  const { x, y } = PEGBOARD.headphones;
+  // 비스듬히 내려다보여도 귀덮개 옆모습이 보이게 바깥으로 더 돌린다
+  const geometry = mergeGeometries(headphones(0.94, 0.34));
+  geometry.translate(-x, -y, -pegboardFront());
+  geometry.scale(scale, scale, scale);
+  // 바깥으로 돌린 귀덮개 뒤쪽이 벽에 묻히지 않게 조금 띄운다
+  geometry.translate(0, 0, 0.075);
+  return geometry;
+}
+
+/** 벽에 따로 건 헤드폰 메시 (노드와 벽 그늘은 `windowWall.ts`) */
+export function wallHeadphonesMesh(): Mesh {
+  return new Mesh(wallHeadphonesGeometry(PEGBOARD.wallHeadphones), itemMaterial(), 'wall headphones');
+}
+
 /** 타공판 하나 (scene 노드) */
 export function pegboardNode(): Node {
   const { width, height, thickness, gap, fill } = PEGBOARD;
@@ -69,7 +92,7 @@ export function pegboardNode(): Node {
   box.translate(0, 0, gap + thickness / 2);
   const board = new Mesh(box, wood, 'pegboard');
   board.castShadow = board.receiveShadow = true;
-  const tools = new Mesh(pegboardItems(), paletteSceneMaterial(ATLAS.maps(), 'plasticMatte', fill), 'pegboard items');
+  const tools = new Mesh(pegboardItems(), itemMaterial(), 'pegboard items');
   tools.castShadow = tools.receiveShadow = true;
   const group = new Node('pegboard');
   group.add(board, tools);
@@ -157,7 +180,8 @@ const hook = (x: number, y: number, reach: number): Geometry => {
   );
 };
 
-function headphones(): Geometry[] {
+/** `out`은 귀덮개 축이 바깥쪽을 보는 몫, `front`는 방 쪽을 보는 몫 */
+function headphones(out = 0.62, front = 0.78): Geometry[] {
   const { x, y, band, cup } = PEGBOARD.headphones;
   const z = pegboardFront() + 0.34;
   const top = y - band - 0.02;
@@ -176,7 +200,7 @@ function headphones(): Geometry[] {
     const cx = x + side * (band + 0.02);
     const cy = top - 0.42;
     // 귀덮개 축은 바깥과 방 쪽 사이를 본다
-    const axis: Point = [side * 0.62, 0, 0.78];
+    const axis: Point = [side * out, 0, front];
     const along = (d: number): Point => [cx + axis[0] * d, cy, z + axis[2] * d];
     parts.push(rod(0.03, 0.5, [cx, top - 0.18, z], [0, 1, 0], 'chrome', 0.03, 6));
     parts.push(rod(cup, 0.16, along(-0.13), axis, 'cushion', cup * 1.04, 20));

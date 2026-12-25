@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads' | 'diary' | 'bed' | 'posterWall' | 'wallShelf' | 'bedShelf' | 'tvCrate' | 'magazinePile' | 'wallLamp' | 'pegboard' | 'framedPrints' | 'hangingPlant' | 'smallPoster' | 'wallClock';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads' | 'diary' | 'bed' | 'posterWall' | 'wallShelf' | 'bedShelf' | 'tvCrate' | 'magazinePile' | 'wallLamp' | 'pegboard' | 'framedPrints' | 'hangingPlant' | 'smallPoster' | 'wallClock' | 'stringLights' | 'wallCollage' | 'recordShelf' | 'bookShelf' | 'wallHeadphones';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -183,7 +183,27 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   worldMap: deskKind({
     label: '세계 지도 포스터',
-    help: '창문 아래 벽에 테이프로 붙인 빈티지 여행 지도풍 영문 세계 지도 포스터 (약 54 × 36cm, 그림은 코드로 그린다. 위에는 꼬마전구 줄과 폴라로이드 세 장, 오른쪽 가장자리에는 탑승권이 함께 붙어 움직인다. 가장자리는 찢어져 있고 방문자 시간대의 도시에 YOU ARE HERE 핀이 꽂히고, 한국에는 손글씨 동그라미와 I\'m here! 낙서가 있다). 창 벽(놓이는 곳 windowWall)에 놓여 x는 벽을 따라 뒤쪽, y는 책상 윗면에서 잰 높이, 높이는 벽에서 띄운 거리, 돌림은 벽 면에서 기울인 각이다. 윗끝은 커튼 끝단보다 낮게 둔다',
+    help: '창문 아래 벽에 테이프로 붙인 빈티지 여행 지도풍 영문 세계 지도 포스터 (약 54 × 36cm, 그림은 코드로 그린다. 2026-12-25부터 배치 파일에 없어 보이지 않는다. 가장자리는 찢어져 있고 방문자 시간대의 도시에 YOU ARE HERE 핀이 꽂히고, 한국에는 손글씨 동그라미와 I\'m here! 낙서가 있다). 창 벽(놓이는 곳 windowWall)에 놓여 x는 벽을 따라 뒤쪽, y는 책상 윗면에서 잰 높이, 높이는 벽에서 띄운 거리, 돌림은 벽 면에서 기울인 각이다. 윗끝은 커튼 끝단보다 낮게 둔다',
+  }),
+  stringLights: deskKind({
+    label: '꼬마전구 줄',
+    help: '커튼 끝단 아래 창 벽에 늘어뜨린 꼬마전구 줄과 거기 집게로 단 사진 세 장, 테이프로 붙인 탑승권. 창 벽(놓이는 곳 windowWall)에 놓여 x는 벽을 따라 뒤쪽, y는 책상 윗면에서 잰 높이다. 전구가 커튼 끝단보다 낮게 둔다',
+  }),
+  wallCollage: deskKind({
+    label: '창문 아래 벽 꾸밈',
+    help: '창문 아래 벽을 채운 액자 여덟, 포스터와 재킷, 즉석 사진, 레코드판 (지어낸 공연 이름과 그림, 상표 없음). 한 무리로 움직이고, 하나하나의 자리는 look/windowWall.ts에 있다. 창 벽(놓이는 곳 windowWall)에 놓인다',
+  }),
+  recordShelf: deskKind({
+    label: '레코드 선반',
+    help: '창문 아래 벽의 위쪽 나무 선반 (약 32 × 10cm). 늘어지는 화분, 반쯤 나온 레코드와 재킷, 카세트 둘, 놋쇠 꽃병 둘. 창 벽(놓이는 곳 windowWall)에 놓이고 y는 책상 윗면에서 잰 선반 윗면 높이다',
+  }),
+  bookShelf: deskKind({
+    label: '책 선반',
+    help: '창문 아래 벽의 아래쪽 나무 선반 (약 32 × 10cm). 작은 화분, 바랜 책 여덟 권, 잡지 더미 위 탁상시계(기기 시각을 가리킨다), 도자기 토끼와 새, 얇은 책 묶음. 창 벽(놓이는 곳 windowWall)에 놓이고 y는 책상 윗면에서 잰 선반 윗면 높이다',
+  }),
+  wallHeadphones: deskKind({
+    label: '벽에 건 헤드폰',
+    help: '두 선반 사이 창 벽의 쇠 고리에 건 헤드폰 (타공판의 헤드폰과 같은 모양, 상표 없음). 창 벽(놓이는 곳 windowWall)에 놓이고 자리는 고리다',
   }),
   radio: deskKind({
     label: '나무 탁상 라디오',
@@ -245,6 +265,9 @@ export const wallSpace = (frame: () => readonly number[] = () => IDENTITY): Spac
 
 /** 놓이는 곳이 뒤 벽인 종류 (액자 포스터, 타공판, 작은 액자, 늘어지는 화분, 벽시계, 벽걸이 에어컨, 침대 머리맡 선반) */
 export const WALL_KINDS: readonly DeskKind[] = ['ringsPoster', 'heroPoster', 'pegboard', 'framedPrints', 'hangingPlant', 'smallPoster', 'wallClock', 'aircon', 'bedShelf'];
+
+/** 놓이는 곳이 창 벽인 종류 (꼬마전구 줄, 창문 아래 벽 꾸밈, 두 선반, 헤드폰, 지금은 놓지 않은 세계 지도) */
+export const WINDOW_WALL_KINDS: readonly DeskKind[] = ['worldMap', 'stringLights', 'wallCollage', 'recordShelf', 'bookShelf', 'wallHeadphones'];
 
 /**
  * 창 벽 (2026-12-13, 세계 지도 포스터부터): 왼쪽 창 벽(`look/room.ts`의 `WINDOW.wallX`)의 안쪽 면. 자리 x는 벽을 따라 판 좌표 y(뒤가 +),

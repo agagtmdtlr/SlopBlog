@@ -1195,6 +1195,7 @@ describe('메인 페이지 튜닝', () => {
   });
 });
 
+// 2026-12-25부터 실제 배치 파일에는 지도가 없다. 떠 둔 배치(`layoutSample.json`)의 자리로 되살릴 때 맞는지 본다
 describe('창문 아래 세계 지도 포스터', () => {
   it('종이는 네 모서리가 벽에 거의 붙고 가운데만 조금 뜬다', async () => {
     const { WORLD_MAP_POSTER: POSTER, worldMapGeometry, worldMapLift } = await import('./look/worldMapPoster');
@@ -1292,7 +1293,7 @@ describe('창문 아래 세계 지도 포스터', () => {
 
   it('둘레 소품: 꼬마전구 줄은 커튼 끝단 아래, 사진은 방문자 꼬리표 자리 위, 종이 속으로 파묻히지 않는다', async () => {
     const { WORLD_MAP_POSTER: POSTER, worldMapLift } = await import('./look/worldMapPoster');
-    const { DECOR, bulbSpots, photoCorners, wireAt } = await import('./look/worldMapDecor');
+    const { DECOR, bulbSpots, photoCorners, wireAt } = await import('./look/stringLights');
     const [, y, turn, scale] = DESK_LAYOUT.objects.find((o) => o.kind === 'worldMap')!.spot;
     const wallHeight = ([px, py]: readonly [number, number]) => y + (px * Math.sin(turn) + py * Math.cos(turn)) * scale;
     // 가장 높은 곳: 압정과 집게 윗끝
@@ -1328,7 +1329,7 @@ describe('창문 아래 세계 지도 포스터', () => {
   });
 
   it('둘레 소품은 그림 한 장의 제 칸 안 uv만 쓴다', async () => {
-    const { decorGeometry, DECOR, DECOR_CELLS } = await import('./look/worldMapDecor');
+    const { decorGeometry, DECOR, DECOR_CELLS } = await import('./look/stringLights');
     const geometry = decorGeometry();
     const uv = geometry.attribute('uv');
     for (let i = 0; i < uv.count; i++) {
