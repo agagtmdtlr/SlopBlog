@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Geometry, cylinderGeometry, latheGeometry, mergeGeometries, torusGeometry, tubeGeometry } from '../../../../lib/geometry';
 import { Vector3 } from '../../../../lib/math';
 import { createRandom } from '../../../../lib/math/random';
-import { Mesh, Node } from '../../../../lib/scene';
+import { Mesh, Node, type Material } from '../../../../lib/scene';
 import { paletteAtlas, paletteSceneMaterial } from './paletteAtlas';
 
 /**
@@ -9,8 +9,25 @@ import { paletteAtlas, paletteSceneMaterial } from './paletteAtlas';
  * 벽에 단 쇠 고리에 테라코타 화분을 끼웠고, 하트 모양 잎의 스킨답서스가 화분 위로 무성하게 나와 앞과 옆으로 늘어진다. 리소스 없음, 상표·글자 없음.
  * 화분 그림(`plant.ts`)과 같은 꾀로 팔레트 그림 한 장을 써 메시 하나다 (그리기 하나, 그림자 하나).
  *
+ * 같은 잎과 화분을 크기·줄기만 바꿔 창 벽 선반의 두 화분(`windowWall.ts`)도 짓는다 (`PlantShape`).
+ *
  * 단위: 월드 1 = 9cm. 자리: 그룹 원점은 화분 바닥 높이의 벽면, x 오른쪽, y 위, z 벽에서 방 쪽. 뒤 벽 자리(`wall`)에 놓는다.
  */
+/** 화분 하나의 모양 (치수의 뜻은 `HANGING_PLANT`) */
+export interface PlantShape {
+  readonly pot: { readonly bottom: number; readonly top: number; readonly height: number; readonly rim: number; readonly out: number };
+  readonly crown: number;
+  readonly vines: readonly (readonly [angle: number, drop: number])[];
+  readonly spacing: number;
+  readonly leaf: readonly [number, number];
+  readonly seed: number;
+  /** 잎 빛깔: 기본은 밝은 초록, `dusky`는 어두운 창 벽에 맞춘 차분한 초록 */
+  readonly tones?: 'dusky';
+  /** 선반 위 화분: 벽에서 선반 앞 끝까지. 화분 바닥 아래로 늘어진 줄기와 잎은 이보다 앞에 온다. 없으면 벽 고리에 끼운 화분이다 */
+  readonly ledge?: number;
+}
+
+/** 벽 고리에 끼운 큰 화분 */
 export const HANGING_PLANT = {
   /** 화분: 아래·위 바깥 반지름, 높이, 테두리 높이, 벽에서 화분 축까지 */
   pot: { bottom: 0.5, top: 0.72, height: 1.0, rim: 0.2, out: 0.95 },
@@ -44,8 +61,11 @@ const ATLAS = paletteAtlas(
     leafPale: { color: 0xb9d27c, roughness: 0.45, metal: 0 },
     stem: { color: 0x94b266, roughness: 0.6, metal: 0 },
     iron: { color: 0x2b2724, roughness: 0.5, metal: 0.4 },
+    dusky: { color: 0x90b070, roughness: 0.5, metal: 0 },
+    duskyDark: { color: 0x74945e, roughness: 0.5, metal: 0 },
+    duskyPale: { color: 0xb4c78a, roughness: 0.52, metal: 0 },
   },
-  3,
+  4,
 );
 type Tone = Parameters<typeof ATLAS.uv>[0];
 
@@ -85,8 +105,7 @@ function leaf(base: Vector3, along: Vector3, face: Vector3, length: number, tone
 }
 
 /** 화분·고리·덩굴을 한 지오메트리로 */
-export function hangingPlantGeometry(): Geometry {
-  const { pot, crown, vines, spacing, leaf: size, seed } = HANGING_PLANT;
+export function hangingPlantGeometry({ pot, crown, vines, spacing, leaf: size, seed, ledge, tones }: PlantShape = HANGING_PLANT): Geometry {
   const rand = createRandom(seed);
   const parts: Geometry[] = [];
   const at = (g: Geometry, tone: Tone) => {
@@ -98,24 +117,27 @@ export function hangingPlantGeometry(): Geometry {
   const y1 = pot.height - pot.rim;
   at(latheGeometry({ points: [[pot.top - 0.06, y1], [pot.top + 0.05, y1], [pot.top + 0.07, pot.height], [pot.top - 0.04, pot.height], [pot.top - 0.07, pot.height - 0.12]], segments: 22 }), 'terracottaPale');
   at(latheGeometry({ points: [[pot.top - 0.06, pot.height - 0.12], [0, pot.height - 0.08]], segments: 22 }), 'soil');
-  // 테두리 밑을 받치는 쇠 고리와 벽까지 가는 팔, 벽 받침
-  const ring = torusGeometry({ radius: pot.top - 0.01, tube: 0.035, radialSegments: 6, tubularSegments: 26 });
-  ring.rotateX(Math.PI / 2);
-  ring.translate(0, y1 - 0.04, 0);
-  at(ring, 'iron');
-  const arm = cylinderGeometry({ radiusTop: 0.04, radiusBottom: 0.04, height: pot.out - pot.top + 0.02, radialSegments: 8 });
-  arm.rotateX(Math.PI / 2);
-  arm.translate(0, y1 - 0.04, (pot.out - pot.top + 0.02) / 2);
-  parts.push(ATLAS.paintFlat(arm, 'iron'));
-  const plate = cylinderGeometry({ radiusTop: 0.17, radiusBottom: 0.17, height: 0.05, radialSegments: 14 });
-  plate.rotateX(Math.PI / 2);
-  plate.translate(0, y1 - 0.04, 0.025);
-  parts.push(ATLAS.paintFlat(plate, 'iron'));
+  if (ledge === undefined) {
+    // 테두리 밑을 받치는 쇠 고리와 벽까지 가는 팔, 벽 받침
+    const ring = torusGeometry({ radius: pot.top - 0.01, tube: 0.035, radialSegments: 6, tubularSegments: 26 });
+    ring.rotateX(Math.PI / 2);
+    ring.translate(0, y1 - 0.04, 0);
+    at(ring, 'iron');
+    const arm = cylinderGeometry({ radiusTop: 0.04, radiusBottom: 0.04, height: pot.out - pot.top + 0.02, radialSegments: 8 });
+    arm.rotateX(Math.PI / 2);
+    arm.translate(0, y1 - 0.04, (pot.out - pot.top + 0.02) / 2);
+    parts.push(ATLAS.paintFlat(arm, 'iron'));
+    const plate = cylinderGeometry({ radiusTop: 0.17, radiusBottom: 0.17, height: 0.05, radialSegments: 14 });
+    plate.rotateX(Math.PI / 2);
+    plate.translate(0, y1 - 0.04, 0.025);
+    parts.push(ATLAS.paintFlat(plate, 'iron'));
+  }
 
-  const tone = (): Tone => (['leaf', 'leaf', 'leafDark', 'leafPale'] as const)[Math.floor(rand() * 4)];
-  // 벽 속으로 들어가지 않게 z를 잡는다
+  const greens: readonly Tone[] = tones ? ['dusky', 'dusky', 'duskyDark', 'duskyPale'] : ['leaf', 'leaf', 'leafDark', 'leafPale'];
+  const tone = (): Tone => greens[Math.floor(rand() * 4)];
+  // 벽 속으로 들어가지 않게, 선반 화분이면 선반 판도 뚫지 않게 z를 잡는다
   const clear = (v: Vector3) => {
-    v.z = Math.max(v.z, 0.1);
+    v.z = Math.max(v.z, ledge !== undefined && v.y < 0.06 ? ledge + 0.05 : 0.1);
     return v;
   };
   // 위로 무성한 잎: 흙 위에서 사방으로, 바깥일수록 눕는다
@@ -154,9 +176,13 @@ export function hangingPlantGeometry(): Geometry {
   return mergeGeometries(parts);
 }
 
+/** 화분들이 함께 쓰는 재질 (정적 묶음 하나로 그려진다) */
+let shared: Material | null = null;
+export const plantMaterial = (): Material => (shared ??= paletteSceneMaterial(ATLAS.maps(), 'ceramic', HANGING_PLANT.roomBoost));
+
 /** 늘어지는 덩굴 화분 (scene 노드) */
 export function hangingPlantNode(): Node {
-  const mesh = new Mesh(hangingPlantGeometry(), paletteSceneMaterial(ATLAS.maps(), 'ceramic', HANGING_PLANT.roomBoost), 'hangingPlant');
+  const mesh = new Mesh(hangingPlantGeometry(), plantMaterial(), 'hangingPlant');
   mesh.castShadow = mesh.receiveShadow = true;
   const group = new Node('hangingPlant');
   group.add(mesh);

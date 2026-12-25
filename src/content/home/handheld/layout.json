@@ -247,10 +247,34 @@
       "transform": [7.35, 13.0, 0, 1]
     },
     {
-      "id": "worldMap",
-      "kind": "worldMap",
+      "id": "stringLights",
+      "kind": "stringLights",
       "space": "windowWall",
       "transform": [-7.95, -2.2, 0.015, 0.9]
+    },
+    {
+      "id": "wallCollage",
+      "kind": "wallCollage",
+      "space": "windowWall",
+      "transform": [-9.5, -3.5, 0, 1]
+    },
+    {
+      "id": "recordShelf",
+      "kind": "recordShelf",
+      "space": "windowWall",
+      "transform": [-9.97, -2.35, 0, 1]
+    },
+    {
+      "id": "bookShelf",
+      "kind": "bookShelf",
+      "space": "windowWall",
+      "transform": [-12.5, -4.8, 0, 1]
+    },
+    {
+      "id": "wallHeadphones",
+      "kind": "wallHeadphones",
+      "space": "windowWall",
+      "transform": [-12.42, -1.95, 0, 1]
     },
     {
       "id": "aircon",

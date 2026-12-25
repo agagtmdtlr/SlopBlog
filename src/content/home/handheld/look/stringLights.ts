@@ -7,11 +7,12 @@ import { createRandom as random } from '../../../../lib/math/random';
 import { newCanvas, FONT_STACKS } from '../../canvasArt';
 
 /**
- * 세계 지도 포스터 둘레의 소품 (2026-12-14 사용자 요청: 주변이 심심하니 어울리는 요소도 배치).
- * 지도 위쪽 벽에 압정 셋으로 늘어뜨린 꼬마전구 줄, 그 줄에 나무 집게로 단 노을 사진 셋(바닷가, 산, 도시), 지도 오른쪽 끝에 테이프로 붙인
- * 서울 → 뉴욕 비행기표 한 장. 모두 포스터 그룹 안에 있어 추상화 보기에서 포스터와 함께 옮겨진다.
+ * 창문 아래 벽의 꼬마전구 줄 (2026-12-14 사용자 요청: 세계 지도 주변이 심심하니 어울리는 요소도 배치).
+ * 커튼 끝단 아래에 압정 셋으로 늘어뜨린 꼬마전구 줄, 그 줄에 나무 집게로 단 노을 사진 셋(바닷가, 산, 도시), 두 선반 사이 벽에 테이프로 붙인
+ * 서울 → 뉴욕 비행기표 한 장. 2026-12-25 사용자 요청으로 지도를 빼면서 따로 놓는 소품이 됐다 (벽을 채운 액자·선반은 `windowWall.ts`).
  *
- * 좌표는 포스터 그룹의 것 (크기 곱하기 전): 원점은 포스터 가운데, x는 벽을 따라 오른쪽, y는 위, z는 벽에서 방 쪽. 월드 1 = 9cm.
+ * 좌표는 그룹의 것 (크기 곱하기 전): 원점은 줄 아래 약 22cm, x는 벽을 따라 오른쪽, y는 위, z는 벽에서 방 쪽. 월드 1 = 9cm.
+ * 배치 자리가 지도와 같아, 배치 파일에 지도(`worldMap`)를 되돌리면 예전처럼 지도 위에 걸린다.
  * 비용 (모바일 30fps 목표): 메시 둘(그리기 호출 2, 그림자 없음). 사진·비행기표·집게·전선·소켓은 그림 한 장(`DECOR.atlas`)을 함께 쓰는 한 메시,
  * 전구는 스스로 빛나는 한 메시다. 그림은 장면을 만들 때 한 번만 그리고 프레임마다 아무것도 다시 그리지 않는다.
  */
@@ -34,13 +35,14 @@ export const DECOR = {
   photos: [
     { x: -2.1, turn: 0.07, scene: 'beach' },
     { x: -0.75, turn: -0.05, scene: 'mountains' },
-    { x: 1.55, turn: 0.06, scene: 'city' },
+    // 액자 테 앞에 걸린다
+    { x: 1.55, turn: 0.06, scene: 'city', z: 0.17 },
   ] as const,
   photo: { width: 0.64, height: 0.77, below: 0.04, z: 0.06 },
   /** 나무 집게 크기와 전선 위로 나온 몫 */
   clip: { width: 0.07, height: 0.18, above: 0.05 },
-  /** 비행기표: 가운데 (지도 오른쪽 끝에 걸침), 기울기, 크기, 벽 거리 */
-  ticket: { at: [3.2, 0.3] as const, turn: -0.14, width: 1.2, height: 0.52, z: 0.034 },
+  /** 비행기표: 가운데, 기울기, 크기, 벽 거리 */
+  ticket: { at: [-3.7, -1.5] as const, turn: -0.14, width: 0.92, height: 0.4, z: 0.034 },
   /** 그림 한 장 (px): 사진 셋, 비행기표, 집게, 전선 색 조각 */
   atlas: [1024, 640] as const,
   /** 재질: 종이 거칠기, 방 빛 배율 (포스터와 같다) */
@@ -105,9 +107,15 @@ export function photoCorners(index: number): [number, number][] {
   });
 }
 
-/** 포스터 둘레 소품 한 무리 (scene 노드, 포스터 그룹에 붙인다) */
-export function worldMapDecorNode(): Node {
-  const group = new Node('worldMapDecor');
+/** 사진이 벽에서 떨어진 거리 */
+export function photoZ(index: number): number {
+  const photo = DECOR.photos[index];
+  return 'z' in photo ? photo.z : DECOR.photo.z;
+}
+
+/** 꼬마전구 줄과 사진·비행기표 한 무리 (scene 노드) */
+export function stringLightsNode(): Node {
+  const group = new Node('stringLights');
   const paper = finishMaterial({
     map: textureOf(drawDecorAtlas()),
     roughness: DECOR.roughness,
@@ -117,13 +125,13 @@ export function worldMapDecorNode(): Node {
     alphaTest: 0.5,
   });
   const props = new Mesh(decorGeometry(), paper);
-  props.name = 'worldMapDecorProps';
+  props.name = 'stringLightsProps';
   props.castShadow = false;
   group.add(props);
 
   const glow = finishMaterial({ color: DECOR.bulbColor, roughness: 0.25, surface: SURFACE_KINDS.glass, boost: 1, fill: 1, emissive: DECOR.bulbGlow });
   const bulbs = new Mesh(bulbGeometry(), glow);
-  bulbs.name = 'worldMapDecorBulbs';
+  bulbs.name = 'stringLightsBulbs';
   bulbs.castShadow = false;
   group.add(bulbs);
   return group;
@@ -188,8 +196,9 @@ export function decorGeometry(): Geometry {
   DECOR.photos.forEach((p, i) => {
     const hook = wireAt(p.x);
     const cy = hook.y - photo.below - photo.height / 2;
-    parts.push(card(photo.width, photo.height, p.x, cy, photo.z, p.turn, DECOR_CELLS.photos[i]));
-    parts.push(card(clip.width, clip.height, p.x, hook.y + clip.above - clip.height / 2, photo.z + 0.014, p.turn * 0.5, DECOR_CELLS.clip));
+    const z = photoZ(i);
+    parts.push(card(photo.width, photo.height, p.x, cy, z, p.turn, DECOR_CELLS.photos[i]));
+    parts.push(card(clip.width, clip.height, p.x, hook.y + clip.above - clip.height / 2, z + 0.014, p.turn * 0.5, DECOR_CELLS.clip));
   });
   // 비행기표
   const { ticket } = DECOR;
