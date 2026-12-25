@@ -8,7 +8,7 @@ import { finishMaterial } from './studentDesk';
 /**
  * 모니터 뒤 벽 위에 단 벽걸이형 에어컨 (2026-12-13 사용자 요청: 모니터 뒤쪽 벽 위에 벽걸이형 에어컨, 사용자가 보낸 사진 참고).
  * 사진처럼 오래된 크림색 분리형 실내기다: 긴 둥근 상자 몸통, 비스듬히 깎인 양쪽 끝 뚜껑, 매끈하게 빛나는 앞판, 조금 누렇게 바랜 아래 띠와
- * 그 오른쪽 작은 표시창, 아래쪽에 살짝 열린 은색 바람 날개, 오른쪽 밑에서 벽을 타고 내려가 벽 덮개로 들어가는 흰 배관 호스.
+ * 그 오른쪽 작은 표시창, 아래쪽에 살짝 열린 은색 바람 날개, 창 쪽(왼쪽) 밑에서 벽을 타고 내려가 벽 덮개로 들어가는 흰 배관 호스.
  * 상표·로고는 넣지 않는다 (docs/rules.md "컨셉"). 리소스 없음. 꺼져 있다 (표시창이 어둡다).
  *
  * 단위: 월드 1 = 9cm. 자리: 그룹 원점은 몸통 세로 가운데의 벽면 가운데, x 오른쪽, y 위, z 벽에서 방 쪽. 뒤 벽 자리(`wall`)에 놓는다 (`deskLayout.ts`).
@@ -28,8 +28,11 @@ export const AIRCON = {
   display: { width: 1.5, height: 0.24, right: 0.55 },
   /** 바람 날개: 앞 아래 턱 바로 뒤에서 앞 아래로 열린 판 (깊이 z, 높이 y 두 끝), 두께 */
   louver: { from: [1.6, -1.12] as const, to: [2.02, -1.44] as const, thickness: 0.05 },
-  /** 배관 호스: 반지름, 몸통 밑에서 내려간 길이, 벽 덮개 반지름, 몸통 오른쪽 끝에서 안쪽으로 들어온 x */
-  hose: { radius: 0.16, drop: 3.6, cover: 0.38, inset: 0.15 },
+  /**
+   * 배관 호스: 반지름, 몸통 밑에서 내려간 길이, 벽 덮개 반지름, 몸통 끝에서 안쪽으로 들어온 x,
+   * 나오는 쪽 (−1 왼쪽 = 창 쪽, 1 오른쪽. 2026-12-25 사용자 요청: 배수구를 창문 쪽으로)
+   */
+  hose: { radius: 0.16, drop: 3.6, cover: 0.38, inset: 0.15, side: -1 },
   /** sRGB: 몸통·뚜껑·호스(크림색), 앞판(조금 더 흰), 아래 띠(누렇게 바램), 틈·표시창(짙음), 날개(은색) */
   colors: { shell: 0xebe5d3, panel: 0xf3efe4, band: 0xe4d8b8, dark: 0x1b1e21, trim: 0xc8cbc9 },
   /** 방 빛 배율: 벽지(1.6)보다 조금 더 받아 저녁 방 천장 가까이에서도 크림색이 읽히게 */
@@ -112,14 +115,17 @@ function sweep(shape: Shape, from: number, to: number, material: Material, bevel
   return new Mesh(geometry, material);
 }
 
-/** 오른쪽 밑에서 벽으로 붙어 내려가는 배관 호스의 길 (그룹 좌표) */
+/** 호스와 벽 덮개의 x (그룹 좌표) */
+export const hoseX = (): number => AIRCON.hose.side * (AIRCON.width / 2 - AIRCON.hose.inset);
+
+/** 몸통 한쪽 끝 밑에서 벽으로 붙어 내려가는 배관 호스의 길 (그룹 좌표) */
 export function hosePath(): CatmullRomCurve3 {
-  const { width, height, hose } = AIRCON;
+  const { height, hose } = AIRCON;
   const h = height / 2;
-  const x = width / 2 - hose.inset;
+  const x = hoseX();
   return new CatmullRomCurve3([
-    new Vector3(x - 0.75, -h + 0.1, 0.85),
-    new Vector3(x - 0.3, -h - 0.2, 0.65),
+    new Vector3(x - hose.side * 0.75, -h + 0.1, 0.85),
+    new Vector3(x - hose.side * 0.3, -h - 0.2, 0.65),
     new Vector3(x, -h - 0.65, 0.35),
     new Vector3(x, -h - hose.drop * 0.55, hose.radius + 0.05),
     new Vector3(x, -h - hose.drop, hose.radius + 0.05),
@@ -160,7 +166,7 @@ export function airconNode(): Node {
   // 배관 호스와 벽으로 들어가는 둥근 덮개
   parts.add(new Mesh(tubeGeometry(hosePath(), { tubularSegments: 40, radius: hose.radius, radialSegments: 10 }), shell));
   const cover = new Mesh(cylinderGeometry({ radiusTop: hose.cover, radiusBottom: hose.cover * 1.08, height: 0.22, radialSegments: 24 }), shell);
-  cover.setRotation(Math.PI / 2, 0, 0).setPosition(width / 2 - hose.inset, -height / 2 - hose.drop, 0.11);
+  cover.setRotation(Math.PI / 2, 0, 0).setPosition(hoseX(), -height / 2 - hose.drop, 0.11);
   parts.add(cover);
 
   const group = mergeByMaterial(parts);

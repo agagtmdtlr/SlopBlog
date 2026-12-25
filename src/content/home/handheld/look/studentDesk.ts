@@ -5,7 +5,7 @@ import { cachedSceneGeometry } from '../../../../lib/resourceCache/geometry';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { type Speckle } from '../deskPaint';
 import type { KnitKind } from '../knitPaint';
-import { LAMINATE_SIZES, knitJob, laminateJob, runPaintJob, speckleJob, type PaintJob } from '../paintJobs';
+import { LAMINATE_SIZES, knitJob, laminateJob, panelingJob, runPaintJob, speckleJob, type PaintJob } from '../paintJobs';
 import { canvasImage } from './canvasImage';
 import { wearKindFor, type HomeMaterialSpec, type HomeTexture, type LiveRgb, type Rgb, type WearKind } from './homeMaterial';
 import { homeSceneMaterial } from './homeSceneMaterial';
@@ -79,6 +79,9 @@ function paint(job: PaintJob): HTMLCanvasElement {
 
 /** 참나무 무늬 라미네이트 (`deskPaint.ts`의 `laminatePixels`) */
 export const drawLaminate = (size: number): HTMLCanvasElement => paint(laminateJob(size));
+
+/** 뒤 벽 나무 널 (`deskPaint.ts`의 `panelingPixels`) */
+export const drawPaneling = (): HTMLCanvasElement => paint(panelingJob());
 
 /** 단색 면 (`deskPaint.ts`의 `SPECKLES`) */
 export const drawSpeckle = (speckle: Speckle): HTMLCanvasElement => paint(speckleJob(speckle));
