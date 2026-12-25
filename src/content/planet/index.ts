@@ -33,6 +33,7 @@ import type { ControlHint } from '../../runtime/ui/screenCard';
 import type { PlanetGpuScene } from './graphics/gpu/planetGpuScene';
 import { PLANET_RADIUS, SEA_FRACTION, TERRAIN_FILE, savedTerrain } from './objects/terrain';
 import { PLANET_PASS_OPTIONS, PLANET_TUNING, TUNED } from './tuning';
+import { PlanetFocus } from './focus';
 import { SPACES } from './placement';
 import { sunAround } from './sun';
 import { landUnder } from './village';
@@ -78,6 +79,7 @@ interface PlanetEditView {
 /** 후처리 모듈 하나: 미니어처 흐림은 초점을 받는다 */
 interface PlanetPass extends ScreenPass {
   setFocus?(near: number, far: number): void;
+  setApertureScale?(scale: number): void;
 }
 
 /**
@@ -105,6 +107,7 @@ class PlanetContent implements ContentInstance {
   });
   private readonly scene: PlanetGpuScene;
   private readonly field: SphereHeightField;
+  private readonly focus: PlanetFocus;
   private readonly passes: ScreenPassList<PlanetPass>;
   /** 마지막으로 끌거나 굴린 뒤 지난 초 (가만히 두면 저절로 돈다) */
   private idle = 0;
@@ -124,11 +127,12 @@ class PlanetContent implements ContentInstance {
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT, CONTROLS));
     this.pointer = ctx.own(new PointerControls(ctx));
     this.field = savedTerrain();
+    this.focus = new PlanetFocus(this.field, PLANET_RADIUS);
     this.viewProjection = () => ctx.graphics.viewProjection();
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('planet: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const post = gpuGraphics.post;
     const scene = (this.scene = new gpuGraphics.scene.PlanetGpuScene(ctx.graphics.renderContext, this.field));
-    this.passes = new ScreenPassList<PlanetPass>({ ...post.standaloneGpuPassFactories(TUNED), depthOfField: () => post.createDepthOfFieldGpu(TUNED.depthOfField) }, false);
+    this.passes = new ScreenPassList<PlanetPass>({ ...post.standaloneGpuPassFactories(TUNED), depthOfField: () => post.createDepthOfFieldGpu(TUNED.depthOfField, { soft: true }) }, false);
     ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'forest'));
     ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'sea', 'level'));
     ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'speed' && key !== 'wake' && scene.launchBoats(), 'boats'));
@@ -322,18 +326,18 @@ class PlanetContent implements ContentInstance {
     // 해도 행성 둘레를 돈다. 편집기에서는 튜닝의 해 방향 그대로 멈춘다 (값을 맞추기 쉽게)
     this.sunAngle = isEditorOpen() ? 0 : (this.sunAngle + TUNED.light.sunSpeed * seconds) % (Math.PI * 2);
     this.camera.update(seconds);
-    this.focus();
+    this.aimFocus(seconds);
     // 수채화는 시각을 쓰지 않지만 필름 룩을 넣으면 그레인이 흐른다
     this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: seconds });
   }
 
-  /** 미니어처 흐림의 초점: 행성 앞면 조금 앞부터 `focusDepth`만큼 안쪽까지 선명하다 (카메라는 행성 가운데를 본다) */
-  private focus(): void {
-    const dof = this.passes.get('depthOfField');
-    if (!dof?.setFocus) return;
-    const { focusFront, focusDepth } = TUNED.depthOfField;
-    const front = this.camera.distance - PLANET_RADIUS;
-    dof.setFocus(Math.max(NEAR, front - focusFront * PLANET_RADIUS), front + focusDepth * PLANET_RADIUS);
+  /** 미니어처 흐림의 초점: 화면 가운데의 땅이나 바다 (focus.ts) */
+  private aimFocus(seconds: number): void {
+    const fovY = (TUNED.camera.fovDegrees * Math.PI) / 180;
+    const { near, far, aperture } = this.focus.update(seconds, this.camera.position, fovY, TUNED.sea.level, TUNED.depthOfField);
+    const pass = this.passes.get('depthOfField');
+    pass?.setFocus?.(Math.max(NEAR, near), far);
+    pass?.setApertureScale?.(aperture);
   }
 
   render(): FrameView {

@@ -64,10 +64,15 @@
   "depthOfField": {
     "enabled": true,
     "aperture": 1.6,
-    "maxRadius": 0.012,
-    "samples": 48,
-    "focusFront": 0.08,
-    "focusDepth": 0.45
+    "maxRadius": 0.025,
+    "samples": 32,
+    "edgeBlur": 0.01,
+    "edgeStart": 0.4,
+    "edgeWidth": 0.8,
+    "focusFront": 0.1,
+    "focusDepth": 0.1,
+    "focusKeep": 0.05,
+    "focusEase": 0.25
   },
   "watercolor": {
     "enabled": true,

@@ -62,6 +62,7 @@ GPU_DUMP=/tmp/post npm run test:gpu           # 조립한 후처리 WGSL을 폴�
 | 시험 | 보는 것 |
 |---|---|
 | `post.gpucheck.ts` | 모듈마다 같은 입력(HDR 그림·깊이)을 그려 캔버스 픽셀을 기록값(`post.reference.json`, three 길을 지우기 전에 TSL판으로 적었다)과 견준다 (결정 N8). 기준: 평균 차이 1/255 아래, 8/255를 넘는 픽셀 1% 아래 |
+| `depthOfFieldSoft.gpucheck.ts` | 피사계 심도의 부드러운 길을 앞뒤 두 판에 그려 번짐·경계·가장자리 흐림을 본다 ([screenPass.md](../screenPass.md)) |
 | `chain.gpucheck.ts` | 렌더 창구 전체(장면·그림자 → 체인 → 캔버스): 하는 일 없는 모듈을 거친 그림이 체인 없이 그린 것과 같다, 긴 체인·내부 해상도에서 오류가 없다 |
 | `materials.gpucheck.ts` | 공용 재질과 옮긴 콘텐츠 재질 172벌을 실제 컴파일러(Tint)로 (형 검사·uniformity까지) |
 | `environment.gpucheck.ts` | 방 환경 큐브 맵 `enableRoomEnvironment`을 면·밉마다 기록값(`environment.reference.json`, 옛 three 길 `createNodeRoomEnvironment`이 낸 값)과 견준다 (평균 상대 차이 0.005 아래) |
