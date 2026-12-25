@@ -86,6 +86,48 @@ export function laminatePixels(size: number): Uint8ClampedArray<ArrayBuffer> {
   });
 }
 
+/** 뒤 벽 널: 그림 한 장이 덮는 길이(월드)와 거기 드는 널 수 (널 한 장 약 7.2cm) */
+export const PANELING = { tile: 8, boards: 10, size: 1024 } as const;
+
+/**
+ * 세로로 붙인 나무 널 벽 (모니터 뒤 벽, `look/deskRoom.ts`). 널마다 색과 결이 조금씩 다르고, 사이 홈은 짙고 홈 곁 모서리는 살짝 밝다.
+ * 가끔 옹이가 있다. 네 변이 이어진다.
+ */
+export function panelingPixels(size: number): Uint8ClampedArray<ArrayBuffer> {
+  const { boards } = PANELING;
+  // 붉은 노을 방 빛이 색을 크게 물들이므로(채도 2배 톤 매핑) 그림은 벽지처럼 옅은 황갈색으로 둔다. 진한 나무색을 넣으면 벽이 빨갛게 나온다
+  const light: Rgb = [222, 212, 182];
+  const dark: Rgb = [150, 134, 104];
+  const warp = tileNoise(211, 4 * boards, 3);
+  const figure = tileNoise(223, 3 * boards, 5);
+  const streak = tileNoise(227, 26 * boards, 7);
+  const pores = tileNoise(229, 40 * boards, 24);
+  const tones = tileNoise(233, boards, 1);
+  return paintPixels(size, (u, v) => {
+    const at = u * boards;
+    const board = Math.floor(at);
+    const across = at - board;
+    // 옹이: 널 셋에 하나쯤, 결이 둘레로 휘고 가운데가 짙다
+    const knotted = (board * 7) % 3 === 0;
+    const kv = ((board * 0.377 + 0.21) % 1) - v;
+    const ky = kv - Math.round(kv);
+    const kx = across - (0.35 + 0.3 * ((board * 0.618) % 1));
+    const knot = knotted ? Math.exp(-(kx * kx * 26 + ky * ky * 2600)) : 0;
+    const t = (across + 0.22 * (warp(u * 4 * boards, v * 3) - 0.5) + knot * 0.5) * 7 + 1.4 * figure(u * 3 * boards, v * 5) + board * 0.37;
+    const ring = t - Math.floor(t);
+    const late = smooth(0.62, 0.92, ring) * (1 - smooth(0.95, 1, ring));
+    const line = streak(u * 26 * boards, v * 7);
+    const pore = smooth(0.78, 0.9, pores(u * 40 * boards, v * 24));
+    const k = Math.min(1, Math.max(0, 0.16 + 0.3 * late + 0.34 * (line - 0.5) + 0.1 * pore + 0.75 * knot * knot));
+    const edge = Math.min(across, 1 - across);
+    const groove = 1 - smooth(0.012, 0.045, edge);
+    const bevel = smooth(0.045, 0.06, edge) * (1 - smooth(0.06, 0.11, edge));
+    const tone = (0.93 + 0.14 * tones(board, 0)) * (1 - 0.8 * groove) * (1 + 0.08 * bevel);
+    const shade = (c: number) => Math.min(255, mix(light[c], dark[c], k) * tone);
+    return [shade(0), shade(1), shade(2)];
+  });
+}
+
 /** 단색 면 그림 한 장의 값. `seed`는 그림마다 다르다 (저장본 이름이 된다) */
 export interface Speckle {
   /** 바탕색 (sRGB 0~255) */

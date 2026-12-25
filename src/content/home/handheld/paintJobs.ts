@@ -1,6 +1,6 @@
 import { resourceKey } from '../../../lib/resourceCache/key';
 import { drawWearMap, WEAR_MAP_SIZE, WEAR_SEED } from '../../../lib/shading/wearMap';
-import { SPECKLES, laminatePixels, specklePixels, type Speckle } from './deskPaint';
+import { PANELING, SPECKLES, laminatePixels, panelingPixels, specklePixels, type Speckle } from './deskPaint';
 import { KNIT, knitPixels, type KnitKind, type KnitOutput } from './knitPaint';
 
 /**
@@ -9,12 +9,16 @@ import { KNIT, knitPixels, type KnitKind, type KnitOutput } from './knitPaint';
  */
 export type PaintJob = { readonly id: string; readonly key: string; readonly size: number } & (
   | { readonly kind: 'laminate' }
+  | { readonly kind: 'paneling' }
   | { readonly kind: 'speckle'; readonly speckle: Speckle }
   | { readonly kind: 'wear'; readonly seed: number }
   | { readonly kind: 'knit'; readonly knit: KnitKind; readonly output: KnitOutput }
 );
 
 export const laminateJob = (size: number): PaintJob => ({ kind: 'laminate', id: `home/laminate-${size}`, key: resourceKey(size), size });
+
+/** 뒤 벽 나무 널 */
+export const panelingJob = (size: number = PANELING.size): PaintJob => ({ kind: 'paneling', id: `home/paneling-${size}`, key: resourceKey(size, PANELING.boards), size });
 
 export const speckleJob = (speckle: Speckle): PaintJob => ({
   kind: 'speckle',
@@ -36,13 +40,15 @@ export const LAMINATE_SIZES = { top: 1024, side: 512 } as const;
 const KNIT_JOBS = [['argyle', 'color'], ['argyle', 'normal'], ['rib', 'color'], ['rib', 'normal']] as const;
 
 /** 장면 만들기가 부르는 느린 그림 전부. 오래 걸리는 것부터 둔다 (워커가 앞에서부터 가져간다) */
-export const homePaintJobs = (): PaintJob[] => [wearJob(), laminateJob(LAMINATE_SIZES.top), laminateJob(LAMINATE_SIZES.side), ...Object.values(SPECKLES).map(speckleJob), ...KNIT_JOBS.map(([knit, output]) => knitJob(knit, output))];
+export const homePaintJobs = (): PaintJob[] => [wearJob(), panelingJob(), laminateJob(LAMINATE_SIZES.top), laminateJob(LAMINATE_SIZES.side), ...Object.values(SPECKLES).map(speckleJob), ...KNIT_JOBS.map(([knit, output]) => knitJob(knit, output))];
 
 /** 그린다: 해진 느낌과 노멀 맵은 RGBA 값(`Uint8Array`), 나머지는 불투명 RGBA 픽셀(`Uint8ClampedArray`) */
 export function runPaintJob(job: PaintJob): Uint8Array | Uint8ClampedArray {
   switch (job.kind) {
     case 'laminate':
       return laminatePixels(job.size);
+    case 'paneling':
+      return panelingPixels(job.size);
     case 'speckle':
       return specklePixels(job.speckle);
     case 'wear':

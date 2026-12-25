@@ -50,7 +50,8 @@
 | CRT 모니터 | `monitor.ts`, 모델·화면 `../graphics/gpu/homeModels.ts`·`homeScreens.ts` | [crtMonitor.md](crtMonitor.md) |
 | 학생 회전의자 | `chair.ts` (가디건 모델 `../graphics/gpu/homeModels.ts`) | [chair.md](chair.md). 방 바닥(놓이는 곳 `room`)에 놓이고, 끌어서 돌린다 |
 | 바닥 선풍기 | `fan.ts` | [fan.md](fan.md). 책상 밑 바닥, 누르면 켜고 끈다 |
-| 영화 포스터 두 장 | `poster.ts` | [posters.md](posters.md). 뒤 벽(놓이는 곳 `wall`)에 붙인 팬아트 |
+| 액자 포스터 세 장 | `poster.ts`, `frames.ts` | [posters.md](posters.md) "액자 포스터". 뒤 벽(놓이는 곳 `wall`) |
+| 타공판, 작은 액자, 벽시계, 늘어지는 화분 | `pegboard.ts`, `frames.ts`, `wallClock.ts`, `hangingPlant.ts` | [backWall.md](backWall.md). 모니터 뒤 벽(놓이는 곳 `wall`) |
 | 세계 지도 포스터 | `worldMapPoster.ts`, `worldMap.ts`, `worldMapDecor.ts` | [posters.md](posters.md). 창문 아래 벽(놓이는 곳 `windowWall`) |
 | 벽걸이 에어컨 | `aircon.ts` | [posters.md](posters.md). 모니터 뒤 벽 위(놓이는 곳 `wall`) |
 
