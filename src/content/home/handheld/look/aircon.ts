@@ -140,7 +140,8 @@ export function airconNode(): Node {
   const gloss = finishMaterial({ color: colors.panel, roughness: 0.16, surface: SURFACE_KINDS.glossyPlastic, ...lit });
   const yellowed = finishMaterial({ color: colors.band, roughness: 0.42, surface: SURFACE_KINDS.plastic, ...lit });
   const dark = finishMaterial({ color: colors.dark, roughness: 0.2, surface: SURFACE_KINDS.glossyPlastic, ...lit });
-  const trim = finishMaterial({ color: colors.trim, roughness: 0.28, metallic: 0.7, surface: SURFACE_KINDS.metal, ...lit });
+  // 날개는 얇은 판이라 윤나는 금속이면 해·천장 등을 비스듬히 받아 밝은 선으로 번쩍인다 (빛 샘처럼 보여 2026-12-26 사용자 지적): 거칠고 금속기를 낮춘다
+  const trim = finishMaterial({ color: colors.trim, roughness: 0.6, metallic: 0.25, surface: SURFACE_KINDS.plastic, ...lit });
 
   const parts = new Node('aircon');
   const inner = width / 2 - cap;
