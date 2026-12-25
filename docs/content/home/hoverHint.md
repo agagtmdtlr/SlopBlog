@@ -23,6 +23,7 @@
 | 스피커·라디오 | click to play some lofi (켜져 있으면 click to stop the music) | |
 | 키보드 키 / 마우스 버튼 | click to press a key / click the mouse button | 마우스 버튼은 hold and drag to grab the mug |
 | 마우스 몸체 | drag to move the pointer | |
+| 침대 옆 TV | click to open the github repo | |
 | 바닥 선풍기 | click to turn the fan off (꺼져 있으면 click to turn the fan on) | |
 | 의자 | drag to spin the chair (끄는 동안 숨김, 커서는 손 모양) | |
 | 창 | drag to close the window (반 넘게 닫혀 있으면 drag to open the window) | |

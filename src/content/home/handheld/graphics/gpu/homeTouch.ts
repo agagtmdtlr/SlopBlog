@@ -19,6 +19,7 @@ export type HomeTarget =
   | { readonly kind: 'speaker' }
   | { readonly kind: 'robot' }
   | { readonly kind: 'fan' }
+  | { readonly kind: 'tv' }
   | { readonly kind: 'chair' }
   | { readonly kind: 'window' };
 
@@ -99,6 +100,9 @@ export class HomeTouch {
           break;
         case 'fan':
           add(instance.pickables, simple({ kind: 'fan' }));
+          break;
+        case 'tvCrate':
+          add(instance.pickables, simple({ kind: 'tv' }));
           break;
         case 'monitor': {
           const parts = this.scene.monitorParts.get(id);

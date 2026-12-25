@@ -1,6 +1,7 @@
 import type { MainCamera } from '../../cameraLayout';
 import { CAMERA_LOOK, dragLook, horizontalFov } from '../../cameraLook';
 import { createHoverHint, type HintTarget, type HoverHint } from '../../hoverHint';
+import { TV_REPO_URL } from '../../look/mediaProps';
 import { TUNED } from '../../tuning';
 import { MOUSE_DRAG_THRESHOLD, startWindowDrag, SWIPE_THRESHOLD, WINDOW_DRAG_START, windowDragTarget, type WindowDrag } from '../../touchGestures';
 import type { HandheldViewOptions } from '../../view';
@@ -101,7 +102,7 @@ export function connectHomeInput(
     }
     if (target?.kind === 'handheld' && target.control !== 'screen') options.onDeskClick('button', false);
     if (target?.kind === 'monitor' && target.control !== 'screen') options.onDeskClick('monitor', false);
-    if (target?.kind === 'fan') options.onDeskClick('monitor', false);
+    if (target?.kind === 'fan' || target?.kind === 'tv') options.onDeskClick('monitor', false);
     if (target) touch.hold(target, false);
     down = null;
   };
@@ -181,6 +182,10 @@ export function connectHomeInput(
     else if (target.kind === 'robot') {
       touch.blinkRobot(performance.now() / 1000);
       options.onRobot();
+    } else if (target.kind === 'tv') {
+      // TV에 송출 중인 깃허브 저장소를 새 탭으로 연다
+      options.onDeskClick('monitor', true);
+      window.open(TV_REPO_URL, '_blank', 'noopener,noreferrer');
     } else if (target.kind === 'fan') {
       // 스위치 딸깍은 모니터 누름 단추 소리를 쓴다
       options.onDeskClick('monitor', true);
