@@ -167,6 +167,8 @@ export interface ProfileStats {
   readonly cpuBusy: number | null;
   /** 기기 전체의 CPU 부담 단계 (Chromium만) */
   readonly cpuPressure: CpuPressure | null;
+  /** 이 브라우저가 CPU 부담 단계를 주나. false면 기다려도 오지 않는다 (`n/a`). 없으면 모름 */
+  readonly cpuPressureSupported?: boolean;
   /** 한 프레임의 그리기 명령을 GPU가 처리한 시간 */
   readonly gpu: WorkStats | null;
   readonly gpuState: GpuState;
@@ -547,8 +549,10 @@ export class Profiler {
     for (const [name, pass] of this.gpuPasses) {
       const total = pass.window.take();
       if (!total) continue;
+      // 간격 중간에 처음 나온 패스도 앞 프레임을 0으로 센다. 돈 프레임으로만 나누면 가끔 도는 패스의 평균이 부풀어 합이 GPU 시간을 넘는다
+      const samples = gpu?.samples ?? total.samples;
       // 한 번만 도는 패스(환경 그림 굽기)는 0이 되면 목록에서 뺀다
-      if (total.totalMs > 0) gpuPasses.push({ name, total });
+      if (total.totalMs > 0) gpuPasses.push({ name, total: { ...total, averageMs: total.totalMs / samples, samples } });
       else this.gpuPasses.delete(name);
     }
     const untimedPasses = this.untimedPasses;
@@ -587,6 +591,7 @@ export class Profiler {
       sections,
       cpuBusy: cpu && elapsed > 0 ? Math.min(1, cpu.totalMs / elapsed) : null,
       cpuPressure: this.detailed ? this.pressure : null,
+      ...(this.detailed ? { cpuPressureSupported: this.stopPressure !== null } : {}),
       gpu: this.detailed ? gpu : null,
       gpuState: this.gpuState(),
       gpuPasses,

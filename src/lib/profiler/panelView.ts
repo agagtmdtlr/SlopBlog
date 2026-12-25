@@ -92,6 +92,7 @@ class GroupView {
     group: PanelGroup,
     private readonly options: PanelViewOptions,
   ) {
+    this.element.dataset.group = group.id;
     this.head.type = 'button';
     setText(element('span', 'profile-group-title', this.head), group.title);
     this.summary = element('span', 'profile-group-summary', this.head);
@@ -162,6 +163,7 @@ class CellView {
     setText(this.value, cell.value);
     setHelp(this.element, cell.help);
     setLevel(this.element, cell.level);
+    this.element.classList.toggle('is-wide', cell.wide === true);
   }
 }
 

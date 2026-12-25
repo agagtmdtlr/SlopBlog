@@ -45,6 +45,7 @@ export const ITEM_HELP: Readonly<Record<string, string>> = {
   'draw.scene items': '메인 카메라로 그릴 목록에 넣은 그리기 수입니다. 그림자·후처리는 빠집니다.',
   'draw.culled': '화면 밖이라 그리지 않고 고른 물체 수입니다.',
   'draw.waiting': '셰이더(파이프라인)가 아직 준비되지 않아 건너뛴 그리기 수입니다.',
+  'draw.rare': '한 번만 그리고 마는 렌더 패스(환경 그림 굽기 등)의 그리기 명령 수를 더한 값입니다. 두 번 이상 나온 패스는 아래 표에 제 줄이 생깁니다.',
   'mem.js': '자바스크립트가 쓰는 메모리(힙)입니다. 브라우저가 거칠게 알려 주는 값입니다.',
   'mem.js limit': '이 페이지가 쓸 수 있는 자바스크립트 메모리의 상한입니다.',
   'mem.gpu': '우리가 만든 GPU 버퍼와 텍스처의 크기 합입니다. 드라이버가 더 쓰는 몫은 빠집니다.',
@@ -81,8 +82,17 @@ export function sectionHelp(name: string, described?: string): string {
   return `${described ?? SECTION_HELP[name] ?? '이 콘텐츠가 따로 잰 구간의 CPU 시간입니다.'} ${SECTION_ACTION}`;
 }
 
+/** 렌더 패스가 하는 일. `described`는 콘텐츠가 적은 것 */
+function passRole(name: string, described?: string): string {
+  return described ?? PASS_HELP.find(([prefix]) => name.startsWith(prefix))?.[1] ?? '이 이름의 렌더 패스입니다.';
+}
+
 /** GPU 패스 줄의 설명 */
 export function passHelp(name: string, described?: string): string {
-  const known = PASS_HELP.find(([prefix]) => name.startsWith(prefix))?.[1];
-  return `${described ?? known ?? '이 이름의 렌더 패스입니다.'} GPU가 쓴 평균과 최대 시간(ms)입니다.`;
+  return `${passRole(name, described)} GPU가 쓴 평균과 최대 시간(ms)입니다.`;
+}
+
+/** DRAW 패스 줄의 설명 */
+export function drawPassHelp(name: string, described?: string): string {
+  return `${passRole(name, described)} 한 프레임에 보낸 그리기 명령 수와 삼각형 수의 평균입니다. 흐린 0은 지금 다시 그리지 않는다는 뜻입니다.`;
 }

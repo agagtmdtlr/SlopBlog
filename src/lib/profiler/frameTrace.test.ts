@@ -82,6 +82,12 @@ describe('FrameTrace', () => {
     expect(report.overBudget).toBeCloseTo(0.01, 5);
   });
 
+  it('딱 30fps로 도는 화면은 간격이 조금 흔들려도 30fps를 못 맞춘 것으로 세지 않는다', () => {
+    const trace = new FrameTrace();
+    const now = feed(trace, Array.from({ length: 60 }, (_, i): FakeFrame => ({ interval: i % 2 ? 33.5 : 33.2, work: 6 })));
+    expect(trace.report(now)!.overBudget).toBe(0);
+  });
+
   it('최근 시간 밖과 탭을 가렸다 돌아온 간격은 버린다', () => {
     const trace = new FrameTrace();
     let t = feed(trace, steady(10));
