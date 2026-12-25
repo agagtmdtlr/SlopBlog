@@ -64,7 +64,7 @@ export function muralGeometry(): Geometry {
     const geometry = new Geometry();
     geometry.setAttribute('position', new Float32Array(corners.flat()), 3);
     geometry.setAttribute('normal', new Float32Array([nx, ny, 0, nx, ny, 0, nx, ny, 0, nx, ny, 0]), 3);
-    geometry.setAttribute('uv', new Float32Array([u0, 1, u1, 1, u1, 0, u0, 0]), 2);
+    geometry.setAttribute('uv', new Float32Array([u0, 0, u1, 0, u1, 1, u0, 1]), 2);
     geometry.setIndex([0, 1, 2, 0, 2, 3]);
     return geometry.toNonIndexed();
   });
