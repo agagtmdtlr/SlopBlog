@@ -13,8 +13,8 @@ export const GROUP_HELP: Readonly<Record<string, string>> = {
   load: '페이지를 열고 첫 화면이 다 그려질 때까지의 단계와 걸린 시간입니다. ready가 끝난 시각입니다.',
 };
 
-/** 칸과 시간 줄의 설명 (`묶음 id.이름`) */
-export const ITEM_HELP: Readonly<Record<string, string>> = {
+/** 칸과 시간 줄의 설명 (`묶음 id.이름`). 여기 이름이 있어야 칸(`PanelCell`)을 만들 수 있다 (`CellName`) */
+export const ITEM_HELP = {
   'cpu.busy': '이 페이지의 프레임 일이 메인 스레드를 차지한 비율입니다. 기기 전체의 CPU 사용률은 아닙니다.',
   'cpu.device': '기기 전체의 CPU 부담 단계입니다. nominal(여유), fair, serious, critical(한계) 순서로 높아집니다.',
   'cpu.gl': 'WebGL 명령을 부르는 데 쓴 시간입니다.',
@@ -51,7 +51,13 @@ export const ITEM_HELP: Readonly<Record<string, string>> = {
   'mem.gpu': '우리가 만든 GPU 버퍼와 텍스처의 크기 합입니다. 드라이버가 더 쓰는 몫은 빠집니다.',
   'mem.geometry': 'GPU에 올려 둔 모양(정점·인덱스 버퍼)의 수입니다.',
   'mem.textures': 'GPU에 올려 둔 텍스처(그림)의 수입니다.',
-};
+} as const satisfies Readonly<Record<string, string>>;
+
+/**
+ * 칸에 쓸 수 있는 이름. 반 칸은 좁아서 코드에 적힌 짧은 이름만 받는다. 렌더 패스나 구간처럼 돌 때 정해지는 이름은 길이를 알 수 없어
+ * 타입이 막고, 한 줄을 다 쓰는 줄(`PanelRow`)로 내게 한다 (docs/lib/profiler/debugPanel.md "잘리지 않는 구조").
+ */
+export type CellName = keyof typeof ITEM_HELP extends infer Key ? (Key extends `${string}.${infer Name}` ? Name : never) : never;
 
 /** HITCH 묶음 본문(원인 줄)의 설명 */
 export const HITCH_CAUSES_HELP =

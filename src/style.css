@@ -674,14 +674,25 @@ kbd {
   color: #9a9ab0;
 }
 
-/* 이름과 값은 자르지 않는다. 자리를 넘으면 줄을 바꾼다 (docs/lib/profiler/debugPanel.md "자리") */
-.profile-group-summary {
+/* 글이 드는 자리의 공통 규칙: 자르지도 옆으로 넘치지도 않고 줄을 바꾼다 (docs/lib/profiler/debugPanel.md "잘리지 않는 구조").
+   글 자리를 새로 만들면 여기 더한다. `tools/test/panelCss.test.mjs`가 빠진 자리와 자르는 규칙을 막는다. */
+.profile-group-title,
+.profile-group-summary,
+.profile-name,
+.profile-value,
+.profile-worst,
+.profile-extra,
+.profile-text,
+.profile-line {
   min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.profile-group-summary {
   margin-left: auto;
   color: var(--level);
-  overflow-wrap: anywhere;
   text-align: right;
-  white-space: pre-wrap;
   word-break: keep-all;
 }
 
@@ -702,6 +713,8 @@ kbd {
 .profile-cells {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* 한 줄을 다 쓰는 칸 앞에 남는 반 칸은 뒤 칸이 메운다 */
+  grid-auto-flow: row dense;
   column-gap: 12px;
 }
 
@@ -713,7 +726,7 @@ kbd {
   line-height: 14px;
 }
 
-/* 값이 길 수 있는 칸 (`PanelCell.wide`) */
+/* 글이 반 칸을 넘는 칸 (`PanelCell.wide`, `panelLayout.ts`가 글자 수로 정한다) */
 .profile-cell.is-wide {
   grid-column: span 2;
 }
@@ -730,11 +743,8 @@ kbd {
 }
 
 .profile-value {
-  min-width: 0;
   color: var(--level);
-  overflow-wrap: anywhere;
   text-align: right;
-  white-space: pre-wrap;
 }
 
 /* 시간 표: 이름, 평균, 최대(흐리게). 줄 바탕 막대는 전체에서 차지한 몫. 긴 이름은 제 칸 안에서 줄을 바꾼다 */
@@ -753,10 +763,7 @@ kbd {
 }
 
 .profile-row > .profile-name {
-  min-width: 0;
   color: inherit;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 .profile-row > .profile-value,
@@ -788,11 +795,6 @@ kbd {
   background: #3a1a1a;
   color: #b08080;
   text-decoration: line-through;
-}
-
-.profile-text {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 /* 늘 같은 수로 내는 글: 짧아도 두 줄 높이를 지켜 밑이 밀리지 않는다. 드물게 더 길면 자르지 않고 늘어난다 */

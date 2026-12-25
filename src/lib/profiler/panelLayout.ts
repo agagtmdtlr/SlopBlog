@@ -17,6 +17,19 @@ const PASS_RULES: Readonly<Record<string, PassRule>> = {
   draw: { count: 2, inRow: false, rare: formatCount },
 };
 
+/**
+ * 반 칸에 들어가는 글자 수 (이름 + 값). 반 칸은 117px이고 사이를 6px 띄우며, 10px 글자 하나는 가장 넓은 고정폭 글꼴에서 6.2px다
+ * (`style.css` `.profile-cells`, `.profile-cell`). 한글처럼 넓은 글자는 둘로 센다.
+ */
+export const HALF_CELL_COLUMNS = 17;
+
+/** 고정폭 글꼴에서 차지하는 칸 수 */
+export function textColumns(text: string): number {
+  let columns = 0;
+  for (const char of text) columns += char.codePointAt(0)! >= 0x1100 ? 2 : 1;
+  return columns;
+}
+
 interface GroupSlots {
   readonly cells: Map<string, PanelCell>;
   readonly rows: Map<string, PanelRow>;
@@ -51,33 +64,43 @@ export class PanelLayout {
 
 function settleCells(slots: GroupSlots, cells: readonly PanelCell[]): PanelCell[] {
   const now = new Map(cells.map((cell) => [cell.name, cell]));
-  for (const cell of cells) slots.cells.set(cell.name, cell);
+  for (const cell of cells) {
+    // 글이 반 칸을 넘으면 한 줄을 다 준다. 값이 다시 짧아져도 되돌리지 않아 자리가 오가지 않는다
+    const wide = cell.wide || slots.cells.get(cell.name)?.wide || textColumns(cell.name) + textColumns(cell.value) > HALF_CELL_COLUMNS;
+    const settled = wide ? { ...cell, wide } : cell;
+    slots.cells.set(cell.name, settled);
+    now.set(cell.name, settled);
+  }
   return [...slots.cells.values()].map((cell) => now.get(cell.name) ?? { ...cell, value: '--', level: 'ok' });
 }
+
+/** 줄의 자리 열쇠. 콘텐츠가 구간 이름을 `send`·`other`처럼 공용 줄과 같게 지어도 서로 덮어쓰지 않게 나눈다 */
+const rowKey = (row: PanelRow) => (row.section === undefined ? row.name : `section:${row.name}`);
 
 /** `rule`이 있으면 조건을 채운 줄만 자리를 얻고, 나머지는 더해 `rare`로 낸다 (잰 것이 없으면 `null`) */
 function settleRows(slots: GroupSlots, rows: readonly PanelRow[], rule: PassRule | undefined): { rows: PanelRow[]; rare: number | null } {
   // 이번 간격에 잰 프레임이 없다: 0으로 읽히지 않게 마지막 값을 흐리게 둔다
   if (rows.length === 0) return { rows: [...slots.rows.values()].map((row) => ({ ...row, idle: true })), rare: null };
-  const now = new Map(rows.map((row) => [row.name, row]));
+  const now = new Map(rows.map((row) => [rowKey(row), row]));
   if (rule?.inRow) for (const name of [...slots.seen.keys()]) if (!now.has(name)) slots.seen.delete(name);
   let rare = 0;
   for (const row of rows) {
-    if (rule && !slots.rows.has(row.name)) {
-      const seen = (slots.seen.get(row.name) ?? 0) + 1;
-      slots.seen.set(row.name, seen);
+    const key = rowKey(row);
+    if (rule && !slots.rows.has(key)) {
+      const seen = (slots.seen.get(key) ?? 0) + 1;
+      slots.seen.set(key, seen);
       if (seen < rule.count) {
         rare += row.amount;
         continue;
       }
-      slots.seen.delete(row.name);
+      slots.seen.delete(key);
     }
-    slots.rows.set(row.name, row);
+    slots.rows.set(key, row);
   }
-  for (const [name, row] of slots.rows) {
-    if (now.has(name)) continue;
+  for (const [key, row] of slots.rows) {
+    if (now.has(key)) continue;
     const [average, worst] = row.zero ?? ['0.0', '0.0'];
-    slots.rows.set(name, { ...row, amount: 0, average, worst, share: 0, idle: true });
+    slots.rows.set(key, { ...row, amount: 0, average, worst, share: 0, idle: true });
   }
   return { rows: [...slots.rows.values()], rare };
 }
