@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PanelLayout } from './panelLayout';
 import type { PanelGroup, PanelRow } from './panelModel';
 
-const row = (name: string, ms = 1): PanelRow => ({ name, ms, average: ms.toFixed(1), worst: ms.toFixed(1), share: 0.5 });
+const row = (name: string, ms = 1): PanelRow => ({ name, amount: ms, average: ms.toFixed(1), worst: ms.toFixed(1), share: 0.5 });
 const group = (id: string, part: Partial<PanelGroup>): PanelGroup => ({ id, title: id, summary: '', open: true, ...part });
 const names = (g: PanelGroup) => g.rows!.map((r) => r.name);
 
@@ -34,6 +34,19 @@ describe('PanelLayout', () => {
     const steady = settle([row('scene'), row('bake 3', 0.5)]);
     expect(names(steady)).toEqual(['scene']);
     expect(steady.cells![0].value).toBe('0.5 ms');
+  });
+
+  it('DRAW 패스는 두 번째 나올 때 줄을 얻고, 다시 그리지 않는 동안 0으로 남는다. 한 번 굽고 마는 패스는 rare에 더한다', () => {
+    const layout = new PanelLayout();
+    const pass = (name: string, calls: number): PanelRow => ({ name, amount: calls, average: `${calls}`, worst: `${calls} tri`, zero: ['0', '0 tri'], share: 0.5 });
+    const settle = (rows: PanelRow[]) => layout.settle([group('draw', { rows, cells: [{ name: 'rare', value: '--' }] })])[0];
+    expect(settle([pass('shadow', 2), pass('scene', 142), pass('room face 0', 0.5), pass('room mip 1', 0.5)])).toMatchObject({ rows: [], cells: [{ value: '145' }] });
+    expect(names(settle([pass('scene', 142)]))).toEqual(['scene']);
+    // 그림자 지도처럼 가끔 다시 그리는 패스는 이어서 돌지 않아도 줄을 얻는다
+    const again = settle([pass('shadow', 2), pass('scene', 142)]);
+    expect(names(again)).toEqual(['scene', 'shadow']);
+    expect(again.cells![0].value).toBe('0');
+    expect(settle([pass('scene', 142)]).rows![1]).toMatchObject({ name: 'shadow', average: '0', worst: '0 tri', idle: true });
   });
 
   it('칸과 글 줄 수는 줄지 않고, 내려간 묶음은 잊는다', () => {

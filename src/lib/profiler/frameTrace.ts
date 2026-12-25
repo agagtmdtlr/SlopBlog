@@ -19,6 +19,8 @@ export const HITCH_MIN_EXCESS_MS = 8;
 export const CAUSE_MIN_MS = 1;
 /** 모바일 목표 30fps의 한 프레임 (ms, 2026-12-14 사용자 결정) */
 export const FRAME_BUDGET_MS = 1000 / 30;
+/** 예산을 넘었는지 볼 때 봐주는 시계·반올림 떨림 (ms). 딱 30fps로 도는 화면의 간격은 33.3 ms 앞뒤로 흔들린다 */
+export const FRAME_SLACK_MS = 0.5;
 /** 이보다 긴 간격은 탭을 가렸다 돌아온 것으로 보고 버린다 (ms) */
 const MAX_INTERVAL_MS = 1000;
 
@@ -66,7 +68,7 @@ export interface HitchReport {
   readonly maxMs: number;
   /** 가장 느린 1% 프레임(적어도 하나)의 평균 간격으로 낸 FPS. 평균 FPS가 묻는 끊김이 드러난다 */
   readonly low1Fps: number;
-  /** 간격이 `FRAME_BUDGET_MS`를 넘은 프레임의 몫 (0~1) */
+  /** 간격이 `FRAME_BUDGET_MS`를 (`FRAME_SLACK_MS` 넘게) 넘은 프레임의 몫 (0~1) */
   readonly overBudget: number;
   /** 튄 프레임, 오래된 차례 */
   readonly hitches: readonly Hitch[];
@@ -203,7 +205,7 @@ export class FrameTrace {
     let over = 0;
     let span = 0;
     for (const v of sorted) {
-      if (v > FRAME_BUDGET_MS) over++;
+      if (v > FRAME_BUDGET_MS + FRAME_SLACK_MS) over++;
       span += v;
     }
     const slowest = Math.max(1, Math.ceil(n * 0.01));

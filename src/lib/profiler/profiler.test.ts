@@ -358,6 +358,21 @@ describe('Profiler와 gpu 층 (순수 WebGPU 길)', () => {
     expect(profiler.collect(FRAME).gpuPasses!.map((p) => p.name)).toEqual(['scene']);
   });
 
+  it('가끔 도는 패스는 간격 중간에 나와도 안 돈 프레임을 0으로 센다', () => {
+    const profiler = new Profiler(() => 0, () => () => {}, () => null);
+    const layer = fakeGpuLayer(true);
+    profiler.attach(layer.renderer);
+    profiler.enable();
+    layer.emit(2);
+    layer.emit(2);
+    layer.emit(2);
+    layer.emit(2, 4); // 네 번째 프레임에만 돈다
+    layer.emit(2);
+    const stats = profiler.collect(FRAME);
+    expect(stats.gpu!.averageMs).toBe(3);
+    expect(stats.gpuPasses!.map((p) => [p.name, p.total.averageMs, p.total.worstMs])).toEqual([['scene', 2, 2], ['blur', 1, 4]]);
+  });
+
   it('한 프레임에 여러 번 보내도 한 프레임으로 더하고, 재지 못한 패스 수를 알린다', () => {
     const profiler = new Profiler(() => 0, () => () => {}, () => null);
     const layer = fakeGpuLayer(true);

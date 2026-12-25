@@ -1,5 +1,5 @@
-import type { HitchReport } from './frameTrace';
-import { GROUP_HELP, HITCH_CAUSES_HELP, ITEM_HELP, passHelp, sectionHelp } from './panelHelp';
+import { FRAME_SLACK_MS, type HitchReport } from './frameTrace';
+import { drawPassHelp, GROUP_HELP, HITCH_CAUSES_HELP, ITEM_HELP, passHelp, sectionHelp } from './panelHelp';
 import type { ProfileStats } from './profiler';
 import type { WorkStats } from './workWindow';
 
@@ -16,18 +16,22 @@ export interface PanelCell {
   readonly name: string;
   readonly value: string;
   readonly level?: Level;
+  /** 값이 길 수 있어 한 줄을 다 쓰는 칸 (격자 두 칸) */
+  readonly wide?: boolean;
   /** 풍선에 띄울 설명 */
   readonly help?: string;
 }
 
-/** 시간 표의 한 줄: 이름, 평균, 최대, CPU 프레임에서 차지한 몫 */
+/** 표의 한 줄: 이름, 값 둘, 묶음에서 차지한 몫. 시간 줄은 평균·최대, `DRAW` 패스 줄은 호출·삼각형 수다 */
 export interface PanelRow {
   readonly name: string;
-  /** 평균 (ms, 반올림 전) */
-  readonly ms: number;
+  /** 첫 값의 반올림 전 (시간 줄은 평균 ms, `DRAW` 패스는 호출 수). 줄을 얻지 못한 패스를 `rare`에 더할 때 쓴다 */
+  readonly amount: number;
   readonly average: string;
   readonly worst: string;
-  /** CPU 한 프레임 평균에서 차지한 몫 (0~1, 줄 뒤 막대) */
+  /** 돌지 않은 간격에 보일 두 값. 없으면 `0.0`, `0.0` */
+  readonly zero?: readonly [string, string];
+  /** 묶음 전체(한 프레임 평균 시간, `DRAW`는 호출 수)에서 차지한 몫 (0~1, 줄 뒤 막대) */
   readonly share: number;
   /** WebGL 호출·대기처럼 덧붙이는 짧은 글 */
   readonly extra?: string;
@@ -63,20 +67,21 @@ export interface PanelGroup {
 const SMOOTH_MS = 1000 / 60;
 /** 모바일 목표 30fps의 한 프레임 (2026-12-14 사용자 결정) */
 const BUDGET_MS = 1000 / 30;
-/** 시계·반올림 떨림 여유 (ms) */
-const SLACK_MS = 0.5;
 
 /** 시간 값의 상태: 60fps 안이면 `ok`, 30fps 안이면 `warn`, 넘으면 `bad` */
 export function timeLevel(ms: number): Level {
-  return ms <= SMOOTH_MS + SLACK_MS ? 'ok' : ms <= BUDGET_MS + SLACK_MS ? 'warn' : 'bad';
+  return ms <= SMOOTH_MS + FRAME_SLACK_MS ? 'ok' : ms <= BUDGET_MS + FRAME_SLACK_MS ? 'warn' : 'bad';
 }
 
 const fixed = (ms: number) => ms.toFixed(1);
 const share = (part: number, whole: number) => (whole > 0 ? Math.min(1, Math.max(0, part / whole)) : 0);
 
-/** 짧은 수: `85`, `12k`, `3.6M` */
+/** 짧은 수: `85`, `12k`, `3.6M`. 프레임 평균이라 10보다 작으면 소수 한 자리까지 적는다 (`0.3`). 가끔 도는 것이 0으로 읽히지 않게 한다 */
 export function formatCount(n: number): string {
-  return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(0)}k` : `${Math.round(n)}`;
+  if (n >= 999_500) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 9_999.5) return `${(n / 1e3).toFixed(0)}k`;
+  if (n >= 9.95 || n <= 0) return `${Math.round(n)}`;
+  return n < 0.05 ? '<0.1' : n.toFixed(1).replace('.0', '');
 }
 
 /** 바이트: `0 B`, `12.3 KB`, `4.0 MB` */
@@ -99,6 +104,7 @@ function withHelp(group: PanelGroup, described?: ReadonlyMap<string, string>): P
   const rowHelp = (row: PanelRow) =>
     row.section !== undefined ? sectionHelp(row.name, described?.get(row.name))
     : group.id === 'gpu' ? passHelp(row.name, described?.get(row.name))
+    : group.id === 'draw' ? drawPassHelp(row.name, described?.get(row.name))
     : itemHelp(row.name);
   return {
     ...group,
@@ -113,14 +119,14 @@ function cpuGroup(stats: ProfileStats): PanelGroup {
   const { cpu, cpuSplit: split } = stats;
   const cells: PanelCell[] = [
     { name: 'busy', value: stats.cpuBusy === null ? '--' : `${Math.round(stats.cpuBusy * 100)}%` },
-    { name: 'device', value: stats.cpuPressure ?? '--', level: stats.cpuPressure === 'critical' ? 'bad' : stats.cpuPressure === 'serious' ? 'warn' : 'ok' },
+    { name: 'device', value: stats.cpuPressure ?? (stats.cpuPressureSupported === false ? 'n/a' : '--'), level: stats.cpuPressure === 'critical' ? 'bad' : stats.cpuPressure === 'serious' ? 'warn' : 'ok' },
   ];
   const metered = split?.metered ?? true;
   if (split && metered) cells.push({ name: 'gl', value: `${fixed(split.gl.averageMs)} ms` });
   const whole = cpu?.averageMs ?? 0;
   const row = (name: string, work: WorkStats): PanelRow => ({
     name,
-    ms: work.averageMs,
+    amount: work.averageMs,
     average: fixed(work.averageMs),
     worst: fixed(work.worstMs),
     share: share(work.averageMs, whole),
@@ -134,7 +140,7 @@ function cpuGroup(stats: ProfileStats): PanelGroup {
   if (cpu && stats.sections?.length) {
     const measured = stats.sections.reduce((sum, s) => sum + s.total.averageMs, 0);
     const other = Math.max(0, cpu.averageMs - measured);
-    rows.push({ name: 'other', ms: other, average: fixed(other), worst: '', share: share(other, whole) });
+    rows.push({ name: 'other', amount: other, average: fixed(other), worst: '', share: share(other, whole) });
   }
   for (const s of stats.sections ?? []) {
     rows.push({
@@ -170,23 +176,26 @@ function gpuDetails(stats: ProfileStats): Pick<PanelGroup, 'cells' | 'rows'> {
   const { resolution, device } = stats;
   const late = device?.latePipelines ?? null;
   const timed = stats.gpuState === 'measuring';
+  // 패스 시간을 아예 잴 수 없으면 기다리는 `--`가 아니라 `n/a`
+  const noTime = timed || stats.gpuState === 'lost' ? '--' : 'n/a';
   // 값이 없어도 칸을 빼지 않는다 (docs/lib/profiler/debugPanel.md "자리")
   const cells: PanelCell[] = [
     { name: 'canvas', value: resolution ? `${resolution.width}x${resolution.height}` : '--' },
     { name: 'pixels', value: resolution ? `${((resolution.width * resolution.height) / 1e6).toFixed(1)}M` : '--' },
     { name: 'upload', value: device ? formatBytes(device.uploadAverageBytes) : '--' },
     { name: 'upload max', value: device ? formatBytes(device.uploadWorstBytes) : '--' },
-    { name: 'late shaders', value: late === null ? '--' : `${late}`, level: late ? 'warn' : 'ok' },
-    { name: 'last', value: (late && device?.lastLatePipeline) || '--' },
     // 꾸준하지 않은 패스의 합. 값은 `PanelLayout`이 채운다
-    { name: 'rare', value: '--' },
+    { name: 'rare', value: noTime },
     // 재지 못한 패스가 있으면 GPU 시간이 실제보다 작으므로 숨기지 않는다
-    { name: 'untimed', value: timed ? `${stats.untimedPasses ?? 0} pass` : '--', level: stats.untimedPasses ? 'bad' : 'ok' },
+    { name: 'untimed', value: timed ? `${stats.untimedPasses ?? 0} pass` : noTime, level: stats.untimedPasses ? 'bad' : 'ok' },
+    { name: 'late shaders', value: late === null ? '--' : `${late}`, level: late ? 'warn' : 'ok' },
+    // 파이프라인 이름표는 길어서 반 칸에 들지 않는다
+    { name: 'last', value: (late && device?.lastLatePipeline) || '--', wide: true },
   ];
   const whole = stats.gpu?.averageMs ?? 0;
   const rows = (stats.gpuPasses ?? []).map(({ name, total }) => ({
     name,
-    ms: total.averageMs,
+    amount: total.averageMs,
     average: fixed(total.averageMs),
     worst: fixed(total.worstMs),
     share: share(total.averageMs, whole),
@@ -218,41 +227,52 @@ function hitchGroup(report: HitchReport | null): PanelGroup {
   };
 }
 
-const PASS_DRAW_HELP = '이 렌더 패스가 한 프레임에 보낸 그리기 명령 수와 삼각형 수입니다.';
-
 function drawGroup(stats: ProfileStats): PanelGroup {
   const base = { id: 'draw', title: 'DRAW', open: false };
   const r = stats.renderer;
-  if (!r) return { ...base, summary: stats.gpuState === 'none' ? 'n/a' : '--' };
+  // 렌더러 없이 연 콘텐츠는 펼칠 것이 없다
+  if (!r && stats.gpuState === 'none') return { ...base, summary: 'n/a' };
+  const count = (name: string, n: number | undefined): PanelCell => ({ name, value: n === undefined ? '--' : formatCount(n) });
   const cells: PanelCell[] = [
-    { name: 'calls', value: formatCount(r.calls) },
-    { name: 'inst calls', value: formatCount(r.instancedCalls) },
-    { name: 'instances', value: formatCount(r.instances) },
-    { name: 'vertices', value: formatCount(r.vertices) },
-    { name: 'triangles', value: formatCount(r.triangles) },
-    { name: 'lines', value: formatCount(r.lines) },
-    { name: 'points', value: formatCount(r.points) },
+    count('calls', r?.calls),
+    count('inst calls', r?.instancedCalls),
+    count('instances', r?.instances),
+    count('vertices', r?.vertices),
+    count('triangles', r?.triangles),
+    count('lines', r?.lines),
+    count('points', r?.points),
+    // render 층 메인 카메라 목록: 넣은 그리기, 화면 밖이라 고른 것, 파이프라인을 기다린 것 (모르면 --)
+    count('scene items', r?.scene?.items),
+    count('culled', r?.scene?.culled),
+    count('waiting', r?.scene?.pending),
+    // 한 번 굽고 마는 패스의 합. 값은 `PanelLayout`이 채운다
+    { name: 'rare', value: '--' },
   ];
-  // render 층 메인 카메라 목록: 넣은 그리기, 화면 밖이라 고른 것, 파이프라인을 기다린 것 (모르면 --)
-  const scene = r.scene;
-  cells.push(
-    { name: 'scene items', value: scene ? formatCount(scene.items) : '--' },
-    { name: 'culled', value: scene ? formatCount(scene.culled) : '--' },
-    { name: 'waiting', value: scene ? formatCount(scene.pending) : '--' },
-  );
-  // 패스마다 호출·삼각형 (패스를 연 차례. 자리는 panelLayout이 지킨다)
-  for (const p of r.passes ?? []) cells.push({ name: p.name, value: `${formatCount(p.calls)} · ${formatCount(p.triangles)} tri`, help: PASS_DRAW_HELP });
-  return { ...base, summary: `${formatCount(r.calls)} calls  ${formatCount(r.triangles)} tri`, cells };
+  // 패스마다 호출·삼각형 (패스를 연 차례. 자리는 panelLayout이 지킨다). 이름이 길어 반 칸이 아니라 한 줄씩 쓴다
+  const rows = (r?.passes ?? []).map((p): PanelRow => ({
+    name: p.name,
+    amount: p.calls,
+    average: formatCount(p.calls),
+    worst: `${formatCount(p.triangles)} tri`,
+    zero: ['0', '0 tri'],
+    share: share(p.calls, r?.calls ?? 0),
+  }));
+  return { ...base, summary: r ? `${formatCount(r.calls)} calls  ${formatCount(r.triangles)} tri` : '--', cells, rows };
 }
 
 function memoryGroup(stats: ProfileStats): PanelGroup {
   const { jsHeap, renderer: r } = stats;
+  // 아직 그리지 않았으면 `--`, 렌더러가 없거나 바이트를 모르는 렌더러면 `n/a`
+  const none = stats.gpuState === 'none' ? 'n/a' : '--';
   const js = jsHeap ? `${Math.round(jsHeap.usedMB)} MB` : 'n/a';
   const gpu = r?.gpuBytes !== undefined ? `${(r.gpuBytes / 1048576).toFixed(1)} MB` : null;
-  const cells: PanelCell[] = [{ name: 'js', value: js }];
-  if (jsHeap) cells.push({ name: 'js limit', value: `${Math.round(jsHeap.limitMB)} MB` });
-  if (gpu) cells.push({ name: 'gpu', value: gpu });
-  if (r) cells.push({ name: 'geometry', value: `${r.geometries}` }, { name: 'textures', value: `${r.textures}` });
+  const cells: PanelCell[] = [
+    { name: 'js', value: js },
+    { name: 'js limit', value: jsHeap ? `${Math.round(jsHeap.limitMB)} MB` : 'n/a' },
+    { name: 'gpu', value: gpu ?? (r ? 'n/a' : none) },
+    { name: 'geometry', value: r ? `${r.geometries}` : none },
+    { name: 'textures', value: r ? `${r.textures}` : none },
+  ];
   return { id: 'mem', title: 'MEM', summary: `JS ${js}${gpu ? `  GPU ${gpu}` : ''}`, cells, open: false };
 }
 

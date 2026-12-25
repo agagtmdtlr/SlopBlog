@@ -1,3 +1,5 @@
+import { FRAME_BUDGET_MS, FRAME_SLACK_MS } from './frameTrace';
+
 /**
  * `?profile` 실시간 프레임 간격 그래프 (docs/lib/profiler.md "튄 프레임"). 최근 프레임마다 막대 하나, 높이가 그 프레임 간격이다.
  * 평균 숫자로는 안 보이는 튐을 눈으로 바로 보려고 더했다 (2026-12-14 사용자 요청: 시계열 프레임 그래프로 실시간 스파이크 여부를 본다).
@@ -14,9 +16,9 @@ const LINES_MS = [1000 / 60, 1000 / 30];
 /** 막대 종류: `hitch`(튄 프레임, 빨강), `slow`(30fps를 못 맞춤, 노랑), `ok`(초록) */
 export type BarKind = 'hitch' | 'slow' | 'ok';
 
-export function barKind(intervalMs: number, hitchThresholdMs: number, budgetMs = 1000 / 30): BarKind {
+export function barKind(intervalMs: number, hitchThresholdMs: number, budgetMs = FRAME_BUDGET_MS): BarKind {
   if (intervalMs >= hitchThresholdMs) return 'hitch';
-  if (intervalMs > budgetMs + 0.5) return 'slow';
+  if (intervalMs > budgetMs + FRAME_SLACK_MS) return 'slow';
   return 'ok';
 }
 

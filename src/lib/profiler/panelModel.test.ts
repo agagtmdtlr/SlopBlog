@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groupHitches, type Hitch } from './frameTrace';
-import { formatBytes, panelGroups, timeLevel, type PanelGroup } from './panelModel';
+import { formatBytes, formatCount, panelGroups, timeLevel, type PanelGroup } from './panelModel';
 import type { ProfileStats } from './profiler';
 
 const work = (averageMs: number, worstMs: number) => ({ averageMs, worstMs, totalMs: averageMs * 4, samples: 4 });
@@ -38,6 +38,10 @@ describe('panelGroups', () => {
     expect(panelGroups(empty).map((g) => g.summary)).toEqual(['--', 'n/a', '--', '--', 'JS n/a']);
     expect(find({ ...base, gpu: null }, 'gpu').summary).toBe('--');
     expect(find({ ...empty, gpuState: 'none' }, 'draw').summary).toBe('n/a');
+    // CPU 부담 단계를 주지 않는 브라우저, 패스 시간을 잴 수 없는 장치
+    expect(cells(find(empty, 'cpu')).device).toBe('--');
+    expect(cells(find({ ...empty, cpuPressureSupported: false }, 'cpu')).device).toBe('n/a');
+    expect(cells(find(empty, 'gpu'))).toMatchObject({ rare: 'n/a', untimed: 'n/a' });
   });
 
   it('CPU 표는 갱신·보내기와 구간을 몫과 함께 적고, 구간만 끄고 켤 수 있다', () => {
@@ -111,7 +115,7 @@ describe('panelGroups', () => {
     expect(cells(find(stats, 'draw'))).toMatchObject({ vertices: '3.6M', instances: '12k', lines: '40', points: '2' });
   });
 
-  it('그리기 칸: 메인 카메라 목록과 패스마다의 호출·삼각형을 호출이 많은 차례로 적는다', () => {
+  it('그리기 묶음: 메인 카메라 목록은 칸에, 패스마다의 호출·삼각형은 연 차례로 한 줄씩 적는다', () => {
     const renderer = {
       ...base.renderer!,
       scene: { items: 337, culled: 14, pending: 0 },
@@ -122,8 +126,13 @@ describe('panelGroups', () => {
       ],
     };
     const group = find({ ...base, renderer }, 'draw');
-    expect(cells(group)).toMatchObject({ 'scene items': '337', culled: '14', scene: '337 · 400k tri', 'sun shadow map': '2 · 9000 tri' });
-    expect(cells(group)).toMatchObject({ waiting: '0', 'post.blur': '0 · 0 tri' });
+    expect(cells(group)).toMatchObject({ 'scene items': '337', culled: '14', waiting: '0' });
+    expect(group.rows!.map((r) => [r.name, r.average, r.worst])).toEqual([
+      ['sun shadow map', '2.4', '9000 tri'],
+      ['scene', '337', '400k tri'],
+      ['post.blur', '0', '0 tri'],
+    ]);
+    expect(group.rows![1].help).toMatch(/그리는 패스입니다\. 한 프레임에 보낸/);
     // 목록이 없으면 칸은 남기고 --
     expect(cells(find(base, 'draw'))).toMatchObject({ 'scene items': '--', culled: '--', waiting: '--' });
   });
@@ -139,6 +148,10 @@ it('값이 없어도 칸과 줄 수가 그대로다', () => {
   const hitches = { frames: 1, spanMs: 1, p50Ms: 1, p95Ms: 1, p99Ms: 1, maxMs: 1, low1Fps: 1, overBudget: 0, hitches: [], groups: [] };
   const full: ProfileStats = { ...base, untimedPasses: 2, resolution: { width: 1, height: 1 }, device: { uploadAverageBytes: 1, uploadWorstBytes: 1, latePipelines: 1, lastLatePipeline: 'x' }, hitches };
   for (const id of ['cpu', 'gpu', 'hitch']) expect(count(none, id)).toEqual(count(full, id));
+  // 아직 그리지 않았거나 힙을 알 수 없어도
+  const early: ProfileStats = { ...none, jsHeap: null, renderer: null };
+  const drawn: ProfileStats = { ...full, renderer: { ...base.renderer!, gpuBytes: 1, scene: { items: 1, culled: 1, pending: 1 } } };
+  for (const id of ['draw', 'mem']) expect(count(early, id)).toEqual(count(drawn, id));
 });
 
 describe('설명', () => {
@@ -172,6 +185,10 @@ describe('설명', () => {
     expect(find(stats, 'gpu').rows![0].help).toMatch(/^레트로 효과\./);
     expect(find(stats, 'note:CULL').help).toBe('컬링.');
   });
+});
+
+it('짧은 수: 프레임 평균이 작아도 0으로 읽히지 않고, 단위가 넘어가는 자리에서 1000k가 되지 않는다', () => {
+  expect([0, 0.01, 0.27, 2, 2.04, 9.96, 59.4, 9_999, 10_000, 999_499, 999_600, 3_600_000].map(formatCount)).toEqual(['0', '<0.1', '0.3', '2', '2', '10', '59', '9999', '10k', '999k', '1.0M', '3.6M']);
 });
 
 it('시간 상태와 바이트 글', () => {
