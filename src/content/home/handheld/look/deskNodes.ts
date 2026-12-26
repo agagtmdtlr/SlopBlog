@@ -311,7 +311,7 @@ function steamFacing(mug: MugNodes, frame: PropFrame): boolean {
  * 간소화판(휴대폰)이 짓는 주요 오브제 (docs/lib/gpu.md "품질 등급"). 나머지 소품은 짓지도 그리지도 않는다.
  * 방·책상·창·천장 등 같은 방 뼈대는 그대로다. `?quality=high`면 전부 짓는다.
  */
-export const LOW_QUALITY_KINDS: ReadonlySet<DeskKind> = new Set<DeskKind>(['handheld', 'monitor', 'computer', 'keyboard', 'mouse', 'deskMat', 'chair', 'robot', 'bed', 'speaker', 'magazine', 'plant', 'fan']);
+export const LOW_QUALITY_KINDS: ReadonlySet<DeskKind> = new Set<DeskKind>(['handheld', 'monitor', 'computer', 'keyboard', 'mouse', 'deskMat', 'chair', 'robot', 'bed', 'speaker', 'magazine', 'plant', 'fan', 'radio', 'businessCard', 'mug', 'tvCrate', 'magazinePile']);
 
 /** 메인 방 장면 트리. `title`은 잡지 표지에 쓸 블로그 제목, `spots`는 지금 기준 자리 (기본은 튜닝 `objects`) */
 export function deskSceneNodes(title: string, spots: Readonly<Record<string, unknown>> = TUNED.objects): DeskSceneNodes {
