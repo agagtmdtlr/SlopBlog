@@ -1,6 +1,7 @@
 import { showBootCover } from './content/home/bootCover';
 import { startHomeResources } from './content/home/homeResources';
 import { HOME_CONTENT_ID, contentIdOf, isInContentFrame, modernizeContentUrl, routeHomeLinksToParent } from './lib/contentFrame';
+import { showHomeMenu } from './lib/contentFrame/homeButton';
 import { loadTrace, showFrameCounter } from './lib/profiler';
 import type { App } from './runtime/app';
 import './style.css';
@@ -42,6 +43,7 @@ async function main(): Promise<void> {
   if (modern) history.replaceState(history.state, '', modern);
   const contentId = contentIdOf(window.location.search) ?? HOME_CONTENT_ID;
   const isHome = contentId === HOME_CONTENT_ID;
+  if (!isHome) showHomeMenu();
   if (isHome) {
     document.documentElement.classList.add('is-home');
     showBootCover(document.getElementById('home') as HTMLElement);
