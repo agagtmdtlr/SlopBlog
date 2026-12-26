@@ -131,7 +131,7 @@ export const portOf = (edit) => (edit ? DEMO_EDIT_PORT : DEMO_PORT);
 
 /** PR 커밋이 origin/main과 부딪히는지. `git merge-tree --write-tree`는 부딪히면 1로 끝난다 (그 밖의 실패는 모른다고 보고 알리지 않는다) */
 function conflictsWithMain(root) {
-  return spawnSync('git', ['merge-tree', '--write-tree', '--no-messages', 'origin/main', 'HEAD'], { cwd: root, stdio: 'ignore' }).status === 1;
+  return spawnSync('git', ['merge-tree', '--write-tree', '--no-messages', 'origin/main', 'HEAD'], { cwd: root, windowsHide: true, stdio: 'ignore' }).status === 1;
 }
 
 /** 볼 주소들을 적고 브라우저로 열 주소를 돌려준다 */

@@ -277,6 +277,7 @@ export function latestDeploy(mainRoot) {
   if (!/github\.com/.test(tryGit(['remote', 'get-url', 'origin'], mainRoot) ?? '')) return null;
   const list = spawnSync('gh', ['run', 'list', '--workflow', DEPLOY_WORKFLOW, '--branch', 'main', '-L', '1', '--json', 'headSha,status,conclusion,url'], {
     cwd: mainRoot,
+    windowsHide: true,
     encoding: 'utf8',
   });
   if (list.error || list.status !== 0) return null;

@@ -39,6 +39,7 @@ export function additionsOnly(diff3) {
 export function mergeDocs(basePath, oursPath, theirsPath, { markerSize = 7, label = 'doc' } = {}) {
   const merge = (mode) =>
     spawnSync('git', ['merge-file', '-p', mode, `--marker-size=${markerSize}`, '-L', `${label} (이쪽)`, '-L', `${label} (공통 조상)`, '-L', `${label} (저쪽)`, oursPath, basePath, theirsPath], {
+      windowsHide: true,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
     });

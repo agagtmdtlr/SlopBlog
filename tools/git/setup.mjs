@@ -27,11 +27,11 @@ export const GIT_CONFIG = {
 
 export function setupGit(root = fileURLToPath(new URL('../../', import.meta.url))) {
   try {
-    execFileSync('git', ['rev-parse', '--git-dir'], { cwd: root, stdio: 'ignore' });
+    execFileSync('git', ['rev-parse', '--git-dir'], { cwd: root, windowsHide: true, stdio: 'ignore' });
   } catch {
     return false; // git 저장소가 아니다 (패키지로 받은 경우 등).
   }
-  for (const [key, value] of Object.entries(GIT_CONFIG)) execFileSync('git', ['config', key, value], { cwd: root, stdio: 'ignore' });
+  for (const [key, value] of Object.entries(GIT_CONFIG)) execFileSync('git', ['config', key, value], { cwd: root, windowsHide: true, stdio: 'ignore' });
   return true;
 }
 

@@ -28,6 +28,7 @@ export function run(command, args, cwd, { env, input } = {}) {
   try {
     return execFileSync(command, args, {
       cwd,
+      windowsHide: true,
       encoding: 'utf8',
       input,
       env: env ? { ...process.env, ...env } : process.env,

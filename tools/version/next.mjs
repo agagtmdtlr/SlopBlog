@@ -14,7 +14,7 @@ export function nextVersionName(now, times) {
 }
 
 function main() {
-  const out = execFileSync('git', ['log', 'origin/main', '--first-parent', '-n', '200', '--format=%cI'], { encoding: 'utf8' });
+  const out = execFileSync('git', ['log', 'origin/main', '--first-parent', '-n', '200', '--format=%cI'], { windowsHide: true, encoding: 'utf8' });
   console.log(nextVersionName(new Date().toISOString(), out.split('\n').filter(Boolean)));
   return 0;
 }

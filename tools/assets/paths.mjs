@@ -12,7 +12,7 @@ export const ASSET_HOME_ENV = 'GAMEBLOG_ASSET_HOME';
 
 /** git 명령을 돌려 출력(끝 공백 제외)을 돌려준다. 실패하면 예외 */
 export function git(args, cwd = REPO_ROOT) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 }).trimEnd();
+  return execFileSync('git', args, { cwd, windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 }).trimEnd();
 }
 
 /** git 작업 폴더(워크트리 포함)의 주 체크아웃 루트. git이 없으면 null */
