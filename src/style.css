@@ -174,11 +174,11 @@ kbd {
   border-color: var(--text-muted);
 }
 
-/* 공용 메뉴 "메인으로" (lib/contentFrame/homeButton.ts): 메인 페이지가 아닌 모든 콘텐츠의 위쪽 가운데. 프레임 표시(왼쪽 위)·룩 패널(오른쪽 위)과 겹치지 않고, 글자가 작아 장면을 덜 가린다. */
+/* 공용 메뉴 "메인으로" (lib/contentFrame/homeButton.ts): 메인 페이지가 아닌 모든 콘텐츠의 아래쪽 가운데. 프레임 표시(왼쪽 위)·룩 패널(오른쪽 위)·편집기 ⚙(위쪽 가운데)와 겹치지 않고, 글자가 작아 장면을 덜 가린다. */
 .home-menu {
   position: fixed;
   left: 50%;
-  top: calc(env(safe-area-inset-top) + 8px);
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
   transform: translateX(-50%);
   z-index: 2147482900;
   padding: 5px 12px;

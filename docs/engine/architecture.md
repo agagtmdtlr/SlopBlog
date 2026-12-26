@@ -103,7 +103,7 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 | 모듈 | 파일 | 하는 일 |
 |---|---|---|
 | 걷기·나는 조작 | `runtime/controls/walkFly.ts`(읽기, DOM 없음), `walkFlyControls.ts` | 원시 입력을 `Controls`로. 포인터 잠금 ([input.md](input.md)) |
-| 시작·멈춤 화면 | `runtime/ui/playScreen.ts` (`PlayScreen`, 글 `WALK_SCREEN_TEXT`) | 놀이 상태마다 `#screen` 카드 글·단추, Esc 멈춤. "메인으로"(`#screen-home`)도 이 카드에 있다. 카드와 별개로 메인 페이지가 아닌 모든 콘텐츠의 위쪽 가운데에 공용 "← 메인으로" 버튼(`lib/contentFrame/homeButton.ts`, `.home-menu`)이 늘 떠 있다 (2026-12-26 사용자 요청) |
+| 시작·멈춤 화면 | `runtime/ui/playScreen.ts` (`PlayScreen`, 글 `WALK_SCREEN_TEXT`) | 놀이 상태마다 `#screen` 카드 글·단추, Esc 멈춤. "메인으로"(`#screen-home`)도 이 카드에 있다. 카드와 별개로 메인 페이지가 아닌 모든 콘텐츠의 아래쪽 가운데에 공용 "← 메인으로" 버튼(`lib/contentFrame/homeButton.ts`, `.home-menu`)이 늘 떠 있다 (2026-12-26 사용자 요청) |
 | 나는 카메라 | `lib/camera/flyCamera.ts` (`FlyCamera`) | 중력 없는 1인칭 비행 (위쪽 +Y). `spheres`·`sponza` |
 | 도는 카메라, 끌기·누르기 | `lib/camera/orbitCamera.ts` (`OrbitCamera`), `runtime/controls/pointerControls.ts` (`PointerControls`) | 한 점을 돌려 보고 바퀴로 다가간다. 포인터를 잠그지 않는다. `sausage` |
 | 캐릭터 몸·걸음, 텔레비전 모양 | `lib/character/`, `lib/tv/` | 초원이 플레이어 몸(`Player`)과 하늘 텔레비전에 쓴다 ([lib/character.md](../lib/character.md)) |
