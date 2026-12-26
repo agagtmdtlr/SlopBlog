@@ -43,4 +43,5 @@ export { GpuFrame } from './frame';
 export { GpuTimestamps, sumPassNanoseconds, type GpuTimeInfo, type GpuTimeListener, type GpuTimingState } from './timestamps';
 export { hashString } from './hash';
 export { BufferUsage, TextureUsage, ShaderStage, MapMode } from './flags';
+export { graphicsQuality, isLowQuality, qualitySettings, pickQuality, type GraphicsQuality } from './quality';
 export { FrameTarget, MSAA_SAMPLES, DEPTH_FORMAT } from './frameTarget';
