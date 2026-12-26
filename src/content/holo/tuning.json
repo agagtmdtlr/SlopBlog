@@ -28,8 +28,8 @@
     "specPower": 280,
     "specIntensity": 10,
     "sparkleScale": 180,
-    "sparkleAmount": 0.03,
-    "sparkleIntensity": 12
+    "sparkleAmount": 0.01,
+    "sparkleIntensity": 8
   },
   "floor": {
     "color": [0.025, 0.025, 0.032],
