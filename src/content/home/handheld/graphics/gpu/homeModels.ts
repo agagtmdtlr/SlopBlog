@@ -7,6 +7,7 @@ import { BED, bedItemsNode, beddingMaterials } from '../../look/bed';
 import { BEDDING_MODEL, heightField } from '../../look/beddingModel';
 import { GARMENT_MODEL, CHAIR, garmentFinishes } from '../../look/chair';
 import { canvasImage } from '../../look/canvasImage';
+import { SITTER, robotJoints, sitRobot, sitterMaterials } from '../../look/chairSitter';
 import { EARPHONES, EARPHONES_MODEL, earphonesSpec } from '../../look/earphones';
 import { homeSceneMaterial } from '../../look/homeSceneMaterial';
 import { homeUnlitMaterial } from '../../look/homeUnlit';
@@ -117,7 +118,20 @@ export function loadEarphones(): Promise<Node> {
   }).then(({ root }) => root);
 }
 
-/** 의자에 걸친 가디건 (`look/chair.ts`): 니트 재질 셋, 단추는 의자 PVC 재질 */
+/**
+ * 의자에 앉은 로봇 (`look/chairSitter.ts`). 모델 원점·축이 의자 `swivel`과 같아 크기만 키워 붙이고, 서 있는 A포즈로 구운 것을 앉힌다.
+ * `neck`은 고개 돌림용 목 관절 노드. 못 불러오면 빈 의자만 보인다.
+ */
+export async function loadSitter(): Promise<{ root: Node; neck: Node | null; joints: ReadonlyMap<string, Node> }> {
+  const material = sitterMaterials();
+  const { root } = await loadModel(SITTER.asset, SITTER.scale, (_name, info) => material(info?.name ?? ''));
+  root.name = 'chairRobot';
+  const joints = robotJoints(root);
+  sitRobot(joints);
+  return { root, neck: joints.get('robot_neck') ?? null, joints };
+}
+
+/** 의자에 걸린 가디건 (`look/chair.ts`): 니트 재질 셋, 단추는 의자 PVC 재질 */
 export function loadGarment(pvc: Material): Promise<Node> {
   const finishes = garmentFinishes();
   const knit = {

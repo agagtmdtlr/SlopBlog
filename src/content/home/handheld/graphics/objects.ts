@@ -8,7 +8,8 @@ import { deskSceneNodes } from '../look/deskNodes';
 import type { HomeUnlitSpec } from '../look/homeUnlit';
 import { MONITOR, MONITOR_SCREEN_CENTER } from '../look/monitor';
 import { HOME_TUNING, TUNED } from '../tuning';
-import { blankLcd, homeHandheld, loadBedding, loadEarphones, loadGarment, loadMonitor } from './gpu/homeModels';
+import { blankLcd, homeHandheld, loadBedding, loadEarphones, loadGarment, loadMonitor, loadSitter } from './gpu/homeModels';
+import { SITTER } from '../look/chairSitter';
 
 /**
  * 편집기의 추상화 보기(`src/layout/`, docs/tools/abstractView.md)가 가져오는 메인 페이지 등록부. 추상화 보기는 콘텐츠 중 이 파일만 가져온다 (결정 L7).
@@ -175,7 +176,7 @@ export function createLayoutScene(): LayoutSceneView {
     if (instance.kind === 'bed') attach(instance.node, loadBedding);
     if (instance.kind === 'chair' && instance.chair) {
       const chair = instance.chair;
-      attach(chair.swivel, () => loadGarment(chair.pvc));
+      attach(chair.swivel, () => (SITTER.enabled ? loadSitter().then(({ root }) => root) : loadGarment(chair.pvc)));
     }
   }
 

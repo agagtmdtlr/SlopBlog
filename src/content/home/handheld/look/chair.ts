@@ -14,6 +14,10 @@ import { DESK, DESK_COLORS, SceneParts, drawSpeckle, finishMaterial, knitColorMa
  * 좌판 위는 끌어서 돌린다 (`swivel`, docs/content/home/chair.md "돌리기").
  */
 export const CHAIR = {
+  /** 의자 전체 배율 (2026-12-26 사용자 요청: 앉은 로봇을 줄이고 의자도 몸에 맞춘다). 바닥 원점 기준으로 받침·윗부분·로봇이 함께 줄어든다. 아래 치수는 배율 1일 때 값이다 */
+  size: 0.85,
+  /** 앉은 로봇이 팔을 책상에 올리도록 윗부분(`swivel`)을 올린 높이. 늘어난 만큼 가스 기둥이 드러난다 (2026-12-26 사용자 요청: 팔을 책상 위에) */
+  lift: 1.6,
   /** 좌판 윗면 높이 (약 47cm), 너비·깊이 (약 42 × 41cm), 좌판 가운데가 기둥보다 앞으로 나온 만큼 */
   seat: { top: 5.25, width: 4.7, depth: 4.5, forward: 0.2 },
   /** 등받이: 아래 끝 높이, 높이·너비 (윗끝 약 85cm), 기둥에서 뒤로 떨어진 거리, 뒤로 젖힌 각(rad) */
@@ -90,8 +94,10 @@ export function chairNodes(): ChairNodes {
   shroud.setPosition(0, 0, (shroudTop + hubTop) / 2);
   group.add(shroud);
   const mechanism = seat.top - 0.8 - 0.3;
-  const piston = cylinder(0.2, mechanism - shroudTop + 0.05, steel);
-  piston.setPosition(0, 0, (mechanism + shroudTop) / 2);
+  // 윗부분을 `CHAIR.lift`만큼 올려 단다: 기둥은 그만큼 아래로 길게 지어 받침 덮개에 닿게 한다
+  const pistonBottom = shroudTop - CHAIR.lift;
+  const piston = cylinder(0.2, mechanism - pistonBottom + 0.05, steel);
+  piston.setPosition(0, 0, (mechanism + pistonBottom) / 2);
   turning.add(piston);
   top.box([-0.9, 0.9], [-0.9, 0.9], [mechanism, mechanism + 0.3], dark, 0.06);
 
@@ -119,8 +125,13 @@ export function chairNodes(): ChairNodes {
   const chair = mergeByMaterial(group);
   const swivel = mergeByMaterial(turning);
   swivel.name = 'chairSwivel';
+  swivel.setPosition(0, 0, CHAIR.lift);
   chair.add(swivel);
-  return { group: chair, swivel, pvc };
+  // 배치 파일이 바깥 노드의 자리·돌림을 정하고, 안쪽 노드가 배율을 받는다 (`CHAIR.size`)
+  chair.name = 'chairBody';
+  chair.setScale(CHAIR.size);
+  const outer = new Node('chair').add(chair);
+  return { group: outer, swivel, pvc };
 }
 
 /**

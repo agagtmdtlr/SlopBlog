@@ -54,6 +54,20 @@ export const BUILDERS = {
     ext: 'glb',
     command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python-exit-code', '1', '--python', 'tools/blender/chairCardigan.py', '--', '--out', out]],
   },
+  // 메인 페이지 의자에 앉은 점토 캐릭터: 둥근 덩어리를 복셀 리메시로 빚어 굳힌다 (docs/content/home/chairSitter.md)
+  'handheld/chair-sitter': {
+    inputs: ['tools/blender/chairSitter.py'],
+    sources: [],
+    ext: 'glb',
+    command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python-exit-code', '1', '--python', 'tools/blender/chairSitter.py', '--', '--out', out]],
+  },
+  // 메인 페이지 의자에 앉은 부품 분리형 로봇: 관절 노드에 부품을 달아 굳힌다 (docs/content/home/chairRobot.md)
+  'handheld/chair-robot': {
+    inputs: ['tools/blender/chairRobot.py'],
+    sources: [],
+    ext: 'glb',
+    command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python-exit-code', '1', '--python', 'tools/blender/chairRobot.py', '--', '--out', out]],
+  },
   // 메인 페이지 침대 위 이불·담요·베개: 천 시뮬레이션으로 떨어뜨린 모양을 굽는다 (docs/content/home/bed.md "이불과 베개")
   'handheld/bed-bedding': {
     inputs: ['tools/blender/bedBedding.py'],

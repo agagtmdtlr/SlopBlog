@@ -36,7 +36,8 @@ import { homeUnlitMaterial } from '../../look/homeUnlit';
 import { windowHandleGeometry } from '../../look/window';
 import type { ImageTexture } from '../../../../../lib/texture';
 import type { CurtainShadow } from '../../look/windowMask';
-import { blankLcd, homeHandheld, loadBedding, loadEarphones, loadGarment, loadMonitor } from './homeModels';
+import { blankLcd, homeHandheld, loadBedding, loadEarphones, loadGarment, loadMonitor, loadSitter } from './homeModels';
+import { SEATED, SITTER, poseArms, sitterHeadPose } from '../../look/chairSitter';
 import { WindowMaskFeature } from './windowMaskFeature';
 import { TitleMaskFeature } from './titleMaskFeature';
 import { HomeCamera, followPointer } from './homeCamera';
@@ -75,6 +76,9 @@ export class HomeGpuScene {
   readonly windowHandle: Mesh;
   /** 의자 돌림 (끌면 목표가 바뀌고 프레임마다 용수철로 따라간다, `../../chairSwivel.ts`) */
   readonly chairTurn: Swivel = createSwivel();
+  /** 의자에 앉은 로봇의 목 관절 노드 (다 불러오면 생긴다, `look/chairSitter.ts`) */
+  private sitterNeck: Node | null = null;
+  private sitterJoints: ReadonlyMap<string, Node> | null = null;
   private curtainShadow: readonly CurtainShadow[] | null = null;
   private readonly wear: GpuTexture;
   /** 책상 면 법선 (월드, 편집기 자유 카메라가 위로 삼는다) */
@@ -184,7 +188,15 @@ export class HomeGpuScene {
       if (instance.kind === 'bed') attach(instance.node, loadBedding);
       if (instance.kind === 'chair' && instance.chair) {
         const chair = instance.chair;
-        attach(chair.swivel, () => loadGarment(chair.pvc));
+        attach(chair.swivel, () =>
+          SITTER.enabled
+            ? loadSitter().then(({ root, neck, joints }) => {
+                this.sitterNeck = neck;
+                this.sitterJoints = joints;
+                return root;
+              })
+            : loadGarment(chair.pvc),
+        );
       }
     }
     await Promise.all(jobs);
@@ -258,6 +270,11 @@ export class HomeGpuScene {
     this.nodes.room.window.update(dt);
     const chair = this.nodes.objects.find((o) => o.instance.chair)?.instance.chair;
     if (chair && stepSwivel(this.chairTurn, dt)) chair.swivel.setRotation(0, 0, this.chairTurn.x);
+    if (this.sitterJoints) poseArms(this.sitterJoints, this.chairTurn.x);
+    if (this.sitterNeck) {
+      const pose = sitterHeadPose(still ? 0 : seconds);
+      this.sitterNeck.setRotation(SEATED.neck + pose.pitch, pose.yaw, 0);
+    }
     this.camera.step(seconds, dt, TUNED.handheldCamera);
     this.camera.stepLook(dt);
     // 모니터 화면: 로파이 장이 바뀌면 옆 화면을 다시 올리고, 화면마다 번쩍임·깜빡임 시계를 맞춘다

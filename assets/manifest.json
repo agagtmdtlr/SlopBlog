@@ -57,6 +57,16 @@
       "bytes": 253664,
       "kind": "model"
     },
+    "handheld/chair-robot": {
+      "draft": true,
+      "kind": "model",
+      "ext": "glb"
+    },
+    "handheld/chair-sitter": {
+      "draft": true,
+      "kind": "model",
+      "ext": "glb"
+    },
     "handheld/crt-monitor": {
       "file": "1e9a855f085997d273bb5878caac0f227da93bed524001ec46991268a393e347.glb",
       "bytes": 133536,
