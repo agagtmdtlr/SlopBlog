@@ -53,7 +53,7 @@
     {
       "title": "작은 행성",
       "added": "2026-12-21",
-      "updated": "2026-12-26T14:00",
+      "updated": "2026-12-26T14:01",
       "preview": { "draw": "planet" },
       "open": { "content": "planet" }
     }
