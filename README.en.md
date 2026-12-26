@@ -54,6 +54,7 @@ More (in Korean): [rendering](docs/engine/rendering.md) · [shading](docs/lib/sh
 | `?retro=off` | Drop main page retro post |
 | `?post=off` | Drop post on the main page (title card stays) and some content |
 | `?batch=off` | Turn off static batching on the main page |
+| `?quality=low` / `high` | Draw the lighter version (touch default) / the full version (PC default) |
 | `?cache=off` / `clear` / `on` | Resource cache off / clear / on in dev server |
 
 ## Content structure
