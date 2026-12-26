@@ -167,6 +167,13 @@ describe('작업 흐름', { timeout: 60_000 }, () => {
     const a = start('feature/look-a');
     const b = start('feature/look-b');
     const preview = (cwd, running, extra = {}) => previewTask({ cwd, checkPort: async () => running, log: quiet, ...extra });
+    // vite가 없으면 자리를 받기 전에 멈춘다 (원래 폴더 node_modules가 비어 서버가 바로 꺼지던 일)
+    await expect(preview(a, false)).rejects.toThrow(/vite가 없/);
+    expect(readPreview(stateDir(mainRoot))).toBeNull();
+    for (const path of [a, b]) {
+      mkdirSync(join(path, 'node_modules', 'vite', 'bin'), { recursive: true });
+      writeFileSync(join(path, 'node_modules', 'vite', 'bin', 'vite.js'), '');
+    }
     const dir = stateDir(mainRoot);
     expect(await preview(a, false)).toMatchObject({ branch: 'feature/look-a', worktree: a });
     expect(await preview(b, true)).toMatchObject({ waiting: 0, owner: { branch: 'feature/look-a' } });

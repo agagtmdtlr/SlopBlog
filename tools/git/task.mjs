@@ -673,6 +673,7 @@ export async function previewTask({ cwd = process.cwd(), release = false, checkP
     log(owner ? '미리 보기 자리를 돌려주었습니다' : '가진 미리 보기 자리가 없습니다 (번호표가 있었으면 버렸습니다)');
     return owner;
   }
+  if (!existsSync(join(ctx.top, 'node_modules', 'vite', 'bin', 'vite.js'))) fail(`${ctx.top}에 vite가 없어 미리 보기 서버를 못 띄웁니다. 이 워크트리에서 npm ci를 한 뒤 다시 (원래 폴더 node_modules가 비었으면 거기서도 npm ci)`);
   const result = claimPreview(ctx.dir, ctx.branch, ctx.top, { running, now });
   if (result.waiting !== undefined) {
     const { owner } = result;
