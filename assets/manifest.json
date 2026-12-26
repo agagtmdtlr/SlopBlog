@@ -103,8 +103,8 @@
       "kind": "texture"
     },
     "preview/holo": {
-      "file": "85f5cc443e8e1e6aa7c1176bfba07d79a47f33fc800218b2177bd33fe0fa3da6.jpg",
-      "bytes": 176185,
+      "file": "ce7606311b1fe54474811004b9c2572ac5d61edcb2b882af628e5ea4b4c8807e.jpg",
+      "bytes": 51775,
       "kind": "texture"
     },
     "preview/meadow": {
@@ -115,6 +115,11 @@
     "preview/overgrown": {
       "file": "31927df43f768fe7934d80756b3ab4552bc79888dd637765c960798ed7656f06.jpg",
       "bytes": 73600,
+      "kind": "texture"
+    },
+    "preview/planet": {
+      "file": "479777157a818f433c0e6657d8b06b1e37b07513f37816312b97d66bdaeaa2be.jpg",
+      "bytes": 66461,
       "kind": "texture"
     },
     "preview/sausage": {
