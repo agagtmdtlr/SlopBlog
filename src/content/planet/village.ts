@@ -2,7 +2,7 @@ import { rayHitSurface, surfaceNormal, type SphereHeightField, type Vec3 } from 
 import { createRandom } from '../../lib/math/random';
 
 /**
- * 플레이 중 땅을 누르면 그 자리에 서는 집 (docs/content/planet.md "누르면 서는 집", 2026-12-22 사용자 요청).
+ * 플레이 중 땅을 누르면 그 자리에 서는 집 (docs/content/planet/objects.md "누르면 서는 집", 2026-12-22 사용자 요청).
  * 바다·가파른 비탈·다른 소품과 겹치는 자리에는 서지 않는다. 집은 `records.ts`가 이 브라우저에 남긴다. GPU와 DOM에 의존하지 않는다.
  */
 

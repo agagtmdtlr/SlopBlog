@@ -63,6 +63,8 @@
 | 게임기 모델 | `lib/handheld/`, 치수·버튼 구멍·부품, 재질 약속 `HandheldSceneSkin` | [lib/handheld.md](lib/handheld.md) |
 | 제목 카드 | `lib/titleCard/`, 스크린 패스 `titleCard`, 장면 위 큰 제목·손글씨 부제, 글꼴 리소스 | [lib/titleCard.md](lib/titleCard.md) |
 | 플레이 기록과 저장소 | `lib/save/`, `lib/storage/`, IndexedDB, 이름 공간 | [lib/save.md](lib/save.md) |
+| 사이트 버전 | `lib/profiler/version.ts`, `tools/version/`, 날짜 버전명(`2026.12.14-3`), `version.json`과 견주기, 새 배포 알림, `version:next` | [lib/profiler/version.md](lib/profiler/version.md) |
+| render 층 그림자·보기 | `lib/render/drawView.ts`, `DrawView`·`addView`(깊이만 그리는 보기), `features/shadowFeature.ts`, `ShadowFeature`, 캐시 `redraw` | [lib/render/shadows.md](lib/render/shadows.md) |
 
 ## 개발 도구
 
@@ -92,6 +94,9 @@
 | 버섯 숲 건반 | `content/keyboard/`, `?content=keyboard`, 버섯 10개 건반, 날아와 맞는 공, 면 색·외곽선, Web Audio FM | [content/keyboard.md](content/keyboard.md) |
 | 편집기에서 만든 씬 | `content/scenes/`, `lib/sceneFile/`, `scene.json`, ＋ 새 씬, 오브젝트 추가·지우기, 3D 자세 `pose`, 속성·재질, 공용 소품, 모델 파일, 지금 시점을 카메라로 | [content/scenes.md](content/scenes.md) |
 | 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 구도 연습 씬(기차·거인의 손), 되살리기 | [content/removed.md](content/removed.md) |
+| 왼쪽 모니터 화면 | `handheld/graphics/lofiLoop.ts`, 로파이 반복 그림, 화면 속 포인터와 머그 끌기 `createLofiPlay`, 책상 마우스 맞추기 | [content/home/lofiScreen.md](content/home/lofiScreen.md) |
+| 메인 페이지 방 장면 | `handheld/look/deskRoom.ts`, 누르기 입력, 4:3 틀, 창·노을빛·그림자, 제목 카드, 스크린 패스, 카메라·둘러보기, 바닥 재질 | [content/home/room.md](content/home/room.md) |
+| 작은 행성 위의 것 | `content/planet/`, 손으로 놓는 소품 `layout.json`, 저절로 자라는 숲 `forest.ts`, 누르면 서는 집 `village.ts`, 떠도는 배 `boats.ts` | [content/planet/objects.md](content/planet/objects.md) |
 
 ## 결정 번호
 

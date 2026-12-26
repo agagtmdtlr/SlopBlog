@@ -3,7 +3,7 @@ import { createRandom as random } from '../../../../lib/math/random';
 import { newCanvas } from '../../canvasArt';
 
 /**
- * 왼쪽 모니터의 로파이 반복 그림 (2026-12-13 사용자 요청: "lofi에 어울리는 gif를 반복 재생", docs/content/home/crtMonitor.md "로파이 반복 그림").
+ * 왼쪽 모니터의 로파이 반복 그림 (2026-12-13 사용자 요청: "lofi에 어울리는 gif를 반복 재생", docs/content/home/lofiScreen.md "로파이 반복 그림").
  * 남의 GIF 대신 직접 그린 픽셀 그림이다: 비 내리는 밤, 창밖 도시 불빛과 달, 창턱에서 자는 고양이와 김 나는 머그.
  * 리소스 없이 작은 캔버스(`LOFI.size`)에 GIF처럼 1초에 `fps`장, `frames`장마다 처음으로 돌아가게 그린다.
  * 왼쪽 모니터가 이 캔버스를 픽셀 그림(`MonitorPixels`)으로 받아 텍스처로 올리고 CRT 셰이더가 키워 읽는다 (`DeskMonitor.show`·`frameChanged`).
@@ -11,7 +11,7 @@ import { newCanvas } from '../../canvasArt';
  * 모든 움직임은 장 번호만으로 정해지고 `frames`장 주기로 되풀이된다 (빗방울은 한 바퀴에 화면 높이의 정수 배만큼 떨어진다).
  *
  * 화면에는 포인터가 있어 책상 마우스로 움직이고, 버튼을 누른 채 끌면 창턱 머그를 집어 옮기며 공중에서 놓으면 중력으로 떨어진다
- * (2026-12-14 사용자 요청, `LOFI_PLAY`·`createLofiPlay`, docs/content/home/crtMonitor.md "포인터와 머그").
+ * (2026-12-14 사용자 요청, `LOFI_PLAY`·`createLofiPlay`, docs/content/home/lofiScreen.md "포인터와 머그").
  */
 export const LOFI = {
   /** 캔버스 크기 (픽셀, 4:3) */

@@ -1,6 +1,6 @@
 # 메인 페이지 커튼
 
-왼쪽 창에 반쯤 친 면 커튼(`look/curtain.ts`, `look/curtainWeave.ts`)의 무늬·재질·모양·바람을 다룬다. 방과 창빛은 [home.md](../home.md), 창 여닫기는 [outside.md](outside.md). 허브는 [home.md](../home.md).
+왼쪽 창에 반쯤 친 면 커튼(`look/curtain.ts`, `look/curtainWeave.ts`)의 무늬·재질·모양·바람을 다룬다. 방과 창빛은 [room.md](room.md), 창 여닫기는 [outside.md](outside.md). 허브는 [home.md](../home.md).
 
 ## 무늬 (2026-12-17 사용자 요청)
 

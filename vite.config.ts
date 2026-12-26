@@ -17,7 +17,7 @@ export default defineConfig({
   // 리소스 저장소(R2)의 개발 서버 경로 /__assets/ (docs/tools/assets.md),
   // 튜닝 저장 경로 /__tuning/ (docs/tools/editor.md),
   // 작업 브랜치 서버의 브라우저 저장소 이름 공간 (docs/dev/workflow.md M13),
-  // 사이트 버전과 version.json (docs/lib/profiler.md "버전")
+  // 사이트 버전과 version.json (docs/lib/profiler/version.md "버전")
   plugins: [assetStore(), tuningEditor(), storageNamespace(), buildVersion()],
   build: { target: 'es2022' },
   // 코드로 만드는 리소스 캐시의 키: 그림 코드 파일의 해시 (docs/lib/resourceCache.md "키")

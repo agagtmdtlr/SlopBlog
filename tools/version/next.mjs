@@ -1,4 +1,4 @@
-// PR이 지금 main에 들어가면 받을 배포 버전명 (예: `2026.12.21-5`). PR 본문에 적는다 (사용자 요청 2026-12-14, docs/lib/profiler.md "버전").
+// PR이 지금 main에 들어가면 받을 배포 버전명 (예: `2026.12.21-5`). PR 본문에 적는다 (사용자 요청 2026-12-14, docs/lib/profiler/version.md "버전").
 // origin/main의 오늘(서울) 첫 부모 커밋 수 + 1. 먼저 들어가는 PR이 있으면 번호가 그만큼 밀린다.
 //   npm run version:next            (먼저 git fetch origin main)
 import { execFileSync } from 'node:child_process';

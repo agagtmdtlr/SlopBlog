@@ -5,7 +5,7 @@ import { type Spring, stepSpring } from './cameraShake';
  * 빈 곳(누를 물건이 아닌 벽·바닥·책상 판·침대)을 끌면 카메라가 제자리에서 고개를 돌린다. 마우스와 터치 모두 된다. three.js·DOM 없이 각(라디안)만 낸다.
  * 화면 속 장면이 손가락을 따라가게 돌린다 (오른쪽으로 끌면 왼쪽을 본다). 놓으면 그 자리에 머문다 (페이지를 다시 열면 처음 구도).
  * 각은 `ShakePose`와 같은 뜻이다: `yaw` +는 왼쪽, `pitch` +는 위. 좌우는 책상 면 법선 둘레로 돌려 벽 세로선이 기울지 않는다 (`graphics/gpu/homeCamera.ts`).
- * docs/content/home.md "카메라"
+ * docs/content/home/room.md "카메라"
  */
 export const CAMERA_LOOK = {
   /**

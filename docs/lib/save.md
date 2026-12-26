@@ -9,7 +9,7 @@
 
 ## 한눈에
 
-- **지금 `lib/save`를 쓰는 콘텐츠:** 작은 행성이 지은 집 목록을 "하다 만 판" 하나로 남긴다 (`content/planet/records.ts`, [content/planet.md](../content/planet.md) "누르면 서는 집"). 전에 쓰던 미니 게임(2048, 뱀, 타워 뱀, 룰렛 체스, 색칠 놀이)은 2026-12-09에 지웠다 ([content/removed.md](../content/removed.md)). 게임마다의 기록 모양(`records.ts`)은 그 기록에서 찾는다. 기록장과 테스트는 그대로 둔다.
+- **지금 `lib/save`를 쓰는 콘텐츠:** 작은 행성이 지은 집 목록을 "하다 만 판" 하나로 남긴다 (`content/planet/records.ts`, [content/planet/objects.md](../content/planet/objects.md) "누르면 서는 집"). 전에 쓰던 미니 게임(2048, 뱀, 타워 뱀, 룰렛 체스, 색칠 놀이)은 2026-12-09에 지웠다 ([content/removed.md](../content/removed.md)). 게임마다의 기록 모양(`records.ts`)은 그 기록에서 찾는다. 기록장과 테스트는 그대로 둔다.
 - **`lib/storage`는 쓰인다:** 메인 페이지 위치(`gameblog.handheldIndex`, sessionStorage), 편집기 너비·프리셋(`gameblog.tuningEditor.*`), 프로파일러 표시(`gameblog.profile`), 기록장 DB 이름이 `storageKey`·`databaseName`을 거친다.
 
 ```

@@ -24,7 +24,7 @@ drawTitleCard(canvas, { title, subtitle, titleFont, subtitleFont })  ─ 2048 ×
 
 | 콘텐츠 | 제목 · 부제 | 글꼴 리소스 | 자리 |
 |---|---|---|---|
-| 메인 페이지 | 블로그 제목(`contents.json` `title`) · 없음 (2026-12-14 사용자 요청으로 뺐다. 손글씨 글꼴은 말풍선 힌트가 쓴다) | `fonts/fraunces-soft-black`, `fonts/caveat-semibold` | 글·글꼴 `content/home/titleCardStyle.ts`, 장면 `handheld/graphics/titleCardImage.ts`, 로딩 화면 `bootCover.ts`(같은 그림을 DOM 캔버스로, 같은 자리에), 가림 그림 `handheld/graphics/titleMask.ts`(모니터 위 태엽 로봇) ([content/home.md](../content/home.md)) |
+| 메인 페이지 | 블로그 제목(`contents.json` `title`) · 없음 (2026-12-14 사용자 요청으로 뺐다. 손글씨 글꼴은 말풍선 힌트가 쓴다) | `fonts/fraunces-soft-black`, `fonts/caveat-semibold` | 글·글꼴 `content/home/titleCardStyle.ts`, 장면 `handheld/graphics/titleCardImage.ts`, 로딩 화면 `bootCover.ts`(같은 그림을 DOM 캔버스로, 같은 자리에), 가림 그림 `handheld/graphics/titleMask.ts`(모니터 위 태엽 로봇) ([content/home/room.md](../content/home/room.md)) |
 
 ## 글꼴
 

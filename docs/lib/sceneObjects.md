@@ -7,7 +7,7 @@
 - **기준:** main `e391414` (2026-12-11)
 - **규칙:** [rules.md](../rules.md)의 "구조"(가져오기 규칙)
 
-결정 L1~L9와 단색으로 보며 배치하는 화면은 [abstractView.md](../tools/abstractView.md), 튜닝 페이지·저장 경로·오브젝트 모드는 [editor.md](../tools/editor.md)에 있다. 쓰는 곳은 메인 페이지 책상 소품([home.md](../content/home.md)), 우거진 섬, 작은 행성 표면 소품(구 표면, [planet.md](../content/planet.md) "소품")이다.
+결정 L1~L9와 단색으로 보며 배치하는 화면은 [abstractView.md](../tools/abstractView.md), 튜닝 페이지·저장 경로·오브젝트 모드는 [editor.md](../tools/editor.md)에 있다. 쓰는 곳은 메인 페이지 책상 소품([home.md](../content/home.md)), 우거진 섬, 작은 행성 표면 소품(구 표면, [objects.md](../content/planet/objects.md) "소품")이다.
 
 ## 한눈에
 

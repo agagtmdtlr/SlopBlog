@@ -65,7 +65,7 @@
 
 ## 그림자 (W4)
 
-내장 그림자 없이 render 층 기능(`ShadowFeature`)이 빛 쪽 깊이 그림을 그려 패스 묶음으로 넘기고, 공용 PBR이 비교 샘플로 읽는다. 노드의 `castShadow`·`receiveShadow`로 고른다 ([lib/render.md](../lib/render.md) "그림자").
+내장 그림자 없이 render 층 기능(`ShadowFeature`)이 빛 쪽 깊이 그림을 그려 패스 묶음으로 넘기고, 공용 PBR이 비교 샘플로 읽는다. 노드의 `castShadow`·`receiveShadow`로 고른다 ([lib/render/shadows.md](../lib/render/shadows.md) "그림자").
 
 ## 함정·한계
 

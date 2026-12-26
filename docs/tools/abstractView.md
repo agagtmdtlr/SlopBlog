@@ -7,7 +7,7 @@
 - **기준:** 2026-12-15 (배치 앱을 편집기에 합침)
 - **규칙:** [rules.md](../rules.md)의 "구조"(가져오기 규칙)
 
-배치 파일과 스폰 구조는 [sceneObjects.md](../lib/sceneObjects.md), 패널은 [editor.md](editor.md)와 [editor/objects.md](editor/objects.md), 메인 페이지 카메라는 [home.md](../content/home.md)에 있다.
+배치 파일과 스폰 구조는 [sceneObjects.md](../lib/sceneObjects.md), 패널은 [editor.md](editor.md)와 [editor/objects.md](editor/objects.md), 메인 페이지 카메라는 [home/room.md](../content/home/room.md)에 있다.
 
 ## 쓰는 법
 

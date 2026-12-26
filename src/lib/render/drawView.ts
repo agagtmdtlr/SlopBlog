@@ -6,7 +6,7 @@ import { FRAME_LAYOUT } from './frameUniforms';
 import { RenderQueue } from './renderQueue';
 
 /**
- * 메인 카메라 말고 따로 그리는 보기 하나의 모양 (docs/lib/render.md "보기"). 기능이 `prepare`에서 `FeaturePrepare.addView`로 부탁한다.
+ * 메인 카메라 말고 따로 그리는 보기 하나의 모양 (docs/lib/render/shadows.md "보기"). 기능이 `prepare`에서 `FeaturePrepare.addView`로 부탁한다.
  * 지금은 깊이만 그리는 보기(그림자 지도)다: 그림자를 드리우는 노드(`castShadow`)와 재질(`MaterialState.castShadow`)만 정점 단계로 깊이에 그린다.
  * 새 종류의 보기(반사 카메라, 고르기 번호 그림)는 맛(`flavor`)을 더해 같은 길로 그린다.
  */

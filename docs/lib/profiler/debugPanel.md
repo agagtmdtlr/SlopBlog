@@ -90,8 +90,8 @@ VER  2026.12.22-49  #312  …  latest
 
 | 단추 | 끈 쿼리 | 어디서 | 문서 |
 |---|---|---|---|
-| `post` | `?post=off` | 메인 페이지 후처리(제목 카드만 남김), Sponza 후처리 | [content/home.md](../../content/home.md), [content/sponza.md](../../content/sponza.md) |
-| `retro` | `?retro=off` | 메인 페이지 레트로 모듈 | [content/home.md](../../content/home.md) |
+| `post` | `?post=off` | 메인 페이지 후처리(제목 카드만 남김), Sponza 후처리 | [content/home/room.md](../../content/home/room.md), [content/sponza.md](../../content/sponza.md) |
+| `retro` | `?retro=off` | 메인 페이지 레트로 모듈 | [content/home/room.md](../../content/home/room.md) |
 | `cloth` | `?cloth=off` | Sponza 천 | [content/sponza.md](../../content/sponza.md) |
 | `cache` | `?cache=off` (켤 때 `?cache=on`) | 코드로 만드는 리소스 캐시를 여는 콘텐츠 | [resourceCache.md](../resourceCache.md) |
 

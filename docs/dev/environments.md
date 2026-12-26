@@ -135,4 +135,4 @@
 ## 저장과 배포에서 알 것
 
 - 저장(`/__tuning/save`)은 개발 서버에만 붙는다 (`tools/tuning/save.mjs`). 원래 폴더 서버에서 저장한 값은 편집기의 **main에 반영**으로 넣는다 (M22, [../tools/editor/publish.md](../tools/editor/publish.md)). 작업 브랜치 서버의 리소스는 `.assets\local\@<브랜치>\`에 들어간다 (M12).
-- 배포는 `.github/workflows/deploy.yml`: `npm ci` → `assets:check` → `npm test` → `build` → GitHub Pages. 실패하면 사이트가 바뀌지 않는다 (Linux 대소문자, R2에 없는 리소스, 남은 초안이 여기서 걸린다). 반영은 PR 병합에서 끝나므로 보이는 모습은 반영 전에 미리 보기로 보고, 배포된 사이트에서만 드러나는 문제(`/GameBlog/` 경로, 운영 R2 주소)는 사용자가 가끔 사이트를 열어 본다. 열린 사이트가 어느 배포인지는 `?profile`의 버전 줄이나 콘솔로 본다 ([lib/profiler.md](../lib/profiler.md) "버전").
+- 배포는 `.github/workflows/deploy.yml`: `npm ci` → `assets:check` → `npm test` → `build` → GitHub Pages. 실패하면 사이트가 바뀌지 않는다 (Linux 대소문자, R2에 없는 리소스, 남은 초안이 여기서 걸린다). 반영은 PR 병합에서 끝나므로 보이는 모습은 반영 전에 미리 보기로 보고, 배포된 사이트에서만 드러나는 문제(`/GameBlog/` 경로, 운영 R2 주소)는 사용자가 가끔 사이트를 열어 본다. 열린 사이트가 어느 배포인지는 `?profile`의 버전 줄이나 콘솔로 본다 ([lib/profiler/version.md](../lib/profiler/version.md) "버전").

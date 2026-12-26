@@ -51,7 +51,7 @@
 - 엔진에 셰이더나 메시 그리기 경로를 두지 않는다. 콘텐츠는 `graphics.renderContext`에 재질 타입을 등록하고 scene 데이터를 더한 뒤 `render(alpha)`에서 카메라·빛을 돌려준다. 정점 속성 이름을 렌더러에 박아 넣지 않는다 (2026-11-24 사용자 결정. 엔진 툰 셰이더·그림자 패스·CPU 스키닝은 2026-12-10에 지웠다, [engine/architecture.md](engine/architecture.md)의 "지운 엔진 그리기 경로").
 - 셰이더는 WGSL로 쓴다. 공용 조각·재질 타입은 `lib/shading/wgsl/`(`installShading`, `#import`)에 있고, 콘텐츠만의 재질 타입은 그 콘텐츠의 `graphics/gpu/`에 `<콘텐츠>.<이름>`으로 둔다.
 - sRGB 변환은 출력에서 한 번 한다. 빛을 선형으로 계산하는 셰이더(PBR)는 프레임 톤 매핑(`toneMap`)으로, sRGB로 계산하는 셰이더(툰·외곽선)는 그대로 render 층 출력 변환(`outputFromLinear`·`outputFromSrgb`)으로 낸다 (W2).
-- 그림자는 render 층 기능이 빛 쪽 깊이를 직접 그리고 비교 샘플로 읽는다 (W4, [lib/render.md](lib/render.md) "그림자").
+- 그림자는 render 층 기능이 빛 쪽 깊이를 직접 그리고 비교 샘플로 읽는다 (W4, [lib/render/shadows.md](lib/render/shadows.md) "그림자").
 - WebGPU가 없는 브라우저에서는 안내만 띄우고 콘텐츠를 열지 않는다. 메인 페이지만 그래픽 없이 연다 (N2, 2026-12-22 사용자 "진행").
 - 셰이더·재질 타입·후처리를 고치면 `npm run test:gpu`(Dawn)로 실제 컴파일과 기록값 픽셀 비교를 돌린다 ([lib/render/post.md](lib/render/post.md) "확인").
 

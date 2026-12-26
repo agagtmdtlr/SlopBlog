@@ -2,7 +2,7 @@ import { fbm, gradientNoise, surfaceNormal, type SphereHeightField, type Vec3 } 
 import { createRandom } from '../../lib/math/random';
 
 /**
- * 저절로 자라는 숲 (docs/content/planet.md "숲"). 2026-12-21 사용자 결정: 숲은 자동으로 자라고 건물은 손으로 놓는다.
+ * 저절로 자라는 숲 (docs/content/planet/objects.md "숲"). 2026-12-21 사용자 결정: 숲은 자동으로 자라고 건물은 손으로 놓는다.
  * 구 위에 고르게 흩은 후보 자리마다 높이·기울기·뭉치 노이즈·씨앗으로 나무를 세울지 정한다. 같은 땅·규칙·씨앗이면 늘 같은 숲이다.
  * 땅을 고치면 다시 뿌린다. GPU와 DOM에 의존하지 않는다.
  */

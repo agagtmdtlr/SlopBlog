@@ -5,8 +5,9 @@
 손바닥만 한 구 행성 디오라마다. 끌어서 돌려 보고 바퀴로 다가가며, 땅을 누르면 그 자리에 집이 선다. 땅 높낮이는 편집기 지형 도구의 붓으로 고치고, 디테일은 단계를 나눠 더해 간다 (2026-12-21 사용자 요청: "천천히 디테일을 살려가자").
 
 - **규칙:** [rules.md](../rules.md)의 "WebGPU", "공용 셰이더"
+- **나눈 문서:** 소품·숲·누르면 서는 집·배는 [planet/objects.md](planet/objects.md)
 - **관련:** [lib/heightField.md](../lib/heightField.md)(높이·붓·저장 파일), [tools/editor/sculpt.md](../tools/editor/sculpt.md)(지형 도구), [lib/sceneLights.md](../lib/sceneLights.md)
-- 메인 페이지 목록(`contents.json`)에는 아직 없다. 모양이 잡히면 넣고 미리 보기를 찍는다 (2026-12-21 사용자 결정). 그때까지 `?content=planet`과 편집기 씬 메뉴로 연다. 지형을 고칠 때는 바로가기 `GameBlog 지형 편집`(또는 `npm run sculpt`)이 지형 도구를 바로 연다. 옛 `?scene=planet`(지운 행성 산책)도 이 씬을 연다.
+- 메인 페이지 목록(`contents.json`)에 있고, 미리 보기는 아직 코드로 그린 그림이다 (아래 "단계"). `?content=planet`과 편집기 씬 메뉴로도 연다. 지형을 고칠 때는 바로가기 `GameBlog 지형 편집`(또는 `npm run sculpt`)이 지형 도구를 바로 연다. 옛 `?scene=planet`(지운 행성 산책)도 이 씬을 연다.
 
 ## 고칠 곳
 
@@ -15,19 +16,19 @@
 | 땅 높낮이 | `terrain.json` (편집기 **지형** 탭, 해상도 128, 높이 한계 ±0.25, 압축한 형식 2. 지금 땅은 씨앗 505, 바다 몫 0.4로 뽑은 무작위 지형) |
 | 땅 색: 모래·풀·높은 풀·바위·눈, 높이 띠, 바위가 드러나는 기울기 | 튜닝 `terrain` ("땅 색"), 재질 `graphics/gpu/planetTypes.ts` (`planet.ground`) |
 | 바다: 해수면, 깊은·얕은 물 색, 거품, 물결, 거칠기·불투명도 | 튜닝 `sea`, 재질 `graphics/gpu/planetTypes.ts` (`planet.sea`) |
-| 배: 켜기, 씨앗, 수, 크기, 빠르기, 물결이 남는 시간 (아래 "배") | 튜닝 `boats`, 움직임 `boats.ts`, 모양·그리기 `graphics/gpu/boatSets.ts`, 물결 재질 `graphics/gpu/planetTypes.ts` (`planet.ripple`) |
+| 배: 켜기, 씨앗, 수, 크기, 빠르기, 물결이 남는 시간 ([planet/objects.md](planet/objects.md) "배") | 튜닝 `boats`, 움직임 `boats.ts`, 모양·그리기 `graphics/gpu/boatSets.ts`, 물결 재질 `graphics/gpu/planetTypes.ts` (`planet.ripple`) |
 | 도는 해: 빠르기 (아래 "도는 해") | 튜닝 `light.sunSpeed`, `sun.ts`, 각은 `index.ts`의 `sunAngle` |
 | 붓 조각: 켜기, 세기, 조각 크기, 붓 길이, 경계 흐림, 가장자리 흔들림, 칸마다 색 차이(색조·밝기·채도), 붓결 세기·크기·비치는 종이 색, 붓결 노멀(털 결 도드라짐·붓칠마다 기울기) | 튜닝 `brush`, 재질 `graphics/gpu/planetTypes.ts` (아래 "붓 조각") |
 | 산 그림자: 켜기, 가장자리 부드럽기, 치우침 | 튜닝 `shadow`, `graphics/gpu/planetGpuScene.ts` (공용 `ShadowFeature`) |
 | 수채화 모습 (물감 뭉침·가장자리·종이 결·그림자 물들임·흔들림), 후처리 순서 | 튜닝 `watercolor`·`post` (공용 모듈 [lib/screenPass.md](../lib/screenPass.md) "모듈") |
 | 해·둘레 빛·배경, 시야각, 가만히 두면 도는 빠르기 | 튜닝 `light`·`camera`, 카메라 시작 자리는 `index.ts` (아래 "디오라마 연출") |
-| 누르면 서는 집: 켜기, 설 수 있는 높이·기울기·간격, 둘레 나무 비우기, 크기, 솟아오르는 시간 (아래 "누르면 서는 집") | 튜닝 `village`, 규칙 `village.ts`, 저장 `records.ts`, 지우기 단추 `clearButton.ts`, 누르기 `index.ts`의 `buildHouse`, 그리기 `graphics/gpu/planetGpuScene.ts` |
+| 누르면 서는 집: 켜기, 설 수 있는 높이·기울기·간격, 둘레 나무 비우기, 크기, 솟아오르는 시간 ([planet/objects.md](planet/objects.md) "누르면 서는 집") | 튜닝 `village`, 규칙 `village.ts`, 저장 `records.ts`, 지우기 단추 `clearButton.ts`, 누르기 `index.ts`의 `buildHouse`, 그리기 `graphics/gpu/planetGpuScene.ts` |
 | 구름 띠: 켜기, 씨앗, 수, 크기·색, 높이, 위도 띠, 빠르기, 그림자 다시 그리기 | 튜닝 `clouds`, 규칙 `clouds.ts`, 그리기 `graphics/gpu/planetGpuScene.ts` (아래 "구름 띠") |
 | 미니어처 흐림: 세기(조리개·가장 큰 흐림), 화면 가장자리 흐림, 선명한 깊이·두께, 초점 옮기는 시간 (아래 "디오라마 연출") | 튜닝 `depthOfField` (공용 피사계 심도 모듈의 부드러운 길), 초점은 `focus.ts` |
 | 땅·바다 메시, 소품·숲·구름, 그림자 (scene 데이터) | `graphics/gpu/planetGpuScene.ts` (`PlanetGpuScene`, 아래 "그리기 길") |
 | 지형 파일 읽기(모듈을 불러올 때 한 번 풀고 `savedTerrain()`이 사본을 준다), 바탕 반지름(`PLANET_RADIUS` = 1) | `objects/terrain.ts` |
-| 손으로 놓는 소품: 집·등대·뾰족한 나무·둥근 나무·바위 (아래 "소품") | `layout.json`(편집기 오브젝트 모드), 종류 `placement.ts`, 모양 공용 소품 [lib/props.md](../lib/props.md), 행성 자리 `graphics/gpu/planetGpuScene.ts` (`propMatrix`) |
-| 저절로 자라는 숲: 켜기, 씨앗, 후보 수, 빽빽함, 뭉침, 자라는 높이·기울기, 소품 둘레 빈터, 크기, 잎 색 (아래 "숲") | 튜닝 `forest`, 규칙 `forest.ts`, 그리기 `graphics/gpu/planetGpuScene.ts` |
+| 손으로 놓는 소품: 집·등대·뾰족한 나무·둥근 나무·바위 ([planet/objects.md](planet/objects.md) "소품") | `layout.json`(편집기 오브젝트 모드), 종류 `placement.ts`, 모양 공용 소품 [lib/props.md](../lib/props.md), 행성 자리 `graphics/gpu/planetGpuScene.ts` (`propMatrix`) |
+| 저절로 자라는 숲: 켜기, 씨앗, 후보 수, 빽빽함, 뭉침, 자라는 높이·기울기, 소품 둘레 빈터, 크기, 잎 색 ([planet/objects.md](planet/objects.md) "숲") | 튜닝 `forest`, 규칙 `forest.ts`, 그리기 `graphics/gpu/planetGpuScene.ts` |
 | 편집 장면 (지형 붓·무작위 지형·렌더 모드·오브젝트 모드) | `index.ts`의 `editScene`·`gpuEditView` (무작위 지형은 튜닝의 해수면에 맞춘다) |
 
 ## 장면
@@ -63,45 +64,6 @@
 - 편집기(지형 붓·무작위 지형·렌더 모드·오브젝트 모드, 포팅 단계 7, `PlanetEditView`): 고르기는 `ScenePicker`, 렌더 모드는 `GpuRenderModes`다 (아래 "편집기").
 - 확인: `tools/gpu/content.gpucheck.ts`의 `planet`이 gpu 길을 그려 three 길을 지우기 전에 잰 기준값(`tools/gpu/content.reference.json`)과 견준다.
 
-## 소품
-
-행성 표면에 놓는 집·등대·나무·바위 (3단계, 2026-12-21 사용자 결정: "숲 자동, 건물 손으로"). 이 절은 손으로 놓는 것이고, 숲은 아래 "숲"에서 저절로 자란다.
-
-- **배치 파일** `layout.json`: 놓이는 곳 `surface`는 공용 `sphereSpace`(위도·경도·방향, [lib/sceneObjects.md](../lib/sceneObjects.md))다. 종류와 모양 값은 `placement.ts`의 `KIND_SPECS`: `house`·`lighthouse`·`pine`·`roundTree`는 `size`(0.2~4, 기본 1), `rock`은 `size`와 모양 `seed`. 지금 놓은 것은 카메라 시작 쪽 반도의 작은 마을(집 셋), 바닷가 등대, 나무 둘, 바위 하나다. `planet.test.ts`가 모두 바다 위 땅에 있는지 본다.
-- **모양:** 공용 소품([lib/props.md](../lib/props.md), 그림 파일 없는 낮은 폴리곤, 파스텔 색 PBR)이다. `PlanetGpuScene`이 한 칸 `UNIT` = 0.012로 짓고 `size`로 키운다 (작은 집이 약 3칸 높이). 집 지붕 색은 id로 셋 중에서 고른다. 재질은 색끼리 함께 쓴다.
-- **자리** (`propMatrix`): 위도·경도 방향의 땅 높이에 앉히고 비탈에서 뜨지 않게 0.25칸 묻는다. 모양의 위(y)가 표면 바깥, -z가 앞(방향 0이면 북쪽)이다 (`lib/editable`의 `surfaceAxes`). 땅을 고치면(`terrainChanged`) 모두 다시 앉는다.
-- **편집기:** 오브젝트 모드에서 소품을 광선으로 골라(`ScenePicker`, 땅이 앞을 가리면 멈춘다) 구 표면을 따라 끌고 돌린다. 끄는 구는 반지름 1.02(`EDIT_SPHERE`)라 가파른 산에서는 끄는 점과 앉는 점이 조금 어긋난다. 옮기면 그림자를 다시 그린다.
-- **그림자:** 소품도 해 그림자 깊이 그림에 들어가 땅에 그림자를 드리운다 (반투명 바다만 뺀다).
-- **나무 모양** `treeShapes`(공용 소품): 줄기·잎 두 도형이고, 손으로 놓는 나무와 숲이 같은 모양을 쓴다.
-
-## 숲
-
-저절로 자라는 숲 (3-2). 배치 파일 없이 씨앗과 규칙으로 뿌리고, 땅이나 규칙이 바뀌면 다시 뿌린다.
-
-- **뿌리기** (`forest.ts`의 `scatterForest`, GPU·DOM 없음): 구 전체에 피보나치 나선으로 고르게 흩은 후보 자리(`candidates`)를 씨앗으로 조금 흔들고, 자리마다 차례로 본다. 해수면 위 높이가 `shore`~`treeLine` 사이인가, 손으로 놓은 소품에서 `clear`보다 먼가, 뭉치 노이즈(fbm 3겹, `clumpScale`)가 문턱 `clump` 위인가(빽빽함 `density`를 곱한다), 기울기가 `flatness`보다 평평한가. 나무 한계선 끝 4분의 1에서는 성기고 작아진다. `pineLine` 위로 갈수록 뾰족한 나무가 많다 (아래 20%, 위 90%). 같은 땅·규칙·씨앗이면 늘 같은 숲이고, 자리마다 난수를 같은 수만큼 뽑아 규칙을 바꿔도 다른 자리의 운이 밀리지 않는다. 상한 `MAX_TREES` 6000그루.
-- **지금 값:** 저장 지형(씨앗 505)에 약 1,000그루, 그중 3분의 1쯤이 뾰족한 나무다. 한 번 뿌리는 데 10~30ms (`forest.test.ts`가 높이·기울기·빈터·씨앗을 본다).
-- **그리기** (`PlanetGpuScene`): 나무 종류마다 줄기·잎 두 인스턴스 묶음(`InstanceSet`)이라 그리기 네 번이다. 자리는 소품과 같은 `propMatrix`다. 잎 색은 튜닝 `pine`·`leaf`를 나무마다 `tint`만큼 밝기와 노란 쪽으로 흔든다 (인스턴스 색, 공용 PBR이 바탕색으로 쓴다). 숲 재질은 소품과 따로 둔다. 해 그림자에도 든다.
-- **다시 뿌리기:** 튜닝 `forest`나 해수면을 바꾸거나 소품을 옮기면 다시 뿌린다. 땅을 칠하는 동안에는 나무를 곧바로 새 땅 높이에 앉히고(`refit`), 자리 고르기는 300ms마다 한 번만 한다 (`FOREST_GROW_MS`). 뿌리면 그림자를 다시 그린다.
-
-## 누르면 서는 집
-
-플레이 중 땅을 누르면(끌지 않고 뗐을 때) 그 자리에 집이 솟아오른다 (2026-12-22 사용자 요청).
-
-- **자리** (`village.ts`, GPU·DOM 없음): `landUnder`가 화면 광선이 닿는 땅을 찾는다 (바다가 앞을 가리면 없다). `houseAt`이 해수면 위 높이 `shore`, 기울기 `flatness`, 다른 집·소품과의 거리 `spacing`을 보고, 맞지 않으면 아무 일도 하지 않는다. 문은 내리막을 보고(평지면 아무 쪽), 크기와 지붕 색은 몇 번째 집인지로 정한다. 상한 `MAX_HOUSES` 500채.
-- **앉히기** (`houseMatrix`): 바닥 네 귀 가운데 가장 낮은 땅에 맞춘다. 비탈에서는 뒤쪽 벽이 땅에 묻힌다.
-- **그리기** (`PlanetGpuScene.addHouse`): 공용 소품 `house`의 조각(벽·지붕·문·굴뚝)마다 인스턴스 묶음 하나라 몇 채든 그리기 네 번이다. 해 그림자는 세울 때와 다 솟았을 때 다시 그린다. 둘레 `clear` 안의 숲 나무는 치운다 (다시 뿌리지 않고 솎는다. 숲은 자리마다 운이 따로라 결과가 같다).
-- **저장** (`records.ts`, 2026-12-22 사용자 요청): 집이 설 때마다 집 목록(방향·문 쪽·크기·지붕)을 공용 기록장([lib/save.md](../lib/save.md))의 "하다 만 판" 자리(`planet`)에 남긴다. 이 기기의 이 브라우저에만 남는다. 다시 열면 `restoreHouses`가 연출 없이 세우고, 그 사이 땅·소품이 바뀌어 설 수 없는 집(`canStand`)은 뺀다. 뺀 집은 다음에 집을 지을 때 기록에서도 빠진다.
-- **모두 지우기** (`clearButton.ts`): 집이 있으면 시작·멈춤 카드에 단추가 뜨고, 두 번 누르면 집과 기록을 함께 지운다. 비운 자리에 나무가 돌아온다. 하나만 지우는 방법은 없다.
-- 편집기가 열려 있으면 눌러도 서지 않는다 (소품은 오브젝트 모드로 놓는다). 땅을 고치면 새 높이에 다시 앉는다.
-
-## 배
-
-바다를 떠도는 작은 돛단배 (2026-12-22 사용자 요청: "바다에 배가 돌아다니면 좋겠다").
-
-- **움직임** (`boats.ts`의 `BoatFleet`, GPU·DOM 없음): 배마다 0.25초마다 열 방향으로 0.2(바탕 반지름 1 기준) 앞까지 물길을 살펴 트인 쪽으로 천천히 뱃머리를 돌린다. 트인 물에서는 좌우로 떠돌고, 앞이 막히면 느려지며 돌아 나온다. 선체 둘레까지 모두 `BOAT_DRAFT`보다 깊은 물만 다니고, 다른 배 가까이는 피한다. 처음 자리는 넓게 트인 물에서 씨앗으로 고른다. 땅을 고쳐 물이 없어진 배는 다른 물로 옮긴다. `boats.test.ts`가 10분 동안 뭍에 오르지 않고 갇히지 않는지 본다.
-- **그리기** (`BoatSets`): 선체·돛·물결 인스턴스 묶음 셋이라 몇 척이든 그리기 세 번이다 (선체·돛은 해 그림자에도 든다). 돛은 흰색이 많고 집 지붕 색이 섞인다. 카메라가 거의 위에서 보므로 돛을 옆으로 부풀려 위에서도 보이게 했다.
-- **물결** (`planet.ripple`, 2026-12-22 사용자 요청: "디오라마 느낌에 어울리게 단순하면서 코지한 느낌으로"): 배가 조금 나아갈 때마다 지나간 자리에 휜 거품 줄 하나를 남긴다. 줄은 `wake`초 동안 퍼지고 끊기며 옅어진다. 바다 거품과 같은 색·빛 식이라 해안 거품과 이어져 보이고 밤에는 함께 어두워진다.
-
 ## 도는 해
 
 해가 행성 축(+Y) 둘레를 `light.sunSpeed`(기본 0.04 라디안/초, 한 바퀴 약 2분 40초)로 돌아 밝은 곳이 옮겨 간다 (2026-12-22 사용자 요청). 가만히 둘 때 카메라가 도는 쪽과 반대로 돌아 낮밤이 바뀌는 것이 잘 보인다.
@@ -124,7 +86,7 @@
 - **종이 결은 배경에만** (사용자 결정 "종이 질감은 배경에만 적용해줘"): 수채화의 종이 결·물감 가라앉음을 깊이가 지운 값 그대로인 배경에만 입힌다 (`grainBackgroundOnly`, 깊이를 가운데와 둘레 넷에서 읽어 테두리를 부드럽게 한다). 종이 비침(`wash`)과 붓 조각의 붓결은 행성 위에 그대로다.
 ## 편집기
 
-- 개발 서버에서 편집 장면을 올린다: 손으로 놓은 소품(오브젝트 모드, 위 "소품"), 지형 붓(`sculpt`), 렌더 모드(실제·광원·와이어·노멀)를 밝힌다. 광원 보기는 공용 PBR 회색 흙이고, 와이어·노멀은 소품·숲·구름까지 장면 전체를 바꿔 그린다 (`GpuRenderModes`, [tools/editor/renderModes.md](../tools/editor/renderModes.md)).
+- 개발 서버에서 편집 장면을 올린다: 손으로 놓은 소품(오브젝트 모드, [planet/objects.md](planet/objects.md) "소품"), 지형 붓(`sculpt`), 렌더 모드(실제·광원·와이어·노멀)를 밝힌다. 광원 보기는 공용 PBR 회색 흙이고, 와이어·노멀은 소품·숲·구름까지 장면 전체를 바꿔 그린다 (`GpuRenderModes`, [tools/editor/renderModes.md](../tools/editor/renderModes.md)).
 - 붓 원과 닿는 점은 높이 마당에서 바로 구한다 (`rayHitSurface`). 칠하면 땅 메시를 다시 굽는다.
 - 지형 도구의 **무작위 지형**은 해수면 튜닝 값(`sea.level`)에 맞춰 바다가 `SEA_FRACTION`(0.4, `objects/terrain.ts`)만큼 되게 뽑는다. 저장 지형도 이 몫이다: 바다가 너무 많다는 사용자 요청으로 0.55에서 줄였다 (2026-12-22, 땅 44% → 58%, 대륙 모양은 그대로 바닷가가 넓어졌다).
 
@@ -134,7 +96,7 @@
 |---|---|
 | 1 | 구 땅, 도는 카메라, 해·둘레 빛, 높이 띠 색, 단색 바다, 지형 도구 붓 넷·되돌리기·저장·반영 |
 | 2 (지금) | 코지한 수채화 모습 (2026-12-21 사용자 결정, PC 품질에 맞춘다). 편집 쪽: 압축 저장(형식 2), 무작위 지형, 울퉁불퉁 붓, 해상도 128. 보이는 쪽: 수채화 후처리, 얕은 물·물결·해안 거품, 보랏빛 그늘과 산 그림자 |
-| 3 | 나무·집·바위를 표면에 놓기. 3-1 손으로 놓는 소품(위 "소품", 2026.12.21-7), 3-2 저절로 자라는 숲(위 "숲") |
+| 3 | 나무·집·바위를 표면에 놓기. 3-1 손으로 놓는 소품(2026.12.21-7), 3-2 저절로 자라는 숲 ([planet/objects.md](planet/objects.md)) |
 | 4 (지금) | 디오라마 연출(위 "디오라마 연출": 구름 띠, 미니어처 흐림, 저절로 돌기, 종이 결은 배경에만. 받침대는 뺐다), 4-1은 2026.12.21-11. 4-2 메인 페이지 목록(`contents.json` "작은 행성")과 코드로 그린 미리 보기(`draw: planet`, [home/drawnPreview.md](home/drawnPreview.md)). 진짜 화면 그림은 로컬에서 찍어 바꾼다 |
 
 ## 함정
