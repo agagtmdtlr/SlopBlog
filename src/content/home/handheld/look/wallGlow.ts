@@ -81,10 +81,8 @@ const lightMesh = (geometry: Geometry, material: Material, name: string): Mesh =
 
 /** 뒤 벽과 천장이 만나는 모서리의 조명 띠 (방 좌표: x 오른쪽, y 안쪽, z 위) */
 export function cornerLightNodes(): Node {
-  const { drop, height, depth, wall, ceiling } = WALL_GLOW.corner;
+  const { wall, ceiling } = WALL_GLOW.corner;
   const { left, right, back, ceiling: top } = ROOM;
-  const bar = boxGeometry({ width: right - left, height: depth, depth: height });
-  bar.translate((left + right) / 2, back - depth / 2, top - drop);
   // 벽: 판을 세워(위가 +z) 방 쪽을 보게 한다
   const onWall = washPlane(left, right, wall);
   onWall.rotateX(Math.PI / 2);
@@ -94,7 +92,8 @@ export function cornerLightNodes(): Node {
   onCeiling.rotateY(Math.PI);
   onCeiling.translate(0, back - 0.01, top - 0.02);
   const group = new Node('cornerLight');
-  group.add(lightMesh(bar, strip(), 'corner light strip'), lightMesh(mergeGeometries([onWall, onCeiling]), wash(), 'corner light wash'));
+  // 띠 막대는 두지 않는다: 천장 이음새를 따라 가늘고 밝은 크림색 선이 길게 보여 빛 샘 결함처럼 읽혔다 (2026-12-26 사용자 지적). 번지는 빛만 남긴다
+  group.add(lightMesh(mergeGeometries([onWall, onCeiling]), wash(), 'corner light wash'));
   return group;
 }
 
