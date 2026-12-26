@@ -5,6 +5,7 @@
  */
 
 import { gpuAvailable } from './available';
+import { qualitySettings } from './quality';
 import { srgbVariant } from './colorFormat';
 import type { GpuBackend } from './backend';
 
@@ -94,11 +95,11 @@ export class GpuDevice implements GpuBackend {
   }
 
   /**
-   * 캔버스 버퍼를 화면 크기 × 기기 픽셀 비율(최대 2)에 맞춘다. 크기가 바뀌었으면 `true`.
+   * 캔버스 버퍼를 화면 크기 × 기기 픽셀 비율(최대 2, 간소화판은 1)에 맞춘다. 크기가 바뀌었으면 `true`.
    * 깊이·MSAA 타깃(`FrameTarget`)은 다음 `begin`에서 이 크기를 따라간다.
    */
   resizeToDisplay(): boolean {
-    const ratio = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
+    const ratio = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO, qualitySettings().maxPixelRatio);
     const width = Math.max(1, Math.round(this.canvas.clientWidth * ratio));
     const height = Math.max(1, Math.round(this.canvas.clientHeight * ratio));
     if (this.canvas.width === width && this.canvas.height === height) return false;

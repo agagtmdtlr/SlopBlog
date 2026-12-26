@@ -1,4 +1,4 @@
-import { TextureUsage, type GpuContext, type GpuTexture } from '../../../../../lib/gpu';
+import { qualitySettings, TextureUsage, type GpuContext, type GpuTexture } from '../../../../../lib/gpu';
 import { Matrix4, type Vec3 } from '../../../../../lib/math';
 import type { CameraPose, DebugLight } from '../../../../../lib/editable';
 import { ShadowFeature, type RenderContext } from '../../../../../lib/render';
@@ -56,7 +56,7 @@ export class HomeGpuScene {
   readonly scene = new Scene('home');
   readonly nodes: DeskSceneNodes;
   private readonly lights = new SceneLights();
-  private readonly shadow = new ShadowFeature({ size: SUN_SHADOW.size, depthBias: 0, slopeBias: 0, redraw: 'changed', cull: 'none' });
+  private readonly shadow = new ShadowFeature({ size: SUN_SHADOW.size * qualitySettings().shadowScale, depthBias: 0, slopeBias: 0, redraw: 'changed', cull: 'none' });
   private readonly windowMask: WindowMaskFeature;
   private readonly screenShadow: ScreenShadowGpu;
   private readonly curtainMask: CurtainMaskGpu;

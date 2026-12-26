@@ -115,3 +115,11 @@ GpuContext ─ 창구: 자원 만들기, 캐시 넷, 메모리 표, 그리기 �
 - 헤드리스 Chromium(클라우드)은 몇 초 뒤 장치를 잃는다. 실제 화면·성능·WGSL 컴파일은 로컬과 휴대폰에서 본다. 단위 시험은 가짜 장치로 GPU 없이 돈다 (`gpu.test.ts`).
 - GPU 시간은 `GpuFrame` 하나를 보낼 때마다 한 값이다. 한 프레임에 여러 번 보내면 프레임 값이 나뉘어 들어간다.
 - 재질 등록·그리기 목록·렌더 그래프는 render 층에 있다 ([render.md](render.md)).
+
+## 품질 등급
+
+`quality.ts`의 `graphicsQuality()`가 `high`(PC)·`low`(터치 기기, 간소화판)를 정한다. 판별은 `(pointer: coarse) and (hover: none)`이나 모바일 UA이고, 주소 `?quality=low|high`가 이긴다. 값은 `QUALITY_SETTINGS`에 모은다.
+
+- 기기 픽셀 비율 상한: high 2, low 1 (`resizeToDisplay`).
+- 메인 페이지: 해 그림자 깊이 그림 절반 한 변(1024), 내부 해상도 상한 0.75, 후처리 체인에서 SSAO·빛줄기를 뺀다 (`homePost.ts`).
+- 소품·재질 수는 아직 줄이지 않았다. 휴대폰 로딩은 `docs/plans/progressiveLoad.md`를 본다.

@@ -1,4 +1,4 @@
-import { TextureUsage, type GpuContext, type GpuTexture } from '../../../../../lib/gpu';
+import { isLowQuality, qualitySettings, TextureUsage, type GpuContext, type GpuTexture } from '../../../../../lib/gpu';
 import type { RenderContext, ScreenPass, TextureHandle } from '../../../../../lib/render';
 import type { Node } from '../../../../../lib/scene';
 import { ScreenPassList } from '../../../../../lib/shading/post';
@@ -67,7 +67,7 @@ export class HomePost {
 
   /** 지금 넣을 스크린 패스 (튜닝 순서에서 꺼 둔 것을 뺀다). 편집기에서 순서를 바꾸면 다시 부른다. `enabled`가 거짓이면 비운다 (편집기 렌더 모드) */
   passes(enabled = true): ScreenPass[] {
-    const order = enabled ? withoutPost(withoutRetro(TUNED.post.chain, this.search), this.search) : [];
+    const order = enabled ? withoutLowQuality(withoutPost(withoutRetro(TUNED.post.chain, this.search), this.search)) : [];
     for (const name of HOME_PASS_OPTIONS) HOME_TUNING.setActive(name, order.includes(name));
     return this.list.update(order);
   }
@@ -95,6 +95,13 @@ export class HomePost {
   }
 }
 
+/** 간소화판(휴대폰)은 무거운 SSAO·빛줄기를 체인에서 뺀다 (docs/lib/gpu.md "품질 등급") */
+export const LOW_QUALITY_SKIPPED_PASSES: readonly string[] = ['ssao', 'lightShafts'];
+
+function withoutLowQuality(order: readonly string[]): readonly string[] {
+  return isLowQuality() ? order.filter((name) => !LOW_QUALITY_SKIPPED_PASSES.includes(name)) : order;
+}
+
 /**
  * 후처리를 실행 틀에 잇는다: 지금 순서를 넘기고, 편집기에서 순서·내부 해상도를 바꾸면 따라간다 (빠진 모듈은 실행 틀 `setScreenPasses`가 지운다).
  * 돌려준 `tick`을 프레임마다 부르고 `dispose`로 뗀다. `setEnabled(false)`면 체인을 비운다 (편집기 렌더 모드).
@@ -106,7 +113,7 @@ export function connectHomePost(
   setPasses: (passes: ScreenPass[]) => void,
 ): { tick(): void; setEnabled(on: boolean): void; dispose(): void } {
   const post = new HomePost(render.gpu, source, title);
-  const scale = () => (render.post.renderScale = TUNED.post.renderScale);
+  const scale = () => (render.post.renderScale = Math.min(TUNED.post.renderScale, qualitySettings().renderScale));
   let enabled = true;
   scale();
   setPasses(post.passes());
