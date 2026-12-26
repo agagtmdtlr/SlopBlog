@@ -1,13 +1,12 @@
-import { boxGeometry, mergeGeometries, planeGeometry, type Geometry } from '../../../../lib/geometry';
+import { boxGeometry, planeGeometry, type Geometry } from '../../../../lib/geometry';
 import { Mesh, Node, type Material } from '../../../../lib/scene';
 import { newCanvas } from '../../canvasArt';
 import { canvasImage } from './canvasImage';
 import { homeUnlitMaterial } from './homeUnlit';
-import { ROOM } from './room';
 
 /**
  * 뒤 벽의 따뜻한 간접 조명 띠 (2026-12-25 사용자 요청: 밋밋한 모니터 뒤 벽을 보내 준 이미지처럼).
- * 천장 바로 밑 벽을 따라 한 줄(`cornerLightNodes`, 방에 붙박이)과 벽 선반 밑 한 줄(`shelfLightNode`, 선반과 함께 움직인다)이다.
+ * 벽 선반 밑 한 줄(`shelfLightNode`, 선반과 함께 움직인다)이다. 천장 모서리 띠는 이음새를 따라 밝은 선으로 보여 빛 샘 결함처럼 읽혀 뺐다 (2026-12-26 사용자 요청).
  * 광원은 더하지 않는다: 공용 PBR의 판 광원 세 자리(`MAX_PANEL_LIGHTS`)를 모니터 둘과 천장 등이 다 쓴다. 대신 스스로 빛나는 띠와,
  * 띠에서 멀어질수록 어두워지는 빛 그림을 벽 앞에 더하기로 얹는다.
  * 빛 그림 판은 벽에 붙은 종이보다는 앞, 액자 테·타공판보다는 뒤에 있다. 띠는 메시 하나, 빛 그림은 메시 하나이고 그림자는 없다.
@@ -17,8 +16,6 @@ export const WALL_GLOW = {
   strip: [1, 0.72, 0.36] as const,
   /** 벽에 번지는 빛 (선형). 더하기는 화면 색(sRGB)에서 일어나 적은 값도 밝게 보인다 */
   wash: [0.2, 0.055, 0.006] as const,
-  /** 천장 띠: 천장에서 내린 거리, 띠 높이·두께, 벽과 천장에 번지는 길이 */
-  corner: { drop: 0.16, height: 0.09, depth: 0.12, wall: 6.4, ceiling: 3 },
   /** 선반 띠: 띠 높이·두께, 밑으로 번지는 길이 */
   shelf: { height: 0.07, depth: 0.12, wall: 3.6 },
   /** 벽에서 띄운 거리 (포스터 무더기의 가장 앞 장보다 앞) */
@@ -78,24 +75,6 @@ const lightMesh = (geometry: Geometry, material: Material, name: string): Mesh =
   mesh.userData.pickable = false;
   return mesh;
 };
-
-/** 뒤 벽과 천장이 만나는 모서리의 조명 띠 (방 좌표: x 오른쪽, y 안쪽, z 위) */
-export function cornerLightNodes(): Node {
-  const { wall, ceiling } = WALL_GLOW.corner;
-  const { left, right, back, ceiling: top } = ROOM;
-  // 벽: 판을 세워(위가 +z) 방 쪽을 보게 한다
-  const onWall = washPlane(left, right, wall);
-  onWall.rotateX(Math.PI / 2);
-  onWall.translate(0, back - WALL_GLOW.gap, top - 0.01);
-  // 천장: 판을 뒤집어 아래를 보게 한다 (벽 쪽 끝이 밝다)
-  const onCeiling = washPlane(-right, -left, ceiling);
-  onCeiling.rotateY(Math.PI);
-  onCeiling.translate(0, back - 0.01, top - 0.02);
-  const group = new Node('cornerLight');
-  // 띠 막대는 두지 않는다: 천장 이음새를 따라 가늘고 밝은 크림색 선이 길게 보여 빛 샘 결함처럼 읽혔다 (2026-12-26 사용자 지적). 번지는 빛만 남긴다
-  group.add(lightMesh(mergeGeometries([onWall, onCeiling]), wash(), 'corner light wash'));
-  return group;
-}
 
 /** 선반 밑 조명 띠 (선반 좌표: 원점은 선반 판 밑면 가운데 벽면, x 오른쪽, y 위, z 방 쪽) */
 export function shelfLightNode(length: number, boardDepth: number): Node {
