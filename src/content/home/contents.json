@@ -56,6 +56,13 @@
       "updated": "2026-12-26T14:06",
       "preview": { "image": "preview/planet" },
       "open": { "content": "planet" }
+    },
+    {
+      "title": "벡터 필드 파티클",
+      "added": "2026-12-26",
+      "updated": "2026-12-26T14:30",
+      "preview": { "draw": "flow-field" },
+      "open": { "content": "flow-field" }
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { boxStackPicture, type PreviewPicture } from './boxStackPreview';
 import { newCanvas } from './canvasArt';
+import { paintFlowField } from './flowFieldPreview';
 
 /**
  * 그린 미리 보기 (docs/content/home/drawnPreview.md): `contents.json`의 `"preview": { "draw": "<이름>" }`이면
@@ -20,6 +21,7 @@ const drawn =
 
 const PICTURES: Readonly<Record<string, Painter>> = {
   'box-stack': drawn(boxStackPicture, paintBoxStack),
+  'flow-field': paintFlowField,
 };
 
 /** 등록된 그린 미리 보기 이름 (테스트가 `contents.json`과 맞춰 본다) */
