@@ -283,7 +283,7 @@ class PlanetContent implements ContentInstance {
     if (tap && !isEditorOpen()) this.buildHouse(tap);
   }
 
-  /** 누른 자리가 집이 설 만한 땅이면 집을 세운다 (docs/content/planet.md "누르면 서는 집") */
+  /** 누른 자리가 집이 설 만한 땅이면 집을 세운다 (docs/content/planet/objects.md "누르면 서는 집") */
   private buildHouse({ x, y }: Tap): void {
     const viewProjection = this.viewProjection();
     const ray = viewProjection && rayFromScreen(viewProjection, x, y);

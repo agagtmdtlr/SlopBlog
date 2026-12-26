@@ -2,7 +2,7 @@ import type { SphereHeightField, Vec3 } from '../../lib/heightField';
 import { createRandom } from '../../lib/math/random';
 
 /**
- * 바다를 떠도는 배 (docs/content/planet.md "배"). 배마다 앞쪽 물길을 살펴 트인 쪽으로 천천히 뱃머리를 돌린다.
+ * 바다를 떠도는 배 (docs/content/planet/objects.md "배"). 배마다 앞쪽 물길을 살펴 트인 쪽으로 천천히 뱃머리를 돌린다.
  * 뭍과 얕은 물에는 들어가지 않는다. 같은 땅·규칙·씨앗에서 같은 간격으로 부르면 늘 같은 길을 간다. GPU와 DOM에 의존하지 않는다.
  */
 

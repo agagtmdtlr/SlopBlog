@@ -67,7 +67,7 @@
 
 | 곳 | 쓰는 것 |
 |---|---|
-| 메인 페이지 책상·게임기 (`content/home/handheld/graphics/gpu/`) | 공용 PBR: 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`gpu/duskEnvironment.ts`), 창 모양 빛 가림 그림(`gpu/windowMaskFeature.ts`), 모니터 화면 빛과 그 그림자(`gpu/homeGpuScene.ts`·`gpu/screenShadow.ts`), 햇빛 그림자, 바탕 그림, 커튼의 보풀 광택·비침(`look/curtain.ts`), 소품마다의 해진 느낌(`look/homeSceneMaterial.ts`). [content/home.md](../content/home.md) |
+| 메인 페이지 책상·게임기 (`content/home/handheld/graphics/gpu/`) | 공용 PBR: 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`gpu/duskEnvironment.ts`), 창 모양 빛 가림 그림(`gpu/windowMaskFeature.ts`), 모니터 화면 빛과 그 그림자(`gpu/homeGpuScene.ts`·`gpu/screenShadow.ts`), 햇빛 그림자, 바탕 그림, 커튼의 보풀 광택·비침(`look/curtain.ts`), 소품마다의 해진 느낌(`look/homeSceneMaterial.ts`). [content/home/room.md](../content/home/room.md) |
 | 추상화 보기의 메인 페이지 장면 (`content/home/handheld/graphics/objects.ts`) | `toon`과 `outline` (빛·그림자·텍스처 없이) |
 | 상자 쌓기·재질 격자·Sponza·소시지·씬 실행기·구체 들판·홀로그램 들판·행성·수풀·초원 | 공용 재질 타입과 조각, 콘텐츠 막(`pbrCoatMaterial`) ([shading/wgsl.md](shading/wgsl.md)) |
 

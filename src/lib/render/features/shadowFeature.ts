@@ -54,7 +54,7 @@ export class DepthViewPass implements RenderPass {
 }
 
 /**
- * 해 그림자 기능 (docs/lib/render.md "그림자", 계획 단계 4의 W4 "직접 깊이"): 빛 묶음의 해 그림자 둘레(`SceneLights.setShadow`)를 덮는
+ * 해 그림자 기능 (docs/lib/render/shadows.md "그림자", 계획 단계 4의 W4 "직접 깊이"): 빛 묶음의 해 그림자 둘레(`SceneLights.setShadow`)를 덮는
  * (없으면 기능의 `area`) 정사영으로 그림자를 드리우는 노드(`castShadow`)의 깊이를 그리고, 메인 패스의 패스 묶음(그룹 1)에 그 그림과 행렬을 넘긴다.
  * 재질은 머리의 `receivedShadow(world, normal)`로 읽는다 (노드의 `receiveShadow`가 참일 때만 어두워진다).
  * 깊이 그림은 이 기능이 지키는 텍스처라 그래프에 들여와 쓰고(`importTexture`), 메인 패스가 읽는다고 밝혀 차례를 맞춘다.

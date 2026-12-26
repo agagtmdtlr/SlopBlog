@@ -1,5 +1,5 @@
 /**
- * 사이트 버전 (docs/lib/profiler.md "버전"). 빌드가 커밋에서 정한 버전을 `import.meta.env.VITE_GAMEBLOG_VERSION`으로 받고
+ * 사이트 버전 (docs/lib/profiler/version.md "버전"). 빌드가 커밋에서 정한 버전을 `import.meta.env.VITE_GAMEBLOG_VERSION`으로 받고
  * (`tools/version/version.mjs`), 배포 사이트에서는 같이 낸 `version.json`을 캐시 없이 다시 받아 더 새 배포가 나왔는지 본다.
  */
 

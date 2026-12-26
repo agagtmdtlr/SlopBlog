@@ -2,7 +2,7 @@ import { readLayout, sphereSpace, type KindSpec, type SpaceDef } from '../../lib
 import LAYOUT_DATA from './layout.json';
 
 /**
- * 행성 표면에 손으로 놓는 소품의 종류와 놓이는 곳 (배치 파일 `layout.json`, docs/content/planet.md "소품").
+ * 행성 표면에 손으로 놓는 소품의 종류와 놓이는 곳 (배치 파일 `layout.json`, docs/content/planet/objects.md "소품").
  * 2026-12-21 사용자 결정: 숲은 자동으로 자라고 건물은 손으로 놓는다. 자리는 위도·경도·방향(도)이고 높이는 그 자리 땅을 따른다.
  * GPU와 DOM에 의존하지 않는다.
  */

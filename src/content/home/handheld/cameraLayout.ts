@@ -4,7 +4,7 @@ import LAYOUT_DATA from './layout.json';
 import { DESK_LAYOUT_FILE } from './deskLayout';
 
 /**
- * 메인 페이지 카메라 (결정 L5 docs/tools/abstractView.md, docs/content/home.md).
+ * 메인 페이지 카메라 (결정 L5 docs/tools/abstractView.md, docs/content/home/room.md "카메라").
  * 카메라는 소품과 따로 서 있는 자리다 (2026-12-11 사용자 결정: 모니터를 따라가던 구도 규칙을 버림). 소품을 옮겨도 움직이지 않는다.
  * 값은 배치 파일 `layout.json`의 `camera`에 두고 튜닝 `camera` 페이지로 바꾼다. 추상화 보기의 자유 카메라 시점을 그대로 넣을 수도 있다 (`viewTarget`).
  * 화면 위쪽은 책상 면 법선에 맞춘다 (편집기 자유 카메라와 같은 기준이라 넣은 시점이 그대로 보인다).

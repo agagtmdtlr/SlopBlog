@@ -60,7 +60,7 @@ export const OBJECT_LAYOUT = new UniformLayout('ObjectData', [
 export const OBJECT_STRIDE = 256;
 
 /**
- * 바인드 그룹 1(패스)의 uniform: 메인 패스가 읽는 해 그림자 (docs/lib/render.md "그림자").
+ * 바인드 그룹 1(패스)의 uniform: 메인 패스가 읽는 해 그림자 (docs/lib/render/shadows.md "그림자").
  * `shadowParams` = (켬 0/1, 깊이 치우침, 법선 치우침(월드), 칸 크기 1/그림 크기). 그림자 기능이 없으면 render 층의 빈 묶음(켬 0)을 꽂는다.
  */
 export const PASS_LAYOUT = new UniformLayout('PassData', [

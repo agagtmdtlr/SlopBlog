@@ -1,7 +1,7 @@
 import type { PlaySession } from '../../runtime/session';
 
 /**
- * 시작·멈춤 카드의 "집 모두 지우기" 단추 (docs/content/planet.md "누르면 서는 집"). 집이 있을 때만 보인다.
+ * 시작·멈춤 카드의 "집 모두 지우기" 단추 (docs/content/planet/objects.md "누르면 서는 집"). 집이 있을 때만 보인다.
  * 되돌릴 수 없어 두 번 눌러야 지운다. 카드를 닫았다 열면 처음 글로 돌아간다.
  */
 export class ClearHousesButton {

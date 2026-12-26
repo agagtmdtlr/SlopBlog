@@ -23,7 +23,7 @@ const COLLAPSE_KEY = 'gameblog.profile.collapsed';
 const GROUPS_KEY = 'gameblog.profile.groups';
 /** 이보다 좁은 화면(CSS px)에서는 측정 묶음이 접힌 채 시작한다 */
 const NARROW_WIDTH = 600;
-/** 배포된 버전을 다시 받는 간격 (docs/lib/profiler.md "버전") */
+/** 배포된 버전을 다시 받는 간격 (docs/lib/profiler/version.md "버전") */
 const VERSION_CHECK_MS = 60_000;
 /** 프레임 간격 그래프를 다시 그리는 가장 짧은 간격 (ms). 매 프레임 그리면 휴대폰에서 캔버스 2D와 합성이 매 프레임 든다 */
 const GRAPH_REFRESH_MS = 100;

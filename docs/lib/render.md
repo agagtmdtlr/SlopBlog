@@ -2,7 +2,7 @@
 
 <!-- 색인: render 층 | `lib/render/`, `RenderContext`·`MaterialType`·`#import` 조립·`RenderGraph`·`RenderFeature`·`ShadowFeature`, 장치 손실 -->
 
-scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리는 층과, 콘텐츠에 여는 창구 `RenderContext`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md) 단계 3~6의 판이다. 나눈 문서: 후처리 [render/post.md](render/post.md), 그리는 순서·뒷배경·환경 [render/sceneReads.md](render/sceneReads.md), 정적 묶음 [render/batching.md](render/batching.md). 공용 WGSL 조각과 재질 타입은 [shading/wgsl.md](shading/wgsl.md).
+scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리는 층과, 콘텐츠에 여는 창구 `RenderContext`. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md) 단계 3~6의 판이다. 나눈 문서: 후처리 [render/post.md](render/post.md), 그리는 순서·뒷배경·환경 [render/sceneReads.md](render/sceneReads.md), 정적 묶음 [render/batching.md](render/batching.md), 그림자와 따로 그리는 보기 [render/shadows.md](render/shadows.md). 공용 WGSL 조각과 재질 타입은 [shading/wgsl.md](shading/wgsl.md).
 
 - **기준:** main `5070a0b` + 단계 5 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "구조", "WebGPU"
@@ -12,7 +12,7 @@ scene 데이터([scene.md](scene.md))를 gpu 층([gpu.md](gpu.md))으로 그리�
 - 콘텐츠는 GPU를 만지지 않는다. 공용 조각·재질 타입을 넣고(`installShading(renderContext)`, 자기 것은 `shaders.register`·`materials.register`), scene 데이터(`Scene`·`Mesh`·`InstanceSet`·`Material`)를 만들어 `addScene`으로 더한 뒤, `render(alpha)`에서 값을 쓰고 카메라·빛(`FrameView`)을 돌려준다. 실행 틀이 `renderContext.render(view)`로 그린다 (옛 three 길의 `addLayer` + `render` 자리, 단계 8e에 지웠다).
 - 확장은 등록으로 한다: 새 재질 = `MaterialType` 하나, 새 패스 = `RenderPass` 하나, 여러 콘텐츠가 켜는 기능 = `RenderFeature` 하나. 코어(`SceneRenderer`)는 고치지 않는다.
 - 데이터와 GPU 자원이 나뉘어 있다: scene 객체는 `version`만 올리고, render 층이 그 수를 보고 GPU 짝을 만들거나 다시 올린다. 그래서 장치를 잃었다 다시 얻어도 장면은 그대로 이어 그린다 ("장치 손실").
-- 빛은 프레임 묶음 하나(`frame`)로 모든 재질이 같이 읽는다: 해·하늘·땅·판 광원·톤 매핑 ("빛 묶음"). 해 그림자는 기능 하나(`ShadowFeature`)가 깊이 그림을 그려 패스 묶음(그룹 1)으로 넘긴다 ("그림자").
+- 빛은 프레임 묶음 하나(`frame`)로 모든 재질이 같이 읽는다: 해·하늘·땅·판 광원·톤 매핑 ("빛 묶음"). 해 그림자는 기능 하나(`ShadowFeature`)가 깊이 그림을 그려 패스 묶음(그룹 1)으로 넘긴다 ([render/shadows.md](render/shadows.md) "그림자").
 - 후처리는 기능 하나(`ScreenPassChain`, `setScreenPasses`로 켠다)가 메인 패스를 선형 Half-float 타깃에 그리게 하고 모듈을 그래프에 잇는다 ([render/post.md](render/post.md) "후처리").
 - 모든 콘텐츠가 이 층으로 그린다 (단계 6에 옮기고 단계 8에 three 길을 지웠다). 가장 작은 본보기는 box-stack (`?content=box-stack`, 공용 툰. `&shading=pbr`이면 공용 PBR과 그림자).
 
@@ -37,8 +37,8 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 | `shaderAssembly.ts` | `assembleShader`: 템플릿 앞에 머리를 붙이고 `#import`를 펼친다 (아래 "셰이더 조립") |
 | `shaderLibrary.ts` | `ShaderLibrary`: 셰이더 조각 등록과 `#import` 펼치기 |
 | `frameUniforms.ts` | 바인드 그룹 0(`FRAME_LAYOUT`, 빛 묶음), 1(`PASS_LAYOUT`·`PASS_GROUP`, 해 그림자), 3(`OBJECT_LAYOUT`, 칸 256바이트) |
-| `drawView.ts` | `DrawView`·`DrawViewDesc`: 메인 카메라 말고 따로 그리는 보기 (아래 "보기") |
-| `features/shadowFeature.ts` | `ShadowFeature`·`DepthViewPass`: 해 그림자 (아래 "그림자") |
+| `drawView.ts` | `DrawView`·`DrawViewDesc`: 메인 카메라 말고 따로 그리는 보기 ([render/shadows.md](render/shadows.md) "보기") |
+| `features/shadowFeature.ts` | `ShadowFeature`·`DepthViewPass`: 해 그림자 ([render/shadows.md](render/shadows.md) "그림자") |
 | `geometryBuffers.ts`·`materialBindings.ts` | GPU 짝 (아래 "GPU 짝") |
 | `renderQueue.ts` | `RenderQueue`·`DrawItem` (아래 "그리기 목록") |
 | `renderGraph.ts`·`scenePass.ts` | `RenderGraph`·`RenderPass`·`ScenePass` (아래 "렌더 그래프") |
@@ -109,19 +109,11 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 `RenderFeature { name, attach?(gpu), prepare?(frame), beforeScene?(frame), afterScene?(frame), detach?() }`. 콘텐츠가 `renderContext.enable(feature)`로 켜고(같은 이름이면 바꾼다), render 층이 프레임마다 부른다.
 
-- `prepare`: 그리기 목록을 모으기 전. `FeaturePrepare.addView`로 보기를 부탁한다 (아래 "보기").
+- `prepare`: 그리기 목록을 모으기 전. `FeaturePrepare.addView`로 보기를 부탁한다 ([render/shadows.md](render/shadows.md) "보기").
 - `beforeScene`·`afterScene`: 메인 패스 앞·뒤. 받는 `FeatureFrame`은 gpu 창구·그래프·장면들·카메라·`FrameView`·빛 묶음·메인 패스·`drawer`(보기 그리기)·`passInputs`(메인 패스 묶음에 넘길 것)다. 앞 패스의 결과를 메인 패스가 읽게 하려면 `scenePass.read(handle)` (그래프가 차례를 맞춘다).
 - GPU 자원은 `attach`에서 만들고 `detach`에서 놓는다. `pending()`이 있으면 그래프를 돌린 뒤 기다린 파이프라인 수를 `RenderStats.pending`에 더한다. 그림자(단계 4)·후처리 체인(단계 5)에 이어 렌더 모드·고르기가 단계 7에서 기능이 된다.
 - 바꿔 그리기 (`RenderContext.override`, `DrawOverride`, 단계 7): 메인 패스의 그리기마다 `material(node, material, state)`가 대신 그릴 재질을 고르고(`null`이면 숨김), `lines`면 바꾼 그리기를 삼각형의 변(`line-list`, `GeometryBuffers.geometry(…, lines)`)으로, `clay`면 프레임 uniform `clay`로 공용 PBR이 회색 흙이 된다. 깊이 보기는 원래대로다. 편집기 렌더 모드가 쓴다 ([../tools/editor/renderModes.md](../tools/editor/renderModes.md) "gpu 길").
 - `FeaturePrepare.setSceneTarget(target)`: 메인 패스를 캔버스 대신 그릴 타깃 (후처리). 색 형식이 파이프라인 변형을 가르므로 그리기 목록을 모으기 전에 정한다.
-
-## 보기
-
-메인 카메라 말고 따로 그리는 보기 (`DrawView`). 기능이 `prepare`에서 `addView({ name, flavor: 'depth', view, projection, position, near, far, depthFormat, depthBias?, slopeBias?, cull?, only? })`로 부탁하면, render 층이 메인 그리기 목록과 같은 훑기에서 그 보기의 절두체로 고르고 제 그리기 목록에 넣는다. 보기마다 제 프레임 묶음(투영·뷰·자리만 다르다)을 갖고, 객체 칸은 메인과 나눠 쓴다 (한 노드는 한 프레임에 칸 하나). 한 프레임 부탁하지 않은 보기는 놓는다.
-
-- 깊이 보기(`flavor: 'depth'`)는 그림자를 드리우는 노드(`castShadow`)와 재질(`MaterialState.castShadow`)만 넣는다. `only`(노드 모음)를 주면 그 노드만 넣는다 (그림자를 드리우지 않아도. 메인 페이지 제목 가림처럼 고른 메시의 깊이). 파이프라인은 같은 템플릿을 `DEPTH_PASS = true`로 조립해 조각 단계 없이(`fragmentEntry: null`) 그 보기의 깊이 형식·치우침으로 따로 만든다 (변형 키에 맛과 깊이 형식이 든다). 재질 타입의 `depthFragment: { entry, when }`이 있으면 변형 `when`을 켠 재질만 그 조각 함수(`discard`만 한다)를 단다 (공용 PBR의 `fsDepth`: 알파로 자르는 잎·천이 깊이에도 구멍을 낸다). 보기의 `cull`을 주면 재질의 면 고르기 대신 쓴다 (`none`: 한쪽 면 벽도 깊이에는 양면으로, Sponza).
-- 패스는 `frame.drawer.drawView(pass, view)`로 그린다: 보기의 프레임 묶음과 그림자 없는 패스 묶음을 꽂는다.
-- 새 종류(반사 카메라, 고르기 번호 그림)는 맛을 더해 같은 길로 그린다.
 
 ## 빛 묶음
 
@@ -130,22 +122,6 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 - `RenderContext.lights`(scene 층 `SceneLights`, [scene.md](scene.md) "빛 묶음")가 있으면 그 해·하늘·땅·위쪽·판 광원(최대 3)·방 빛 세기를, 없으면 `FrameView.environment`의 해·하늘·땅을 쓴다.
 - `RenderContext.tone`: 톤 매핑 `{ kind: 0 ACES | 1 AgX | 2 없음, exposure, saturation, contrast }` (옛 three 길 `PBR_TONE`·`PBR_TONE_CONTRAST`). 공용 PBR의 `toneMap`이 읽는다.
 - 판 광원은 uniform 배열(`array<vec4f, 3>`, gpu 층 `UniformField.count`)이다.
-
-## 그림자
-
-`ShadowFeature`(`features/shadowFeature.ts`, 계획 W4 "직접 깊이"): 해 그림자 둘레(`SceneLights.setShadow({ center, radius })`, 없으면 기능의 `area`)를 덮는 정사영으로 깊이 그림(`depth32float`, 기본 2048)을 그린다.
-
-1. `prepare`: 해 쪽으로 지름만큼 물러난 자리에서 둘레를 보는 뷰·정사영, 빛 행렬과 `shadowParams`(켬, 깊이 치우침, 법선 치우침, 칸 크기)를 기능의 uniform 버퍼에 쓰고 깊이 보기를 부탁한다.
-2. `beforeScene`: 깊이 그림을 그래프에 들여와(`importTexture`) `DepthViewPass`로 그리고, 메인 패스가 읽는다고 밝혀(`scenePass.read`) 차례를 맞추고, 패스 묶음에 넘긴다 (`passInputs.useShadow`).
-3. 메인 패스: 그룹 1에 그 버퍼·그림·비교 샘플러를 꽂는다. 기능이 없거나 둘레가 없으면 render 층의 그림자 없는 묶음(켬 0, 1×1 깊이)을 꽂는다. 재질은 `receivedShadow(world, normal)`로 3×3 비교 샘플을 읽는다.
-
-- 노드 표시: `Mesh`·`InstanceSet`의 `castShadow`(깊이 그림에 그린다)·`receiveShadow`(객체 칸 `flags.x`). 둘 다 기본 거짓이다.
-- 깊이 그림은 기능이 지키는 텍스처라 장치를 잃으면 `detach` → `attach`로 새로 만든다.
-- 둘레 값: `distance`를 주면 그 거리에 카메라를 두고 앞뒤를 둘레 반지름만큼 자른다 (작은 행성). `softness`는 3×3 비교 간격(칸 수)이다. `range: [near, far]`는 앞뒤 자르는 거리를, `fromOrigin`은 원점에서 해 쪽으로 물러난 카메라 자리를 따로 준다 (이끼 낀 게임기). `direction`은 그림자만 쓰는 해 방향이다 (작은 행성의 도는 해).
-- 그림자 캐시 (`redraw: 'changed'`, 단계 6 작은 행성): 빛 행렬이 그대로이고 `invalidate()`가 없으면 깊이 그림을 다시 그리지 않고 지난 그림을 읽는다. 드리우는 것이 움직이거나 바뀌면 쓰는 곳이 `invalidate()`를 부른다. 파이프라인이 덜 준비돼 빠진 그리기가 있으면(`DrawView.pending`) 다음 프레임에 다시 그리고, 그 수를 `pending()`으로 `RenderStats.pending`에 더한다 (첫 프레임 판정·확인 도구가 다 그린 그림을 기다린다).
-- 기능의 `cull` 옵션은 깊이 보기의 면 고르기다 (Sponza는 `none`).
-- 하늘 가림(방향 여럿의 깊이 그림으로 둘레 빛 줄이기)은 [render/sceneReads.md](render/sceneReads.md) "하늘 가림", 판 광원 그림자(판마다 원근 깊이 그림)는 같은 문서 "판 광원 그림자".
-- 아직 없는 것: 화면 빛(판 광원) 그림자, 그림자 둘레를 칸에 맞춰 떨림 줄이기. 메인 페이지를 옮길 때(단계 6) 더한다.
 
 ## 그리는 차례
 
