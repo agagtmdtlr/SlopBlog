@@ -74,7 +74,7 @@ function main([basePath, minePath, theirsPath, file]) {
     console.error(`${file}: 값 단위로 병합하지 못해 줄로 병합합니다 (${error.message})`);
   }
   try {
-    execFileSync('git', ['merge-file', '-L', '이쪽', '-L', '갈라진 때', '-L', '저쪽', minePath, basePath, theirsPath], { stdio: 'ignore' });
+    execFileSync('git', ['merge-file', '-L', '이쪽', '-L', '갈라진 때', '-L', '저쪽', minePath, basePath, theirsPath], { windowsHide: true, stdio: 'ignore' });
   } catch {
     return 1;
   }

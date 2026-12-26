@@ -203,7 +203,7 @@ function defaultIsJunction(path) {
 /** cwd의 원래 폴더. git 저장소가 아니면 null */
 export function mainRootFor(cwd) {
   try {
-    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     return dirname(resolve(common));
   } catch {
     return null;

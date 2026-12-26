@@ -59,7 +59,7 @@ export function makeVersion({ commit, time, shallow, count, log, times = [], dev
 export function readVersion({ root = process.cwd(), dev = false } = {}) {
   const git = (...args) => {
     try {
-      return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      return execFileSync('git', args, { cwd: root, windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     } catch {
       return '';
     }
