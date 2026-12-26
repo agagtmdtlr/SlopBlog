@@ -25,7 +25,7 @@
     {
       "title": "홀로그래피 천",
       "added": "2026-12-05",
-      "updated": "2026-12-26T13:54",
+      "updated": "2026-12-26T14:06",
       "preview": { "image": "preview/holo" },
       "open": { "content": "holo" }
     },
@@ -53,8 +53,8 @@
     {
       "title": "작은 행성",
       "added": "2026-12-21",
-      "updated": "2026-12-26T14:01",
-      "preview": { "draw": "planet" },
+      "updated": "2026-12-26T14:06",
+      "preview": { "image": "preview/planet" },
       "open": { "content": "planet" }
     }
   ]
