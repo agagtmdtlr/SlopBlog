@@ -8,7 +8,6 @@ import { homeUnlitMaterial } from './homeUnlit';
 import { ROOM, WINDOW } from './room';
 import { floorPlanks } from './floorPlanks';
 import { SceneParts, drawPaneling, drawSpeckle, finishMaterial, textureOf } from './studentDesk';
-import { cornerLightNodes } from './wallGlow';
 import { windowNodes, type WindowNodes } from './window';
 
 /**
@@ -92,9 +91,6 @@ export function roomNodes(): RoomNodes {
   const rod = new Mesh(cylinderGeometry({ radiusTop: 0.12, radiusBottom: 0.12, height: back - y0 + 1.2, radialSegments: 12 }), wood);
   rod.setPosition(hang.x, (y0 - 1.6 + back) / 2, hang.rodZ);
   room.group.add(rod);
-
-  // 뒤 벽 위 모서리의 간접 조명 띠 (`wallGlow.ts`)
-  room.group.add(cornerLightNodes());
 
   // 창밖 노을 하늘 (빛을 받지 않는 그림 판). 지붕은 3D 집이 그 앞에 서므로 그림 지붕 실루엣은 뺀다
   const { sky } = DESK_ROOM;
