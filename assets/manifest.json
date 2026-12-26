@@ -102,6 +102,11 @@
       "bytes": 175113,
       "kind": "texture"
     },
+    "preview/flow-field": {
+      "file": "19ef1ba292e470b0a797e4d5e40d334c4e0880be262be450ddc04ac1557fc947.jpg",
+      "bytes": 68280,
+      "kind": "texture"
+    },
     "preview/holo": {
       "file": "ce7606311b1fe54474811004b9c2572ac5d61edcb2b882af628e5ea4b4c8807e.jpg",
       "bytes": 51775,

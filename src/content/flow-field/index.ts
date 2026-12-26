@@ -7,12 +7,13 @@ import { debugControls } from '../../lib/profiler';
 import type { ScreenPass } from '../../lib/render';
 import { ScreenPassList } from '../../lib/shading/post';
 import { FieldSequence } from './fields';
+import { LifecycleOverlay } from './lifecycleOverlay';
 import type { FlowFieldGpuScene } from './graphics/gpu/flowFieldGpuScene';
 import { FLOW_FIELD_TUNING, FLOW_PASS_OPTIONS, TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
   ...WALK_SCREEN_TEXT,
-  ready: ['흐름 속으로', 'Space로 흐름의 모양을 바꾸고, F로 벡터 필드를 화살표로 봅니다.', '시작하기'],
+  ready: ['흐름 속으로', 'Space로 흐름의 모양을 바꾸고, F로 벡터 필드를 화살표로, G로 파티클 버퍼의 생명주기를 봅니다.', '시작하기'],
 };
 
 /** 그림 코드 (`preload`가 받는다) */
@@ -56,6 +57,7 @@ class FlowFieldContent implements ContentInstance {
   private readonly camera = startCamera();
   private readonly fields = new FieldSequence();
   private readonly scene: FlowFieldGpuScene;
+  private readonly lifecycle: LifecycleOverlay;
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(private readonly ctx: RuntimeContext) {
@@ -64,6 +66,9 @@ class FlowFieldContent implements ContentInstance {
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('flow-field: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const scene = new gpuGraphics.scene.FlowFieldGpuScene(ctx.graphics.renderContext, this.fields.current);
     this.scene = scene;
+    const lifecycle = ctx.own(new LifecycleOverlay(scene.particles));
+    this.lifecycle = lifecycle;
+    ctx.own(debugControls.toggle('particle lifecycle', () => lifecycle.on, (on) => (lifecycle.on = on)));
     ctx.own(debugControls.toggle('field arrows', () => scene.arrowsVisible, (on) => (scene.arrowsVisible = on)));
 
     const passes = ctx.own(new ScreenPassList<ScreenPass>(gpuGraphics.post.standaloneGpuPassFactories(TUNED), false));
@@ -79,6 +84,7 @@ class FlowFieldContent implements ContentInstance {
       if (event.repeat || !ctx.session.playing) return;
       if (event.code === 'Space') this.fields.next();
       if (event.code === 'KeyF') scene.arrowsVisible = !scene.arrowsVisible;
+      if (event.code === 'KeyG') lifecycle.on = !lifecycle.on;
     };
     window.addEventListener('keydown', onKey);
     ctx.own(() => window.removeEventListener('keydown', onKey));
@@ -100,6 +106,7 @@ class FlowFieldContent implements ContentInstance {
     if (this.ctx.session.phase === 'paused') return;
     this.fields.step(seconds, TUNED.flow.blendSeconds, TUNED.flow.holdSeconds);
     this.scene.advance(seconds);
+    this.lifecycle.update(seconds);
   }
 
   render(alpha: number): FrameView {

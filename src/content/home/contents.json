@@ -60,8 +60,8 @@
     {
       "title": "벡터 필드 파티클",
       "added": "2026-12-26",
-      "updated": "2026-12-26T14:30",
-      "preview": { "draw": "flow-field" },
+      "updated": "2026-12-26T14:50",
+      "preview": { "image": "preview/flow-field" },
       "open": { "content": "flow-field" }
     }
   ]

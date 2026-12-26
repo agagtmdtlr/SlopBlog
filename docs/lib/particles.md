@@ -14,6 +14,7 @@
 | `fieldParticles.ts` | `FieldParticles`: render 층 기능. 필드·값·상태 버퍼를 갖고 메인 패스 앞에 컴퓨트 패스를 더한다 |
 | `particles.wgsl.ts` | 한 걸음의 WGSL과 uniform 스키마 |
 | `simulation.ts` | 같은 식의 CPU판 `stepParticles` (시험용), 움직임 값 `ParticleMotion` |
+| `lifecycleView.ts` | 상태 버퍼의 칸 상태 분류(`lifecycleOf`)와 격자 그림 칠하기(`paintLifecycle`) |
 | `streakMaterial.ts` | 재질 타입 `particle-streak`과 `streakMesh` |
 
 ## 쓰는 법
@@ -42,6 +43,10 @@ particles.advance(seconds); // 부르지 않으면 멈춰 있다
 ## 그리기
 
 파티클마다 카메라를 보는 띠 하나를 지나온 쪽으로 늘여 더하기로 섞는다. 색은 빠르기로 정한다. 한 픽셀보다 가는 띠는 폭을 한 픽셀로 두고 그만큼 어둡게 한다. 선형 밝기를 내므로 후처리(블룸, HDR 카메라)와 함께 쓴다.
+
+## 생명주기 디버그 뷰
+
+`FieldParticles.readState()`가 상태 버퍼를 CPU로 읽어 온다 (복사 패스를 한 번 끼우고 다음 프레임에 연다. 몇 프레임 늦다). `paintLifecycle`이 칸 0~n을 한 픽셀씩 격자로 칠한다: 초록 살아 있음(어릴수록 밝음), 노랑 나이가 수명의 90% 넘음, 빨강 비활성(필드 상자 밖이거나 수명 0인 아직 안 태어난 칸). 한 걸음에 죽은 칸이 바로 다시 나므로 빨강은 짧게만 보인다. 쓰임은 [content/flowField.md](../content/flowField.md).
 
 ## 확인·함정
 

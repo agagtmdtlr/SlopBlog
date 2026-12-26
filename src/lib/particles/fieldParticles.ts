@@ -1,4 +1,4 @@
-import { BufferUsage, ShaderStage, UniformBlock, type BindGroupLayoutDesc, type ComputePipelineDesc, type GpuBuffer, type GpuContext } from '../gpu';
+import { BufferUsage, MapMode, ShaderStage, UniformBlock, type BindGroupLayoutDesc, type ComputePipelineDesc, type GpuBuffer, type GpuContext } from '../gpu';
 import type { FeatureFrame, RenderFeature } from '../render';
 import { BufferRef } from '../scene';
 import type { VectorField } from '../vectorField';
@@ -45,6 +45,7 @@ export class FieldParticles implements RenderFeature {
   private seconds = 0;
   private started = false;
   private waiting = false;
+  private read: { phase: 'requested' | 'copied' | 'mapping'; buffer: GpuBuffer | null; bytes: number; resolve: (values: Float32Array | null) => void } | null = null;
 
   constructor(
     /** 이름표를 풀 곳 (`RenderContext.buffers`) */
@@ -88,6 +89,7 @@ export class FieldParticles implements RenderFeature {
   }
 
   beforeScene(frame: FeatureFrame): void {
+    this.stepRead(frame);
     const { gpu, state, uniforms, fieldBuffer } = this;
     if (!gpu || !state || !uniforms || !fieldBuffer) return;
     const pipeline = gpu.computePipelines.get(PIPELINE);
@@ -127,6 +129,56 @@ export class FieldParticles implements RenderFeature {
     });
   }
 
+  /**
+   * 상태 버퍼를 CPU로 한 번 읽는다 (디버그 뷰용, `lifecycleView.ts`). 이미 읽는 중이거나 버퍼가 없으면 `null`.
+   * 복사는 다음 프레임의 컴퓨트 패스 뒤에 끼우고, 그 다음 프레임에 열어 값을 돌려준다 (몇 프레임 늦다).
+   * 프레임마다 부르지 말고 몇 번에 한 번 부른다.
+   */
+  readState(): Promise<Float32Array | null> {
+    if (!this.gpu || !this.state || this.read) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      this.read = { phase: 'requested', buffer: null, bytes: 0, resolve };
+    });
+  }
+
+  /** 읽기 요청을 한 단계 진행한다 (`beforeScene`이 부른다) */
+  private stepRead(frame: FeatureFrame): void {
+    const { gpu, state, read } = this;
+    if (!read) return;
+    if (!gpu || !state) return this.finishRead(null);
+    if (read.phase === 'requested') {
+      read.bytes = this.count * PARTICLE_STRIDE * 4;
+      read.buffer = gpu.buffer(BufferUsage.MAP_READ, read.bytes, 'field particles read');
+      read.phase = 'copied';
+      const staging = read.buffer;
+      const bytes = read.bytes;
+      frame.graph.addPass({
+        name: 'field particles read',
+        setup: (builder) => builder.sideEffect(),
+        execute: (context) => context.frame.encoder.copyBufferToBuffer(state.gpu, 0, staging.gpu, 0, bytes),
+      });
+    } else if (read.phase === 'copied' && read.buffer) {
+      read.phase = 'mapping';
+      const { buffer, bytes } = read;
+      buffer.gpu
+        .mapAsync(MapMode.READ, 0, bytes)
+        .then(() => {
+          const values = new Float32Array(buffer.gpu.getMappedRange(0, bytes).slice(0));
+          buffer.gpu.unmap();
+          this.finishRead(values);
+        })
+        // 장치를 잃으면 열기가 실패한다
+        .catch(() => this.finishRead(null));
+    }
+  }
+
+  private finishRead(values: Float32Array | null): void {
+    const read = this.read;
+    this.read = null;
+    read?.buffer?.destroy();
+    read?.resolve(values);
+  }
+
   pending(): number {
     return this.waiting ? 1 : 0;
   }
@@ -137,6 +189,7 @@ export class FieldParticles implements RenderFeature {
   }
 
   detach(): void {
+    this.finishRead(null);
     this.uniforms?.destroy();
     this.fieldBuffer?.destroy();
     this.state?.destroy();
