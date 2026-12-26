@@ -4,7 +4,7 @@
 
 무엇을 만드는지, 무엇으로 만드는지, 어디에 무엇이 있는지 적는 지도다. 기능별 세부는 [README.md](README.md) 색인의 문서에 있다.
 
-- **기준:** main `34a0d35` (2026-12-23)
+- **기준:** main `a16f8d1` (2026-12-26)
 - **공개 사이트:** <https://agagtmdtlr.github.io/SlopBlog/>
 - **관리:** 폴더 지도, 명령, 테스트 프로젝트, 공용 한계가 바뀌면 같은 변경에서 고친다. 콘텐츠 하나의 세부는 그 콘텐츠 문서에만 적는다.
 
@@ -44,6 +44,8 @@ npm run test:only <이름…>       # 테스트 프로젝트 몇 개만 (이름 
 npm run test:gpu                # 실제 WebGPU(Dawn)로 셰이더 컴파일·기록값 픽셀 비교 (준비: docs/lib/render/post.md "확인")
 npm run shot -- [콘텐츠]         # 브라우저 없이 화면 한 장을 .shots/에 찍기 (준비 shot:setup, dev/shot.md)
 npm run doc -- <문서> ["<절>"]  # 문서 목차나 한 절만 (map은 코드 지도, dev/reading.md)
+npm run doc:size                # 24KB를 넘은 문서 알림 (막지 않는다)
+npm run doc:index               # 문서 색인 표를 각 문서의 색인 줄로 다시 만들기 (병합 때 CI가 돌린다)
 npm run build                   # 타입 검사 뒤 dist/ 생성
 npm run preview                 # 빌드 결과 미리 보기 (4173)
 npm run assets:status           # 로컬 시험 자리에서 고치는 리소스
@@ -64,9 +66,10 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 | `src/editor/` | 셰이더·오브젝트 편집기, 개발 전용 ([tools/editor.md](tools/editor.md)) |
 | `src/layout/` | 편집기의 추상화 보기, 개발 전용 ([tools/abstractView.md](tools/abstractView.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 ([rules.md](rules.md)의 "구조") |
+| `src/measured.test.ts` | 공용 지표를 비켜 WebGPU를 바로 부르는 곳이 없는지 검사 ([lib/profiler/coverage.md](lib/profiler/coverage.md)) |
 | `assets/` | 리소스 목록 `manifest.json`과 명령 안내 ([assets/README.md](../assets/README.md)) |
-| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 빌드 보기, 미리 보기 자리), `docs/`(문서 절 읽기·코드 지도), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장·main에 반영), `version/`(사이트 버전명), `gpu/`(실제 GPU 시험 `test:gpu`, 사진 도구 `shot`, 번들 크기 표), `textures/`(그림 리소스를 그리는 스크립트), `blender/`, `sponza/` |
-| `.github/workflows/` | `deploy.yml`(main 검사·빌드·배포), `pr.yml`(PR 검사·병합·배포 부르기) |
+| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 빌드 보기, 미리 보기 자리), `docs/`(문서 절 읽기·코드 지도·색인 표 만들기·크기 알림), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장·main에 반영), `version/`(사이트 버전명), `gpu/`(실제 GPU 시험 `test:gpu`, 사진 도구 `shot`, 번들 크기 표), `textures/`(그림 리소스를 그리는 스크립트), `blender/`, `sponza/` |
+| `.github/workflows/` | `deploy.yml`(main 검사·빌드·배포), `pr.yml`(PR 검사·색인 표 만들기·병합·배포 부르기) |
 | `.claude/` | Claude Code 설정: 가드 훅(`settings.json`), 미리 보기 서버 설정(`launch.json`), 스킬 `land`·`pr`·`new-content`·`perf`·`tuning-page` ([dev/reading.md](dev/reading.md)) |
 | `docs/` | 문서. [README.md](README.md) 색인부터 본다 |
 
@@ -80,7 +83,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 | `shared` | 콘텐츠·`layers`·`repo`·`gitflow`를 뺀 나머지: `runtime/`, `lib/`, `editor/`, `layout/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `gitflow` | `tools/git/**/*.test.mjs` (임시 저장소에서 git을 많이 돌려 느리다) | `npm run test:only gitflow` |
 | `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |
-| `repo` | `tools/assets/repo.test.mjs`(git에 리소스 파일 없음, 남은 초안 없음), `tools/test/docsIndex.test.mjs`(문서 색인·크기·링크·절 참조) | `test:only`가 늘 함께 돌린다 |
+| `repo` | `tools/assets/repo.test.mjs`(git에 리소스 파일 없음, 남은 초안 없음), `tools/test/docsIndex.test.mjs`(문서 색인·링크·절 참조, `CLAUDE.md`·스킬 크기) | `test:only`가 늘 함께 돌린다 |
 
 - 콘텐츠 프로젝트는 `tools/test/projects.mjs`가 `src/content/`의 폴더에서 만든다. 콘텐츠 폴더를 더하면 프로젝트도 저절로 생긴다.
 - `test:only`는 모르는 이름을 받으면 목록을 보여 주고 실패한다.
@@ -92,6 +95,6 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 
 | 항목 | 내용 |
 |---|---|
-| 성능 | 모바일 목표는 30fps (2026-12-14 사용자 결정). 메인 페이지 모바일 측정과 병목 기록은 [lib/profiler/bottlenecks.md](lib/profiler/bottlenecks.md), 휴대폰 로딩 5초 계획은 [plans/progressiveLoad.md](plans/progressiveLoad.md). 내장 그래픽 PC는 재지 않았다 |
+| 성능 | 모바일 목표는 30fps (2026-12-14 사용자 결정). 터치 기기는 간소화판으로 그린다 ([lib/gpu.md](lib/gpu.md) "품질 등급"). 메인 페이지 모바일 측정과 병목 기록은 [lib/profiler/bottlenecks.md](lib/profiler/bottlenecks.md), 휴대폰 로딩 5초 계획은 [plans/progressiveLoad.md](plans/progressiveLoad.md). 내장 그래픽 PC는 재지 않았다 |
 | 리소스 주소 | R2의 r2.dev 개발 주소라 요청 수 제한이 있고 CDN 캐시를 거치지 않는다 ([tools/r2.md](tools/r2.md)) |
 | 확인 못 한 것 | 실제 키보드·마우스 포인터 잠금, WebGPU가 없을 때의 안내 화면 |
